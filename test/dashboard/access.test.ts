@@ -5,6 +5,9 @@ import { __resetForTests } from '../../src/core/database.ts';
 import { setAllowedRole } from '../../src/minecraft/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 
+// The fake's displayAvatarURL, at the 128 px the access check asks for.
+const avatar = (userId: string) => `https://cdn.discordapp.com/avatars/${userId}/a.webp?size=128`;
+
 beforeEach(() => {
 	__resetForTests();
 });
@@ -151,6 +154,7 @@ describe('rightsIn', () => {
 			manageServer,
 			manageBridges,
 			owner,
+			avatarUrl: avatar(userId),
 		});
 		expect(server.members.fetch).toHaveBeenCalledTimes(1);
 	});
@@ -222,8 +226,8 @@ describe('serversWithRights', () => {
 		);
 
 		await expect(access.serversWithRights('u1')).resolves.toEqual([
-			{ id: 'g2', name: 'Alpha', manageServer: false, manageBridges: true, owner: true },
-			{ id: 'g1', name: 'Zeta', manageServer: true, manageBridges: false, owner: false },
+			{ id: 'g2', name: 'Alpha', manageServer: false, manageBridges: true, owner: true, avatarUrl: avatar('u1') },
+			{ id: 'g1', name: 'Zeta', manageServer: true, manageBridges: false, owner: false, avatarUrl: avatar('u1') },
 		]);
 	});
 
@@ -237,7 +241,7 @@ describe('serversWithRights', () => {
 		);
 
 		await expect(access.serversWithRights('u1', (guildId) => guildId !== 'g2')).resolves.toEqual([
-			{ id: 'g1', name: 'Picked', manageServer: false, manageBridges: false, owner: false },
+			{ id: 'g1', name: 'Picked', manageServer: false, manageBridges: false, owner: false, avatarUrl: avatar('u1') },
 		]);
 	});
 

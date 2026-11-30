@@ -1,4 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { bodyLimit } from 'hono/body-limit';
@@ -19,6 +20,7 @@ import {
 	visitorKey,
 } from './rateLimit.ts';
 import {
+	LINK_PICTURES,
 	accountsPage,
 	addBridgePage,
 	bridgeSettingsPage,
@@ -36,6 +38,7 @@ import {
 	type AddBridgeProblem,
 	type BridgeSettingsView,
 	type CodeProblem,
+	type LinkPictureProblem,
 	type RegenerateProblem,
 	type RoleChoice,
 	type SettingsValues,
@@ -51,6 +54,7 @@ import type { BridgePairing } from '../minecraft/dashboardPairing.ts';
 import { HelperHub, LEASE_MS, POLL_HOLD_MS } from '../minecraft/helperHub.ts';
 import { registerHelperRoutes } from '../minecraft/helperRoutes.ts';
 import { isPlayerName } from '../minecraft/bridge/settings.ts';
+import { GENERATED_AVATARS } from '../minecraft/bridge/avatars.ts';
 import { LINK_CODE_TTL_MS, LinkCodes } from '../minecraft/linking.ts';
 import {
 	MAX_BRIDGES_PER_GUILD,
@@ -64,8 +68,10 @@ import {
 	getMinecraftGuildSettings,
 	getPlayerPictures,
 	setAllowedRole,
+	setLinkPicture,
 	setPlayerPicture,
 	updateBridgeSettings,
+	type LinkPicture,
 	type MinecraftBridge,
 } from '../minecraft/storage.ts';
 
@@ -86,7 +92,14 @@ export interface AppOptions {
 	pairing?: BridgePairing;
 }
 
-type Env = { Variables: { session: DashboardSession; server: ServerRights } };
+type Env = {
+	Variables: {
+		session: DashboardSession;
+		server: ServerRights;
+		/** The CSP's img-src for this response; without it, no images. */
+		imageSources?: string;
+	};
+};
 
 /**
  * Who may reach each route, which a test checks against the app's routes, so
@@ -103,6 +116,7 @@ type Env = { Variables: { session: DashboardSession; server: ServerRights } };
  */
 export const ROUTE_ACCESS = {
 	'GET /health': 'public',
+	'GET /pictures/generated/:file': 'public',
 	'GET /': 'public',
 	'GET /login': 'public',
 	'GET /auth/callback': 'public',
@@ -125,10 +139,32 @@ export const ROUTE_ACCESS = {
 	'GET /servers/:guildId/minecraft/accounts': 'member',
 	'POST /servers/:guildId/minecraft/accounts/code': 'member',
 	'POST /servers/:guildId/minecraft/accounts/unlink': 'member',
+	'POST /servers/:guildId/minecraft/accounts/picture': 'member',
 	'POST /minecraft/connect': 'helper',
 	'POST /minecraft/poll': 'helper',
 	'POST /minecraft/link': 'helper',
 } as const;
+
+// Read once: the bundled pictures the helper's `generated` choice posts with
+// (from GitHub), served here too so previews come from the dashboard itself.
+let generatedPictures: (Buffer | undefined)[] | undefined;
+function generatedPicture(index: number): Buffer | undefined {
+	generatedPictures ??= Array.from({ length: GENERATED_AVATARS }, (_, i) => {
+		try {
+			return readFileSync(new URL(`../../assets/mcbridge-avatars/${i}.png`, import.meta.url));
+		} catch (error) {
+			console.error(`Dashboard: couldn't read generated picture ${i}:`, error);
+			return undefined;
+		}
+	});
+	return generatedPictures[index];
+}
+
+// Discord's CDN serves every member's picture (per-server, user and default).
+const DISCORD_IMAGES = 'https://cdn.discordapp.com';
+const SKIN_IMAGES = 'https://mc-heads.net';
+// A day: the pictures change only with a deploy, and a page shows several.
+const PICTURE_MAX_AGE_S = 86_400;
 
 /** Link codes one account may ask for per window: a few typos and retries, not a stream. */
 export const LINK_CODES_PER_WINDOW = 5;
@@ -175,15 +211,22 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			// Hono's default, no-referrer, makes browsers send `Origin: null` on the
 			// dashboard's own form posts, which the CSRF check below then can't match.
 			referrerPolicy: 'same-origin',
-			// The pages have no scripts, styles or images, and post forms only to the dashboard.
-			contentSecurityPolicy: { defaultSrc: ["'none'"], formAction: ["'self'"], frameAncestors: ["'none'"] },
 		}),
 	);
 	// Pages name the signed-in user, so the browser mustn't show a stored copy
 	// after log-out (going back), nor keep one for the next person on the machine.
+	// The generated pictures set their own, as they name no one.
 	app.use(async (c, next) => {
 		await next();
-		c.header('Cache-Control', 'no-store');
+		if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
+		// Set here rather than by secureHeaders, which fixes its value before the
+		// route runs: the pages have no scripts or styles and post forms only to
+		// the dashboard, and show images only where the route says (My Minecraft
+		// accounts' previews).
+		c.header(
+			'Content-Security-Policy',
+			`default-src 'none'; img-src ${c.get('imageSources') ?? "'none'"}; form-action 'self'; frame-ancestors 'none'`,
+		);
 	});
 	// Without a usable address every visitor shares one count, which would
 	// look like the dashboard turning everyone away, so say so once.
@@ -216,6 +259,15 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	// For checking that the tunnel reaches the bot: it touches neither Discord nor the database.
 	app.get('/health', (c) => c.text('ok'));
+
+	// Public: the same files are on GitHub for any helper to post with.
+	app.get('/pictures/generated/:file', (c) => {
+		const match = /^(\d)\.png$/.exec(c.req.param('file'));
+		const picture = match ? generatedPicture(Number(match[1])) : undefined;
+		if (!picture) return c.notFound();
+		c.header('Cache-Control', `public, max-age=${PICTURE_MAX_AGE_S}`);
+		return c.body(new Uint8Array(picture), 200, { 'Content-Type': 'image/png' });
+	});
 
 	app.get('/', (c) => {
 		const session = sessionFromToken(getCookie(c, SESSION_COOKIE, 'host'), now());
@@ -627,25 +679,41 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// My Minecraft accounts (decision 0007): any member's own links on this
 	// server's bridges, and codes to link more. Never anyone else's.
 	const accountsView = (server: ServerRights, userId: string, extra: Partial<AccountsView> = {}): AccountsView => {
-		const bridges = getGuildBridges(server.id).map((bridge) => ({ id: bridge.id, serverName: bridge.server_name }));
-		const serverNames = new Map(bridges.map((bridge) => [bridge.id, bridge.serverName]));
-		const links = getMemberLinks(server.id, userId).map((link) => ({
-			bridgeId: link.bridge_id,
-			serverName: serverNames.get(link.bridge_id) ?? '',
-			name: link.name,
-			linkedAt: link.linked_at,
-		}));
-		return { bridges, links, ...extra };
+		const guildBridges = new Map(getGuildBridges(server.id).map((bridge) => [bridge.id, bridge]));
+		const bridges = [...guildBridges.values()].map((bridge) => ({ id: bridge.id, serverName: bridge.server_name }));
+		const links = getMemberLinks(server.id, userId).map((link) => {
+			const bridge = guildBridges.get(link.bridge_id);
+			const own = getPlayerPictures(link.bridge_id).find((picture) => picture.name_key === link.name_key);
+			return {
+				bridgeId: link.bridge_id,
+				serverName: bridge?.server_name ?? '',
+				name: link.name,
+				uuid: link.uuid,
+				linkedAt: link.linked_at,
+				picture: link.picture,
+				serverPicture: own?.picture ?? bridge?.default_picture ?? null,
+			};
+		});
+		return { bridges, links, avatarUrl: server.avatarUrl, showSkins: false, ...extra };
 	};
+	// Only the accounts page shows images: Discord's CDN for the member's own
+	// picture, the dashboard's for generated ones, and mc-heads.net only when
+	// the member asked for skin previews.
+	const accountsImages = (c: Context<Env>, showSkins: boolean) =>
+		c.set('imageSources', ["'self'", DISCORD_IMAGES, ...(showSkins ? [SKIN_IMAGES] : [])].join(' '));
 	// The bridge a form names, if it's this server's.
 	const formBridge = (server: ServerRights, value: unknown) => {
 		const bridge = typeof value === 'string' ? getBridge(value) : undefined;
 		return bridge && bridge.guild_id === server.id ? bridge : undefined;
 	};
 
-	app.get('/servers/:guildId/minecraft/accounts', requires('member'), (c) =>
-		c.html(accountsPage(c.get('server'), accountsView(c.get('server'), c.get('session').user_id))),
-	);
+	app.get('/servers/:guildId/minecraft/accounts', requires('member'), (c) => {
+		const showSkins = c.req.query('skins') === 'show';
+		accountsImages(c, showSkins);
+		return c.html(
+			accountsPage(c.get('server'), accountsView(c.get('server'), c.get('session').user_id, { showSkins })),
+		);
+	});
 
 	// Answered with the page, not a redirect, as the code is shown once. No
 	// token: sending it again only replaces the member's code for that name,
@@ -661,6 +729,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			bridge: typeof body['bridge'] === 'string' ? body['bridge'] : '',
 			name: typeof body['name'] === 'string' ? body['name'].trim() : '',
 		};
+		accountsImages(c, false);
 		const refuse = (problem: CodeProblem, status: 400 | 429) =>
 			c.html(accountsPage(server, accountsView(server, userId, { form: { values, problem } })), status);
 		const bridge = formBridge(server, values.bridge);
@@ -696,6 +765,30 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const name = body['name'];
 		if (bridge && typeof name === 'string') deleteOwnLink(bridge.id, name, userId);
 		return c.redirect(`/servers/${server.id}/minecraft/accounts`, 303);
+	});
+
+	// Only the member's own link. No token: saving twice changes nothing.
+	// Nothing goes to the helper yet, as nothing sends it linked players'
+	// pictures; until then the choice is saved for when it does.
+	app.post('/servers/:guildId/minecraft/accounts/picture', requires('member'), smallForm, async (c) => {
+		const server = c.get('server');
+		const userId = c.get('session').user_id;
+		const fresh = access && (await access.rightsIn(server.id, userId, { fresh: true }));
+		if (!fresh) return notFound(c);
+		const body = await c.req.parseBody();
+		const showSkins = body['skins'] === 'show';
+		const picture = body['picture'];
+		const name = body['name'];
+		const bridge = formBridge(server, body['bridge']);
+		const refuse = (pictureProblem: LinkPictureProblem) => {
+			accountsImages(c, showSkins);
+			return c.html(accountsPage(fresh, accountsView(fresh, userId, { showSkins, pictureProblem })), 400);
+		};
+		if (typeof picture !== 'string' || !LINK_PICTURES.includes(picture as LinkPicture)) return refuse('picture');
+		if (!bridge || typeof name !== 'string' || !setLinkPicture(bridge.id, name, userId, picture as LinkPicture)) {
+			return refuse('link');
+		}
+		return c.redirect(`/servers/${server.id}/minecraft/accounts${showSkins ? '?skins=show' : ''}#pictures`, 303);
 	});
 
 	app.get('/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requires('bridges'), (c) => {

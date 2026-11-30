@@ -7,6 +7,8 @@ export interface DashboardMember {
 	roles: { cache: { has(roleId: string): boolean } };
 	permissions: { has(permission: bigint): boolean };
 	isCommunicationDisabled(): boolean;
+	/** Their picture in this server, then their own, then Discord's default (cdn.discordapp.com). */
+	displayAvatarURL(options: { size: number }): string;
 }
 
 /** What the dashboard uses of a server; discord.js's Guild fits it. */
@@ -63,6 +65,8 @@ export interface ServerRights extends ManagedServer {
 	manageBridges: boolean;
 	/** The server's owner, not in timeout: who else may manage its bridges (the plan's A8). */
 	owner: boolean;
+	/** Their picture there, for My Minecraft accounts' preview of `discord`; from the same fetch, so no extra call. */
+	avatarUrl: string;
 }
 
 export interface ServerAccess {
@@ -89,6 +93,9 @@ export interface ServerAccess {
 // mustn't make one every time; a permission lost takes this long to apply.
 export const ACCESS_CACHE_MS = 30_000;
 
+// Shown at 64 px; 128 covers high-DPI screens, as the helper's skin pictures do.
+const AVATAR_PREVIEW_SIZE = 128;
+
 // Neither is a member: Discord's answers for someone not in the server, and for a deleted account.
 const NOT_A_MEMBER = new Set<unknown>([RESTJSONErrorCodes.UnknownMember, RESTJSONErrorCodes.UnknownUser]);
 
@@ -109,7 +116,14 @@ async function askDiscord(guild: DashboardGuild, userId: string): Promise<Server
 		const member = await guild.members.fetch({ user: userId, force: true, cache: false });
 		const manageServer = member.permissions.has(PermissionFlagsBits.ManageGuild) && !member.isCommunicationDisabled();
 		const owner = member.id === guild.ownerId && !member.isCommunicationDisabled();
-		return { id: guild.id, name: guild.name, manageServer, manageBridges: canManageBridges(guild, member), owner };
+		return {
+			id: guild.id,
+			name: guild.name,
+			manageServer,
+			manageBridges: canManageBridges(guild, member),
+			owner,
+			avatarUrl: member.displayAvatarURL({ size: AVATAR_PREVIEW_SIZE }),
+		};
 	} catch (error) {
 		if (!NOT_A_MEMBER.has((error as { code?: unknown }).code)) {
 			console.error(`Dashboard: couldn't check ${userId}'s permissions in ${guild.id}:`, error);

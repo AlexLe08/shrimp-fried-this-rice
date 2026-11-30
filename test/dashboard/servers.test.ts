@@ -1763,6 +1763,8 @@ describe('route access', () => {
 		const memberRoutes = declared.filter(([, access]) => access === 'member').map(([route]) => route);
 		const memberSuccess: Record<string, number> = {
 			'POST /servers/:guildId/minecraft/accounts/unlink': 303,
+			// Reached, not the guard's 404: the form names no picture, and u-none hasn't linked Steve.
+			'POST /servers/:guildId/minecraft/accounts/picture': 400,
 		};
 
 		it.each(memberRoutes)('answers %s to any member, one with no right included', async (route) => {

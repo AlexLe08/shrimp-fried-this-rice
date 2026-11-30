@@ -4,7 +4,16 @@ import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import { LinkCodes } from '../../src/minecraft/linking.ts';
-import { createBridge, getBridgeLinks, saveLink } from '../../src/minecraft/storage.ts';
+import { readFileSync } from 'node:fs';
+import { hashName } from '../../src/minecraft/bridge/avatars.ts';
+import {
+	createBridge,
+	getBridgeLinks,
+	getLink,
+	saveLink,
+	setPlayerPicture,
+	updateBridgeSettings,
+} from '../../src/minecraft/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 
 // My Minecraft accounts: any member's page for their own links (decision
@@ -259,6 +268,158 @@ describe('My Minecraft accounts', () => {
 		const response = await setup().app.request(PAGE, { headers: signedIn('u3') });
 
 		expect(response.status).toBe(404);
+	});
+
+	describe('choosing a picture', () => {
+		// A real Mojang UUID's form, so the skin preview is by UUID as the helper's would be.
+		const UUID = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
+		const linkSteve = (bridgeId: string, userId = 'u1') =>
+			saveLink({ bridgeId, name: 'Steve', userId, uuid: UUID, now: NOW });
+		const csp = (response: Response) => response.headers.get('content-security-policy') ?? '';
+		const checked = (text: string) => /value="(\w+)"\s+checked/.exec(text)?.[1];
+		const picture = (bridgeId: string) => getLink(bridgeId, 'Steve')?.picture;
+
+		it("offers each linked name's choices with previews, the saved one checked, and loads nothing from mc-heads.net", async () => {
+			const bridge = pairedBridge();
+			linkSteve(bridge.id);
+
+			const response = await setup().app.request(PAGE, { headers: signedIn() });
+			const text = await response.text();
+
+			expect(text).toMatch(/<td>Steve<\/td>[\s\S]*<td>The Minecraft server’s choice<\/td>/);
+			expect(text).toContain(`<form method="post" action="${PAGE}/picture">`);
+			expect(text).toContain('<legend>Steve on Survival</legend>');
+			expect(checked(text)).toBe('default');
+			expect(text).toContain('src="https://cdn.discordapp.com/avatars/u1/a.webp?size=128"');
+			expect(text).toContain(`src="/pictures/generated/${hashName('Steve')}.png"`);
+			expect(text).toContain('(preview not loaded)');
+			expect(text).toContain(`<a href="${PAGE}?skins=show#pictures">Show skin previews</a>`);
+			expect(text).not.toContain('mc-heads.net/avatar');
+			expect(csp(response)).toContain("img-src 'self' https://cdn.discordapp.com;");
+			expect(csp(response)).not.toContain('mc-heads.net');
+		});
+
+		it("shows skin previews by the link's UUID, and allows mc-heads.net, only when asked", async () => {
+			const bridge = pairedBridge();
+			linkSteve(bridge.id);
+
+			const response = await setup().app.request(`${PAGE}?skins=show`, { headers: signedIn() });
+			const text = await response.text();
+
+			expect(text).toContain('src="https://mc-heads.net/avatar/069a79f444e94726a5befca90e38aaf5/128"');
+			expect(text).toContain('<input type="hidden" name="skins" value="show" />');
+			expect(text).toContain(`<a href="${PAGE}#pictures">Hide skin previews</a>`);
+			expect(csp(response)).toContain("img-src 'self' https://cdn.discordapp.com https://mc-heads.net;");
+		});
+
+		it("says what the server's choice gives: its picture for the player, else its default, else the helper's config", async () => {
+			const bridge = pairedBridge();
+			linkSteve(bridge.id);
+			const { app } = setup();
+			const page = async () => (await app.request(PAGE, { headers: signedIn() })).text();
+
+			expect(await page()).toContain('(set in the Minecraft server’s own config)');
+			updateBridgeSettings(bridge.id, { defaultPicture: 'none' });
+			expect(await page()).toContain('(no picture (the webhook’s own))');
+			updateBridgeSettings(bridge.id, { defaultPicture: 'skin' });
+			expect(await page()).toMatch(/\(your skin’s face \(preview not loaded\)\)/);
+			setPlayerPicture(bridge.id, 'STEVE', 'generated:7');
+			expect(await page()).toMatch(/\(a generated picture <img src="\/pictures\/generated\/7\.png"/);
+		});
+
+		it("saves the member's choice for their own link, keeping skin previews if shown", async () => {
+			const { app } = setup();
+			const bridge = pairedBridge();
+			linkSteve(bridge.id);
+
+			const response = await app.request(
+				`${PAGE}/picture`,
+				post({ bridge: bridge.id, name: 'steve', picture: 'skin' }),
+			);
+			const shown = await app.request(
+				`${PAGE}/picture`,
+				post({ bridge: bridge.id, name: 'Steve', picture: 'discord', skins: 'show' }),
+			);
+
+			expect(response.status).toBe(303);
+			expect(response.headers.get('location')).toBe(`${PAGE}#pictures`);
+			expect(shown.headers.get('location')).toBe(`${PAGE}?skins=show#pictures`);
+			expect(picture(bridge.id)).toBe('discord');
+			expect(checked(await (await app.request(PAGE, { headers: signedIn() })).text())).toBe('discord');
+		});
+
+		it("refuses a picture not offered, someone else's link, and another server's bridge, changing nothing", async () => {
+			const { app } = setup();
+			const bridge = pairedBridge();
+			const elsewhere = pairedBridge('g2');
+			linkSteve(bridge.id, 'u2');
+			linkSteve(elsewhere.id);
+			linkSteve(pairedBridge('g1', 'Creative').id);
+
+			const notOffered = await app.request(
+				`${PAGE}/picture`,
+				post({ bridge: bridge.id, name: 'Steve', picture: 'https://example.com/a.png' }),
+			);
+			const theirs = await app.request(`${PAGE}/picture`, post({ bridge: bridge.id, name: 'Steve', picture: 'skin' }));
+			const otherServer = await app.request(
+				`${PAGE}/picture`,
+				post({ bridge: elsewhere.id, name: 'Steve', picture: 'skin' }),
+			);
+
+			expect(notOffered.status).toBe(400);
+			expect(await notOffered.text()).toContain('Pick one of the pictures listed.');
+			expect(theirs.status).toBe(400);
+			expect(await theirs.text()).toContain('That Minecraft account isn’t linked to you here any more.');
+			expect(otherServer.status).toBe(400);
+			expect(picture(bridge.id)).toBe('default');
+			expect(picture(elsewhere.id)).toBe('default');
+		});
+
+		it('asks Discord afresh, so a member who left changes nothing', async () => {
+			const { app } = setup();
+			const bridge = pairedBridge();
+			linkSteve(bridge.id);
+			await app.request(PAGE, { headers: signedIn() });
+			delete members['u1'];
+
+			const response = await app.request(
+				`${PAGE}/picture`,
+				post({ bridge: bridge.id, name: 'Steve', picture: 'skin' }),
+			);
+
+			expect(response.status).toBe(404);
+			expect(picture(bridge.id)).toBe('default');
+		});
+
+		it('allows no images on other pages', async () => {
+			members['u1'] = true;
+			const response = await setup().app.request('/servers/g1', { headers: signedIn() });
+
+			expect(csp(response)).toContain("img-src 'none';");
+		});
+	});
+
+	describe('the generated pictures', () => {
+		it('serves each bundled picture to anyone, cacheable, as the helper posts the same files', async () => {
+			const { app } = setup();
+
+			const response = await app.request('/pictures/generated/3.png');
+
+			expect(response.status).toBe(200);
+			expect(response.headers.get('content-type')).toBe('image/png');
+			expect(response.headers.get('cache-control')).toBe('public, max-age=86400');
+			expect(Buffer.from(await response.arrayBuffer())).toEqual(
+				readFileSync(new URL('../../assets/mcbridge-avatars/3.png', import.meta.url)),
+			);
+		});
+
+		it('answers 404 for anything else', async () => {
+			const { app } = setup();
+
+			for (const file of ['10.png', '3', '3.png.png', '..%2F..%2Fbot.db', '-1.png']) {
+				expect((await app.request(`/pictures/generated/${file}`)).status).toBe(404);
+			}
+		});
 	});
 
 	describe('tabs', () => {

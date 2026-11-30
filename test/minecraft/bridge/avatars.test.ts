@@ -7,6 +7,7 @@ import {
 	GENERATED_AVATARS,
 	hashName,
 	parseAvatars,
+	skinUrl,
 	type AvatarConfig,
 } from '../../../src/minecraft/bridge/avatars.ts';
 
@@ -116,6 +117,16 @@ describe('avatarFor', () => {
 		expect(avatarFor('HEROBRINE', avatars)).toBe(`${GENERATED}7.png`);
 		expect(avatarFor('Notch', avatars)).toBe('https://example.com/notch.png');
 		expect(avatarFor('jeb_', avatars)).toBeUndefined();
+	});
+});
+
+// The dashboard's skin preview uses it, so it shows the face the helper posts.
+describe('skinUrl', () => {
+	it('asks by UUID without dashes, lowercased, else by name as given', () => {
+		expect(skinUrl('069A79F4-44E9-4726-A5BE-FCA90E38AAF5')).toBe(
+			'https://mc-heads.net/avatar/069a79f444e94726a5befca90e38aaf5/128',
+		);
+		expect(skinUrl('Steve')).toBe('https://mc-heads.net/avatar/Steve/128');
 	});
 });
 
