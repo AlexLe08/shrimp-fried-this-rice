@@ -147,6 +147,8 @@ export const ROUTE_ACCESS = {
 
 // Read once: the bundled pictures the helper's `generated` choice posts with
 // (from GitHub), served here too so previews come from the dashboard itself.
+// They ship with the code, so one that can't be read stays missing until the
+// next restart rather than being retried.
 let generatedPictures: (Buffer | undefined)[] | undefined;
 function generatedPicture(index: number): Buffer | undefined {
 	generatedPictures ??= Array.from({ length: GENERATED_AVATARS }, (_, i) => {
@@ -681,9 +683,11 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	const accountsView = (server: ServerRights, userId: string, extra: Partial<AccountsView> = {}): AccountsView => {
 		const guildBridges = new Map(getGuildBridges(server.id).map((bridge) => [bridge.id, bridge]));
 		const bridges = [...guildBridges.values()].map((bridge) => ({ id: bridge.id, serverName: bridge.server_name }));
+		const pictures = new Map<string, ReturnType<typeof getPlayerPictures>>();
 		const links = getMemberLinks(server.id, userId).map((link) => {
 			const bridge = guildBridges.get(link.bridge_id);
-			const own = getPlayerPictures(link.bridge_id).find((picture) => picture.name_key === link.name_key);
+			if (!pictures.has(link.bridge_id)) pictures.set(link.bridge_id, getPlayerPictures(link.bridge_id));
+			const own = pictures.get(link.bridge_id)?.find((picture) => picture.name_key === link.name_key);
 			return {
 				bridgeId: link.bridge_id,
 				serverName: bridge?.server_name ?? '',
