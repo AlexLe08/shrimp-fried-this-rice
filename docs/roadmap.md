@@ -866,6 +866,26 @@ Later item), not a follow-up.
   pages' Content-Security-Policy allows no styles; styling them is its
   own change. Choosing a linked name's picture comes next. Not tried against Discord
   or a real server (A8h).
+- **Choosing a linked name's picture** (2026-11-30, fourth part of
+  linking, A8f). My Minecraft accounts gives each linked name a form
+  choosing its picture in Discord (`discord`, `skin`, `generated`, or
+  `default`, the Minecraft server's choice), saved on the member's own
+  link through `POST …/accounts/picture` after asking Discord afresh.
+  No migration: `minecraft_links.picture` and `setLinkPicture` came with
+  A8d's storage. Each choice has a preview. The member's Discord picture
+  comes from the access check's own fetch of them (`avatarUrl`), so no
+  extra call. The generated picture their name hashes to is served by
+  the dashboard (`/pictures/generated/<n>.png`, public and cacheable).
+  The skin is shown by the link's UUID from mc-heads.net
+  (`skinUrl`, now shared with the helper). The owner's call that day:
+  skin previews load only after "Show skin previews", as they tell
+  mc-heads.net the member's IP address and accounts. The page's CSP
+  allows images from those places only (mc-heads.net only when asked),
+  every other page none. Found by the tests: Hono's `secureHeaders`
+  fixes its policy before the route runs, so the dashboard now sets the
+  CSP itself after the route. Nothing sends linked players' pictures to
+  the helper yet (next), so a choice has no effect in Discord until
+  then. Not tried in a browser or against Discord (A8h).
 
 ## Next up
 
@@ -909,10 +929,9 @@ them ahead of items 5 and 6.
    one, who may manage them, regenerating and removing one, its
    settings, pictures for particular players, members' links on a
    bridge's page, the bot taking `!link` reports, the helper sending
-   them, and My Minecraft accounts (Done above). Next: choosing a linked
-   name's picture there (with previews), `/minecraft link`,
-   `/minecraft avatar`, and sending linked players' pictures to the
-   helper.
+   them, My Minecraft accounts and choosing a linked name's picture
+   there (Done above). Next: sending linked players' pictures to the
+   helper, then `/minecraft link` and `/minecraft avatar`.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the
