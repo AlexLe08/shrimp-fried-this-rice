@@ -1003,7 +1003,8 @@ them ahead of items 5 and 6.
    there, sending linked players' pictures to the helper, and
    `/minecraft link` and `/minecraft avatar` (Done above): A8f is done.
    A8g, the setup guide for two-way chat, is done (Done above). Next: the
-   owner's end-to-end test (A8h).
+   owner's end-to-end test (A8h), scripted step by step in
+   [`plans/a8h-end-to-end-test.md`](plans/a8h-end-to-end-test.md).
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the
