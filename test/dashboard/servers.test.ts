@@ -1382,6 +1382,24 @@ describe("a Minecraft server's settings", () => {
 			expect(linked(bridge.id)).toEqual([{ name: 'alex', user_id: '222' }]);
 		});
 
+		it("tells the bridge's helper once, so the player's chat stops showing the member's picture", async () => {
+			const bridge = pairedBridge();
+			const other = pairedBridge('g1', 'Creative');
+			link(bridge.id, 'Steve', '111');
+			const app = settingsApp();
+
+			await app.request(removePath(bridge.id), save({ name: 'STEVE' }, 'u2'));
+			await app.request(removePath(bridge.id), save({ name: 'STEVE' }, 'u2'));
+			await app.request(removePath(other.id), save({ name: 'Steve' }, 'u2'));
+
+			const hangUp = new AbortController();
+			const poll = (bridgeId: string) => hub.poll(bridgeId, hub.connect(bridgeId), hangUp.signal);
+			const [told, untold] = [poll(bridge.id), poll(other.id)];
+			hangUp.abort();
+			expect(await told).toEqual({ kind: 'messages', messages: [{ kind: 'link-changed', name: 'STEVE' }] });
+			expect(await untold).toEqual({ kind: 'messages', messages: [] });
+		});
+
 		it('changes nothing for a name not linked, a form without one, or the same name on another bridge', async () => {
 			const bridge = pairedBridge();
 			const other = pairedBridge('g1', 'Creative');
