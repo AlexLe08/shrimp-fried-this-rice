@@ -8,7 +8,9 @@ import {
 	canManageBridges,
 	pairBridge,
 	regenerateBridge,
+	NOTICE_TIMEOUT_MS,
 	removeBridge,
+	type NoticePoster,
 	type PairingGuild,
 	type PairingMember,
 } from '../../src/minecraft/pairing.ts';
@@ -109,6 +111,9 @@ let chat: FakeChannel;
 let alerts: FakeChannel;
 let guild: ReturnType<typeof fakeGuild>;
 let owner: FakeMember;
+// Each notice, with the webhooks already deleted when it was posted.
+let notices: { post: Parameters<NoticePoster>[0]; deletedBefore: string[] }[];
+let notify: ReturnType<typeof vi.fn<NoticePoster>>;
 
 function pairArgs() {
 	return {
@@ -133,7 +138,7 @@ async function paired() {
 }
 
 function regenerate(bridgeId: string, member: FakeMember = owner) {
-	return regenerateBridge({ guild, member, bridgeId, dashboardUrl: DASHBOARD });
+	return regenerateBridge({ guild, member, bridgeId, dashboardUrl: DASHBOARD, notify });
 }
 
 beforeEach(() => {
@@ -145,9 +150,14 @@ beforeEach(() => {
 	alerts = fakeChannel('alerts');
 	guild = fakeGuild([chat, alerts]);
 	owner = fakeMember(OWNER);
+	notices = [];
+	notify = vi.fn<NoticePoster>(async (post) => {
+		notices.push({ post, deletedBefore: [...deleted] });
+	});
 });
 
 afterEach(() => {
+	vi.useRealTimers();
 	db.exec('DROP TRIGGER IF EXISTS temp.fail_bridge_writes');
 	vi.restoreAllMocks();
 });
@@ -402,6 +412,54 @@ describe('regenerateBridge', () => {
 		expect(result.undeletedWebhooks).toEqual([]);
 	});
 
+	it('tells the alerts channel through the old alerts webhook before deleting it, as the helper no longer can', async () => {
+		const { bridge } = await paired();
+		await regenerate(bridge.id);
+		expect(notices).toEqual([
+			{
+				post: {
+					webhook: { id: '902', token: 'tok2' },
+					username: 'Survival',
+					content: expect.stringMatching(/^⚠️ \*\*Survival\*\*: its mcbridge config was regenerated in the dashboard/),
+				},
+				deletedBefore: [],
+			},
+		]);
+	});
+
+	it("still deletes the old webhooks if the notice fails, logging it without the webhook's token", async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { bridge } = await paired();
+		notify.mockRejectedValueOnce(
+			Object.assign(new Error('Unknown Webhook'), {
+				status: 404,
+				code: RESTJSONErrorCodes.UnknownWebhook,
+				url: 'https://discord.com/api/v10/webhooks/902/tok2',
+			}),
+		);
+		expect(await regenerate(bridge.id)).toMatchObject({ ok: true, undeletedWebhooks: [] });
+		expect(deleted).toEqual(['901', '902']);
+		expect(error).toHaveBeenCalledTimes(1);
+		const logged = format(...error.mock.calls[0]!);
+		expect(logged).toContain("couldn't post the notice in bridge");
+		expect(logged).toContain('(404 10015 Unknown Webhook)');
+		expect(logged).not.toContain('tok2');
+	});
+
+	it('deletes the old webhooks without the notice once it has taken NOTICE_TIMEOUT_MS', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { bridge } = await paired();
+		vi.useFakeTimers();
+		notify.mockReturnValueOnce(new Promise(() => {}));
+		const result = regenerate(bridge.id);
+		await vi.advanceTimersByTimeAsync(NOTICE_TIMEOUT_MS - 1);
+		expect(deleted).toEqual([]);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(await result).toMatchObject({ ok: true, undeletedWebhooks: [] });
+		expect(deleted).toEqual(['901', '902']);
+		expect(format(...error.mock.calls[0]!)).toContain(`took over ${NOTICE_TIMEOUT_MS} ms`);
+	});
+
 	it("lists an old webhook Discord wouldn't delete, as it still posts, but not one already gone", async () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const { bridge } = await paired();
@@ -418,7 +476,13 @@ describe('regenerateBridge', () => {
 		const otherGuild = fakeGuild([chat, alerts], { id: 'g2' });
 		made = [];
 		expect(
-			await regenerateBridge({ guild: otherGuild, member: owner, bridgeId: bridge.id, dashboardUrl: DASHBOARD }),
+			await regenerateBridge({
+				guild: otherGuild,
+				member: owner,
+				bridgeId: bridge.id,
+				dashboardUrl: DASHBOARD,
+				notify,
+			}),
 		).toEqual({
 			ok: false,
 			reason: 'unknown-bridge',
@@ -426,6 +490,7 @@ describe('regenerateBridge', () => {
 		expect(await regenerate('no-such-bridge')).toEqual({ ok: false, reason: 'unknown-bridge' });
 		expect(await regenerate(bridge.id, fakeMember('someone'))).toEqual({ ok: false, reason: 'not-allowed' });
 		expect(made).toEqual([]);
+		expect(notify).not.toHaveBeenCalled();
 	});
 
 	it("refuses a manager who can't manage the bridge's channel's webhooks", async () => {
@@ -450,6 +515,7 @@ describe('regenerateBridge', () => {
 		});
 		expect(await regenerate(bridge.id)).toEqual({ ok: false, reason: 'unknown-bridge' });
 		expect(deleted).toEqual(['903', '904']);
+		expect(notify).not.toHaveBeenCalled();
 	});
 
 	it('leaves only the saved webhooks live when two regenerations overlap, and the later config works', async () => {
@@ -492,6 +558,7 @@ describe('regenerateBridge', () => {
 		});
 		expect(await regenerate(bridge.id)).toEqual({ ok: false, reason: 'bridge-changed' });
 		expect(deleted).toEqual(['903', '904']);
+		expect(notify).not.toHaveBeenCalled();
 		expect(getBridge(bridge.id)).toMatchObject({ alerts_channel_id: 'chat', alerts_webhook_id: '950' });
 	});
 
@@ -501,6 +568,7 @@ describe('regenerateBridge', () => {
 		failingBridgeWrites('UPDATE');
 		expect(await regenerate(bridge.id)).toEqual({ ok: false, reason: 'error' });
 		expect(deleted).toEqual(['903', '904']);
+		expect(notify).not.toHaveBeenCalled();
 		const stored = getBridge(bridge.id)!;
 		expect(stored.request_key.equals(deriveKeys(config.bot.secret).request)).toBe(true);
 		expect(stored.chat_webhook_id).toBe('901');
@@ -513,7 +581,7 @@ describe('removeBridge', () => {
 		member: FakeMember = owner,
 		from: Pick<PairingGuild, 'id' | 'ownerId' | 'client'> = guild,
 	) {
-		return removeBridge({ guild: from, member, bridgeId });
+		return removeBridge({ guild: from, member, bridgeId, notify });
 	}
 
 	it('removes the bridge with its links and pictures, then deletes both webhooks with their tokens', async () => {
@@ -536,6 +604,51 @@ describe('removeBridge', () => {
 			token: 'tok2',
 			reason: 'Minecraft bridge "Survival" removed by member owner',
 		});
+	});
+
+	it('tells the alerts channel through its webhook before deleting it, as the helper no longer can', async () => {
+		const { bridge } = await paired();
+		await remove(bridge.id);
+		expect(notices).toEqual([
+			{
+				post: {
+					webhook: { id: '902', token: 'tok2' },
+					username: 'Survival',
+					content: expect.stringMatching(/^⚠️ \*\*Survival\*\*: this Minecraft server was removed in the dashboard/),
+				},
+				deletedBefore: [],
+			},
+		]);
+	});
+
+	it("still deletes both webhooks if the notice fails, logging it without the webhook's token", async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { bridge } = await paired();
+		notify.mockRejectedValueOnce(
+			Object.assign(new Error('Unknown Webhook'), {
+				status: 404,
+				code: RESTJSONErrorCodes.UnknownWebhook,
+				url: 'https://discord.com/api/v10/webhooks/902/tok2',
+			}),
+		);
+		expect(await remove(bridge.id)).toMatchObject({ ok: true, undeletedWebhooks: [] });
+		expect(deleted).toEqual(['901', '902']);
+		expect(error).toHaveBeenCalledTimes(1);
+		expect(format(...error.mock.calls[0]!)).not.toContain('tok2');
+	});
+
+	it('deletes both webhooks without the notice once it has taken NOTICE_TIMEOUT_MS', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { bridge } = await paired();
+		vi.useFakeTimers();
+		notify.mockReturnValueOnce(new Promise(() => {}));
+		const result = remove(bridge.id);
+		await vi.advanceTimersByTimeAsync(NOTICE_TIMEOUT_MS - 1);
+		expect(deleted).toEqual([]);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(await result).toMatchObject({ ok: true, undeletedWebhooks: [] });
+		expect(deleted).toEqual(['901', '902']);
+		expect(format(...error.mock.calls[0]!)).toContain(`took over ${NOTICE_TIMEOUT_MS} ms`);
 	});
 
 	it("lists a webhook Discord wouldn't delete, as it still posts, but not one already gone", async () => {
@@ -594,6 +707,7 @@ describe('removeBridge', () => {
 		expect(await remove(bridge.id, timedOut)).toEqual({ ok: false, reason: 'not-allowed' });
 		expect(getBridge(bridge.id)).toBeDefined();
 		expect(deleted).toEqual([]);
+		expect(notify).not.toHaveBeenCalled();
 	});
 
 	it("keeps the webhooks if the bridge can't be removed, as they're still its own", async () => {
@@ -604,6 +718,7 @@ describe('removeBridge', () => {
 		expect(await remove(bridge.id)).toEqual({ ok: false, reason: 'error' });
 		expect(getBridge(bridge.id)).toBeDefined();
 		expect(deleted).toEqual([]);
+		expect(notify).not.toHaveBeenCalled();
 		expect(error).toHaveBeenCalledTimes(1);
 	});
 });

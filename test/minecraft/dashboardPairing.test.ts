@@ -2,7 +2,7 @@ import { ChannelType, PermissionFlagsBits, RESTJSONErrorCodes, type Client, type
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __resetForTests } from '../../src/core/database.ts';
 import { bridgePairing, type PairingClient } from '../../src/minecraft/dashboardPairing.ts';
-import type { PairingMember } from '../../src/minecraft/pairing.ts';
+import type { NoticePoster, PairingMember } from '../../src/minecraft/pairing.ts';
 import { getGuildBridges } from '../../src/minecraft/storage.ts';
 
 // index.ts passes discord.js's own client; checked here by tsc.
@@ -46,8 +46,11 @@ const unknownMember = async () => {
 	throw Object.assign(new Error('Unknown Member'), { code: RESTJSONErrorCodes.UnknownMember });
 };
 
+let notify: ReturnType<typeof vi.fn<NoticePoster>>;
+
 beforeEach(() => {
 	__resetForTests();
+	notify = vi.fn<NoticePoster>(async () => undefined);
 });
 
 afterEach(() => {
@@ -70,7 +73,7 @@ describe('channelChoices', () => {
 			known,
 		);
 
-		await expect(bridgePairing(fake).channelChoices('g1', OWNER)).resolves.toEqual([
+		await expect(bridgePairing(fake, { notify }).channelChoices('g1', OWNER)).resolves.toEqual([
 			{ id: 'c2', name: 'alpha' },
 			{ id: 'c1', name: 'zeta' },
 		]);
@@ -81,8 +84,8 @@ describe('channelChoices', () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const { client: fake } = client([channel('c1', 'chat')], unknownMember);
 
-		await expect(bridgePairing(fake).channelChoices('g9', OWNER)).resolves.toBeNull();
-		await expect(bridgePairing(fake).channelChoices('g1', OWNER)).resolves.toBeNull();
+		await expect(bridgePairing(fake, { notify }).channelChoices('g9', OWNER)).resolves.toBeNull();
+		await expect(bridgePairing(fake, { notify }).channelChoices('g1', OWNER)).resolves.toBeNull();
 		expect(error).not.toHaveBeenCalled();
 	});
 
@@ -92,7 +95,7 @@ describe('channelChoices', () => {
 			throw new Error('Discord is down');
 		});
 
-		await expect(bridgePairing(fake).channelChoices('g1', OWNER)).resolves.toBeNull();
+		await expect(bridgePairing(fake, { notify }).channelChoices('g1', OWNER)).resolves.toBeNull();
 		expect(error).toHaveBeenCalledWith("Minecraft pairing: couldn't fetch member owner in g1:", expect.any(Error));
 	});
 });
@@ -110,7 +113,7 @@ describe('pair', () => {
 	it('pairs as the freshly fetched member', async () => {
 		const { guild, client: fake } = client([channel('c1', 'chat'), channel('c2', 'alerts')], known);
 
-		const answer = await bridgePairing(fake).pair(request);
+		const answer = await bridgePairing(fake, { notify }).pair(request);
 
 		expect(answer).toMatchObject({ ok: true, config: { serverName: 'Survival' } });
 		expect(guild.members.fetch).toHaveBeenCalledWith({ user: OWNER, force: true, cache: false });
@@ -120,7 +123,7 @@ describe('pair', () => {
 	it("refuses a member pairing wouldn't allow", async () => {
 		const { client: fake } = client([channel('c1', 'chat'), channel('c2', 'alerts')], known);
 
-		await expect(bridgePairing(fake).pair({ ...request, userId: 'someone' })).resolves.toEqual({
+		await expect(bridgePairing(fake, { notify }).pair({ ...request, userId: 'someone' })).resolves.toEqual({
 			ok: false,
 			reason: 'not-allowed',
 		});
@@ -130,8 +133,8 @@ describe('pair', () => {
 		const chat = channel('c1', 'chat');
 		const { client: fake } = client([chat, channel('c2', 'alerts')], unknownMember);
 
-		await expect(bridgePairing(fake).pair(request)).resolves.toEqual({ ok: false, reason: 'not-allowed' });
-		await expect(bridgePairing(fake).pair({ ...request, guildId: 'g9' })).resolves.toEqual({
+		await expect(bridgePairing(fake, { notify }).pair(request)).resolves.toEqual({ ok: false, reason: 'not-allowed' });
+		await expect(bridgePairing(fake, { notify }).pair({ ...request, guildId: 'g9' })).resolves.toEqual({
 			ok: false,
 			reason: 'not-allowed',
 		});
@@ -158,7 +161,7 @@ describe('regenerate and remove', () => {
 
 	it('regenerates as the freshly fetched member', async () => {
 		const { guild, client: fake } = client([channel('c1', 'chat'), channel('c2', 'alerts')], known);
-		const pairing = bridgePairing(fake);
+		const pairing = bridgePairing(fake, { notify });
 		const bridgeId = await pairedBridge(pairing);
 		guild.members.fetch.mockClear();
 
@@ -166,11 +169,12 @@ describe('regenerate and remove', () => {
 
 		expect(answer).toMatchObject({ ok: true, bridge: { id: bridgeId }, undeletedWebhooks: [] });
 		expect(guild.members.fetch).toHaveBeenCalledWith({ user: OWNER, force: true, cache: false });
+		expect(notify).toHaveBeenCalledTimes(1);
 	});
 
 	it('removes as the freshly fetched member, deleting its webhooks', async () => {
 		const { guild, client: fake } = client([channel('c1', 'chat'), channel('c2', 'alerts')], known);
-		const pairing = bridgePairing(fake);
+		const pairing = bridgePairing(fake, { notify });
 		const bridgeId = await pairedBridge(pairing);
 		guild.members.fetch.mockClear();
 
@@ -180,6 +184,7 @@ describe('regenerate and remove', () => {
 		expect(guild.members.fetch).toHaveBeenCalledWith({ user: OWNER, force: true, cache: false });
 		expect(guild.client.deleteWebhook).toHaveBeenCalledTimes(2);
 		expect(getGuildBridges('g1')).toEqual([]);
+		expect(notify).toHaveBeenCalledTimes(1);
 	});
 
 	it('refuses both, changing nothing, when the member is gone or the bot is not in the server', async () => {
@@ -187,7 +192,7 @@ describe('regenerate and remove', () => {
 		const { guild, client: fake } = client([channel('c1', 'chat'), channel('c2', 'alerts')], (user) =>
 			fetchMember(user),
 		);
-		const pairing = bridgePairing(fake);
+		const pairing = bridgePairing(fake, { notify });
 		const bridgeId = await pairedBridge(pairing);
 		fetchMember = unknownMember;
 		const refused = { ok: false, reason: 'not-allowed' };
@@ -200,5 +205,6 @@ describe('regenerate and remove', () => {
 		}
 		expect(guild.client.deleteWebhook).not.toHaveBeenCalled();
 		expect(getGuildBridges('g1')).toHaveLength(1);
+		expect(notify).not.toHaveBeenCalled();
 	});
 });

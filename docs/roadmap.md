@@ -956,6 +956,16 @@ Later item), not a follow-up.
   mention two-way chat. Nothing in the guide was followed on a real host
   yet: which variables the owner's Docker image uses for RCON is left to
   A8h.
+- **A notice when a Minecraft server is regenerated or removed**
+  (2026-12-01, found while scripting A8h). The helper's alert that the bot
+  no longer accepts its secret goes through its alerts webhook, which
+  regenerating or removing the bridge has just deleted, so it could only
+  show in the helper's console. Now `regenerateBridge` and `removeBridge`
+  post a notice through the old alerts webhook first, under the server's
+  name, saying what happened and what to do (`postWithWebhook`, handed in
+  by `index.ts`); a refused notice is logged without the token and never
+  stops the deletes. The guide's Troubleshooting row says so. Not tried
+  against Discord (A8h, steps 8 and 10).
 
 ## Next up
 
@@ -1003,7 +1013,8 @@ them ahead of items 5 and 6.
    there, sending linked players' pictures to the helper, and
    `/minecraft link` and `/minecraft avatar` (Done above): A8f is done.
    A8g, the setup guide for two-way chat, is done (Done above). Next: the
-   owner's end-to-end test (A8h).
+   owner's end-to-end test (A8h), scripted step by step in
+   [`plans/a8h-end-to-end-test.md`](plans/a8h-end-to-end-test.md).
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the

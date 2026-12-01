@@ -7,6 +7,7 @@ import {
 	type PairingGuild,
 	type PairingMember,
 	type PairingRefusal,
+	type NoticePoster,
 	type Regenerated,
 	type Removed,
 } from './pairing.ts';
@@ -86,7 +87,10 @@ async function freshMember<M extends PairingMember>(guild: PairingServer<M>, use
 	}
 }
 
-export function bridgePairing<M extends PairingMember>(client: PairingClient<M>): BridgePairing {
+export function bridgePairing<M extends PairingMember>(
+	client: PairingClient<M>,
+	{ notify }: { notify: NoticePoster },
+): BridgePairing {
 	return {
 		async channelChoices(guildId, userId) {
 			const guild = client.guilds.cache.get(guildId);
@@ -116,14 +120,14 @@ export function bridgePairing<M extends PairingMember>(client: PairingClient<M>)
 			const guild = client.guilds.cache.get(request.guildId);
 			const member = guild && (await freshMember(guild, request.userId));
 			if (!guild || !member) return { ok: false, reason: 'not-allowed' };
-			return regenerateBridge({ ...request, guild, member });
+			return regenerateBridge({ ...request, guild, member, notify });
 		},
 
 		async remove(request) {
 			const guild = client.guilds.cache.get(request.guildId);
 			const member = guild && (await freshMember(guild, request.userId));
 			if (!guild || !member) return { ok: false, reason: 'not-allowed' };
-			return removeBridge({ ...request, guild, member });
+			return removeBridge({ ...request, guild, member, notify });
 		},
 	};
 }

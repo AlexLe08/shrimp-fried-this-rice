@@ -51,7 +51,7 @@ if (dashboardPort !== null)
 	void startDashboard(dashboardPort, {
 		auth: authConfigFromEnv(process.env),
 		client,
-		pairing: bridgePairing<GuildMember>(client),
+		pairing: bridgePairing<GuildMember>(client, { notify: postWithWebhook }),
 		announcer: createAnnouncer({ post: postWithWebhook }),
 	});
 
