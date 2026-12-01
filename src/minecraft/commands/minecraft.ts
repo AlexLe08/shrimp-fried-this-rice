@@ -34,14 +34,15 @@ function matching<T>(items: T[], typed: string, keyOf: (item: T) => string): T[]
 }
 
 // `link` offers every Minecraft server here; `avatar` only those where the
-// member has linked a name (the one in `name:`, if given).
+// member has linked a name (one starting with what's in `name:`, which may
+// be only partly typed).
 function serverChoices(interaction: AutocompleteInteraction<'cached'>, typed: string): Choice[] {
 	let bridges = getGuildBridges(interaction.guildId);
 	if (interaction.options.getSubcommand() === 'avatar') {
 		const name = interaction.options.getString('name')?.trim();
 		const linked = new Set(
 			getMemberLinks(interaction.guildId, interaction.user.id)
-				.filter((link) => !name || link.name_key === playerNameKey(name))
+				.filter((link) => !name || link.name_key.startsWith(playerNameKey(name)))
 				.map((link) => link.bridge_id),
 		);
 		bridges = bridges.filter((bridge) => linked.has(bridge.id));
@@ -104,6 +105,9 @@ export default {
 			await replyEphemeral(interaction, 'This command can only be used in a server.');
 			return;
 		}
-		await BY_NAME.get(interaction.options.getSubcommand())?.execute(interaction);
+		const subcommand = BY_NAME.get(interaction.options.getSubcommand());
+		// Only with definitions out of step with Discord's; thrown, so the user hears of it.
+		if (!subcommand) throw new Error(`/minecraft has no subcommand ${interaction.options.getSubcommand()}`);
+		await subcommand.execute(interaction);
 	},
 };

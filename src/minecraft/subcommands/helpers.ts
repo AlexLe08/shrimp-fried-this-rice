@@ -46,8 +46,12 @@ export function bold(text: string): string {
 }
 
 export async function replyNoSuchServer(interaction: GuildCommandInteraction, value: string): Promise<void> {
+	const wanted = value.trim().toLowerCase();
+	const several = getGuildBridges(interaction.guildId).filter((bridge) => bridge.server_name.toLowerCase() === wanted);
 	await replyEphemeral(
 		interaction,
-		`There's no Minecraft server called ${bold(value.trim())} here. Pick one from the list \`server:\` offers.`,
+		several.length > 1
+			? `Several Minecraft servers here are called ${bold(value.trim())}. Pick one from the list \`server:\` offers.`
+			: `There's no Minecraft server called ${bold(value.trim())} here. Pick one from the list \`server:\` offers.`,
 	);
 }

@@ -36,7 +36,8 @@ export default {
 			.addStringOption(serverOption('Its Minecraft server (needed only if you linked the name on several)')),
 	async execute(interaction) {
 		const choice = CHOICES.find(({ value }) => value === interaction.options.getString('choice', true));
-		if (!choice) return;
+		// Only with definitions out of step with Discord's; thrown, so the user hears of it.
+		if (!choice) throw new Error(`/minecraft avatar has no choice ${interaction.options.getString('choice')}`);
 		const nameValue = interaction.options.getString('name');
 		const serverValue = interaction.options.getString('server');
 		let links = getMemberLinks(interaction.guildId, interaction.user.id);

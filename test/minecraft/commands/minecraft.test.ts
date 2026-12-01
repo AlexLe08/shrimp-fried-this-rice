@@ -146,6 +146,15 @@ describe('/minecraft link', () => {
 		expect(running.linking!.linkCodes.check(elsewhere.id, 'Steve', '000000', false)).toEqual({ kind: 'none' });
 	});
 
+	it('asks to pick from the list when several Minecraft servers share the name typed', async () => {
+		pairedBridge('Survival');
+		pairedBridge('Survival');
+
+		expect((await run('link', { name: 'Steve', server: 'survival' })).content).toBe(
+			'Several Minecraft servers here are called **survival**. Pick one from the list `server:` offers.',
+		);
+	});
+
 	it("refuses a name Minecraft wouldn't allow, giving no code", async () => {
 		const bridge = pairedBridge();
 
@@ -320,7 +329,7 @@ describe('/minecraft autocomplete', () => {
 		]);
 	});
 
-	it('offers avatar only the Minecraft servers where the member linked a name (the one in name:, if given)', async () => {
+	it('offers avatar only the Minecraft servers where the member linked a name (starting with name:, if given)', async () => {
 		const survival = pairedBridge('Survival');
 		const creative = pairedBridge('Creative');
 		pairedBridge('Skyblock');
@@ -333,7 +342,11 @@ describe('/minecraft autocomplete', () => {
 			{ name: 'Survival', value: survival.id },
 		]);
 		expect(await autocomplete('avatar', 'server', '', { name: 'steve' })).toEqual([
+			{ name: 'Creative', value: creative.id },
 			{ name: 'Survival', value: survival.id },
+		]);
+		expect(await autocomplete('avatar', 'server', '', { name: 'steve_' })).toEqual([
+			{ name: 'Creative', value: creative.id },
 		]);
 	});
 
