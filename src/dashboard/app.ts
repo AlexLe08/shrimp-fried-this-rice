@@ -17,6 +17,7 @@ import {
 	VISITOR_REQUESTS_PER_MINUTE,
 	UNKNOWN_VISITOR,
 	createRateLimiter,
+	type RateLimiter,
 	visitorKey,
 } from './rateLimit.ts';
 import {
@@ -87,6 +88,8 @@ export interface AppOptions {
 	helpers?: HelperHub;
 	/** The link codes given to members; a new, empty set if not given. */
 	linkCodes?: LinkCodes;
+	/** How many codes each account has asked for, shared with `/minecraft link`; a new one if not given. */
+	linkCodeRequests?: RateLimiter;
 	/** Announces a bridge's relay when its helper is first active; without it, none is announced. */
 	announcer?: Announcer;
 	/** Pairs Minecraft bridges with the bot's client; without it, none can be added. */
@@ -174,6 +177,14 @@ const PICTURE_MAX_AGE_S = 86_400;
 export const LINK_CODES_PER_WINDOW = 5;
 export const LINK_CODE_WINDOW_MS = 10 * 60_000;
 
+/**
+ * Per account, across servers and across the dashboard and `/minecraft link`:
+ * each code is held for 10 minutes, and LinkCodes caps nothing itself.
+ */
+export function createLinkCodeRequests(now: () => number): RateLimiter {
+	return createRateLimiter(LINK_CODES_PER_WINDOW, LINK_CODE_WINDOW_MS, now);
+}
+
 // Both __Host-: only this exact hostname can set them, so another site under
 // alexle.dev can't plant or overwrite one (decision 0009).
 const SESSION_COOKIE = 'session';
@@ -201,9 +212,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	const visitorRequests = createRateLimiter(VISITOR_REQUESTS_PER_MINUTE, MINUTE_MS, now);
 	const visitorLogins = createRateLimiter(VISITOR_LOGINS_PER_WINDOW, VISITOR_LOGIN_WINDOW_MS, now);
 	const userRequests = createRateLimiter(USER_REQUESTS_PER_MINUTE, MINUTE_MS, now);
-	// Per account, across servers: each code is held for 10 minutes, and
-	// LinkCodes caps nothing itself.
-	const codeRequests = createRateLimiter(LINK_CODES_PER_WINDOW, LINK_CODE_WINDOW_MS, now);
+	const codeRequests = options.linkCodeRequests ?? createLinkCodeRequests(now);
 
 	const tooMany = (c: Context, waitMs: number, message: string) => {
 		c.header('Retry-After', String(Math.ceil(waitMs / 1000)));

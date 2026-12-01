@@ -919,6 +919,27 @@ Later item), not a follow-up.
   other names, so one of those on at the time keeps its picture for up
   to that hour; telling the helper needs `deleteMemberLinks` to return
   the names. Not tried against Discord or a real server (A8h).
+- **`/minecraft link` and `/minecraft avatar`** (2026-12-01, last part
+  of linking, A8f). The slash-command fallbacks for when the dashboard
+  can't be reached (the owner's call, 2026-11-22), any member, guild-only,
+  ephemeral. `link name: [server:]` gives the same code My Minecraft
+  accounts does; `avatar choice: [name:] [server:]` sets the member's own
+  link's picture (`setLinkPicture`) and tells a connected helper
+  (`queueLinkChanged`). `server:` autocompletes the Discord server's
+  Minecraft servers by id (for `avatar`, only those where the member
+  linked a name) and takes a name typed by hand; `name:` autocompletes
+  the member's own linked names. Each is needed only when there's more
+  than one. Worked out here: the dashboard's server now creates the
+  `LinkCodes` and the per-account limit beside the hub, and
+  `runningLinking()` hands them to the command (as `runningHelperHub()`
+  does to the relay), so a command's code is one the helper's report is
+  checked against, and the 5 codes per 10 minutes are shared with the
+  dashboard rather than doubled; with the dashboard's server off, `link`
+  says linking isn't available, as no helper could report the code, while
+  `avatar` still saves. The in-game answers still say "in the dashboard";
+  naming the commands there is left to the owner. Not tried against
+  Discord (A8h); the deploy registers the new command. With this, A8f is
+  done.
 
 ## Next up
 
@@ -963,8 +984,9 @@ them ahead of items 5 and 6.
    settings, pictures for particular players, members' links on a
    bridge's page, the bot taking `!link` reports, the helper sending
    them, My Minecraft accounts, choosing a linked name's picture
-   there, and sending linked players' pictures to the helper (Done
-   above). Next: `/minecraft link` and `/minecraft avatar`.
+   there, sending linked players' pictures to the helper, and
+   `/minecraft link` and `/minecraft avatar` (Done above): A8f is done.
+   Next: A8g (the docs), then the owner's end-to-end test (A8h).
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the

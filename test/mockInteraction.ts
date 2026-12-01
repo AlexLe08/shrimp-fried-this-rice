@@ -24,6 +24,8 @@ interface MockInteractionConfig {
 	isChatInputCommand?: boolean;
 	isAutocomplete?: boolean;
 	focused?: string;
+	/** The focused option's name, for `getFocused(true)`. */
+	focusedName?: string;
 	commandName?: string;
 }
 
@@ -56,7 +58,9 @@ export function createMockInteraction(config: MockInteractionConfig = {}) {
 			getChannel: vi.fn((name: string) => options.channels?.[name] ?? null),
 			getRole: vi.fn((name: string) => options.roles?.[name] ?? null),
 			getSubcommand: vi.fn(() => options.subcommand ?? ''),
-			getFocused: vi.fn(() => config.focused ?? ''),
+			getFocused: vi.fn((full?: boolean) =>
+				full ? { name: config.focusedName ?? '', value: config.focused ?? '' } : (config.focused ?? ''),
+			),
 		},
 
 		reply: vi.fn().mockResolvedValue(undefined),

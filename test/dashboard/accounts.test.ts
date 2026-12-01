@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LINK_CODES_PER_WINDOW, LINK_CODE_WINDOW_MS, createApp } from '../../src/dashboard/app.ts';
+import {
+	LINK_CODES_PER_WINDOW,
+	LINK_CODE_WINDOW_MS,
+	createApp,
+	createLinkCodeRequests,
+} from '../../src/dashboard/app.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
@@ -188,6 +193,22 @@ describe('My Minecraft accounts', () => {
 			expect(someoneElse.status).toBe(200);
 			time += LINK_CODE_WINDOW_MS;
 			expect((await app.request(`${PAGE}/code`, post({ bridge: bridge.id, name: 'Steve' }))).status).toBe(200);
+		});
+
+		it('counts codes against the limit it is given, which /minecraft link shares', async () => {
+			const linkCodeRequests = createLinkCodeRequests(() => time);
+			const app = createApp({
+				auth,
+				client: fakeClient([fakeGuild('g1', 'Shrimp Hall', members)]),
+				now: () => time,
+				linkCodeRequests,
+			});
+			const bridge = pairedBridge();
+			for (let i = 0; i < LINK_CODES_PER_WINDOW; i++) expect(linkCodeRequests.take('u1')).toBe(0);
+
+			const limited = await app.request(`${PAGE}/code`, post({ bridge: bridge.id, name: 'Steve' }));
+
+			expect(limited.status).toBe(429);
 		});
 
 		it('asks Discord afresh, so a member who left within the last 30 s gets no code', async () => {
