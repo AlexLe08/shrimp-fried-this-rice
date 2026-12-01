@@ -162,6 +162,78 @@ describe('createBridge', () => {
 		});
 	});
 
+	describe("linked players' pictures", () => {
+		const STEVE = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
+		const LINKED = 'https://cdn.discordapp.com/avatars/u1/abc.png?size=128';
+		const generated = (name: string) =>
+			`https://raw.githubusercontent.com/AlexLe08/shrimp-fried-this-rice/main/assets/mcbridge-avatars/${hashName(name)}.png`;
+
+		function withPictures(forChat: (player: string, uuid: string | undefined) => string | undefined = () => undefined) {
+			const pictures = { loggedIn: vi.fn(), forChat: vi.fn(forChat), changed: vi.fn(), clear: vi.fn() };
+			return { pictures, ...setup({ pictures }) };
+		}
+
+		it("asks at each live login line, and puts the linked picture before the bridge's", () => {
+			const { bridge, posts, pictures } = withPictures((player) => (player === 'Steve' ? LINKED : undefined));
+			bridge.onLines([
+				`[12:00:00] [User Authenticator #1/INFO]: UUID of player Steve is ${STEVE}`,
+				'[12:00:01] [Server thread/INFO]: <Steve> hi',
+				'[12:00:02] [Server thread/INFO]: <Alex> hello',
+			]);
+			vi.advanceTimersByTime(1000);
+
+			expect(pictures.loggedIn).toHaveBeenCalledWith('Steve', STEVE);
+			expect(pictures.forChat).toHaveBeenCalledWith('Steve', STEVE);
+			expect(pictures.forChat).toHaveBeenCalledWith('Alex', undefined);
+			expect(posts.map(({ username, avatarUrl }) => [username, avatarUrl])).toEqual([
+				['Steve', LINKED],
+				['Alex', generated('Alex')],
+			]);
+		});
+
+		it("doesn't ask for logins in the startup scan, as the backlog holds players long gone", () => {
+			const { bridge, pictures } = withPictures();
+			bridge.onBacklog(`[11:00:00] [User Authenticator #1/INFO]: UUID of player Steve is ${STEVE}`);
+
+			expect(pictures.loggedIn).not.toHaveBeenCalled();
+		});
+
+		it('neither asks nor uses a linked picture once an offline-mode UUID was seen', () => {
+			const { bridge, posts, pictures } = withPictures(() => LINKED);
+			bridge.onLines([
+				'[12:00:00] [User Authenticator #1/INFO]: UUID of player Steve is 5627dd98-e6be-3c21-b8a8-e92344183641',
+				'[12:00:01] [Server thread/INFO]: <Steve> hi',
+			]);
+			vi.advanceTimersByTime(1000);
+
+			expect(pictures.loggedIn).not.toHaveBeenCalled();
+			expect(pictures.forChat).not.toHaveBeenCalled();
+			expect(posts[0]!.avatarUrl).toBe(generated('Steve'));
+		});
+
+		it('forgets them all when the server starts or stops', () => {
+			const { bridge, pictures } = withPictures();
+			bridge.onLines([
+				'[12:00:00] [Server thread/INFO]: Stopping server',
+				'[12:01:00] [Server thread/INFO]: Done (1.0s)! For help, type "help"',
+			]);
+			vi.advanceTimersByTime(1000);
+
+			expect(pictures.clear).toHaveBeenCalledTimes(2);
+		});
+
+		it("hands on changed names with the UUID they logged in with this run, whatever the name's case", () => {
+			const { bridge, pictures } = withPictures();
+			bridge.onLines([`[12:00:00] [User Authenticator #1/INFO]: UUID of player Steve is ${STEVE}`]);
+			vi.advanceTimersByTime(1000);
+
+			bridge.onLinkChanged(['STEVE', 'Alex']);
+
+			expect(pictures.changed).toHaveBeenCalledWith('STEVE', STEVE);
+			expect(pictures.changed).toHaveBeenCalledWith('Alex', undefined);
+		});
+	});
+
 	describe('`!link` lines', () => {
 		const STEVE = '00000000-0000-4000-8000-000000000001';
 		function paired(onlineMode = true) {

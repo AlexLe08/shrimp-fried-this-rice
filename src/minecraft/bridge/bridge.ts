@@ -3,6 +3,7 @@ import { createAlertGate, type AlertGate } from './alertGate.ts';
 import { classify, type BridgeEvent } from './classify.ts';
 import type { BridgeConfig } from './config.ts';
 import { parseCrashReport } from './crashReports.ts';
+import type { LinkedPictures } from './linkedPictures.ts';
 import { alertMessage, escapeMarkdown, eventMessage, summaryMessage } from './messages.ts';
 import { createEntryAssembler, parseLog, type LogEntry } from './parseLine.ts';
 import type { Sender } from './sender.ts';
@@ -29,6 +30,11 @@ export interface BridgeOptions {
 		/** `online-mode` from `server.properties`, as read at the server's last start. */
 		onlineMode(): boolean;
 	};
+	/**
+	 * Linked players' own pictures (linkedPictures.ts), set only once paired:
+	 * asked for at each login and used before the bridge's pictures.
+	 */
+	pictures?: LinkedPictures;
 	/**
 	 * Two-way chat's way into the game (gameRelay.ts), set only once paired:
 	 * told when the server starts and stops, as RCON follows the server.
@@ -65,6 +71,8 @@ export interface Bridge {
 	onCrashReportError(error: unknown): void;
 	/** Posts the entry still collecting lines, for shutdown. */
 	flush(): void;
+	/** The bot says these names' links changed: their linked pictures are asked for again. */
+	onLinkChanged(names: string[]): void;
 }
 
 export function createBridge(options: BridgeOptions): Bridge {
@@ -92,6 +100,7 @@ export function createBridge(options: BridgeOptions): Bridge {
 			// server's online-mode setting may have changed with it.
 			uuids.clear();
 			offlineMode = false;
+			options.pictures?.clear();
 		}
 	}
 
@@ -140,7 +149,12 @@ export function createBridge(options: BridgeOptions): Bridge {
 		const classified = classify(entry, { ignore: config.ignore });
 		if (!classified) return;
 		track(classified);
-		if (classified.type === 'uuid') return;
+		if (classified.type === 'uuid') {
+			// Live lines only, not the startup scan's: the backlog holds players
+			// long gone, and one still on is asked for at their next chat.
+			if (!offlineMode) options.pictures?.loggedIn(classified.player, classified.uuid);
+			return;
+		}
 		let event: Exclude<BridgeEvent, { type: 'link' }>;
 		if (classified.type === 'link') {
 			if (options.link) {
@@ -174,10 +188,10 @@ export function createBridge(options: BridgeOptions): Bridge {
 			message.content += "\nMessages sent here won't reach the game until it's back.";
 		}
 		if (event.type === 'chat') {
-			const avatarUrl = avatarFor(event.player, config.avatars, {
-				uuid: uuids.get(event.player.toLowerCase()),
-				offlineMode,
-			});
+			const uuid = uuids.get(event.player.toLowerCase());
+			// A linked player's own choice first (the plan's A8, "Which picture a player gets").
+			const linked = offlineMode ? undefined : options.pictures?.forChat(event.player, uuid);
+			const avatarUrl = linked ?? avatarFor(event.player, config.avatars, { uuid, offlineMode });
 			if (avatarUrl) message.avatarUrl = avatarUrl;
 		}
 		sender.send({ webhook: config.webhooks.chat, droppable, ...message });
@@ -254,5 +268,10 @@ export function createBridge(options: BridgeOptions): Bridge {
 			if (message) sender.send({ webhook: config.webhooks.alerts, droppable: false, ...message });
 		}),
 		flush,
+		onLinkChanged: guarded('asking for changed links', (names: string[]) => {
+			for (const name of names) {
+				options.pictures?.changed(name, offlineMode ? undefined : uuids.get(name.toLowerCase()));
+			}
+		}),
 	};
 }

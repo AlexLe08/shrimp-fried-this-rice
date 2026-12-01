@@ -20,6 +20,8 @@ import {
 	type BridgeKeys,
 	createBridge,
 	getBridgeLinks,
+	saveLink,
+	setLinkPicture,
 	setPlayerPicture,
 	updateBridgeSettings,
 } from '../../src/minecraft/storage.ts';
@@ -423,6 +425,80 @@ describe("the Minecraft helper's endpoint", () => {
 			const limited = await post(app, 'link', JSON.stringify(request));
 
 			expect(limited.status).toBe(429);
+		});
+	});
+
+	describe('a player logging in', () => {
+		const MOJANG_UUID = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
+
+		function withMember(displayAvatarURL = vi.fn(() => 'https://cdn.discordapp.com/avatars/u1/abc.png?size=128')) {
+			const guild = { id: 'g1', members: { fetch: vi.fn(() => Promise.resolve({ displayAvatarURL })) } };
+			const client = {
+				guilds: { cache: { get: (id: string) => (id === 'g1' ? guild : undefined), values: () => [] } },
+			};
+			const hub = new HelperHub(now);
+			return { hub, guild, app: createApp({ auth: null, now, helpers: hub, client: client as never }) };
+		}
+
+		it("answers with a linked member's Discord picture, sealed, with no session needed", async () => {
+			const { app, guild } = withMember();
+			const bridge = pairedBridge();
+			saveLink({ bridgeId: bridge.id, name: 'Steve', userId: 'u1', uuid: MOJANG_UUID, now: time });
+			setLinkPicture(bridge.id, 'Steve', 'u1', 'discord');
+
+			const answer = await call(app, bridge, 'joined', { player: 'Steve', uuid: MOJANG_UUID });
+
+			expect(answer).toMatchObject({
+				status: 200,
+				message: { url: 'https://cdn.discordapp.com/avatars/u1/abc.png?size=128' },
+			});
+			expect(guild.members.fetch).toHaveBeenCalledWith({ user: 'u1', force: true, cache: false });
+		});
+
+		it('answers null for a player with no link, for the bridge’s own pictures', async () => {
+			const { app } = withMember();
+			const bridge = pairedBridge();
+
+			const answer = await call(app, bridge, 'joined', { player: 'Steve', uuid: MOJANG_UUID });
+
+			expect(answer).toMatchObject({ status: 200, message: { url: null } });
+		});
+
+		it('looks a link up only on its own bridge', async () => {
+			const { app } = withMember();
+			const linked = pairedBridge();
+			const other = pairedBridge();
+			saveLink({ bridgeId: linked.id, name: 'Steve', userId: 'u1', uuid: MOJANG_UUID, now: time });
+			setLinkPicture(linked.id, 'Steve', 'u1', 'skin');
+
+			const answer = await call(app, other, 'joined', { player: 'Steve', uuid: MOJANG_UUID });
+
+			expect(answer.message).toEqual({ url: null });
+		});
+
+		it('answers a report it can’t read 400, sealed', async () => {
+			const { app } = withMember();
+			const bridge = pairedBridge();
+
+			const answer = await call(app, bridge, 'joined', { player: 'Steve' });
+
+			expect(answer).toMatchObject({ status: 400, message: { error: 'bad-request' } });
+		});
+
+		it('tells a connected helper about a name once it links, as relinking keeps a chosen picture', async () => {
+			const { hub, app } = withMember();
+			const linkCodes = new LinkCodes(now);
+			const linking = createApp({ auth: null, now, helpers: hub, linkCodes });
+			const bridge = pairedBridge();
+			const session = await connect(app, bridge);
+			const code = linkCodes.issue(bridge.id, 'Steve', 'u1');
+
+			await call(linking, bridge, 'link', { player: 'Steve', code: '000000', uuid: MOJANG_UUID, onlineMode: true });
+			await call(linking, bridge, 'link', { player: 'Steve', code, uuid: MOJANG_UUID, onlineMode: true });
+
+			// Only the right code queued it.
+			const poll = await call(app, bridge, 'poll', { session });
+			expect(poll.message).toEqual({ messages: [{ kind: 'link-changed', name: 'Steve' }] });
 		});
 	});
 

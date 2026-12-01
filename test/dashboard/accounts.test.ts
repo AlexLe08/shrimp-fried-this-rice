@@ -3,6 +3,7 @@ import { LINK_CODES_PER_WINDOW, LINK_CODE_WINDOW_MS, createApp } from '../../src
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
+import { HelperHub } from '../../src/minecraft/helperHub.ts';
 import { LinkCodes } from '../../src/minecraft/linking.ts';
 import { readFileSync } from 'node:fs';
 import { hashName } from '../../src/minecraft/bridge/avatars.ts';
@@ -43,6 +44,7 @@ function signedIn(userId = 'u1'): { Cookie: string } {
 
 function setup(ownerId?: string) {
 	const linkCodes = new LinkCodes(() => time);
+	const hub = new HelperHub(() => time);
 	const app = createApp({
 		auth,
 		client: fakeClient([
@@ -51,8 +53,18 @@ function setup(ownerId?: string) {
 		]),
 		now: () => time,
 		linkCodes,
+		helpers: hub,
 	});
-	return { app, linkCodes };
+	return { app, linkCodes, hub };
+}
+
+/** What the bridge's helper would get at its next poll: taken at once, nothing held. */
+async function queued(hub: HelperHub, bridgeId: string): Promise<unknown[]> {
+	const hangUp = new AbortController();
+	const poll = hub.poll(bridgeId, hub.connect(bridgeId), hangUp.signal);
+	hangUp.abort();
+	const result = await poll;
+	return result.kind === 'messages' ? result.messages : [];
 }
 
 function pairedBridge(guildId = 'g1', serverName = 'Survival') {
@@ -219,8 +231,20 @@ describe('My Minecraft accounts', () => {
 			expect(linked(bridge.id)).toEqual([{ name: 'Alt_1', user_id: 'u1' }]);
 		});
 
+		it("tells the bridge's helper once, so the player's chat stops showing the member's picture", async () => {
+			const { app, hub } = setup();
+			const bridge = pairedBridge();
+			link(bridge.id, 'Steve', 'u1');
+
+			await app.request(`${PAGE}/unlink`, post({ bridge: bridge.id, name: 'Steve' }));
+			// Unlinking twice finds nothing, so it isn't told twice.
+			await app.request(`${PAGE}/unlink`, post({ bridge: bridge.id, name: 'Steve' }));
+
+			expect(await queued(hub, bridge.id)).toEqual([{ kind: 'link-changed', name: 'Steve' }]);
+		});
+
 		it("leaves someone else's link, and a bridge of another server, alone", async () => {
-			const { app } = setup();
+			const { app, hub } = setup();
 			const bridge = pairedBridge();
 			const elsewhere = pairedBridge('g2');
 			link(bridge.id, 'Alex', 'u2');
@@ -231,6 +255,8 @@ describe('My Minecraft accounts', () => {
 
 			expect(linked(bridge.id)).toEqual([{ name: 'Alex', user_id: 'u2' }]);
 			expect(linked(elsewhere.id)).toEqual([{ name: 'Steve', user_id: 'u1' }]);
+			expect(await queued(hub, bridge.id)).toEqual([]);
+			expect(await queued(hub, elsewhere.id)).toEqual([]);
 		});
 
 		it('asks Discord afresh, so a member who left keeps nothing to change', async () => {
@@ -346,6 +372,27 @@ describe('My Minecraft accounts', () => {
 			expect(shown.headers.get('location')).toBe(`${PAGE}?skins=show#pictures`);
 			expect(picture(bridge.id)).toBe('discord');
 			expect(checked(await (await app.request(PAGE, { headers: signedIn() })).text())).toBe('discord');
+		});
+
+		it("tells the bridge's helper each saved choice, so it applies while they're on", async () => {
+			const { app, hub } = setup();
+			const bridge = pairedBridge();
+			linkSteve(bridge.id);
+
+			await app.request(`${PAGE}/picture`, post({ bridge: bridge.id, name: 'Steve', picture: 'skin' }));
+
+			expect(await queued(hub, bridge.id)).toEqual([{ kind: 'link-changed', name: 'Steve' }]);
+		});
+
+		it('tells the helper nothing of a choice refused', async () => {
+			const { app, hub } = setup();
+			const bridge = pairedBridge();
+			linkSteve(bridge.id, 'u2');
+
+			await app.request(`${PAGE}/picture`, post({ bridge: bridge.id, name: 'Steve', picture: 'skin' }));
+			await app.request(`${PAGE}/picture`, post({ bridge: bridge.id, name: 'Steve', picture: 'none' }));
+
+			expect(await queued(hub, bridge.id)).toEqual([]);
 		});
 
 		it("refuses a picture not offered, someone else's link, and another server's bridge, changing nothing", async () => {

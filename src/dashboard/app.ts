@@ -53,6 +53,7 @@ import { bridgeSettings, checkPictureChange, checkSettingsChange } from '../mine
 import type { BridgePairing } from '../minecraft/dashboardPairing.ts';
 import { HelperHub, LEASE_MS, POLL_HOLD_MS } from '../minecraft/helperHub.ts';
 import { registerHelperRoutes } from '../minecraft/helperRoutes.ts';
+import { queueLinkChanged } from '../minecraft/linkedPictures.ts';
 import { isPlayerName } from '../minecraft/bridge/settings.ts';
 import { GENERATED_AVATARS } from '../minecraft/bridge/avatars.ts';
 import { LINK_CODE_TTL_MS, LinkCodes } from '../minecraft/linking.ts';
@@ -143,6 +144,7 @@ export const ROUTE_ACCESS = {
 	'POST /minecraft/connect': 'helper',
 	'POST /minecraft/poll': 'helper',
 	'POST /minecraft/link': 'helper',
+	'POST /minecraft/joined': 'helper',
 } as const;
 
 // Read once: the bundled pictures the helper's `generated` choice posts with
@@ -663,9 +665,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	// Any member's link, by the player's name: the plan's A8 lets a bridge's
 	// managers remove any, not only their own. No token or page that asks first: removing twice finds
-	// nothing, and the player can link again. Nothing goes to the helper, as
-	// nothing sends it linked players' pictures yet; once something does,
-	// removing a link must tell it too.
+	// nothing, and the player can link again. A connected helper is told, so
+	// the player's chat stops showing the member's picture.
 	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/links/remove', requires('bridges'), smallForm, async (c) => {
 		const server = c.get('server');
 		const fresh = access && (await access.rightsIn(server.id, c.get('session').user_id, { fresh: true }));
@@ -674,7 +675,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const bridge = bridgeIn(c);
 		if (!bridge) return notFound(c);
 		const name = body['name'];
-		if (typeof name === 'string') deleteLink(bridge.id, name);
+		if (typeof name === 'string' && deleteLink(bridge.id, name)) queueLinkChanged(hub, bridge.id, name);
 		return c.redirect(`/servers/${server.id}/minecraft/bridges/${bridge.id}`, 303);
 	});
 
@@ -757,8 +758,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	// Only the member's own link: someone else's to that name is left alone.
 	// No token or page that asks first, as unlinking twice finds nothing and
-	// they can link again. Nothing goes to the helper, as nothing sends it
-	// linked players' pictures yet.
+	// they can link again. A connected helper is told, as for a manager's.
 	app.post('/servers/:guildId/minecraft/accounts/unlink', requires('member'), smallForm, async (c) => {
 		const server = c.get('server');
 		const userId = c.get('session').user_id;
@@ -767,13 +767,14 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const body = await c.req.parseBody();
 		const bridge = formBridge(server, body['bridge']);
 		const name = body['name'];
-		if (bridge && typeof name === 'string') deleteOwnLink(bridge.id, name, userId);
+		if (bridge && typeof name === 'string' && deleteOwnLink(bridge.id, name, userId)) {
+			queueLinkChanged(hub, bridge.id, name);
+		}
 		return c.redirect(`/servers/${server.id}/minecraft/accounts`, 303);
 	});
 
 	// Only the member's own link. No token: saving twice changes nothing.
-	// Nothing goes to the helper yet, as nothing sends it linked players'
-	// pictures; until then the choice is saved for when it does.
+	// A connected helper is told, so it applies while they're on.
 	app.post('/servers/:guildId/minecraft/accounts/picture', requires('member'), smallForm, async (c) => {
 		const server = c.get('server');
 		const userId = c.get('session').user_id;
@@ -792,6 +793,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (!bridge || typeof name !== 'string' || !setLinkPicture(bridge.id, name, userId, picture as LinkPicture)) {
 			return refuse('link');
 		}
+		queueLinkChanged(hub, bridge.id, name);
 		return c.redirect(`/servers/${server.id}/minecraft/accounts${showSkins ? '?skins=show' : ''}#pictures`, 303);
 	});
 
@@ -913,6 +915,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		now,
 		visitorOf,
 		...(options.announcer && { announcer: options.announcer }),
+		guildOf: (guildId) => options.client?.guilds.cache.get(guildId),
 	});
 
 	return app;

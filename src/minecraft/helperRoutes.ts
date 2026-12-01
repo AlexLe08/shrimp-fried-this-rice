@@ -6,6 +6,8 @@ import type { Announcer } from './announcement.ts';
 import { ReplayGuard, open, parseEnvelope, seal } from './bridge/seal.ts';
 import type { HelperHub, PollResult } from './helperHub.ts';
 import { bridgeSettings } from './bridgeSettings.ts';
+import type { LinkedMemberGuild } from './linkedMember.ts';
+import { linkedPictureFor, queueLinkChanged, readJoinReport } from './linkedPictures.ts';
 import { answerLinkReport, readLinkReport, type LinkCodes } from './linking.ts';
 import { getBridge, type BridgeKeys, type MinecraftBridge } from './storage.ts';
 
@@ -20,10 +22,10 @@ import { getBridge, type BridgeKeys, type MinecraftBridge } from './storage.ts';
 // it until it's restarted.
 
 /** The routes, each `POST /minecraft/<route>`, for ROUTE_ACCESS. */
-export const HELPER_ROUTES = ['connect', 'poll', 'link'] as const;
+export const HELPER_ROUTES = ['connect', 'poll', 'link', 'joined'] as const;
 type HelperRoute = (typeof HELPER_ROUTES)[number];
 
-// A poll or a `!link` report is a few hundred bytes sealed; this bounds
+// A poll, a `!link` report or a login is a few hundred bytes sealed; this bounds
 // what's read before the seal is checked, as the rate limits count requests,
 // not bytes.
 export const MAX_REQUEST_BYTES = 16 * 1024;
@@ -43,6 +45,8 @@ export interface HelperRouteOptions {
 	visitorOf: (c: Context) => string;
 	/** Announces the relay once its helper is active (decision 0006); none in tests that don't need it. */
 	announcer?: Announcer;
+	/** The bot's server, for a linked member's Discord picture; without it, `discord` pictures fall back to the bridge's. */
+	guildOf?: (guildId: string) => LinkedMemberGuild | undefined;
 }
 
 type Reply = { status: ContentfulStatusCode; message: unknown };
@@ -50,6 +54,7 @@ type Handler = (bridge: MinecraftBridge, message: unknown, signal: AbortSignal) 
 
 export function registerHelperRoutes<E extends Env>(app: Hono<E>, options: HelperRouteOptions): void {
 	const { hub, linkCodes, now, visitorOf, announcer } = options;
+	const guildOf = options.guildOf ?? (() => undefined);
 	// Made with the routes, so nothing sealed before the bot started opens.
 	const replays = new ReplayGuard(now());
 	const visitorRequests = createRateLimiter(HELPER_VISITOR_REQUESTS_PER_MINUTE, MINUTE_MS, now);
@@ -72,7 +77,18 @@ export function registerHelperRoutes<E extends Env>(app: Hono<E>, options: Helpe
 		link: (bridge, message) => {
 			const report = readLinkReport(message);
 			if (!report) return { status: 400, message: { error: 'bad-request' } };
-			return { status: 200, message: answerLinkReport(linkCodes, bridge.id, report, now()) };
+			const answer = answerLinkReport(linkCodes, bridge.id, report, now());
+			// Relinking the same account keeps its picture (saveLink), which the
+			// helper may not have asked for yet.
+			if (answer.result === 'linked') queueLinkChanged(hub, bridge.id, report.player);
+			return { status: 200, message: answer };
+		},
+		// A player logged in: their linked picture, if they chose one, or null
+		// for the bridge's own. Needs no session, as `link` doesn't.
+		joined: async (bridge, message) => {
+			const report = readJoinReport(message);
+			if (!report) return { status: 400, message: { error: 'bad-request' } };
+			return { status: 200, message: { url: await linkedPictureFor(bridge, report, guildOf) } };
 		},
 	};
 
