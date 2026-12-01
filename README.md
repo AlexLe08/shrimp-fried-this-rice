@@ -27,6 +27,7 @@ Deployed and running in production. What's done, what's next, and candidates for
 - Trial FC member follow-ups (`/recruit`): moderators record trial members of the Free Company by in-game name (they needn't be on Discord) with a short note, up to 100 open at a time. When an entry's follow-up comes due (30 days by default, per server or per entry), the bot posts once in the moderators' channel, pinging the configured role: who they are, when and by whom they were added, the note, and to promote them in game. The entry stays on `/recruit list` until it's resolved (promoted or left), snoozed or removed. Names are autocompleted from the open entries. Managing it needs **Manage Server**, or a role the server grants `/recruit` to in Server Settings → Integrations; every reply is ephemeral, as the notes are about people.
 - Minecraft bridge (`mcbridge`): a separate helper that runs beside a vanilla Minecraft server and posts its start and stop, joins and leaves, chat (under each player's name and picture: a generated one, or their skin for players who opt in; shown as typed, with no pings), real errors (with the stack trace; routine warnings and repeats held back) and crash reports to Discord through webhooks. It needs only Node 24 on the Minecraft host and never uses the bot's token. Setup on Windows, macOS and Linux: [`docs/MINECRAFT_BRIDGE.md`](docs/MINECRAFT_BRIDGE.md).
 - A web dashboard at `https://shrimp-fried-rice.alexle.dev`: log in with Discord to see the servers where you have **Manage Server**, and each one's reminders and where they stand. Changing them is still `/reminder`'s. A server's owner, and members with the role they allow, also see the Minecraft servers paired with it, and pair a new one there, getting the config for its helper. They can change a server's name, the prefix and colour Discord messages show with in game, and the picture its players get in Discord, or one for a particular player, which its helper applies at once. They see which members have linked a Minecraft name on a server, and can remove any member's link. They can regenerate a server's config if it may have leaked, or remove the server. The owner chooses a role whose members may manage them too. Any member of a server with a Minecraft server sees **My Minecraft accounts** there: they get a code to type in that Minecraft server's chat (`!link 123456`, within 10 minutes), which links that Minecraft name to their Discord account once its helper is up to date, and they can unlink their names. For each linked name they choose the picture shown with its chat in Discord (their Discord picture, their skin's face, a generated picture, or the Minecraft server's choice), each with a preview; skin previews load only when asked, as they come from mc-heads.net. An up-to-date helper uses it for that name's chat from their next login (or at once, if they're on), while they're still in the Discord server and play on the account they linked; while the bot can't be reached, the Minecraft server's choice.
+- Linking and pictures from Discord (`/minecraft link`, `/minecraft avatar`), for when the dashboard can't be reached: any member gets the same `!link` code My Minecraft accounts gives (under the same limit of 5 per 10 minutes), and chooses the picture shown with a linked name's chat in Discord. `server:` and `name:` are autocompleted and needed only when there's more than one; every reply is ephemeral, and both work only in a server.
 - Restarts are clean: on `SIGTERM`/`SIGINT` (every deploy), a send already under way finishes and is recorded, so it isn't repeated after the restart.
 
 ## Design notes
@@ -192,6 +193,8 @@ Key production-specific details, for future reference:
 | `/remindme [enabled] [interval] [message] [embed]` | Views (if called with no options) or updates your personal DM reminder settings; `embed:False` sends them as plain text. Can be run in a server or directly in a DM with the bot. A new message warns about custom emoji the bot can't use. |
 | `/remindme snooze:<duration> [after_snooze]` | Snoozes your DM reminders, with the same durations and `after_snooze` choices as `/reminder snooze`; `snooze:Cancel snooze` ends one early. Can be combined with the options above. |
 | `/remindme reset:true` | Deletes your personal DM reminder settings entirely. |
+| `/minecraft link <name> [server]` | Gives a code to type in that Minecraft server's chat as `name` (`!link 123456`, within 10 minutes, once), which links the Minecraft name to you. `server` is needed only when the Discord server has several Minecraft servers. The same codes, and the same limit of 5 per 10 minutes, as the dashboard's My Minecraft accounts. Any member; guild-only; ephemeral. |
+| `/minecraft avatar <choice> [name] [server]` | Chooses the picture shown with your linked name's chat in Discord: your Discord picture in this server, your skin's face, a generated picture, or the Minecraft server's choice. `name` (your linked names) is needed only if you've linked several, `server` only if you linked that name on several. Any member; guild-only; ephemeral. |
 | `/recruit add <name> [note] [days]` | Records a trial FC member by in-game name, with an optional note (up to 300 characters). The follow-up is due in `days` (1–365), or the server's default. |
 | `/recruit list [page]` | Lists open trial members, soonest follow-up first: when each is due (or overdue, or already followed up), who added them and when, and the note. A long list is split into pages. |
 | `/recruit edit <name> [note] [new_name] [days]` | Changes an entry's note or name, or its follow-up to `days` after it was added; a new date posts the follow-up again when it comes. |
@@ -253,10 +256,14 @@ src/
     formTokens.ts         # one-time tokens for forms whose POST mustn't run twice (pairing and regenerating show a secret only once)
     loginGate.ts          # at most 30 logins a minute for the whole dashboard, and none while Discord says to wait
     rateLimit.ts          # per-visitor and per-account rate limits, and the visitor's key from CF-Connecting-IP
-    server.ts             # serves it on 127.0.0.1 at DASHBOARD_PORT, and stops it on shutdown
+    server.ts             # serves it on 127.0.0.1 at DASHBOARD_PORT, and stops it on shutdown; the running hub and link codes, for the relay and /minecraft
     storage.ts            # login sessions' queries, row type and limits (7 days from login, 10 per user)
     sessions.ts           # session tokens: 32 random bytes in the cookie, only their SHA-256 in bot.db
   minecraft/
+    commands/
+      minecraft.ts        # /minecraft: link and avatar, the dashboard's linking for when it can't be reached; server and name autocomplete
+    subcommands/          # one file per /minecraft subcommand (link, avatar): its options and its handler
+      helpers.ts          # the server option and finding the Minecraft server it names (by id, or a name typed by hand)
     pairing.ts            # pairing, regenerating and removing a bridge: its webhooks, secret and config to download
     dashboardPairing.ts   # what the dashboard's pages use of pairing, from the bot's client: the channels a member may pick, and pairing, regenerating and removing as them, fetched fresh
     bridgeSettings.ts     # a bridge's settings as the helper is sent them, and the dashboard's check of a change by the helper's own rules
@@ -355,7 +362,7 @@ test/
     fakeGuilds.ts                   # fake servers whose members have Manage Server or not, their owner, members' roles, cached roles and cached channels, for the two above
     formTokens.test.ts              # a token taken once, for its own form only, expiring, and the cap
     fakePairing.ts                  # pairing as the dashboard sees it: channel choices, and a bridge saved, regenerated or removed, or a refusal
-    server.test.ts                  # DASHBOARD_PORT, serving on 127.0.0.1, the keep-alive timeout, a port already taken, stopping (held polls answered at once, the relay announcer closed), and a helper hanging up on a held poll
+    server.test.ts                  # DASHBOARD_PORT, serving on 127.0.0.1, the keep-alive timeout, a port already taken, stopping (held polls answered at once, the relay announcer closed), and a helper hanging up on a held poll, and the link codes /minecraft link shares
     storage.test.ts                 # sessions: expiry, deleting, clearing expired ones, the per-user cap
     sessions.test.ts                # tokens: random, stored only hashed, malformed or unknown ones refused, ending one
   minecraft/
@@ -370,6 +377,10 @@ test/
     linkedMember.test.ts            # the member asked for uncached, Unknown Member and Unknown User deleting only that server's links, every other failure keeping them, a real Guild fitting
     linkedPictures.test.ts          # a join report read, each link picture's URL (Discord's at 128 px PNG, skin, generated), null for no link, another UUID, default, a member gone or Discord failing; link-changed queued and held
     storage.test.ts                 # bridges (random ids, settings, regenerating), the last relayed id moving forward only, pictures (the cap per bridge), links (replacing, who may change them), deleting
+    commands/
+      minecraft.test.ts             # /minecraft link (codes LinkCodes accepts, which server, refusals, the shared limit, the dashboard off) and avatar (which link, only the member's own, the helper told), and the autocomplete
+    subcommands/
+      registered.test.ts            # every file in src/minecraft/subcommands/ is registered by /minecraft
     events/
       messageCreate.test.ts         # chat queued on the running dashboard's hub, and nothing while it's off
       ready.test.ts                 # the catch-up started once ready, with the dashboard's hub or none
