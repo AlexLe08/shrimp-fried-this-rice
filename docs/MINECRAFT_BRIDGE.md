@@ -250,7 +250,7 @@ rcon.port=25575
 
 Then restart the server, which reads these only as it starts. `mcbridge` reads the same file each time the server starts (beside `logs/`, or where `serverPropertiesPath` says), so the password isn't written anywhere else.
 
-**The password must be hard to guess.** RCON sends it unencrypted, and whoever reaches the port gets the server's console. `mcbridge` refuses one under 12 characters, one with fewer than 5 different characters, and one whose letters are only common words (`minecraft`, `password`, `changeme`, `admin`, `rcon`, `server`, `qwerty`, `letmein`): it posts an alert ("rcon.password in server.properties is too easy to guess") and puts nothing into the game. To make one with the Node you installed in step 1, on any OS:
+**The password must be hard to guess.** RCON sends it unencrypted, and whoever reaches the port gets the server's console. `mcbridge` refuses one under 12 characters, one with fewer than 5 different characters, and one whose letters are only common words (`minecraft`, `password`, `changeme`, `admin`, `rcon`, `server`, `qwerty`, `letmein`): it posts an alert ("rcon.password in server.properties is too easy to guess") and puts nothing into the game. To make one with the Node from [step 1 at the top](#1-install-nodejs-24), on any OS:
 
 ```sh
 node -e "console.log(require('node:crypto').randomBytes(18).toString('base64url'))"
@@ -283,11 +283,11 @@ Many images write `server.properties` from environment variables at each start, 
 
 The user running `mcbridge` must read the log and `server.properties`, and write `mcbridge.settings.json` beside the config (the bridge's settings from the dashboard, below; no secret in it). In Docker the data volume often belongs to the container's user: if `mcbridge` can't read `server.properties`, it says so in an alert.
 
-**If `mcbridge.json` leaks**, use **Regenerate its config** on the Minecraft servers page. It replaces the secret and both webhooks and deletes the old webhooks, so the leaked file stops working at once. Put the new `webhooks` and `bot` in `mcbridge.json`, keeping the rest, and restart `mcbridge`.
+**If `mcbridge.json` leaks**, use **Regenerate its config** on the Minecraft servers page. It replaces the secret and both webhooks and deletes the old webhooks, so the leaked file stops working at once (the page names any old webhook Discord wouldn't delete; delete those by hand in the channel's settings). Put the new `webhooks` and `bot` in `mcbridge.json`, keeping the rest, and restart `mcbridge`.
 
 ### 3. Start it and announce it
 
-Restart `mcbridge` ([step 5](#5-try-it-once-by-hand) or [6](#6-start-it-automatically)). It prints `two-way chat: connecting to https://shrimp-fried-rice.alexle.dev`, then `connected to the bot`, and once the server is up, `two-way chat is on: messages from Discord go into the game`.
+Restart `mcbridge` ([step 5](#5-try-it-once-by-hand) or [6](#6-start-it-automatically)). It prints `two-way chat: connecting to https://shrimp-fried-rice.alexle.dev`, then `connected to the bot`. Separately, whenever the server comes up (or is found running), it prints `two-way chat is on: messages from Discord go into the game` once RCON's settings pass.
 
 The first time it connects, the bot posts in the chat channel: "Messages posted in this channel now also show in game on **Survival**, under your server nickname. Posting here means you're OK with that. …" **Nothing from the channel goes into the game until that announcement is posted**, and moving chat to another channel announces it again there. The Minecraft servers page says whether it has been. As that's the members' only notice, tell the channel beforehand, and say it in the channel's topic, for example: "Messages here also show in game on Survival."
 
@@ -310,7 +310,7 @@ Then post in the chat channel: it should show in game a moment later, as `[Disco
 Any member of the Discord server can link their Minecraft name, to choose the picture shown with its chat:
 
 1. In the dashboard's **My Minecraft accounts** (or with `/minecraft link name:` in Discord), they get a six-digit code.
-2. Within 10 minutes, they type `!link 123456` in game chat. `mcbridge` doesn't post that line to Discord: it checks the code with the bot and answers that player alone in game.
+2. Within 10 minutes, they type `!link 123456` in game chat. Codes live only in the bot's memory, so a bot restart (every deploy) voids waiting ones, and they get a new one. `mcbridge` doesn't post that line to Discord: it checks the code with the bot and answers that player alone in game.
 3. In My Minecraft accounts (or with `/minecraft avatar`), they choose the picture: their Discord picture, their skin's face, a generated picture, or the server's choice.
 
 Linking works only with `online-mode=true` in `server.properties` (the default): on an offline-mode server anyone can log in under any name. A linked picture is used while the member is still in the Discord server and logs in with the account they linked. Otherwise, and while the bot can't be reached, the player gets the server's pictures.
@@ -331,19 +331,25 @@ Linking works only with `online-mode=true` in `server.properties` (the default):
 | A player's picture is Discord's default one | For a moment as a message appears, that's normal: Discord is still loading the picture. If it stays, Discord couldn't load the image: a broken `https` link in `players`, or mc-heads.net (for `skin`) or GitHub (for generated pictures) not answering. `mcbridge` can't tell, as Discord fetches the image, not `mcbridge`. |
 | No "is up" message | `mcbridge` started after the server. Start it first. |
 
-For two-way chat, each of these alerts is posted once per run of `mcbridge`, and nothing from Discord goes into the game until it's fixed:
+For two-way chat, each alert below is posted once per run of `mcbridge`. All but "RCON hasn't answered" mean nothing from Discord goes into the game until the cause is fixed:
 
 | Symptom | Cause |
 |---|---|
 | An alert: "RCON is off in server.properties", or "rcon.password … is empty" | [Turn on RCON](#2-turn-on-rcon), then restart the server. |
 | An alert: "rcon.password in server.properties is too easy to guess" | Set a new password as in [Turn on RCON](#2-turn-on-rcon), then restart the server. |
-| An alert: "mcbridge can't read …server.properties" | It isn't beside `logs/` (set `serverPropertiesPath`), or the user running `mcbridge` can't read it (the code in brackets says which: `ENOENT` or `EACCES`). |
+| An alert: "mcbridge can't read …server.properties" | The code in parentheses says why. `ENOENT`: it isn't beside `logs/` (set `serverPropertiesPath`). `EACCES` or `EPERM`: the user running `mcbridge` can't read it. Anything else is a broken escape in the file (such as a `\u` not followed by four hex digits): fix it, then restart the server. |
+| An alert: "rcon.port in server.properties isn't a port number" | Set `rcon.port` to a number from 1 to 65535 (25575 by default), then restart the server. |
 | An alert: "the server refused rcon.password" | The password was changed while the server ran: restart the server. Or `rcon` in `mcbridge.json` points at another server. |
 | An alert: "RCON hasn't answered on 127.0.0.1:25575 for 2 minutes" | The server is down (a crash logs no stop), or in Docker the port isn't published on `127.0.0.1`, or is published on another port ([A server in Docker](#a-server-in-docker)), or `server-ip` is set (set `rcon.host`). `mcbridge` keeps trying. |
-| An alert: "the bot no longer accepts this bridge's secret" | The config was regenerated, or the server removed, in the dashboard. Put the new `webhooks` and `bot` in `mcbridge.json` and restart `mcbridge`. |
+| An alert: "the bot no longer accepts this bridge's secret" | The config was regenerated in the dashboard: put the new `webhooks` and `bot` in `mcbridge.json` and restart `mcbridge`. Or the server was removed there: pair it again (Add a Minecraft server). |
 | An alert: "another mcbridge connected with this bridge's secret" | Two copies run with the same config. Stop one; restart the other if it's the one that stopped. |
-| Messages from Discord don't show in game, with no alert | The bot hasn't announced the relay yet (the Minecraft servers page says so), or the server isn't up. `the bot couldn't be reached` in the console means the bot is away, for example restarting for a deploy; `mcbridge` keeps trying. |
-| A player's `!link` is refused | Their in-game answer says why. A code works once, within 10 minutes, for the name it was given for; after 5 wrong ones that name's codes stop working, and they get a new one. The server needs `online-mode=true`. |
+
+These aren't alerts:
+
+| Symptom | Cause |
+|---|---|
+| Messages from Discord don't show in game | The bot hasn't announced the relay yet (the Minecraft servers page says so), or the server isn't up. If the page still says it hasn't been announced while `mcbridge` prints `connected to the bot`, the chat webhook may have been deleted in Discord: **Regenerate its config**. `the bot couldn't be reached` in the console means the bot is away, for example restarting for a deploy; `mcbridge` keeps trying. Posts from apps and webhooks are never relayed, and more than 5 a second are dropped. |
+| A player's `!link` is refused | Their in-game answer says why. A code works once, within 10 minutes, for the name it was given for; after 5 wrong ones that name's codes stop working, and they get a new one. A bot restart (every deploy) voids waiting codes too. The server needs `online-mode=true`. |
 
 ## Not yet
 

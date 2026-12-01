@@ -951,7 +951,7 @@ Later item), not a follow-up.
   folder) and regenerating it if it leaks, the announcement and the
   channel's topic, what reaches the game, the dashboard's settings and
   linking. Troubleshooting quotes each of the helper's two-way chat
-  alerts; the `bot` row of the config table now points there, and "Not
+  alerts (from review: the bad-port and malformed-file ones, a deleted chat webhook, and codes voided by a restart); the `bot` row of the config table now points there, and "Not
   yet" no longer lists Discord to Minecraft chat. The README's Features
   mention two-way chat. Nothing in the guide was followed on a real host
   yet: which variables the owner's Docker image uses for RCON is left to

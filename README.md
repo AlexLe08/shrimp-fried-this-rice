@@ -296,7 +296,7 @@ src/
       config.ts           # reads and checks mcbridge.json, reporting every problem at once (bot: the address, bridge id and secret pairing wrote; serverPropertiesPath and rcon for two-way chat)
       gameRelay.ts        # chat from the bot into the game: server.properties at each start, the password check, RCON, tellraw at 5 a second, dropped while down; a line to one player in turn
       avatars.ts          # the picture beside a player's chat: their skin's head, a generated one, a URL or none
-      rcon.ts             # RCON client for two-way chat (not wired up yet): login, one command at a time with a timeout, reconnecting with backoff, off after a wrong password
+      rcon.ts             # RCON client for two-way chat: login, one command at a time with a timeout, reconnecting with backoff, off after a wrong password
       toMinecraft.ts      # a Discord message as a tellraw @a command, or a line to one player as tellraw <player>: prefix and colour, one line, \u escapes, cut to fit RCON's limit
       serverProperties.ts # reads the Minecraft server's server.properties: RCON's port and password, or why it's off, and online-mode
       seal.ts             # seals the helper's messages to the bot and its answers (not wired up yet; both ends will use it): keys from the pairing secret with HKDF, AES-256-GCM, the replay window
