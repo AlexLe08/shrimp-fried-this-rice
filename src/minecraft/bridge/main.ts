@@ -11,6 +11,7 @@ import { ConfigError, loadConfig, serverPropertiesPathOf, type BridgeConfig } fr
 import { createCrashWatcher } from './crashReports.ts';
 import { createGameRelay } from './gameRelay.ts';
 import { createLinkReporter } from './linkReports.ts';
+import { createLinkedPictures } from './linkedPictures.ts';
 import { escapeMarkdown } from './messages.ts';
 import {
 	applySettings,
@@ -108,6 +109,8 @@ const botClient =
 					useSettings(received);
 					void saveSettings(sent);
 				},
+				// The bridge is made below, before the client starts polling.
+				onLinkChanged: (names) => bridge.onLinkChanged(names),
 				onStopped: (reason) => {
 					console.error(`[mcbridge] two-way chat stopped: ${reason}`);
 					postAlert(STOPPED[reason]);
@@ -125,10 +128,14 @@ const reportLink =
 				log,
 			})
 		: null;
+// Linked players' own pictures, asked of the bot at each login and kept in
+// memory only (decision 0007).
+const pictures = botClient ? createLinkedPictures({ lookUp: (join) => botClient.lookUpPicture(join), log }) : null;
 const bridge = createBridge({
 	config: live,
 	sender,
 	...(game ? { game } : {}),
+	...(pictures ? { pictures } : {}),
 	...(reportLink && game
 		? { link: { report: (link) => void reportLink(link), onlineMode: () => game.onlineMode() ?? false } }
 		: {}),

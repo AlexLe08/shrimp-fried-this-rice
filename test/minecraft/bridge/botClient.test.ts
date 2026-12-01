@@ -21,7 +21,7 @@ import {
 } from '../../../src/minecraft/bridge/seal.ts';
 import { HelperHub } from '../../../src/minecraft/helperHub.ts';
 import { LinkCodes } from '../../../src/minecraft/linking.ts';
-import { createBridge, getLink } from '../../../src/minecraft/storage.ts';
+import { createBridge, getLink, saveLink, setLinkPicture } from '../../../src/minecraft/storage.ts';
 
 const URL_BASE = 'http://127.0.0.1:3000/minecraft/';
 
@@ -137,6 +137,7 @@ function startScripted(
 		requestTimeoutMs?: number;
 		onChat?: (chat: BotChat[]) => void;
 		onSettings?: (settings: unknown) => void;
+		onLinkChanged?: (names: string[]) => void;
 	} = {},
 ) {
 	const scripted = scriptedBot(replies);
@@ -150,6 +151,7 @@ function startScripted(
 		fetch: scripted.fetchFn,
 		log,
 		...(extra.onSettings ? { onSettings: extra.onSettings } : {}),
+		...(extra.onLinkChanged ? { onLinkChanged: extra.onLinkChanged } : {}),
 		...(extra.requestTimeoutMs === undefined ? {} : { requestTimeoutMs: extra.requestTimeoutMs }),
 	});
 	return { ...scripted, onChat, onStopped, log };
@@ -343,6 +345,33 @@ describe("the helper's connection, answer by answer", () => {
 		expect(requests).toHaveLength(4);
 	});
 
+	it("hands on changed links' names, only names Minecraft allows, and doesn't wait after such an answer", async () => {
+		const onLinkChanged = vi.fn();
+		const onChat = vi.fn();
+		const { requests } = startScripted(
+			[
+				connected,
+				{
+					status: 200,
+					sealed: {
+						messages: [
+							{ kind: 'link-changed', name: 'Steve' },
+							{ kind: 'link-changed', name: '@a' },
+							{ kind: 'link-changed' },
+							{ kind: 'link-changed', name: 'Alex' },
+						],
+					},
+				},
+			],
+			{ onLinkChanged, onChat },
+		);
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(onLinkChanged).toHaveBeenCalledExactlyOnceWith(['Steve', 'Alex']);
+		expect(onChat).not.toHaveBeenCalled();
+		expect(requests).toHaveLength(3);
+	});
+
 	it('keeps polling when applying settings throws, logging it', async () => {
 		const { requests, log } = startScripted([{ status: 200, sealed: { session: 's1', settings: {} } }], {
 			onSettings: () => {
@@ -526,6 +555,119 @@ describe("a player's `!link` report", () => {
 			await expect(answer).resolves.toEqual({ kind: 'stopping' });
 			await expect(backingOff.client.report(steve)).resolves.toEqual({ kind: 'stopping' });
 			expect(backingOff.requests).toHaveLength(1);
+		});
+	});
+});
+
+describe("asking for a linked player's picture", () => {
+	const MOJANG_UUID = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
+	const steve = { player: 'Steve', uuid: MOJANG_UUID };
+
+	// Not started, as for reports: a lookup goes beside the poll loop.
+	function asker(replies: Reply[]) {
+		const scripted = scriptedBot(replies);
+		const log = vi.fn();
+		const asking = createBotClient({
+			bot: scripted.bot,
+			onChat: vi.fn(),
+			onStopped: vi.fn(),
+			fetch: scripted.fetchFn,
+			log,
+		});
+		client = asking;
+		return { ...scripted, client: asking, log };
+	}
+
+	it("gets a linked player's chosen picture from the bot's real endpoint", async () => {
+		const secret = newBridgeSecret();
+		const bridge = createBridge({
+			guildId: 'g1',
+			chat: { channelId: 'chat', webhookId: 'wh-chat', token: 'tok-chat' },
+			alerts: { channelId: 'alerts', webhookId: 'wh-alerts', token: 'tok-alerts' },
+			keys: deriveKeys(secret),
+			serverName: 'Survival',
+			now: Date.now(),
+		});
+		saveLink({ bridgeId: bridge.id, name: 'Steve', userId: 'u1', uuid: MOJANG_UUID, now: Date.now() });
+		const app = createApp({ auth: null });
+		const viaApp: typeof fetch = (input, init) =>
+			Promise.resolve(
+				app.request(String(input), {
+					...init,
+					headers: { ...(init?.headers as Record<string, string>), 'cf-connecting-ip': '203.0.113.9' },
+				}),
+			);
+		const asking = createBotClient({
+			bot: { url: URL_BASE, bridge: bridge.id, secret },
+			onChat: vi.fn(),
+			onStopped: vi.fn(),
+			fetch: viaApp,
+		});
+		client = asking;
+
+		await expect(asking.lookUpPicture(steve)).resolves.toEqual({ kind: 'answered', url: null });
+		setLinkPicture(bridge.id, 'Steve', 'u1', 'skin');
+		await expect(asking.lookUpPicture(steve)).resolves.toEqual({
+			kind: 'answered',
+			url: 'https://mc-heads.net/avatar/069a79f444e94726a5befca90e38aaf5/128',
+		});
+	});
+
+	describe('answer by answer', () => {
+		beforeEach(() => {
+			vi.useFakeTimers({ now: 1_790_000_000_000 });
+		});
+
+		const noAnswer = { kind: 'no-answer' };
+
+		it('sends the player and UUID sealed to `joined`, with no session', async () => {
+			const { client, requests } = asker([{ status: 200, sealed: { url: 'https://cdn.discordapp.com/a.png' } }]);
+
+			await expect(client.lookUpPicture(steve)).resolves.toEqual({
+				kind: 'answered',
+				url: 'https://cdn.discordapp.com/a.png',
+			});
+			expect(requests.map((r) => [r.route, r.message])).toEqual([['joined', steve]]);
+		});
+
+		it('tries once, as asking again later costs nothing: not after a failure, nor a 429', async () => {
+			const failed = asker([{ fail: true }]);
+			await expect(failed.client.lookUpPicture(steve)).resolves.toEqual(noAnswer);
+			expect(failed.requests).toHaveLength(1);
+			expect(failed.log).toHaveBeenCalledWith("couldn't ask the bot for Steve's picture (fetch failed: ECONNREFUSED)");
+			await failed.client.stop();
+
+			const limited = asker([{ status: 429, plain: '{"error":"rate-limited"}', headers: { 'Retry-After': '7' } }]);
+			await expect(limited.client.lookUpPicture(steve)).resolves.toEqual(noAnswer);
+			expect(limited.requests).toHaveLength(1);
+		});
+
+		it('corrects for its clock once', async () => {
+			const botTime = Date.now() + 10 * 60_000;
+			const { client, requests } = asker([
+				{ status: 400, sealed: { error: 'clock' }, botTime },
+				{ status: 200, sealed: { url: null } },
+			]);
+
+			await expect(client.lookUpPicture(steve)).resolves.toEqual({ kind: 'answered', url: null });
+			expect(Math.abs(requests[1]!.sentAt - botTime)).toBeLessThan(1000);
+		});
+
+		it('takes no answer without an https picture or null in it', async () => {
+			for (const url of [undefined, 'http://example.com/a.png', 'not a url', 7]) {
+				const { client, log } = asker([{ status: 200, sealed: { url } }]);
+				await expect(client.lookUpPicture(steve)).resolves.toEqual(noAnswer);
+				expect(log).toHaveBeenCalledWith("the bot's answer for Steve's picture had no picture in it");
+				await client.stop();
+			}
+		});
+
+		it('asks nothing once stopped', async () => {
+			const { client, requests } = asker([]);
+			await client.stop();
+
+			await expect(client.lookUpPicture(steve)).resolves.toEqual(noAnswer);
+			expect(requests).toHaveLength(0);
 		});
 	});
 });

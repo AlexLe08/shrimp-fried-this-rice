@@ -1,6 +1,7 @@
 import type { LinkReport } from './bridge.ts';
 import type { BotConfig } from './config.ts';
 import { deriveKeys, open, parseEnvelope, seal } from './seal.ts';
+import { isPlayerName } from './settings.ts';
 
 // The helper's side of two-way chat (decision 0006; the plan's A8, "The
 // helper's connection to the bot"): the Minecraft host can't be reached from
@@ -40,6 +41,8 @@ export interface BotClientOptions {
 	onStopped: (reason: StopReason) => void;
 	/** The bridge's settings as the bot sent them, unchecked (settings.ts checks them): with each connect, and when they change. */
 	onSettings?: (settings: unknown) => void;
+	/** Names whose link or linked picture changed, for the helper to ask about again (linkedPictures.ts). */
+	onLinkChanged?: (names: string[]) => void;
 	fetch?: typeof fetch;
 	now?: () => number;
 	log?: (message: string) => void;
@@ -57,10 +60,19 @@ export type LinkReportOutcome =
 	/** The helper is stopping: nothing to tell anyone. */
 	| { kind: 'stopping' };
 
+/** What came of asking for a player's linked picture. */
+export type PictureLookup =
+	/** The bot's answer: the picture's URL, or null for the bridge's own. */
+	| { kind: 'answered'; url: string | null }
+	/** No answer, for whatever reason: the helper asks again later. */
+	| { kind: 'no-answer' };
+
 export interface BotClient {
 	start(): void;
 	/** Sends the bot a player's `!link` line, beside the poll loop. */
 	report(link: LinkReport): Promise<LinkReportOutcome>;
+	/** Asks the bot for a player's linked picture as they log in, beside the poll loop. */
+	lookUpPicture(join: { player: string; uuid: string }): Promise<PictureLookup>;
 	/** Ends a poll or report under way and any wait, and resolves once the loop has ended. */
 	stop(): Promise<void>;
 }
@@ -109,7 +121,11 @@ export function createBotClient(options: BotClientOptions): BotClient {
 		});
 	}
 
-	async function request(route: 'connect' | 'poll' | 'link', message: unknown, limitMs = timeoutMs): Promise<Answer> {
+	async function request(
+		route: 'connect' | 'poll' | 'link' | 'joined',
+		message: unknown,
+		limitMs = timeoutMs,
+	): Promise<Answer> {
 		// Sealed again for each try, so each has a new IV: the bot refuses one it has seen.
 		const sent = seal(keys, 'request', { bridgeId: bot.bridge, route }, message, now() + clockOffset);
 		const controller = new AbortController();
@@ -188,10 +204,15 @@ export function createBotClient(options: BotClientOptions): BotClient {
 					backoffMs = 0;
 					const latest = settingsIn(answer.message);
 					if (latest !== undefined) giveSettings(latest);
+					const changed = linkChangesIn(answer.message);
+					const onLinkChanged = options.onLinkChanged;
+					if (changed.length > 0 && onLinkChanged) {
+						call(() => onLinkChanged(changed), 'handling changed links');
+					}
 					const chat = chatIn(answer.message);
 					if (chat.length > 0) {
 						call(() => options.onChat(chat), 'handling chat from the bot');
-					} else if (latest === undefined && now() - askedAt < MIN_EMPTY_POLL_GAP_MS) {
+					} else if (latest === undefined && changed.length === 0 && now() - askedAt < MIN_EMPTY_POLL_GAP_MS) {
 						// A poll is held until there's something, so nothing at once means the bot is closing.
 						await wait(MIN_EMPTY_POLL_GAP_MS - (now() - askedAt));
 					}
@@ -295,6 +316,31 @@ export function createBotClient(options: BotClientOptions): BotClient {
 		return { kind: 'stopping' };
 	}
 
+	// Unlike a report, nobody is waiting on it and asking twice changes nothing,
+	// but nothing is lost by not asking either: the player's chat keeps the
+	// bridge's picture, and linkedPictures.ts asks again at their next chat
+	// after a minute. So one try, beside the poll loop like a report, and one
+	// more only to correct the clock.
+	async function lookUpPicture(join: { player: string; uuid: string }): Promise<PictureLookup> {
+		for (let tries = 0; tries < 2 && !stopped && !refused; tries++) {
+			const answer = await request('joined', join, REPORT_TIMEOUT_MS);
+			if (answer.kind === 'clock') {
+				clockOffset = answer.botTime - now();
+				continue;
+			}
+			if (answer.kind === 'ok') {
+				const url = isObject(answer.message) ? answer.message['url'] : undefined;
+				if (url === null || (typeof url === 'string' && isHttps(url))) return { kind: 'answered', url };
+				log(`the bot's answer for ${join.player}'s picture had no picture in it`);
+			} else if (answer.kind === 'failed') {
+				log(`couldn't ask the bot for ${join.player}'s picture (${answer.why})`);
+			}
+			// Refusals reach the poll loop too, which alerts once; a 429 waits for the next ask.
+			break;
+		}
+		return { kind: 'no-answer' };
+	}
+
 	function gaveUp(link: LinkReport, why: string): LinkReportOutcome {
 		log(`couldn't check ${link.player}'s !link with the bot (${why})`);
 		return { kind: 'no-answer' };
@@ -306,6 +352,7 @@ export function createBotClient(options: BotClientOptions): BotClient {
 			running = run().catch((error: unknown) => log(`the connection to the bot stopped: ${describe(error)}`));
 		},
 		report,
+		lookUpPicture,
 		async stop() {
 			stopped = true;
 			for (const controller of inFlight) controller.abort();
@@ -330,6 +377,25 @@ function settingsIn(message: unknown): unknown {
 	const messages = isObject(message) ? message['messages'] : undefined;
 	if (!Array.isArray(messages)) return undefined;
 	return messages.findLast((m) => isObject(m) && m['kind'] === 'settings');
+}
+
+// Names only Minecraft allows, as they're looked up again by name.
+function linkChangesIn(message: unknown): string[] {
+	const messages = isObject(message) ? message['messages'] : undefined;
+	if (!Array.isArray(messages)) return [];
+	return messages
+		.filter((m) => isObject(m) && m['kind'] === 'link-changed' && isPlayerName(m['name']))
+		.map((m) => (m as { name: string }).name);
+}
+
+// A webhook's avatar_url from the bot, which only ever sends https ones
+// (Discord's CDN, mc-heads.net, the bundled pictures).
+function isHttps(url: string): boolean {
+	try {
+		return new URL(url).protocol === 'https:';
+	} catch {
+		return false;
+	}
 }
 
 // Kinds the helper doesn't know (a newer bot) are skipped, not fatal.
