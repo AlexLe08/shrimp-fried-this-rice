@@ -1,8 +1,10 @@
 import type { Server } from 'node:http';
 import { serve } from '@hono/node-server';
-import { createApp, type AppOptions } from './app.ts';
+import { createApp, createLinkCodeRequests, type AppOptions } from './app.ts';
+import type { RateLimiter } from './rateLimit.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
 import { HelperHub } from '../minecraft/helperHub.ts';
+import { LinkCodes } from '../minecraft/linking.ts';
 
 // cloudflared keeps an idle connection to the bot open for 90 s by default;
 // were Node to close it first (after 5 s by default), the request cloudflared
@@ -18,6 +20,7 @@ const CLOSE_IDLE_EVERY_MS = 50;
 
 let server: Server | null = null;
 let helpers: HelperHub | null = null;
+let linking: RunningLinking | null = null;
 let announcer: Announcer | null = null;
 
 /** DASHBOARD_PORT from `.env`, or null when unset (a dev bot) or malformed (logged). */
@@ -46,8 +49,15 @@ export function startDashboard(port: number, appOptions: AppOptions = { auth: nu
 	return new Promise((resolve) => {
 		let listening: Server;
 		const hub = appOptions.helpers ?? new HelperHub(appOptions.now);
+		// Here rather than in the app, so /minecraft link gives codes the
+		// helper's reports are checked against, under the same per-account limit.
+		const now = appOptions.now ?? Date.now;
+		const codes: RunningLinking = {
+			linkCodes: appOptions.linkCodes ?? new LinkCodes(now),
+			linkCodeRequests: appOptions.linkCodeRequests ?? createLinkCodeRequests(now),
+		};
 		try {
-			listening = startServer(port, { ...appOptions, helpers: hub }, resolve);
+			listening = startServer(port, { ...appOptions, helpers: hub, ...codes }, resolve);
 		} catch (error) {
 			console.error('The dashboard is off: its server failed:', error);
 			resolve(null);
@@ -59,12 +69,14 @@ export function startDashboard(port: number, appOptions: AppOptions = { auth: nu
 			if (server === listening) {
 				server = null;
 				helpers = null;
+				linking = null;
 				announcer = null;
 			}
 			resolve(null);
 		});
 		server = listening;
 		helpers = hub;
+		linking = codes;
 		announcer = appOptions.announcer ?? null;
 	});
 }
@@ -98,6 +110,7 @@ export async function stopDashboard(graceMs = CLOSE_GRACE_MS): Promise<void> {
 	server = null;
 	helpers?.close();
 	helpers = null;
+	linking = null;
 	// Before the database closes: a post finishing later must not record it.
 	announcer?.close();
 	announcer = null;
@@ -119,6 +132,19 @@ export async function stopDashboard(graceMs = CLOSE_GRACE_MS): Promise<void> {
 /** The helpers' hub of the running dashboard, which the relay queues chat on; null while it's off. */
 export function runningHelperHub(): HelperHub | null {
 	return helpers;
+}
+
+export interface RunningLinking {
+	linkCodes: LinkCodes;
+	linkCodeRequests: RateLimiter;
+}
+
+/**
+ * The running dashboard's link codes and per-account limit, for /minecraft
+ * link; null while it's off, as no helper can report a `!link` line then.
+ */
+export function runningLinking(): RunningLinking | null {
+	return linking;
 }
 
 /** Test-only: the running server, if any. Not used in application code. */

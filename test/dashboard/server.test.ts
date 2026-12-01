@@ -6,6 +6,7 @@ import {
 	KEEP_ALIVE_TIMEOUT_MS,
 	__dashboardServerForTests,
 	dashboardPortFromEnv,
+	runningLinking,
 	startDashboard,
 	stopDashboard,
 } from '../../src/dashboard/server.ts';
@@ -173,6 +174,35 @@ describe("the Minecraft helper's long poll", () => {
 		await vi.waitFor(() => expect(hub.__isPollHeldForTests(helper.id)).toBe(false));
 		hub.deliver(helper.id, 'kept');
 		await expect(helper.call('poll', { session })).resolves.toEqual({ status: 200, message: { messages: ['kept'] } });
+	});
+});
+
+describe('runningLinking', () => {
+	it("gives /minecraft link the codes the helper's `!link` reports are checked against", async () => {
+		quietLogs();
+		const port = (await startDashboard(0))!;
+		const helper = helperFor(port);
+		const code = runningLinking()!.linkCodes.issue(helper.id, 'Steve', 'u1');
+
+		const report = { player: 'Steve', code, uuid: '069a79f4-44e9-4726-a5be-fca90e38aaf5', onlineMode: true };
+		const { message } = await helper.call('link', report);
+
+		expect(message).toEqual(expect.objectContaining({ result: 'linked' }));
+	});
+
+	it("shares the dashboard's per-account limit on codes", async () => {
+		const linkCodeRequests = { take: vi.fn(() => 0) };
+		await startDashboard(0, { auth: null, linkCodeRequests });
+
+		expect(runningLinking()!.linkCodeRequests).toBe(linkCodeRequests);
+	});
+
+	it('is null while the dashboard is off, as no helper could report a code then', async () => {
+		expect(runningLinking()).toBeNull();
+		await startDashboard(0);
+		await stopDashboard();
+
+		expect(runningLinking()).toBeNull();
 	});
 });
 
