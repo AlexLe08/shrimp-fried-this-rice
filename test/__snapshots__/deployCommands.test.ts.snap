@@ -6,6 +6,86 @@ exports[`deploy-commands > registers the same command definitions 1`] = `
     "contexts": [
       0,
     ],
+    "description": "Link your Minecraft name and choose the picture shown with your chat in Discord.",
+    "name": "minecraft",
+    "options": [
+      {
+        "description": "Get a code to type in Minecraft chat, linking your Minecraft name to you",
+        "name": "link",
+        "options": [
+          {
+            "description": "Your Minecraft name",
+            "max_length": 16,
+            "min_length": 1,
+            "name": "name",
+            "required": true,
+            "type": 3,
+          },
+          {
+            "autocomplete": true,
+            "description": "The Minecraft server to link on (needed only if there are several)",
+            "max_length": 100,
+            "name": "server",
+            "required": false,
+            "type": 3,
+          },
+        ],
+        "type": 1,
+      },
+      {
+        "description": "Choose the picture shown with your Minecraft chat in Discord",
+        "name": "avatar",
+        "options": [
+          {
+            "choices": [
+              {
+                "name": "My Discord picture in this server",
+                "value": "discord",
+              },
+              {
+                "name": "My skin's face",
+                "value": "skin",
+              },
+              {
+                "name": "A generated picture",
+                "value": "generated",
+              },
+              {
+                "name": "The Minecraft server's choice",
+                "value": "default",
+              },
+            ],
+            "description": "The picture",
+            "name": "choice",
+            "required": true,
+            "type": 3,
+          },
+          {
+            "autocomplete": true,
+            "description": "Your linked Minecraft name (needed only if you have several)",
+            "max_length": 16,
+            "name": "name",
+            "required": false,
+            "type": 3,
+          },
+          {
+            "autocomplete": true,
+            "description": "Its Minecraft server (needed only if you linked the name on several)",
+            "max_length": 100,
+            "name": "server",
+            "required": false,
+            "type": 3,
+          },
+        ],
+        "type": 1,
+      },
+    ],
+    "type": 1,
+  },
+  {
+    "contexts": [
+      0,
+    ],
     "default_member_permissions": "32",
     "description": "Track trial Free Company members and follow up on them.",
     "name": "recruit",
