@@ -341,7 +341,7 @@ For two-way chat, each alert below is posted once per run of `mcbridge`. All but
 | An alert: "rcon.port in server.properties isn't a port number" | Set `rcon.port` to a number from 1 to 65535 (25575 by default), then restart the server. |
 | An alert: "the server refused rcon.password" | The password was changed while the server ran: restart the server. Or `rcon` in `mcbridge.json` points at another server. |
 | An alert: "RCON hasn't answered on 127.0.0.1:25575 for 2 minutes" | The server is down (a crash logs no stop), or in Docker the port isn't published on `127.0.0.1`, or is published on another port ([A server in Docker](#a-server-in-docker)), or `server-ip` is set (set `rcon.host`). `mcbridge` keeps trying. |
-| An alert: "the bot no longer accepts this bridge's secret" | The config was regenerated in the dashboard: put the new `webhooks` and `bot` in `mcbridge.json` and restart `mcbridge`. Or the server was removed there: pair it again (Add a Minecraft server). |
+| A notice from the bot that the config "was regenerated in the dashboard", or that the Minecraft server "was removed in the dashboard"; in `mcbridge`'s console, `two-way chat stopped: unauthorized` | Regenerated: put the new `webhooks` and `bot` in `mcbridge.json` and restart `mcbridge`. Removed: stop `mcbridge`, or pair it again (Add a Minecraft server). `mcbridge`'s own alert ("the bot no longer accepts this bridge's secret") goes through the old alerts webhook, which is deleted by then, so it shows only when Discord kept that webhook. |
 | An alert: "another mcbridge connected with this bridge's secret" | Two copies run with the same config. Stop one; restart the other if it's the one that stopped. |
 
 These aren't alerts:

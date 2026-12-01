@@ -1,4 +1,5 @@
-import { ChannelType, PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
+import { ChannelType, escapeMarkdown, PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
+import type { AnnouncementPost } from './announcement.ts';
 import { serverNameProblem } from './bridge/config.ts';
 import { deriveKeys, newBridgeSecret } from './bridge/seal.ts';
 import {
@@ -177,6 +178,7 @@ export async function regenerateBridge<M extends PairingMember>(request: {
 	member: M;
 	bridgeId: string;
 	dashboardUrl: string;
+	notify: NoticePoster;
 }): Promise<Regenerated | ({ ok: false } & PairingRefusal)> {
 	const { guild, member, bridgeId } = request;
 	if (!canManageBridges(guild, member)) return { ok: false, reason: 'not-allowed' };
@@ -229,6 +231,11 @@ export async function regenerateBridge<M extends PairingMember>(request: {
 		response_key: keys.response,
 	};
 
+	await postNotice(
+		request.notify,
+		replaced,
+		"its mcbridge config was regenerated in the dashboard, so the one mcbridge is using no longer works: its posts stop here, and messages from Discord don't reach the game. Put the new config's `webhooks` and `bot` in mcbridge.json and restart mcbridge.",
+	);
 	const undeletedWebhooks: Regenerated['undeletedWebhooks'] = [];
 	for (const old of [
 		{ channelId: replaced.chat_channel_id, webhookId: replaced.chat_webhook_id, token: replaced.chat_webhook_token },
@@ -264,6 +271,7 @@ export async function removeBridge<M extends PairingMember>(request: {
 	guild: Pick<PairingGuild<M>, 'id' | 'ownerId' | 'client'>;
 	member: M;
 	bridgeId: string;
+	notify: NoticePoster;
 }): Promise<Removed | { ok: false; reason: 'not-allowed' | 'unknown-bridge' | 'error' }> {
 	const { guild, member, bridgeId } = request;
 	if (!canManageBridges(guild, member)) return { ok: false, reason: 'not-allowed' };
@@ -276,6 +284,11 @@ export async function removeBridge<M extends PairingMember>(request: {
 		return { ok: false, reason: 'error' };
 	}
 
+	await postNotice(
+		request.notify,
+		bridge,
+		'this Minecraft server was removed in the dashboard, so its mcbridge no longer posts here or takes messages from Discord. Stop mcbridge, or pair the server again with Add a Minecraft server.',
+	);
 	const reason = `Minecraft bridge "${bridge.server_name}" removed by member ${member.id}`;
 	const undeletedWebhooks: Removed['undeletedWebhooks'] = [];
 	for (const webhook of [
@@ -407,6 +420,30 @@ function refusalFor(error: unknown, channelId: string): PairingRefusal {
 		default:
 			console.error(`Minecraft pairing: couldn't make a webhook in ${channelId}:`, error);
 			return { reason: 'error' };
+	}
+}
+
+/** Posts through a webhook with its token: `postWithWebhook` from announcement.ts. */
+export type NoticePoster = (post: AnnouncementPost) => Promise<unknown>;
+
+/**
+ * Tells the alerts channel, through the bridge's old alerts webhook just
+ * before it's deleted. The helper's own alert about its refused secret can't
+ * reach Discord then, as it goes through that same webhook, so without this
+ * whoever runs the helper would see it only in its console. Failing to post
+ * never stops the deletes, which revoke a leaked config.
+ */
+async function postNotice(notify: NoticePoster, bridge: MinecraftBridge, text: string): Promise<void> {
+	try {
+		await notify({
+			webhook: { id: bridge.alerts_webhook_id, token: bridge.alerts_webhook_token },
+			username: bridge.server_name,
+			content: `⚠️ **${escapeMarkdown(bridge.server_name)}**: ${text}`,
+		});
+	} catch (error) {
+		console.error(
+			`Minecraft pairing: couldn't post the notice in bridge ${bridge.id}'s alerts channel (${describeFailure(error)})`,
+		);
 	}
 }
 

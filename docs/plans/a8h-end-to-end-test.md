@@ -308,11 +308,13 @@ With the second account:
       allowing nothing; this is what a leaked URL could do, which the
       guide's advice to regenerate rests on.)
   - **Result:**
-- [ ] Regenerate its config. Expected: both old webhooks are gone (the
-      curl above now answers 404); the running helper's console shows
-      `two-way chat stopped: unauthorized`, then that its alerts webhook
-      answered 404, and **no alert reaches Discord** (known, see
-      Findings). With the new config it works again.
+- [ ] Regenerate its config. Expected: the bot's notice in the alerts
+      channel, under the server's name, that the config "was regenerated
+      in the dashboard", posted before the old webhooks are deleted; both
+      old webhooks are gone (the curl above now answers 404); the running
+      helper's console shows `two-way chat stopped: unauthorized`, and its
+      own alert, through the deleted webhook, doesn't arrive. With the new
+      config it works again.
   - **Result:**
 
 ## 9. A bot deploy
@@ -348,19 +350,12 @@ Last, as it ends the bridge:
 - [ ] Remove the bridge on the Minecraft servers page. Expected: both
       webhooks are gone, your link is gone from My Minecraft accounts, and
       the helper's console shows `two-way chat stopped: unauthorized` at
-      once, with no alert in Discord (as in step 8).
+      once, and the bot's notice that the server "was removed in the
+      dashboard" is in the alerts channel (as in step 8).
   - **Result:**
 
 ## Findings
 
-Anything that differed, with the step. Known before the test:
+Anything that differed, with the step:
 
-- The "the bot no longer accepts this bridge's secret" alert can't reach
-  Discord: the helper posts it through its alerts webhook
-  (`postAlert`, `src/minecraft/bridge/main.ts`), which regenerating or
-  removing the bridge has just deleted (`src/minecraft/pairing.ts`), so
-  it only shows in the helper's console. `MINECRAFT_BRIDGE.md`'s
-  Troubleshooting lists it as an alert. Found in this script's review;
-  fixing it (another route for that alert, or the guide saying "in the
-  console") is its own PR.
 -
