@@ -886,6 +886,35 @@ Later item), not a follow-up.
   CSP itself after the route. Nothing sends linked players' pictures to
   the helper yet (next), so a choice has no effect in Discord until
   then. Not tried in a browser or against Discord (A8h).
+- **Sending linked players' pictures to the helper** (2026-12-01, fifth
+  part of linking, A8f). Once paired, the helper asks the bot for a
+  player's picture when their login line shows a Mojang UUID, at a fourth
+  sealed route, `POST /minecraft/joined`, and uses the answer for their
+  chat before the bridge's pictures. The bot
+  (`minecraft/linkedPictures.ts`) answers only for a link on that bridge
+  made with the same UUID: `skin` and `generated` through the helper's
+  own `avatarFor`, `discord` as the member's picture in that server
+  (128 px PNG), asked of Discord each time through A8d's
+  `fetchLinkedMember`, now used, which deletes the links of a member
+  Discord says is gone; otherwise null, for the bridge's own. The helper
+  (`bridge/linkedPictures.ts`) keeps answers in memory only (decision
+  0007), each for the UUID it was asked with, forgotten when the server
+  starts or stops. When a link changes (a member chooses a picture or
+  unlinks, a manager removes it, a `!link` saves one) the bot queues
+  `link-changed` with the name, and the helper asks again if that player
+  is known this run, dropping any answer to an ask made before. Worked
+  out here: asking at login, as the plan has it, rather than sending
+  every linked picture with each connect, which would ask Discord for
+  every linked member at once and go stale; the change message carries
+  only the name, so every answer comes through the same check; logins in
+  the startup scan aren't asked about (the backlog holds players long
+  gone), so a player on since before the helper started is asked about
+  at their first chat, which goes with the bridge's picture; one try per
+  ask, as nobody waits on it, and after no answer a chat asks again only
+  a minute on; and an answer lasts an hour, so a missed `link-changed`
+  (the helper away longer than the bot holds it) or a changed Discord
+  picture is picked up at the player's next chat after that. Not tried
+  against Discord or a real server (A8h).
 
 ## Next up
 
@@ -929,9 +958,9 @@ them ahead of items 5 and 6.
    one, who may manage them, regenerating and removing one, its
    settings, pictures for particular players, members' links on a
    bridge's page, the bot taking `!link` reports, the helper sending
-   them, My Minecraft accounts and choosing a linked name's picture
-   there (Done above). Next: sending linked players' pictures to the
-   helper, then `/minecraft link` and `/minecraft avatar`.
+   them, My Minecraft accounts, choosing a linked name's picture
+   there, and sending linked players' pictures to the helper (Done
+   above). Next: `/minecraft link` and `/minecraft avatar`.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the
