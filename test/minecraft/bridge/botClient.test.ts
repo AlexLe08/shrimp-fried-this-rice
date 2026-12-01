@@ -662,6 +662,17 @@ describe("asking for a linked player's picture", () => {
 			}
 		});
 
+		it('logs nothing for a lookup cut off by stopping', async () => {
+			const { client, log } = asker([]);
+
+			const asking = client.lookUpPicture(steve);
+			await vi.advanceTimersByTimeAsync(0);
+			await client.stop();
+
+			await expect(asking).resolves.toEqual(noAnswer);
+			expect(log).not.toHaveBeenCalled();
+		});
+
 		it('asks nothing once stopped', async () => {
 			const { client, requests } = asker([]);
 			await client.stop();

@@ -913,8 +913,12 @@ Later item), not a follow-up.
   ask, as nobody waits on it, and after no answer a chat asks again only
   a minute on; and an answer lasts an hour, so a missed `link-changed`
   (the helper away longer than the bot holds it) or a changed Discord
-  picture is picked up at the player's next chat after that. Not tried
-  against Discord or a real server (A8h).
+  picture is picked up at the player's next chat after that. Left for
+  later (from review): a lookup that finds a member gone deletes all
+  their links on the server, but queues no `link-changed` for their
+  other names, so one of those on at the time keeps its picture for up
+  to that hour; telling the helper needs `deleteMemberLinks` to return
+  the names. Not tried against Discord or a real server (A8h).
 
 ## Next up
 

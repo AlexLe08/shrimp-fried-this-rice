@@ -324,6 +324,8 @@ export function createBotClient(options: BotClientOptions): BotClient {
 	async function lookUpPicture(join: { player: string; uuid: string }): Promise<PictureLookup> {
 		for (let tries = 0; tries < 2 && !stopped && !refused; tries++) {
 			const answer = await request('joined', join, REPORT_TIMEOUT_MS);
+			// Stopping aborted it: not a failure worth a log line.
+			if (stopped) break;
 			if (answer.kind === 'clock') {
 				clockOffset = answer.botTime - now();
 				continue;
