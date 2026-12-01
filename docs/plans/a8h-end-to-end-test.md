@@ -25,8 +25,8 @@ on a real host yet).
 - [ ] A test Discord server with the bot in it, and a chat and an alerts
       channel where the bot has View Channel, Manage Webhooks and Read
       Message History. Use a test server: step 8 pings `@everyone`.
-- [ ] A second Discord account in that server, with no roles, for steps 6
-      and 7. Discord on a phone, for step 6.
+- [ ] A second Discord account in that server, with no roles, for step 7.
+      Discord on a phone, for step 6.
 - [ ] The helper's checkout on the Minecraft host is at `main` (`git pull`,
       then `npm ci`).
 
@@ -34,9 +34,11 @@ on a real host yet).
 
 - [ ] On the dashboard: Your servers → the test server → Minecraft servers →
       Add a Minecraft server. Pick the two channels.
-  - Expected: the config page shows the whole `mcbridge.json` once; two
-    webhooks named after the server appear in the channels' Integrations;
-    the Minecraft servers page lists the bridge as not yet announced.
+  - Expected: the config page shows the whole `mcbridge.json` once; a
+    webhook named `Minecraft chat` in the chat channel and one named
+    `Minecraft alerts` in the alerts channel (channel settings →
+    Integrations); the Minecraft servers page lists the bridge as not yet
+    announced.
   - **Result:**
 - [ ] Reload the config page, or go back and submit the form again.
   - Expected: no second bridge (the form's one-time token is used up).
@@ -54,9 +56,24 @@ on a real host yet).
       and, once the server is up, `two-way chat is on: messages from
       Discord go into the game`.
   - **Result:**
+- [ ] Start a second copy of the helper with the same config. Expected: the
+      first posts "another mcbridge connected with this bridge's secret…"
+      in the alerts channel. Stop the second copy and restart the first.
+  - **Result:**
 - [ ] Optional: set a weak `rcon.password` (`minecraft123`), restart the
       server: one alert, "rcon.password in server.properties is too easy
       to guess", and nothing reaches the game. Put the real one back.
+  - **Result:**
+- [ ] Optional, in Docker: remove the RCON port's `ports:` line and restart
+      the container. Expected after 2 minutes: "RCON hasn't answered on
+      127.0.0.1:25575 for 2 minutes". Put it back.
+  - **Result:**
+- [ ] Optional, `server.properties` parsing (the helper reads
+      `enable-rcon` as true in any case, and a port that isn't a whole
+      number as the default, 25575, both from memory of the server's
+      parser): set `enable-rcon=TRUE`, restart the server, and see whether
+      the probe below still logs in. Then the same with
+      `rcon.port=25575.0`. Put both back.
   - **Result:**
 
 ### RCON's own behaviour (the probe)
@@ -68,7 +85,8 @@ show any of them, as it never sends past 1446 bytes or two packets at
 once, and sends only ASCII. Save this as `.logs/rcon-probe.mjs` in the
 repository (`.logs/` is gitignored), join the server in game, and run
 `node .logs/rcon-probe.mjs 25575 '<rcon.password>'` (or the published
-port, for Docker). It takes about 25 s.
+port, for Docker). It takes about 30 s, and every line it sends shows to
+all players online.
 
 ```js
 // node rcon-probe.mjs <port> <password>
@@ -98,6 +116,7 @@ function session(label, writes) {
 		socket.on('data', (chunk) => {
 			data = Buffer.concat([data, chunk]);
 			while (data.length >= 4 && data.length >= 4 + data.readInt32LE(0)) {
+				if (data.readInt32LE(0) < 10) return socket.destroy();
 				const id = data.readInt32LE(4);
 				ids.push(id);
 				data = data.subarray(4 + data.readInt32LE(0));
@@ -121,10 +140,8 @@ function sized(bytes) {
 	return head + 'x'.repeat(bytes - head.length - 1) + '"';
 }
 
-await session('UTF-8 and section sign', [
-	packet(2, 2, 'tellraw @a "raw UTF-8: café ü 日本 🦐"'),
-	packet(3, 2, 'tellraw @a "\\u00a7cescaped section sign, red if applied"'),
-]);
+await session('UTF-8', [packet(2, 2, 'tellraw @a "raw UTF-8: café ü 日本 🦐"')]);
+await session('section sign', [packet(3, 2, 'tellraw @a "\\u00a7cescaped section sign, red if applied"')]);
 await session('two packets in one write', [
 	Buffer.concat([packet(4, 2, 'tellraw @a "two in one: first"'), packet(5, 2, 'tellraw @a "two in one: second"')]),
 ]);
@@ -160,8 +177,9 @@ Paste its output and what showed in game:
       says it's announced.
   - **Result:**
 - [ ] Post `hello` in the chat channel. Expected in game: `[Discord]
-      YourNickname: hello` in the prefix's colour, a moment later. (This
-      is the check that 26.3 takes the JSON-style component.)
+      YourNickname: hello`, with `[Discord]` in the prefix's colour and
+      the rest white, a moment later. (This is the check that 26.3 takes
+      the JSON-style component.)
   - **Result:**
 - [ ] Post `café naïve 日本語 🦐 👨‍👩‍👧`. Expected: each arrives intact; the
       emoji may draw as boxes if Minecraft's font lacks them, but not as
@@ -194,36 +212,62 @@ Paste its output and what showed in game:
 - [ ] On Change its settings: change the name, prefix, colour (a hex one)
       and default picture. Expected: without restarting the helper, the
       next game chat in Discord and the next Discord post in game use
-      them; `mcbridge.settings.json` appears beside the config.
+      them, and `mcbridge.settings.json` beside the config holds the new
+      values.
   - **Result:**
-- [ ] Set a picture for one player by name (each of generated, skin,
-      none), then remove it.
+- [ ] Set a picture for one player by name, trying a URL, a generated
+      picture by name, a numbered one and none, then remove it. Expected:
+      that player's next chat in Discord uses each, and after removing,
+      the default picture.
   - **Result:**
 - [ ] The settings while the bot is away: set `bot.url` in
       `mcbridge.json` to `https://127.0.0.1:9/` (nothing listens there)
       and restart the helper. Expected: game chat in Discord keeps the
-      dashboard's name and pictures (from `mcbridge.settings.json`). Put
-      the real `bot.url` back and restart it.
+      dashboard's name and pictures (from `mcbridge.settings.json`); a
+      linked player gets the server's pictures, not their own, as those
+      are kept in memory only (decision 0007). Put the real `bot.url` back
+      and restart it.
   - **Result:**
 
 ## 5. Linking
 
-- [ ] Get a code in My Minecraft accounts for your Minecraft name, and
-      type `!link <code>` in game. Expected: the line doesn't reach
-      Discord; you alone see the bot's answer in game; the link shows in
-      My Minecraft accounts and on the bridge's settings page.
+A member gets at most 5 codes per 10 minutes, the dashboard and
+`/minecraft link` together, and this section uses 5: if a code is
+refused, wait 10 minutes.
+
+- [ ] Before getting any code, type `!link 123456` in game. Expected, to
+      you alone: "There's no link code waiting for <name>…". The line
+      doesn't reach Discord.
+  - **Result:**
+- [ ] Get a code in My Minecraft accounts (code 1), and, still logged in
+      since before the helper's last restart (step 4), type `!link
+      <code>`. Expected: "Log out and back in, then type the code again."
+      (the helper only knows UUIDs from login lines in its own run).
+  - **Result:**
+- [ ] Log out and back in, type the same code. Expected: you alone see the
+      bot's answer that it's linked; the link shows in My Minecraft
+      accounts and on the bridge's settings page. Note whether the
+      answer's wording reads right, now that `/minecraft link` exists too
+      (the in-game answers say "in the dashboard").
   - **Result:**
 - [ ] Paste the `!link` line exactly as `latest.log` has it (the parser was
       written from a hand-written line), and the login line before it.
   - **Result:**
-- [ ] With `/minecraft link name:` instead of the dashboard: the code works
-      the same. Try `server:` autocomplete if there are two bridges.
+- [ ] Unlink in My Minecraft accounts, then link again with `/minecraft
+      link name:` instead (code 2). Try `server:` autocomplete if there
+      are two bridges.
   - **Result:**
-- [ ] A wrong code: told so. Five wrong codes for one name: its codes stop
-      working, and a fresh one works.
+- [ ] Get a code (code 3), then type a different six digits. Expected:
+      "That isn't the code given for <name>…". Keep typing wrong ones:
+      by the fifth, "Too many wrong codes for <name>…", and code 3 no
+      longer works. A new code (code 4) works.
   - **Result:**
-- [ ] Unlink in My Minecraft accounts, link again, then have a manager
-      remove the link on the bridge's settings page.
+- [ ] Have a manager remove the link on the bridge's settings page, then
+      link again (code 5) for the next section.
+  - **Result:**
+- [ ] Optional, with the second account linked: it leaves the test
+      server. Expected: its links go at the next lookup (its player's next
+      login), and its chat gets the server's pictures.
   - **Result:**
 
 ## 6. Pictures, desktop and mobile
@@ -247,12 +291,13 @@ With the second account:
 
 - [ ] With no role: the server list shows the test server, linking My
       Minecraft accounts only; the Minecraft servers, settings, regenerate
-      and remove URLs (paste them) answer 404.
+      and remove URLs (paste them) answer Not found (404).
   - **Result:**
-- [ ] As the owner, choose a role on the Who may manage page and give it to
-      the second account: it can open the bridge's settings. Open the
-      settings page, take the role away, then save: refused (each save
-      asks Discord afresh).
+- [ ] As the owner, choose a role with "Change who may manage them" on the
+      Minecraft servers page, and give it to the second account: it can
+      open the bridge's settings. Open the settings page, take the role
+      away, then save. Expected: Not found (404), as each save asks
+      Discord afresh.
   - **Result:**
 
 ## 8. A leaked webhook
@@ -263,15 +308,18 @@ With the second account:
       allowing nothing; this is what a leaked URL could do, which the
       guide's advice to regenerate rests on.)
   - **Result:**
-- [ ] Regenerate its config: the old webhooks are gone (the curl above now
-      answers 404), the running helper posts "the bot no longer accepts
-      this bridge's secret", and with the new config it works again.
+- [ ] Regenerate its config. Expected: both old webhooks are gone (the
+      curl above now answers 404); the running helper's console shows
+      `two-way chat stopped: unauthorized`, then that its alerts webhook
+      answered 404, and **no alert reaches Discord** (known, see
+      Findings). With the new config it works again.
   - **Result:**
 
 ## 9. A bot deploy
 
-Merging any PR deploys (the PR recording these results will do). Keep the
-helper and the server running.
+Use the deploy of a PR merged before the one recording these results
+(this script's own, or any other), as a PR's results can't be added after
+it merges. Keep the helper and the server running.
 
 - [ ] While the deploy job restarts the service (its log shows the restart,
       then waits for `Ready! Logged in as`), post two or three numbered
@@ -281,16 +329,38 @@ helper and the server running.
 - [ ] The helper's console shows `the bot couldn't be reached` during the
       restart, then `connected to the bot` again, with no alert.
   - **Result:**
-- [ ] A link code given before the deploy is refused after it (codes live
-      in memory).
+- [ ] During the restart, type `!link 123456` in game. Expected, to you
+      alone, the helper's own line: it "couldn't check your code … try
+      again in a few minutes".
+  - **Result:**
+- [ ] A link code given before the deploy: after it, "There's no link code
+      waiting…" (codes live in memory).
   - **Result:**
 
 Not covered: more than 20 messages during a restart, which would show
 which messages Discord's `after` picks (decision 0010); a few seconds'
 restart leaves no time to post that many by hand.
 
+## 10. Removing
+
+Last, as it ends the bridge:
+
+- [ ] Remove the bridge on the Minecraft servers page. Expected: both
+      webhooks are gone, your link is gone from My Minecraft accounts, and
+      the helper's console shows `two-way chat stopped: unauthorized` at
+      once, with no alert in Discord (as in step 8).
+  - **Result:**
+
 ## Findings
 
-Anything that differed, with the step:
+Anything that differed, with the step. Known before the test:
 
+- The "the bot no longer accepts this bridge's secret" alert can't reach
+  Discord: the helper posts it through its alerts webhook
+  (`postAlert`, `src/minecraft/bridge/main.ts`), which regenerating or
+  removing the bridge has just deleted (`src/minecraft/pairing.ts`), so
+  it only shows in the helper's console. `MINECRAFT_BRIDGE.md`'s
+  Troubleshooting lists it as an alert. Found in this script's review;
+  fixing it (another route for that alert, or the guide saying "in the
+  console") is its own PR.
 -
