@@ -940,6 +940,22 @@ Later item), not a follow-up.
   naming the commands there is left to the owner. Not tried against
   Discord (A8h); the deploy registers the new command. With this, A8f is
   done.
+- **The setup guide for two-way chat** (2026-12-01, A8g).
+  `docs/MINECRAFT_BRIDGE.md` gains a Two-way chat section: pairing in the
+  dashboard (and moving a one-way bridge over), turning on RCON in
+  `server.properties` with the helper's password rule and a `node`
+  one-liner that makes a password it accepts, never forwarding the port,
+  Docker (publishing RCON on `127.0.0.1`, the `rcon` override, images that
+  write `server.properties` from environment variables), keeping
+  `mcbridge.json` private (`chmod 600`; on Windows, inside the user
+  folder) and regenerating it if it leaks, the announcement and the
+  channel's topic, what reaches the game, the dashboard's settings and
+  linking. Troubleshooting quotes each of the helper's two-way chat
+  alerts; the `bot` row of the config table now points there, and "Not
+  yet" no longer lists Discord to Minecraft chat. The README's Features
+  mention two-way chat. Nothing in the guide was followed on a real host
+  yet: which variables the owner's Docker image uses for RCON is left to
+  A8h.
 
 ## Next up
 
@@ -986,7 +1002,8 @@ them ahead of items 5 and 6.
    them, My Minecraft accounts, choosing a linked name's picture
    there, sending linked players' pictures to the helper, and
    `/minecraft link` and `/minecraft avatar` (Done above): A8f is done.
-   Next: A8g (the docs), then the owner's end-to-end test (A8h).
+   A8g, the setup guide for two-way chat, is done (Done above). Next: the
+   owner's end-to-end test (A8h).
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the
