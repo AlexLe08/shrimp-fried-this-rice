@@ -2,9 +2,10 @@ import { html } from 'hono/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
 import type { ReminderState } from '../reminders/reminderState.ts';
 import type { PictureField, SettingsField } from '../minecraft/bridgeSettings.ts';
-import { GENERATED_AVATARS } from '../minecraft/bridge/avatars.ts';
+import { GENERATED_AVATARS, hashName, skinUrl } from '../minecraft/bridge/avatars.ts';
 import type { ChannelChoice } from '../minecraft/dashboardPairing.ts';
 import type { BotPermission, HelperConfig, PairingRefusal } from '../minecraft/pairing.ts';
+import type { DefaultPicture, LinkPicture, PlayerPicture } from '../minecraft/storage.ts';
 import type { ServerRights } from './access.ts';
 
 type Page = HtmlEscapedString | Promise<HtmlEscapedString>;
@@ -911,14 +912,97 @@ export function removePage(server: { id: string; name: string }, view: RemoveVie
 
 /** Why a code wasn't given. */
 export type CodeProblem = 'name' | 'bridge' | 'too-many';
+/** Why a linked name's picture wasn't saved: a choice not offered, or a link that isn't (or is no longer) theirs. */
+export type LinkPictureProblem = 'picture' | 'link';
+
+/** The pictures a linked member may choose, in the order offered. */
+export const LINK_PICTURES: readonly LinkPicture[] = ['discord', 'skin', 'generated', 'default'];
+
+/** Where the generated pictures are served: the dashboard's own copies, as its CSP allows images only from listed places. */
+export function generatedPicturePath(index: number): string {
+	return `/pictures/generated/${index}.png`;
+}
 
 /** A member's own links on a server's bridges, and the form to link another. */
 export interface AccountsView {
 	bridges: { id: string; serverName: string }[];
-	links: { bridgeId: string; serverName: string; name: string; linkedAt: number }[];
+	links: {
+		bridgeId: string;
+		serverName: string;
+		name: string;
+		uuid: string;
+		linkedAt: number;
+		picture: LinkPicture;
+		/** What `default` gives this player: the bridge's picture for them, else its default; null leaves it to the helper's config. */
+		serverPicture: PlayerPicture | DefaultPicture | null;
+	}[];
+	/** The member's picture in this server, for the `discord` preview. */
+	avatarUrl: string;
+	/** Skin previews load from mc-heads.net, so only once the member asks (the owner's call, 2026-11-30). */
+	showSkins: boolean;
 	/** A code just given, shown once on the page that answers the form. */
 	code?: { code: string; player: string; serverName: string; minutes: number };
 	form?: { values: { bridge: string; name: string }; problem: CodeProblem };
+	pictureProblem?: LinkPictureProblem;
+}
+
+function linkPictureName(picture: LinkPicture): string {
+	switch (picture) {
+		case 'discord':
+			return 'Your Discord picture';
+		case 'skin':
+			return 'Your skin’s face';
+		case 'generated':
+			return 'A generated picture';
+		case 'default':
+			return 'The Minecraft server’s choice';
+	}
+}
+
+function preview(src: string): Page {
+	return html`<img src="${src}" alt="" width="64" height="64" />`;
+}
+
+// A skin's preview only once asked for: it loads from mc-heads.net, which then
+// sees the member's IP address and the account's UUID.
+function skinPreview(uuidOrName: string, showSkins: boolean): Page | string {
+	return showSkins ? preview(skinUrl(uuidOrName)) : '(preview not loaded)';
+}
+
+/** What `default` gives a player, as the helper's avatarFor would. */
+function serverPictureText(link: AccountsView['links'][number], showSkins: boolean): Page | string {
+	const picture = link.serverPicture;
+	if (picture === null) return 'set in the Minecraft server’s own config';
+	if (picture === 'none') return 'no picture (the webhook’s own)';
+	if (picture === 'skin') return html`your skin’s face ${skinPreview(link.uuid, showSkins)}`;
+	const index = picture === 'generated' ? hashName(link.name) : Number(picture.slice('generated:'.length));
+	return html`a generated picture ${preview(generatedPicturePath(index))}`;
+}
+
+function linkPictureOption(
+	link: AccountsView['links'][number],
+	picture: LinkPicture,
+	view: AccountsView,
+): Page | string {
+	switch (picture) {
+		case 'discord':
+			return preview(view.avatarUrl);
+		case 'skin':
+			return skinPreview(link.uuid, view.showSkins);
+		case 'generated':
+			return preview(generatedPicturePath(hashName(link.name)));
+		case 'default':
+			return html`(${serverPictureText(link, view.showSkins)})`;
+	}
+}
+
+function linkPictureProblemText(problem: LinkPictureProblem): string {
+	switch (problem) {
+		case 'picture':
+			return 'Pick one of the pictures listed.';
+		case 'link':
+			return 'That Minecraft account isn’t linked to you here any more.';
+	}
 }
 
 function codeProblemText(problem: CodeProblem): string {
@@ -930,6 +1014,48 @@ function codeProblemText(problem: CodeProblem): string {
 		case 'too-many':
 			return 'You’ve asked for several codes in the last few minutes. Wait a few minutes, then try again.';
 	}
+}
+
+// One form per linked name, each choice with its preview. The pages run no
+// scripts, so loading skin previews is a link to the same page asking for them.
+function linkPicturesSection(base: string, view: AccountsView): Page {
+	return html`<h2 id="pictures">Pictures in Discord</h2>
+		<p>Choose the picture shown beside your chat from each Minecraft account in Discord.</p>
+		${view.pictureProblem ? html`<p role="alert">${linkPictureProblemText(view.pictureProblem)}</p>` : ''}
+		<p>
+			${
+				view.showSkins
+					? html`<a href="${base}#pictures">Hide skin previews</a>`
+					: html`<a href="${base}?skins=show#pictures">Show skin previews</a> (they load from mc-heads.net, which then
+							sees your IP address and these accounts)`
+			}
+		</p>
+		${view.links.map(
+			(link) =>
+				html`<form method="post" action="${base}/picture">
+					<fieldset>
+						<legend>${link.name} on ${link.serverName}</legend>
+						<input type="hidden" name="bridge" value="${link.bridgeId}" />
+						<input type="hidden" name="name" value="${link.name}" />
+						${view.showSkins ? html`<input type="hidden" name="skins" value="show" />` : ''}
+						${LINK_PICTURES.map(
+							(picture) =>
+								html`<p>
+									<label
+										><input
+											type="radio"
+											name="picture"
+											value="${picture}"
+											${picture === link.picture ? 'checked' : ''}
+										/>
+										${linkPictureName(picture)} ${linkPictureOption(link, picture, view)}</label
+									>
+								</p>`,
+						)}
+						<p><button type="submit">Save</button></p>
+					</fieldset>
+				</form>`,
+		)}`;
 }
 
 /** My Minecraft accounts: any member's page, for linking their own Minecraft names (decision 0007). */
@@ -960,6 +1086,7 @@ export function accountsPage(server: { id: string; name: string; manageBridges: 
 									<th>Player</th>
 									<th>Minecraft server</th>
 									<th>Linked</th>
+									<th>Picture in Discord</th>
 									<th></th>
 								</tr>
 							</thead>
@@ -970,6 +1097,7 @@ export function accountsPage(server: { id: string; name: string; manageBridges: 
 											<td>${link.name}</td>
 											<td>${link.serverName}</td>
 											<td>${linkedOn(link.linkedAt)}</td>
+											<td>${linkPictureName(link.picture)}</td>
 											<td>
 												<form method="post" action="${base}/unlink">
 													<input type="hidden" name="bridge" value="${link.bridgeId}" />
@@ -983,6 +1111,7 @@ export function accountsPage(server: { id: string; name: string; manageBridges: 
 						</table>`
 					: html`<p>You haven't linked a Minecraft account here yet.</p>`
 			}
+			${view.links.length > 0 ? linkPicturesSection(base, view) : ''}
 			<h2>Link an account</h2>
 			${
 				view.bridges.length === 0

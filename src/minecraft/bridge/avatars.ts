@@ -59,11 +59,17 @@ export function avatarFor(player: string, avatars: AvatarConfig, seen: PlayerSee
 			if (uuid === undefined) {
 				// The login line wasn't in what the helper read: more than the 1 MiB
 				// it scans at startup ago, or in a log since rotated.
-				return `${SKIN_BASE}/${player}/${SKIN_SIZE}`;
+				return skinUrl(player);
 			}
-			return `${SKIN_BASE}/${uuid.replace(/-/g, '').toLowerCase()}/${SKIN_SIZE}`;
+			return skinUrl(uuid);
 		}
 	}
+}
+
+/** A skin's face by a Mojang UUID (dashes or not) or, without one, by name; the dashboard previews with it too. */
+export function skinUrl(uuidOrName: string): string {
+	const id = UUID.test(uuidOrName) ? uuidOrName.replace(/-/g, '').toLowerCase() : uuidOrName;
+	return `${SKIN_BASE}/${id}/${SKIN_SIZE}`;
 }
 
 function generatedUrl(index: number): string {

@@ -37,6 +37,8 @@ export function fakeGuild(
 			roles: { cache: { has: (roleId: string) => people.roles?.[user]?.includes(roleId) ?? false } },
 			permissions: { has: (permission: bigint) => entry !== false && permission === PermissionFlagsBits.ManageGuild },
 			isCommunicationDisabled: () => entry === 'timed out',
+			displayAvatarURL: ({ size }: { size: number }) =>
+				`https://cdn.discordapp.com/avatars/${user}/a.webp?size=${size}`,
 		};
 	});
 	const channelCache = new Map(
