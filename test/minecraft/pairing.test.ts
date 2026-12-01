@@ -8,6 +8,7 @@ import {
 	canManageBridges,
 	pairBridge,
 	regenerateBridge,
+	NOTICE_TIMEOUT_MS,
 	removeBridge,
 	type NoticePoster,
 	type PairingGuild,
@@ -156,6 +157,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.useRealTimers();
 	db.exec('DROP TRIGGER IF EXISTS temp.fail_bridge_writes');
 	vi.restoreAllMocks();
 });
@@ -444,6 +446,20 @@ describe('regenerateBridge', () => {
 		expect(logged).not.toContain('tok2');
 	});
 
+	it('deletes the old webhooks without the notice once it has taken NOTICE_TIMEOUT_MS', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { bridge } = await paired();
+		vi.useFakeTimers();
+		notify.mockReturnValueOnce(new Promise(() => {}));
+		const result = regenerate(bridge.id);
+		await vi.advanceTimersByTimeAsync(NOTICE_TIMEOUT_MS - 1);
+		expect(deleted).toEqual([]);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(await result).toMatchObject({ ok: true, undeletedWebhooks: [] });
+		expect(deleted).toEqual(['901', '902']);
+		expect(format(...error.mock.calls[0]!)).toContain(`took over ${NOTICE_TIMEOUT_MS} ms`);
+	});
+
 	it("lists an old webhook Discord wouldn't delete, as it still posts, but not one already gone", async () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const { bridge } = await paired();
@@ -499,6 +515,7 @@ describe('regenerateBridge', () => {
 		});
 		expect(await regenerate(bridge.id)).toEqual({ ok: false, reason: 'unknown-bridge' });
 		expect(deleted).toEqual(['903', '904']);
+		expect(notify).not.toHaveBeenCalled();
 	});
 
 	it('leaves only the saved webhooks live when two regenerations overlap, and the later config works', async () => {
@@ -541,6 +558,7 @@ describe('regenerateBridge', () => {
 		});
 		expect(await regenerate(bridge.id)).toEqual({ ok: false, reason: 'bridge-changed' });
 		expect(deleted).toEqual(['903', '904']);
+		expect(notify).not.toHaveBeenCalled();
 		expect(getBridge(bridge.id)).toMatchObject({ alerts_channel_id: 'chat', alerts_webhook_id: '950' });
 	});
 
@@ -550,6 +568,7 @@ describe('regenerateBridge', () => {
 		failingBridgeWrites('UPDATE');
 		expect(await regenerate(bridge.id)).toEqual({ ok: false, reason: 'error' });
 		expect(deleted).toEqual(['903', '904']);
+		expect(notify).not.toHaveBeenCalled();
 		const stored = getBridge(bridge.id)!;
 		expect(stored.request_key.equals(deriveKeys(config.bot.secret).request)).toBe(true);
 		expect(stored.chat_webhook_id).toBe('901');
@@ -616,6 +635,20 @@ describe('removeBridge', () => {
 		expect(deleted).toEqual(['901', '902']);
 		expect(error).toHaveBeenCalledTimes(1);
 		expect(format(...error.mock.calls[0]!)).not.toContain('tok2');
+	});
+
+	it('deletes both webhooks without the notice once it has taken NOTICE_TIMEOUT_MS', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { bridge } = await paired();
+		vi.useFakeTimers();
+		notify.mockReturnValueOnce(new Promise(() => {}));
+		const result = remove(bridge.id);
+		await vi.advanceTimersByTimeAsync(NOTICE_TIMEOUT_MS - 1);
+		expect(deleted).toEqual([]);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(await result).toMatchObject({ ok: true, undeletedWebhooks: [] });
+		expect(deleted).toEqual(['901', '902']);
+		expect(format(...error.mock.calls[0]!)).toContain(`took over ${NOTICE_TIMEOUT_MS} ms`);
 	});
 
 	it("lists a webhook Discord wouldn't delete, as it still posts, but not one already gone", async () => {

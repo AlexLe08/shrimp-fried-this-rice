@@ -423,27 +423,48 @@ function refusalFor(error: unknown, channelId: string): PairingRefusal {
 	}
 }
 
-/** Posts through a webhook with its token: `postWithWebhook` from announcement.ts. */
+// Handed in (`postWithWebhook` from announcement.ts, by index.ts) so tests
+// post nothing to Discord, as with the announcer's `post`.
 export type NoticePoster = (post: AnnouncementPost) => Promise<unknown>;
+
+// How long the deletes wait on the notice. discord.js retries a rate-limited
+// webhook without limit, and a leaked one being abused is the likeliest to be:
+// waiting on it would keep the leaked webhooks live and hold the dashboard's
+// answer, the only place the new config is shown, past Cloudflare's timeout.
+export const NOTICE_TIMEOUT_MS = 5_000;
 
 /**
  * Tells the alerts channel, through the bridge's old alerts webhook just
  * before it's deleted. The helper's own alert about its refused secret can't
  * reach Discord then, as it goes through that same webhook, so without this
- * whoever runs the helper would see it only in its console. Failing to post
- * never stops the deletes, which revoke a leaked config.
+ * whoever runs the helper would see it only in its console. Failing to post,
+ * or taking over `NOTICE_TIMEOUT_MS`, never stops the deletes, which revoke a
+ * leaked config.
  */
 async function postNotice(notify: NoticePoster, bridge: MinecraftBridge, text: string): Promise<void> {
+	let timer: NodeJS.Timeout | undefined;
 	try {
-		await notify({
+		const posted = notify({
 			webhook: { id: bridge.alerts_webhook_id, token: bridge.alerts_webhook_token },
 			username: bridge.server_name,
 			content: `⚠️ **${escapeMarkdown(bridge.server_name)}**: ${text}`,
 		});
+		const timedOut = new Promise<'timed out'>((resolve) => {
+			timer = setTimeout(() => resolve('timed out'), NOTICE_TIMEOUT_MS);
+		});
+		// A post still under way when the webhook is deleted fails there; caught so it isn't unhandled.
+		posted.catch(() => {});
+		if ((await Promise.race([posted, timedOut])) === 'timed out') {
+			console.error(
+				`Minecraft pairing: the notice in bridge ${bridge.id}'s alerts channel took over ${NOTICE_TIMEOUT_MS} ms; deleting its webhooks without it`,
+			);
+		}
 	} catch (error) {
 		console.error(
 			`Minecraft pairing: couldn't post the notice in bridge ${bridge.id}'s alerts channel (${describeFailure(error)})`,
 		);
+	} finally {
+		clearTimeout(timer);
 	}
 }
 
