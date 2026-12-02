@@ -93,6 +93,9 @@ const post = (fields: Record<string, string>, userId = 'u1', origin = auth.origi
 	headers: { ...signedIn(userId), origin, 'content-type': 'application/x-www-form-urlencoded' },
 	body: new URLSearchParams(fields).toString(),
 });
+/** Where a redirect sends the member, as their browser would follow it. */
+const follow = (app: ReturnType<typeof setup>['app'], response: Response, userId = 'u1') =>
+	app.request(response.headers.get('location')!, { headers: signedIn(userId) });
 
 describe('My Minecraft accounts', () => {
 	it("lists only the member's own links on this server's bridges, each with its server and a button to unlink", async () => {
@@ -146,9 +149,12 @@ describe('My Minecraft accounts', () => {
 			const bridge = pairedBridge();
 
 			const response = await app.request(`${PAGE}/code`, post({ bridge: bridge.id, name: ' Steve ' }));
-			const text = await response.text();
+			const page = await follow(app, response);
+			const text = await page.text();
 
-			expect(response.status).toBe(200);
+			expect(response.status).toBe(303);
+			expect(response.headers.get('location')).toMatch(new RegExp(`^${PAGE}\\?code=[\\w-]{24}$`));
+			expect(page.status).toBe(200);
 			const code = /<code>!link (\d{6})<\/code>/.exec(text)?.[1];
 			expect(code).toBeDefined();
 			expect(text).toMatch(/in chat on <strong>Survival<\/strong>, logged in\s+as Steve, within 10 minutes/);
@@ -179,7 +185,7 @@ describe('My Minecraft accounts', () => {
 			const bridge = pairedBridge();
 			for (let i = 0; i < LINK_CODES_PER_WINDOW; i++) {
 				const ok = await app.request(`${PAGE}/code`, post({ bridge: bridge.id, name: `Steve${i}` }));
-				expect(ok.status).toBe(200);
+				expect(ok.status).toBe(303);
 			}
 
 			const limited = await app.request(`${PAGE}/code`, post({ bridge: bridge.id, name: 'Steve' }));
@@ -190,9 +196,52 @@ describe('My Minecraft accounts', () => {
 			const text = await limited.text();
 			expect(text).toContain('Wait a few minutes, then try again.');
 			expect(text).not.toContain('!link');
-			expect(someoneElse.status).toBe(200);
+			expect(someoneElse.status).toBe(303);
 			time += LINK_CODE_WINDOW_MS;
-			expect((await app.request(`${PAGE}/code`, post({ bridge: bridge.id, name: 'Steve' }))).status).toBe(200);
+			expect((await app.request(`${PAGE}/code`, post({ bridge: bridge.id, name: 'Steve' }))).status).toBe(303);
+		});
+
+		it('shows a code once: a refresh says so, giving no new code and counting nothing', async () => {
+			const { app, linkCodes } = setup();
+			const bridge = pairedBridge();
+			const response = await app.request(`${PAGE}/code`, post({ bridge: bridge.id, name: 'Steve' }));
+			const code = /<code>!link (\d{6})<\/code>/.exec(await (await follow(app, response)).text())![1]!;
+
+			const refreshed = await follow(app, response);
+			const text = await refreshed.text();
+
+			expect(refreshed.status).toBe(200);
+			expect(text).not.toContain('!link');
+			expect(text).toContain("That code was shown once and isn't shown again.");
+			expect(linkCodes.check(bridge.id, 'Steve', code, false)).toEqual({ kind: 'right', userId: 'u1' });
+			for (let i = 1; i < LINK_CODES_PER_WINDOW; i++) {
+				expect((await app.request(`${PAGE}/code`, post({ bridge: bridge.id, name: `Alt${i}` }))).status).toBe(303);
+			}
+		});
+
+		it('shows a code only to the member it was given to, leaving it for them', async () => {
+			const { app } = setup();
+			const bridge = pairedBridge();
+			const response = await app.request(`${PAGE}/code`, post({ bridge: bridge.id, name: 'Steve' }));
+
+			const someoneElse = await (await follow(app, response, 'u2')).text();
+			const theirs = await (await follow(app, response)).text();
+
+			expect(someoneElse).not.toContain('!link');
+			expect(someoneElse).toContain("That code was shown once and isn't shown again.");
+			expect(theirs).toContain('<code>!link ');
+		});
+
+		it('shows nothing of a code once it has run out', async () => {
+			const { app } = setup();
+			const bridge = pairedBridge();
+			const response = await app.request(`${PAGE}/code`, post({ bridge: bridge.id, name: 'Steve' }));
+			time += 10 * 60_000;
+
+			const text = await (await follow(app, response)).text();
+
+			expect(text).not.toContain('!link');
+			expect(text).toContain("That code was shown once and isn't shown again.");
 		});
 
 		it('counts codes against the limit it is given, which /minecraft link shares', async () => {
@@ -305,8 +354,8 @@ describe('My Minecraft accounts', () => {
 		const code = await app.request(`${PAGE}/code`, post({ bridge: bridge.id, name: 'Steve' }));
 
 		expect(page.status).toBe(200);
-		expect(code.status).toBe(200);
-		expect(await code.text()).toContain('<code>!link ');
+		expect(code.status).toBe(303);
+		expect(await (await follow(app, code)).text()).toContain('<code>!link ');
 	});
 
 	it('answers 404 to someone not in the server, as for any server page', async () => {

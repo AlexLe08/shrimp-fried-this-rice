@@ -269,7 +269,7 @@ describe('answerLinkReport', () => {
 		const code = codes.issue(id, 'Steve', 'u1');
 		const wrong = { ...steve, code: code === '000000' ? '000001' : '000000' };
 		expect(answerTo({ ...steve, code, onlineMode: false })).not.toHaveProperty('url');
-		expect(answerTo({ ...steve, code, uuid: undefined })).not.toHaveProperty('url');
+		expect(answerTo({ player: 'Steve', code, onlineMode: true })).not.toHaveProperty('url');
 		expect(answerTo({ ...steve, code, uuid: OFFLINE_UUID })).not.toHaveProperty('url');
 		for (let tries = 1; tries < MAX_WRONG_TRIES; tries++) {
 			expect(answerTo(wrong)).toMatchObject({ result: 'wrong-code', url: page });

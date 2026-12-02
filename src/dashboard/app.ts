@@ -35,6 +35,7 @@ import {
 	rolePage,
 	serverPage,
 	serversPage,
+	type AccountsCode,
 	type AccountsView,
 	type AddBridgeProblem,
 	type BridgeSettingsView,
@@ -721,17 +722,43 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return bridge && bridge.guild_id === server.id ? bridge : undefined;
 	};
 
+	// Codes just given, each waiting under a one-time id for the page the form
+	// redirects to (Post/Redirect/Get, from A8h): answering the form with the
+	// page itself made a refresh ask to send it again, which issued a new code
+	// in place of the one shown and counted towards the limit. Memory only, as
+	// the codes are; the per-member limit bounds how many wait.
+	const shownCodes = new Map<string, { userId: string; guildId: string; code: AccountsCode; expiresAt: number }>();
+	const takeShownCode = (id: string, userId: string, guildId: string): AccountsCode | undefined => {
+		for (const [key, held] of shownCodes) if (held.expiresAt <= now()) shownCodes.delete(key);
+		const held = shownCodes.get(id);
+		// Someone else's id leaves it for its member: only theirs takes it.
+		if (!held || held.userId !== userId || held.guildId !== guildId) return undefined;
+		shownCodes.delete(id);
+		return held.code;
+	};
+
 	app.get('/servers/:guildId/minecraft/accounts', requires('member'), (c) => {
 		const showSkins = c.req.query('skins') === 'show';
+		const server = c.get('server');
+		const userId = c.get('session').user_id;
+		const codeId = c.req.query('code');
+		const code = codeId === undefined ? undefined : takeShownCode(codeId, userId, server.id);
 		accountsImages(c, showSkins);
 		return c.html(
-			accountsPage(c.get('server'), accountsView(c.get('server'), c.get('session').user_id, { showSkins })),
+			accountsPage(
+				server,
+				accountsView(server, userId, {
+					showSkins,
+					...(code && { code }),
+					...(codeId !== undefined && !code && { codeGone: true }),
+				}),
+			),
 		);
 	});
 
-	// Answered with the page, not a redirect, as the code is shown once. No
-	// token: sending it again only replaces the member's code for that name,
-	// and the per-member limit (LinkCodes caps nothing itself) bounds how many.
+	// No token: sending it again only replaces the member's code for that
+	// name, and the per-member limit (LinkCodes caps nothing itself) bounds how
+	// many.
 	app.post('/servers/:guildId/minecraft/accounts/code', requires('member'), smallForm, async (c) => {
 		const server = c.get('server');
 		const userId = c.get('session').user_id;
@@ -755,14 +782,14 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			return refuse('too-many', 429);
 		}
 		const code = linkCodes.issue(bridge.id, values.name, userId);
-		return c.html(
-			accountsPage(
-				server,
-				accountsView(server, userId, {
-					code: { code, player: values.name, serverName: bridge.server_name, minutes: LINK_CODE_TTL_MS / MINUTE_MS },
-				}),
-			),
-		);
+		const id = randomBytes(18).toString('base64url');
+		shownCodes.set(id, {
+			userId,
+			guildId: server.id,
+			code: { code, player: values.name, serverName: bridge.server_name, minutes: LINK_CODE_TTL_MS / MINUTE_MS },
+			expiresAt: now() + LINK_CODE_TTL_MS,
+		});
+		return c.redirect(`/servers/${server.id}/minecraft/accounts?code=${id}`, 303);
 	});
 
 	// Only the member's own link: someone else's to that name is left alone.

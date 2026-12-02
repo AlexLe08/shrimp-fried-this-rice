@@ -923,6 +923,14 @@ export function generatedPicturePath(index: number): string {
 	return `/pictures/generated/${index}.png`;
 }
 
+/** A link code just given, as the page shows it. */
+export interface AccountsCode {
+	code: string;
+	player: string;
+	serverName: string;
+	minutes: number;
+}
+
 /** A member's own links on a server's bridges, and the form to link another. */
 export interface AccountsView {
 	bridges: { id: string; serverName: string }[];
@@ -940,8 +948,10 @@ export interface AccountsView {
 	avatarUrl: string;
 	/** Skin previews load from mc-heads.net, so only once the member asks (the owner's call, 2026-11-30). */
 	showSkins: boolean;
-	/** A code just given, shown once on the page that answers the form. */
-	code?: { code: string; player: string; serverName: string; minutes: number };
+	/** A code just given, shown once on the page the form redirects to. */
+	code?: AccountsCode;
+	/** The page was asked for a code already shown, or run out: a refresh of it, which gives no new one. */
+	codeGone?: boolean;
 	form?: { values: { bridge: string; name: string }; problem: CodeProblem };
 	pictureProblem?: LinkPictureProblem;
 }
@@ -1075,7 +1085,11 @@ export function accountsPage(server: { id: string; name: string; manageBridges: 
 							as ${view.code.player}, within ${view.code.minutes} minutes. It works once; if it runs out, get another
 							here.
 						</p>`
-					: ''
+					: view.codeGone
+						? html`<p role="status">
+								That code was shown once and isn't shown again. If you didn't note it, get another below.
+							</p>`
+						: ''
 			}
 			<h2>Linked accounts</h2>
 			${
