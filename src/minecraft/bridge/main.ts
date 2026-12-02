@@ -1,7 +1,7 @@
 // mcbridge: runs beside a Minecraft server and posts its start and stop,
 // chat and real errors to Discord through webhooks (decision 0005). Run it
-// with `npm run mcbridge -- --config mcbridge.json`; docs/MINECRAFT_BRIDGE.md
-// covers setup. The bot never loads this file.
+// with `npm run mcbridge -- --config mcbridge.json`, or set it up with
+// `npm run mcbridge -- init` (init.ts); docs/MINECRAFT_BRIDGE.md covers setup. The bot never loads this file.
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -27,6 +27,11 @@ import { createTailer } from './tailer.ts';
 
 const SUMMARY_INTERVAL_MS = 60_000;
 
+if (process.argv[2] === 'init') {
+	const { initMain } = await import('./init.ts');
+	process.exit(await initMain(process.argv.slice(3)));
+}
+
 let configArg: string | undefined;
 try {
 	({
@@ -37,6 +42,7 @@ try {
 }
 if (!configArg) {
 	console.error('[mcbridge] usage: npm run mcbridge -- --config <path to mcbridge.json>');
+	console.error('[mcbridge]    or: npm run mcbridge -- init [--server <folder>] [--config <mcbridge.json>]');
 	process.exit(1);
 }
 // `npm run` starts this in the repository folder; INIT_CWD is where the
