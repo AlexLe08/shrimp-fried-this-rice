@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { ServerState } from './serverState.ts';
 
 // What the bot holds for each paired helper between its long polls (the
 // plan's A8, "The helper's connection to the bot"): who holds the bridge's
@@ -36,6 +37,13 @@ interface BridgeState {
 	leaseEndsAt: number;
 	held: HeldPoll | null;
 	queue: { message: unknown; expiresAt: number }[];
+	/** The Minecraft server's state as its helper last reported it, since its session began (decision 0015). */
+	server: ReportedState | null;
+}
+
+/** A server's state, and when its helper reported it. */
+export interface ReportedState extends ServerState {
+	at: number;
 }
 
 export class HelperHub {
@@ -57,7 +65,25 @@ export class HelperHub {
 		state.held?.answer({ kind: 'taken-over' });
 		state.session = randomBytes(16).toString('base64url');
 		state.leaseEndsAt = this.#now() + LEASE_MS;
+		// Unknown until this helper reports, which it does once connected: the
+		// last one's may be from another copy, or from before a gap.
+		state.server = null;
 		return state.session;
+	}
+
+	/** Keeps a helper's report of its server's state, replacing the last. */
+	reportState(bridgeId: string, server: ServerState): void {
+		this.#state(bridgeId).server = { ...server, at: this.#now() };
+	}
+
+	/**
+	 * The server's state as last reported, or null for unknown: none reported
+	 * since the session began, or no live session to vouch for it (decision
+	 * 0015 marks chat only on what it knows).
+	 */
+	stateOf(bridgeId: string): ReportedState | null {
+		const state = this.#bridges.get(bridgeId);
+		return state && this.#isLive(state) ? state.server : null;
 	}
 
 	/**
@@ -159,7 +185,7 @@ export class HelperHub {
 	#state(bridgeId: string): BridgeState {
 		let state = this.#bridges.get(bridgeId);
 		if (!state) {
-			state = { session: null, leaseEndsAt: 0, held: null, queue: [] };
+			state = { session: null, leaseEndsAt: 0, held: null, queue: [], server: null };
 			this.#bridges.set(bridgeId, state);
 		}
 		return state;

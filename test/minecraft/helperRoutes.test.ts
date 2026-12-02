@@ -117,6 +117,29 @@ describe("the Minecraft helper's endpoint", () => {
 		).toEqual({ ok: false, reason: 'forged' });
 	});
 
+	it("keeps the server's state a helper reports, shown while its session is live (decision 0015)", async () => {
+		const { app, hub } = setup();
+		const bridge = pairedBridge();
+		hub.connect(bridge.id);
+
+		const answer = await call(app, bridge, 'state', { up: true, players: ['Steve', 'Alex'] });
+
+		expect(answer).toMatchObject({ status: 200, message: {} });
+		expect(hub.stateOf(bridge.id)).toMatchObject({ up: true, players: ['Steve', 'Alex'] });
+	});
+
+	it('answers a state report it can’t read 400, sealed, keeping the last', async () => {
+		const { app, hub } = setup();
+		const bridge = pairedBridge();
+		hub.connect(bridge.id);
+		await call(app, bridge, 'state', { up: false, players: [] });
+
+		const answer = await call(app, bridge, 'state', { up: 'maybe', players: [] });
+
+		expect(answer).toMatchObject({ status: 400, message: { error: 'bad-request' } });
+		expect(hub.stateOf(bridge.id)).toMatchObject({ up: false });
+	});
+
 	it("answers a connect with the bridge's settings, the dashboard's pictures among them", async () => {
 		const { app } = setup();
 		const bridge = pairedBridge();

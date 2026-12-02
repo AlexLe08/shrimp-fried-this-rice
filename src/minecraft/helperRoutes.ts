@@ -9,6 +9,7 @@ import { bridgeSettings } from './bridgeSettings.ts';
 import type { LinkedMemberGuild } from './linkedMember.ts';
 import { linkedPictureFor, queueLinkChanged, readJoinReport } from './linkedPictures.ts';
 import { answerLinkReport, readLinkReport, type LinkCodes } from './linking.ts';
+import { readStateReport } from './serverState.ts';
 import { getBridge, type BridgeKeys, type MinecraftBridge } from './storage.ts';
 
 // The helper's endpoint (decision 0009; the plan's A8, "The helper's
@@ -22,10 +23,11 @@ import { getBridge, type BridgeKeys, type MinecraftBridge } from './storage.ts';
 // it until it's restarted.
 
 /** The routes, each `POST /minecraft/<route>`, for ROUTE_ACCESS. */
-export const HELPER_ROUTES = ['connect', 'poll', 'link', 'joined'] as const;
+export const HELPER_ROUTES = ['connect', 'poll', 'link', 'joined', 'state'] as const;
 type HelperRoute = (typeof HELPER_ROUTES)[number];
 
-// A poll, a `!link` report or a login is a few hundred bytes sealed; this bounds
+// A poll, a `!link` report or a login is a few hundred bytes sealed, and a
+// server's state with a few hundred players on still fits; this bounds
 // what's read before the seal is checked, as the rate limits count requests,
 // not bytes.
 export const MAX_REQUEST_BYTES = 16 * 1024;
@@ -95,6 +97,14 @@ export function registerHelperRoutes<E extends Env>(app: Hono<E>, options: Helpe
 			const report = readJoinReport(message);
 			if (!report) return { status: 400, message: { error: 'bad-request' } };
 			return { status: 200, message: { url: await linkedPictureFor(bridge, report, guildOf) } };
+		},
+		// The server's whole state (decision 0015). Needs no session to be
+		// taken, but it's shown only while one is live (HelperHub.stateOf).
+		state: (bridge, message) => {
+			const state = readStateReport(message);
+			if (!state) return { status: 400, message: { error: 'bad-request' } };
+			hub.reportState(bridge.id, state);
+			return { status: 200, message: {} };
 		},
 	};
 

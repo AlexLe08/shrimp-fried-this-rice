@@ -1121,6 +1121,16 @@ Later item), not a follow-up.
   A helper too old to know the field posts everything, and unpaired
   helpers (no dashboard) post everything too. Not tried in a browser or
   with a real helper.
+- **The bot keeps each server's reported state** (2026-12-02, first part
+  of decision 0015). A sealed route, `POST /minecraft/state`, takes a
+  helper's whole report: `up` (true, false or null for unknown) and the
+  players on, checked (`minecraft/serverState.ts`: names as Minecraft
+  allows, each once, nobody on a server that's down). `HelperHub` keeps
+  it with the helper's session, in memory only: `stateOf` answers null
+  (unknown) before a report, after a new connect, once the session
+  lapses, and after a bridge is regenerated or removed. Nothing sends or
+  reads it yet: the helper's reports, the dashboard's status and the ⛔
+  mark come next.
 
 ## Next up
 
@@ -1172,11 +1182,11 @@ them ahead of items 5 and 6.
    above), and so are the test's follow-ups. Next, the owner's picks of
    2026-12-02, in this order: deaths and advancements, `/say` and `/me`,
    and a switch per kind of post in a bridge's dashboard settings (Done
-   above); then the helper reporting events
-   to the bot (server up or down, who's online, kept in memory only) with
-   a decision record, shown on the dashboard's Minecraft page, and the
-   bot marking a message posted in the chat channel while the server is
-   down, as it won't reach the game.
+   above); then the helper reporting its server's state to the bot
+   (decision 0015): the bot's route and store are done (Done above);
+   next the helper's reports, the state on the dashboard's Minecraft
+   page, and the bot reacting ⛔ to a message posted in the chat channel
+   while the server is reported down, with Add Reactions in pairing.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the

@@ -149,6 +149,7 @@ export const ROUTE_ACCESS = {
 	'POST /minecraft/poll': 'helper',
 	'POST /minecraft/link': 'helper',
 	'POST /minecraft/joined': 'helper',
+	'POST /minecraft/state': 'helper',
 } as const;
 
 // Read once: the bundled pictures the helper's `generated` choice posts with

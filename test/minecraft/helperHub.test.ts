@@ -249,6 +249,60 @@ describe('HelperHub', () => {
 		});
 	});
 
+	describe("the server's state (decision 0015)", () => {
+		const UP = { up: true, players: ['Steve'] };
+
+		it('keeps the last report, with when it came, while the session is live', () => {
+			const hub = new HelperHub();
+			hub.connect(BRIDGE);
+			hub.reportState(BRIDGE, { up: null, players: [] });
+			vi.advanceTimersByTime(1000);
+			hub.reportState(BRIDGE, UP);
+
+			expect(hub.stateOf(BRIDGE)).toEqual({ ...UP, at: Date.now() });
+		});
+
+		it('is unknown before any report, with no session, and once the session lapses', () => {
+			const hub = new HelperHub();
+			expect(hub.stateOf(BRIDGE)).toBeNull();
+			hub.reportState(BRIDGE, UP);
+			expect(hub.stateOf(BRIDGE)).toBeNull();
+
+			hub.connect(BRIDGE);
+			expect(hub.stateOf(BRIDGE)).toBeNull();
+			hub.reportState(BRIDGE, UP);
+			expect(hub.stateOf(BRIDGE)).toMatchObject(UP);
+
+			vi.advanceTimersByTime(LEASE_MS + 1);
+			expect(hub.stateOf(BRIDGE)).toBeNull();
+		});
+
+		it('holds while a poll is open, however long, and forgets on a new connect or end', async () => {
+			const hub = new HelperHub();
+			const session = hub.connect(BRIDGE);
+			hub.reportState(BRIDGE, UP);
+			const held = hub.poll(BRIDGE, session);
+			vi.advanceTimersByTime(LEASE_MS + 1);
+			expect(hub.stateOf(BRIDGE)).toMatchObject(UP);
+			vi.advanceTimersByTime(POLL_HOLD_MS);
+			await held;
+
+			hub.connect(BRIDGE);
+			expect(hub.stateOf(BRIDGE)).toBeNull();
+			hub.reportState(BRIDGE, UP);
+			hub.end(BRIDGE);
+			expect(hub.stateOf(BRIDGE)).toBeNull();
+		});
+
+		it('keeps each bridge’s state to itself', () => {
+			const hub = new HelperHub();
+			hub.connect(BRIDGE);
+			hub.connect('bridge-2');
+			hub.reportState(BRIDGE, UP);
+			expect(hub.stateOf('bridge-2')).toBeNull();
+		});
+	});
+
 	describe('end, for a bridge regenerated or removed', () => {
 		it('answers its held poll as ended, and every later poll of that session', async () => {
 			const hub = new HelperHub();
