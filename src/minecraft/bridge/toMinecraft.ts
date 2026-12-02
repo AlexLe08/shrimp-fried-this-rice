@@ -35,10 +35,11 @@ export function isColour(colour: string): boolean {
 	return NAMED_COLOURS.has(colour) || HEX_COLOUR.test(colour);
 }
 
-// If the server logs tellraw output without `System chat: `, the line starts
-// with the prefix. So it can't contain `<` or `>`, can't start with a
-// character a player name can, and can't start with `[Not Secure]`: then no
-// relayed line can read back from the log as a player's chat or a join.
+// 26.3 logs neither tellraw's output nor the RCON command (A8h), so a relayed
+// line can't come back from the log. Kept in case a version or a modded server
+// does: then the line would start with the prefix, so it can't contain `<` or
+// `>`, can't start with a character a player name can, and can't start with
+// `[Not Secure]`: then it can't read back as a player's chat or a join.
 const PREFIX = /^[[\](){}\-.:|*#!~][A-Za-z0-9 [\](){}\-.:|*#!~]{0,23}$/;
 
 export function isPrefix(prefix: string): boolean {
@@ -47,8 +48,8 @@ export function isPrefix(prefix: string): boolean {
 
 /**
  * Text as one chat line: line breaks become spaces, and `§` (formatting
- * codes, which the wiki says both are and aren't applied in a component's
- * text), control characters and bidi controls are removed. A bidi override
+ * codes, which 26.3 applies in a component's text, A8h), control characters
+ * and bidi controls are removed. A bidi override
  * would let a Discord user reorder how their line reads in game.
  */
 export function cleanText(text: string): string {
