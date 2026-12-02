@@ -996,8 +996,7 @@ Later item), not a follow-up.
     manager's removal; each picture choice (and `/minecraft avatar`) in
     the desktop and phone apps and the page in a phone's browser. A
     player online since before the helper started was linked at once,
-    as the startup scan keeps UUIDs from login lines (A8f's later
-    parts), so "log out and back in" now answers only a player whose
+    as the startup scan keeps UUIDs from login lines (since #51), so "log out and back in" now answers only a player whose
     login isn't in the log; that answer wasn't seen. The real `!link`
     line is plain chat, `<Steve> !link 123456`, as the parser
     expects, and a line with `!link` mid-text reaches Discord.
@@ -1019,9 +1018,10 @@ Later item), not a follow-up.
 
   Once, with the bot away, a chat line went with Discord's default
   picture rather than the settings' `skin`; a retest gave the skin, and
-  the settings file had been rewritten in between, so probably step 2's
-  "none" not yet replaced. Not tried: during the deploy, the helper's
-  console lines, `!link` with no answer and a code given before it; more
+  the settings file had been rewritten in between, so probably the
+  "none" picture set earlier in the test, not yet replaced. Not tried:
+  during the deploy, the helper's console lines, its own answer to a
+  `!link` the bot can't take, and a code given before the deploy; more
   than 20 messages in a restart (which messages Discord's `after`
   picks); a member leaving; the weak-password and RCON-unreachable
   alerts; and the server's own reading of `enable-rcon=TRUE` and a
@@ -1115,7 +1115,6 @@ runtime dependency is the owner's decision.
   Post/Redirect/Get would fix it: keep the code in memory under a
   one-time id and redirect to a page showing it once (from A8h,
   2026-12-01).
-
 - Two pairings of one server at once (two members, or two browser tabs
   each with its own form) both pass `pairBridge`'s limit check before
   their webhooks' `await`, so a server can pass its 10 bridges by a few.

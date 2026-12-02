@@ -37,9 +37,9 @@ export function isColour(colour: string): boolean {
 
 // 26.3 logs neither tellraw's output nor the RCON command (A8h), so a relayed
 // line can't come back from the log. Kept in case a version or a modded server
-// does: then the line would start with the prefix, so it can't contain `<` or
-// `>`, can't start with a character a player name can, and can't start with
-// `[Not Secure]`: then it can't read back as a player's chat or a join.
+// does. Such a line would start with the prefix, so the prefix can't contain
+// `<` or `>`, start with a character a player name can, or start with
+// `[Not Secure]`, and the line can't read back as a player's chat or a join.
 const PREFIX = /^[[\](){}\-.:|*#!~][A-Za-z0-9 [\](){}\-.:|*#!~]{0,23}$/;
 
 export function isPrefix(prefix: string): boolean {
