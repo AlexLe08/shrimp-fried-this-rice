@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/dashboard/app.ts';
+import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import {
 	type Envelope,
@@ -52,10 +53,10 @@ function pairedBridge(keys: BridgeKeys = deriveKeys(newBridgeSecret())) {
 	return { id: bridge.id, keys };
 }
 
-function setup() {
+function setup(auth: AuthConfig | null = null) {
 	const hub = new HelperHub(now);
 	const linkCodes = new LinkCodes(now);
-	const app = createApp({ auth: null, now, helpers: hub, linkCodes });
+	const app = createApp({ auth, now, helpers: hub, linkCodes });
 	return { hub, linkCodes, app };
 }
 
@@ -385,6 +386,20 @@ describe("the Minecraft helper's endpoint", () => {
 				text: 'Linked Steve to your Discord account. Choose your picture in the dashboard.',
 			});
 			expect(getBridgeLinks(bridge.id)).toEqual([expect.objectContaining({ name: 'Steve', user_id: 'u1' })]);
+		});
+
+		it("gives My Minecraft accounts on the bridge's server with the answer, once the dashboard has an address", async () => {
+			const { app, linkCodes } = setup({ clientId: 'c', clientSecret: 's', origin: 'https://dash.example' });
+			const bridge = pairedBridge();
+			const code = linkCodes.issue(bridge.id, 'Steve', 'u1');
+
+			const answer = await call(app, bridge, 'link', { player: 'Steve', code, uuid: MOJANG_UUID, onlineMode: true });
+
+			expect(answer.message).toEqual({
+				result: 'linked',
+				text: 'Linked Steve to your Discord account. Choose your picture in the dashboard.',
+				url: 'https://dash.example/servers/g1/minecraft/accounts',
+			});
 		});
 
 		it('checks a code only against the bridge it was given for', async () => {

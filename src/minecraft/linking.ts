@@ -134,17 +134,36 @@ export function readLinkReport(message: unknown): LinkReport | null {
 export type LinkResult =
 	'linked' | 'offline-mode' | 'no-code' | 'wrong-code' | 'voided' | 'log-in-again' | 'not-mojang';
 
+export interface LinkAnswer {
+	result: LinkResult;
+	text: string;
+	/**
+	 * The page the text sends the player to, for the helper to make clickable
+	 * (from A8h). Beside the text, not in it, so a helper from before this
+	 * shows the same text and ignores it.
+	 */
+	url?: string;
+}
+
 /**
  * Checks a report against the codes given, and saves the link if it holds.
  * The answer's text is for the helper to show the player alone, written here
  * so its wording changes with a deploy rather than with every host's helper.
+ * `accountsUrl` is My Minecraft accounts on the bridge's server, given to the
+ * answers that send the player to the dashboard; none without a dashboard
+ * login (a dev bot), where the page couldn't be opened.
  */
 export function answerLinkReport(
 	codes: LinkCodes,
 	bridgeId: string,
 	report: LinkReport,
 	now: number,
-): { result: LinkResult; text: string } {
+	accountsUrl?: string,
+): LinkAnswer {
+	const toDashboard = (result: LinkResult, text: string): LinkAnswer => ({
+		...answer(result, text),
+		...(accountsUrl !== undefined && { url: accountsUrl }),
+	});
 	const { player, code, uuid } = report;
 	// Before the code: an offline-mode name is anyone's, whatever they type.
 	if (!report.onlineMode) {
@@ -152,15 +171,15 @@ export function answerLinkReport(
 	}
 	const check = codes.check(bridgeId, player, code, false);
 	if (check.kind === 'none') {
-		return answer(
+		return toDashboard(
 			'no-code',
 			`There's no link code waiting for ${player}. Get one in the dashboard, then type it here.`,
 		);
 	}
 	if (check.kind === 'wrong') {
 		return check.voided
-			? answer('voided', `Too many wrong codes for ${player}, so its codes no longer work. Get a new one.`)
-			: answer('wrong-code', `That isn't the code given for ${player}. Check it, or get a new one.`);
+			? toDashboard('voided', `Too many wrong codes for ${player}, so its codes no longer work. Get a new one.`)
+			: toDashboard('wrong-code', `That isn't the code given for ${player}. Check it, or get a new one.`);
 	}
 	// The link holds the UUID, so a name that changes hands doesn't carry it.
 	if (uuid === undefined) {
@@ -171,9 +190,9 @@ export function answerLinkReport(
 	}
 	codes.check(bridgeId, player, code, true);
 	saveLink({ bridgeId, name: player, userId: check.userId, uuid, now });
-	return answer('linked', `Linked ${player} to your Discord account. Choose your picture in the dashboard.`);
+	return toDashboard('linked', `Linked ${player} to your Discord account. Choose your picture in the dashboard.`);
 }
 
-function answer(result: LinkResult, text: string): { result: LinkResult; text: string } {
+function answer(result: LinkResult, text: string): LinkAnswer {
 	return { result, text };
 }

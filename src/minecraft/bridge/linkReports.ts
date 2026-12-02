@@ -18,7 +18,7 @@ export const REFUSED =
 export interface LinkReporterOptions {
 	report(link: LinkReport): Promise<LinkReportOutcome>;
 	/** gameRelay.ts's tell: false when it can't go in. */
-	tell(player: string, text: string, style: ChatStyle): boolean;
+	tell(player: string, text: string, style: ChatStyle, url?: string): boolean;
 	/** The bridge's style at the time of answering, as the dashboard may have changed it. */
 	style(): ChatStyle;
 	log: (message: string) => void;
@@ -35,6 +35,7 @@ export function createLinkReporter(options: LinkReporterOptions): (link: LinkRep
 			outcome = { kind: 'no-answer' };
 		}
 		let text: string;
+		let url: string | undefined;
 		switch (outcome.kind) {
 			// A restart isn't a failure to report to the player.
 			case 'stopping':
@@ -42,6 +43,7 @@ export function createLinkReporter(options: LinkReporterOptions): (link: LinkRep
 			case 'answered':
 				options.log(`${link.player}'s !link: ${outcome.result}`);
 				text = outcome.text;
+				url = outcome.url;
 				break;
 			case 'refused':
 				text = REFUSED;
@@ -51,7 +53,11 @@ export function createLinkReporter(options: LinkReporterOptions): (link: LinkRep
 				break;
 		}
 		// The link may well be saved even so: only the answer is lost.
-		if (!options.tell(link.player, text, options.style())) {
+		const told =
+			url === undefined
+				? options.tell(link.player, text, options.style())
+				: options.tell(link.player, text, options.style(), url);
+		if (!told) {
 			options.log(`couldn't answer ${link.player} in game: two-way chat is off or the server is down`);
 		}
 	};

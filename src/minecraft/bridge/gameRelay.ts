@@ -60,10 +60,11 @@ export interface GameRelay {
 	relay(chat: BotChat[], style?: ChatStyle): void;
 	/**
 	 * Shows one player alone a line marked like chat from Discord (the bot's
-	 * answer to their `!link` line), in turn with chat. False if it can't go
-	 * in: the server is down, RCON is off, or the name isn't a player's.
+	 * answer to their `!link` line), in turn with chat, ending with `url` as a
+	 * link if given. False if it can't go in: the server is down, RCON is off,
+	 * or the name isn't a player's.
 	 */
-	tell(player: string, text: string, style?: ChatStyle): boolean;
+	tell(player: string, text: string, style?: ChatStyle, url?: string): boolean;
 	/**
 	 * Whether two-way chat was set up at the server's last start: RCON enabled
 	 * with a strong password, and not refused since. Kept through serverDown,
@@ -260,11 +261,11 @@ export function createGameRelay(options: GameRelayOptions): GameRelay {
 			void pump();
 		},
 
-		tell(player, text, style = DEFAULT_STYLE) {
+		tell(player, text, style = DEFAULT_STYLE, url) {
 			if (!up || !on) return false;
 			let command: string | null;
 			try {
-				command = privateCommand(player, text, style);
+				command = privateCommand(player, text, style, url);
 			} catch (error) {
 				log(`couldn't answer ${player} in game: ${(error as Error).message}`);
 				return false;

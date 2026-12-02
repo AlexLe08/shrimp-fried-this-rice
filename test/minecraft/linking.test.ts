@@ -257,6 +257,31 @@ describe('answerLinkReport', () => {
 		).toBe('linked');
 	});
 
+	it('gives the page with the answers that send the player to the dashboard, and only those', () => {
+		const codes = new LinkCodes(now);
+		const id = bridge();
+		const page = 'https://dash.example/servers/g1/minecraft/accounts';
+		const steve = { player: 'Steve', code: '123456', uuid: MOJANG_UUID, onlineMode: true };
+		const answerTo = (report: Parameters<typeof answerLinkReport>[2]) =>
+			answerLinkReport(codes, id, report, time, page);
+
+		expect(answerTo(steve)).toMatchObject({ result: 'no-code', url: page });
+		const code = codes.issue(id, 'Steve', 'u1');
+		const wrong = { ...steve, code: code === '000000' ? '000001' : '000000' };
+		expect(answerTo({ ...steve, code, onlineMode: false })).not.toHaveProperty('url');
+		expect(answerTo({ ...steve, code, uuid: undefined })).not.toHaveProperty('url');
+		expect(answerTo({ ...steve, code, uuid: OFFLINE_UUID })).not.toHaveProperty('url');
+		for (let tries = 1; tries < MAX_WRONG_TRIES; tries++) {
+			expect(answerTo(wrong)).toMatchObject({ result: 'wrong-code', url: page });
+		}
+		expect(answerTo(wrong)).toMatchObject({ result: 'voided', url: page });
+		expect(answerTo({ ...steve, code: codes.issue(id, 'Steve', 'u1') })).toEqual({
+			result: 'linked',
+			text: 'Linked Steve to your Discord account. Choose your picture in the dashboard.',
+			url: page,
+		});
+	});
+
 	it("refuses a UUID that isn't Mojang's, keeping the code", () => {
 		const codes = new LinkCodes(now);
 		const id = bridge();

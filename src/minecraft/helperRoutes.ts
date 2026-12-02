@@ -45,6 +45,8 @@ export interface HelperRouteOptions {
 	visitorOf: (c: Context) => string;
 	/** Announces the relay once its helper is active (decision 0006); none in tests that don't need it. */
 	announcer?: Announcer;
+	/** The dashboard's public origin (DASHBOARD_URL), for the link answers' page; none without login. */
+	dashboardUrl?: string;
 	/** The bot's server, for a linked member's Discord picture; without it, `discord` pictures fall back to the bridge's. */
 	guildOf?: (guildId: string) => LinkedMemberGuild | undefined;
 }
@@ -53,7 +55,7 @@ type Reply = { status: ContentfulStatusCode; message: unknown };
 type Handler = (bridge: MinecraftBridge, message: unknown, signal: AbortSignal) => Reply | Promise<Reply>;
 
 export function registerHelperRoutes<E extends Env>(app: Hono<E>, options: HelperRouteOptions): void {
-	const { hub, linkCodes, now, visitorOf, announcer } = options;
+	const { hub, linkCodes, now, visitorOf, announcer, dashboardUrl } = options;
 	const guildOf = options.guildOf ?? (() => undefined);
 	// Made with the routes, so nothing sealed before the bot started opens.
 	const replays = new ReplayGuard(now());
@@ -77,7 +79,11 @@ export function registerHelperRoutes<E extends Env>(app: Hono<E>, options: Helpe
 		link: (bridge, message) => {
 			const report = readLinkReport(message);
 			if (!report) return { status: 400, message: { error: 'bad-request' } };
-			const answer = answerLinkReport(linkCodes, bridge.id, report, now());
+			const accountsUrl =
+				dashboardUrl === undefined
+					? undefined
+					: new URL(`/servers/${bridge.guild_id}/minecraft/accounts`, dashboardUrl).href;
+			const answer = answerLinkReport(linkCodes, bridge.id, report, now(), accountsUrl);
 			// Relinking the same account keeps its picture (saveLink), which the
 			// helper may not have asked for yet.
 			if (answer.result === 'linked') queueLinkChanged(hub, bridge.id, report.player);

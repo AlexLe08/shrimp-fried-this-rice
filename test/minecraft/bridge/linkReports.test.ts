@@ -7,7 +7,7 @@ import type { ChatStyle } from '../../../src/minecraft/bridge/toMinecraft.ts';
 const STEVE: LinkReport = { player: 'Steve', code: '123456', uuid: undefined, onlineMode: true };
 
 function setup(report: (link: LinkReport) => Promise<LinkReportOutcome>, tells = true) {
-	const tell = vi.fn<(player: string, text: string, style: ChatStyle) => boolean>(() => tells);
+	const tell = vi.fn<(player: string, text: string, style: ChatStyle, url?: string) => boolean>(() => tells);
 	const log = vi.fn();
 	let style: ChatStyle = { prefix: '[Discord]', colour: 'gold' };
 	const reportLink = createLinkReporter({ report: vi.fn(report), tell, style: () => style, log });
@@ -26,6 +26,17 @@ describe('createLinkReporter', () => {
 
 		expect(tell).toHaveBeenCalledExactlyOnceWith('Steve', 'Linked Steve.', { prefix: '(DC)', colour: 'aqua' });
 		expect(log).toHaveBeenCalledWith("Steve's !link: linked");
+	});
+
+	it('gives the page the answer sends the player to, for the link after the text', async () => {
+		const page = 'https://dash.example/servers/g1/minecraft/accounts';
+		const { reportLink, tell } = setup(() =>
+			Promise.resolve({ kind: 'answered', result: 'linked', text: 'Linked Steve.', url: page }),
+		);
+
+		await reportLink(STEVE);
+
+		expect(tell).toHaveBeenCalledExactlyOnceWith('Steve', 'Linked Steve.', expect.anything(), page);
 	});
 
 	it('answers for the bot when it gave none, or the report threw', async () => {

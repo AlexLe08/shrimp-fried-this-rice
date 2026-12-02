@@ -923,6 +923,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		linkCodes,
 		now,
 		visitorOf,
+		...(auth && { dashboardUrl: auth.origin }),
 		...(options.announcer && { announcer: options.announcer }),
 		guildOf: (guildId) => options.client?.guilds.cache.get(guildId),
 	});
