@@ -654,7 +654,7 @@ export interface SettingsValues {
 }
 
 const POST_LABELS: Record<PostKind, string> = {
-	status: 'The server starting and stopping',
+	status: "The server starting and stopping (off, nothing says that chat from Discord waits while it's down)",
 	joins: 'Players joining',
 	leaves: 'Players leaving',
 	deaths: "Players' deaths",

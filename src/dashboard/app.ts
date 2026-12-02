@@ -608,7 +608,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	app.post(
 		'/servers/:guildId/minecraft/bridges/:bridgeId',
 		requires('bridges'),
-		// Four short fields; a name of 80 characters percent-encoded is under 1 KiB.
+		// Four short fields and the post switches; a name of 80 characters percent-encoded is under 1 KiB.
 		bodyLimit({ maxSize: 4 * 1024, onError: (c) => c.html(messagePage('Too large', 'That form was too large.'), 413) }),
 		async (c) => {
 			const server = c.get('server');

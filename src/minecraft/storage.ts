@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { db } from '../core/database.ts';
+import type { PostKind } from './bridge/settings.ts';
 
 // Row shapes, written by hand: query results are cast to these unchecked,
 // so a column change updates its interface in the same commit.
@@ -168,7 +169,7 @@ export function updateBridgeSettings(
 		prefix?: string;
 		colour?: string;
 		defaultPicture?: DefaultPicture | null;
-		hiddenPosts?: readonly string[];
+		hiddenPosts?: readonly PostKind[];
 	},
 ): MinecraftBridge | undefined {
 	const existing = getBridge(id);
