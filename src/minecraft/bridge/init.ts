@@ -46,8 +46,9 @@ export function rconState(bytes: Uint8Array): RconState {
 	let properties: Map<string, string>;
 	try {
 		properties = parseProperties(decodeServerProperties(bytes));
-	} catch (error) {
-		return { kind: 'malformed', why: (error as Error).message };
+	} catch {
+		// Not the parser's message: it quotes the bad escape, which may be in the password.
+		return { kind: 'malformed', why: 'a \\u escape in it is malformed' };
 	}
 	const { rcon } = serverSettings(properties);
 	if (!rcon.enabled) {
@@ -86,9 +87,11 @@ export function turnOnRcon(text: string, password: string): string {
 	const seen = new Set<string>();
 	const out: string[] = [];
 	for (let i = 0; i < lines.length; i++) {
-		// A line ending in an odd number of backslashes continues on the next.
+		// A line ending in an odd number of backslashes continues on the next,
+		// but a comment never does, as for Java (and parseProperties).
 		let end = i;
-		while (end + 1 < lines.length && /(?:^|[^\\])(?:\\\\)*\\$/.test(withoutEol(lines[end]!))) end++;
+		const comment = /^[ \t\f]*[#!]/.test(lines[i]!);
+		while (!comment && end + 1 < lines.length && /(?:^|[^\\])(?:\\\\)*\\$/.test(withoutEol(lines[end]!))) end++;
 		const logical = lines
 			.slice(i, end + 1)
 			.map(withoutEol)
@@ -244,6 +247,7 @@ async function checkRcon(found: FoundServer, io: InitIo): Promise<boolean> {
 		await writeFile(found.propertiesPath, updated);
 	} catch (error) {
 		io.print(`RCON: couldn't write ${found.propertiesPath}: ${(error as Error).message}`);
+		io.print(`If it's damaged, ${found.propertiesPath}.bak is the copy made just before.`);
 		return false;
 	}
 	const after = rconState(updated);
@@ -304,15 +308,20 @@ async function writeLogPath(configPath: string, logPath: string, io: InitIo): Pr
 		case 'differs':
 			break;
 	}
+	let config;
 	try {
-		await loadConfig(configPath);
+		config = await loadConfig(configPath);
 	} catch (error) {
 		if (!(error instanceof ConfigError)) throw error;
 		io.print(`It still has problems mcbridge would refuse to start with:`);
 		for (const problem of error.problems) io.print(`  - ${problem}`);
 		return 1;
 	}
-	io.print('It is ready: start mcbridge with it (docs/MINECRAFT_BRIDGE.md, step 5).');
+	io.print(
+		config.bot
+			? 'It is ready: start mcbridge with it (docs/MINECRAFT_BRIDGE.md, Two-way chat, "3. Start it and announce it").'
+			: 'It is ready: start mcbridge with it (docs/MINECRAFT_BRIDGE.md, "5. Try it once by hand").',
+	);
 	return 0;
 }
 
@@ -334,22 +343,39 @@ export async function initMain(args: string[]): Promise<number> {
 			serverDir: resolve(cwd, values.server ?? '.'),
 			...(values.config ? { configPath: resolve(cwd, values.config) } : {}),
 		},
-		{ print: (line) => console.log(line), confirm: askYesNo },
+		{
+			print: (line) => console.log(line),
+			confirm: (question) =>
+				askYesNo(question, process.stdin, process.stdout, () => {
+					// Ctrl+C at a question stops init, rather than reading as no and going on to the config.
+					console.log('');
+					process.exit(130);
+				}),
+		},
 	);
 }
 
-// One readline per question, opened only to ask: with no terminal (input
-// piped, or run from a script) the input can end before or during a question,
-// which then reads as no rather than throwing.
-async function askYesNo(question: string): Promise<boolean> {
-	if (process.stdin.readableEnded) return false;
-	const rl = createInterface({ input: process.stdin, output: process.stdout });
+/**
+ * One readline per question, opened only to ask. With no terminal (input
+ * piped, or run from a script) the input can end before or during a
+ * question, which then reads as no rather than throwing; and the first
+ * question takes all the piped input, so any later one reads as no too.
+ */
+export async function askYesNo(
+	question: string,
+	input: NodeJS.ReadableStream & { readableEnded?: boolean },
+	output: NodeJS.WritableStream,
+	onInterrupt: () => void,
+): Promise<boolean> {
+	if (input.readableEnded) return false;
+	const rl = createInterface({ input, output });
 	try {
 		const answer = await new Promise<string | null>((resolveAnswer) => {
+			rl.once('SIGINT', onInterrupt);
 			rl.once('close', () => resolveAnswer(null));
 			rl.question(`${question} [y/N] `).then(resolveAnswer, () => resolveAnswer(null));
 		});
-		if (answer === null) console.log('');
+		if (answer === null) output.write('\n');
 		return answer !== null && /^y(es)?$/i.test(answer.trim());
 	} finally {
 		rl.close();

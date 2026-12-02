@@ -1,9 +1,11 @@
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { weakPasswordReason } from '../../../src/minecraft/bridge/gameRelay.ts';
 import {
+	askYesNo,
 	findServer,
 	newRconPassword,
 	rconState,
@@ -12,6 +14,7 @@ import {
 	turnOnRcon,
 	type InitIo,
 } from '../../../src/minecraft/bridge/init.ts';
+import { newBridgeSecret } from '../../../src/minecraft/bridge/seal.ts';
 import { parseProperties, serverSettings } from '../../../src/minecraft/bridge/serverProperties.ts';
 
 const CHAT = 'https://discord.com/api/webhooks/123/chat-token';
@@ -81,6 +84,11 @@ describe('rconState', () => {
 		});
 		expect(rconState(bytes('motd=\\uZZZZ\n'))).toMatchObject({ kind: 'malformed' });
 	});
+
+	it("doesn't quote a malformed escape, which may be in the password", () => {
+		const state = rconState(bytes('enable-rcon=true\nrcon.password=ab\\uQ7x9\n'));
+		expect(state).toEqual({ kind: 'malformed', why: 'a \\u escape in it is malformed' });
+	});
 });
 
 describe('newRconPassword', () => {
@@ -147,6 +155,11 @@ describe('turnOnRcon', () => {
 	it('leaves commented-out settings and lookalike keys alone', () => {
 		const result = turnOnRcon('#enable-rcon=false\nenable-rcon.x=1\n', GOOD_PASSWORD);
 		expect(result).toBe(`#enable-rcon=false\nenable-rcon.x=1\nenable-rcon=true\nrcon.password=${GOOD_PASSWORD}\n`);
+	});
+
+	it('keeps a comment ending in a backslash, which never continues', () => {
+		const result = turnOnRcon('#world in C:\\\nenable-rcon=false\nmotd=x\n', GOOD_PASSWORD);
+		expect(result).toBe(`#world in C:\\\nenable-rcon=true\nmotd=x\nrcon.password=${GOOD_PASSWORD}\n`);
 	});
 
 	it('gives back every other byte unchanged, whatever the encoding', () => {
@@ -268,7 +281,25 @@ describe('runInit', () => {
 		const config = JSON.parse(await readFile(configPath, 'utf8')) as { logPath: string };
 		expect(config.logPath).toBe(join(dir, 'logs', 'latest.log'));
 		expect((await stat(configPath)).mode & 0o777).toBe(0o600);
-		expect(output()).toContain('It is ready');
+		expect(output()).toContain(
+			'It is ready: start mcbridge with it (docs/MINECRAFT_BRIDGE.md, "5. Try it once by hand")',
+		);
+	});
+
+	it('sends a paired config to two-way chat’s start step', async () => {
+		await server(dir, `enable-rcon=true\nrcon.password=${GOOD_PASSWORD}\n`);
+		const configPath = join(dir, 'mcbridge.json');
+		await writeFile(
+			configPath,
+			JSON.stringify({
+				serverName: 'Survival',
+				logPath: '',
+				webhooks: { chat: CHAT, alerts: ALERTS },
+				bot: { url: 'https://dash.example/minecraft/', bridge: 'AAECAwQFBgcICQoLDA0ODw', secret: newBridgeSecret() },
+			}),
+		);
+		expect(await runInit({ serverDir: dir, configPath }, io)).toBe(0);
+		expect(output()).toContain('Two-way chat, "3. Start it and announce it"');
 	});
 
 	it('leaves server.properties alone when the answer is no', async () => {
@@ -315,5 +346,39 @@ describe('runInit', () => {
 		await server(dir, `enable-rcon=true\nrcon.password=${GOOD_PASSWORD}\n`);
 		expect(await runInit({ serverDir: dir, configPath: join(dir, 'missing.json') }, io)).toBe(1);
 		expect(output()).toContain("can't read");
+	});
+});
+
+describe('askYesNo', () => {
+	const ask = (input: PassThrough, onInterrupt = vi.fn()) => askYesNo('Go?', input, new PassThrough(), onInterrupt);
+
+	it('takes y or yes, in any case, as yes, and anything else as no', async () => {
+		for (const [typed, yes] of [
+			['y', true],
+			[' YES ', true],
+			['n', false],
+			['', false],
+			['yep', false],
+		] as const) {
+			const input = new PassThrough();
+			const answer = ask(input);
+			input.write(`${typed}\n`);
+			expect(await answer).toBe(yes);
+		}
+	});
+
+	it('reads input that ends before an answer as no, without throwing', async () => {
+		const input = new PassThrough();
+		const answer = ask(input);
+		input.end();
+		expect(await answer).toBe(false);
+	});
+
+	it('reads input that has already ended as no', async () => {
+		const input = new PassThrough();
+		input.end();
+		input.resume();
+		await new Promise((resolveEnd) => input.once('end', resolveEnd));
+		expect(await ask(input)).toBe(false);
 	});
 });

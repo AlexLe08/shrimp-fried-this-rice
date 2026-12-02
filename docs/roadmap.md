@@ -1056,8 +1056,15 @@ Later item), not a follow-up.
   and mode, and the password is never printed. A bad `rcon.port` is
   reported, not changed. With `--config`, it writes `logPath` (asking
   before replacing another), then lists what `loadConfig` still refuses;
-  without, it prints the line. A prompt with no terminal, or input that
-  has ended, reads as no. The dashboard's paired page mentions it. Tried
+  without, it prints the line. Input that ends before an answer reads
+  as no (piped input answers the first question only, as one readline
+  takes all of it), and Ctrl+C at a question stops it (exit 130). A
+  malformed `server.properties` is reported without the parser's
+  message, which could quote part of the password. The closing line
+  points a paired config to two-way chat's start step. The dashboard's
+  paired page mentions it. Left as they are, from review: a
+  `serverPropertiesPath` in the config isn't used (the dashboard's has
+  none), and an existing `server.properties.bak` is overwritten. Tried
   through `npm --prefix` on a fake server folder; not against a real
   server: whether 26.3 keeps the edited file at its next start, and
   whether a running server ever writes `server.properties` back over it.
