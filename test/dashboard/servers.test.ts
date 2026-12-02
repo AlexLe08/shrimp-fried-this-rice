@@ -450,6 +450,9 @@ describe('adding a Minecraft server', () => {
 		});
 		expect(text).toContain('<h1>Shrimp Hall: Survival paired</h1>');
 		expect(text).toContain('shown only this once');
+		expect(text).toContain(
+			"<code>npm run mcbridge -- init --server &lt;the server's folder&gt; --config mcbridge.json</code>",
+		);
 		expect(text).toContain('&quot;secret&quot;: &quot;the-secret&quot;');
 		expect(text).toContain('&quot;url&quot;: &quot;https://dash.example/minecraft/&quot;');
 		expect(text).toContain('<textarea readonly');

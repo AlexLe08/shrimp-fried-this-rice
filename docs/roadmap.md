@@ -1043,6 +1043,31 @@ Later item), not a follow-up.
   visit or an expired id shows a note that it was shown once and gives
   no new code. Not tried in game or on the live dashboard: whether 26.3
   opens a `tellraw` link, and how the client's link settings treat it.
+- **`npm run mcbridge -- init`** (2026-12-02, A8i). `init.ts` looks in
+  the folder it's typed in (or `--server`), then a `data` folder inside
+  it for Docker (the owner's call), for `logs/latest.log` and
+  `server.properties`. When RCON is off, or its password is one the
+  helper refuses, it asks before setting `enable-rcon=true` and a new
+  24-character base64url password, replacing only those keys' lines
+  (every line setting one, continuations included) and adding a missing
+  one at the end, in the file's line endings, with its other bytes
+  unchanged whatever the encoding; a copy is kept as
+  `server.properties.bak`, the file is written in place to keep its owner
+  and mode, and the password is never printed. A bad `rcon.port` is
+  reported, not changed. With `--config`, it writes `logPath` (asking
+  before replacing another), then lists what `loadConfig` still refuses;
+  without, it prints the line. Input that ends before an answer reads
+  as no (piped input answers the first question only, as one readline
+  takes all of it), and Ctrl+C at a question stops it (exit 130). A
+  malformed `server.properties` is reported without the parser's
+  message, which could quote part of the password. The closing line
+  points a paired config to two-way chat's start step. The dashboard's
+  paired page mentions it. Left as they are, from review: a
+  `serverPropertiesPath` in the config isn't used (the dashboard's has
+  none), and an existing `server.properties.bak` is overwritten. Tried
+  through `npm --prefix` on a fake server folder; not against a real
+  server: whether 26.3 keeps the edited file at its next start, and
+  whether a running server ever writes `server.properties` back over it.
 
 ## Next up
 
@@ -1089,10 +1114,9 @@ them ahead of items 5 and 6.
    them, My Minecraft accounts, choosing a linked name's picture
    there, sending linked players' pictures to the helper, and
    `/minecraft link` and `/minecraft avatar` (Done above): A8f is done.
-   A8g, the setup guide for two-way chat, and A8h, the owner's
-   end-to-end test, are done (Done above). Left: A8i, `npm run mcbridge
-   -- init` (optional in the plan; the owner's call), and the test's
-   follow-ups (Later).
+   A8g, the setup guide for two-way chat, A8h, the owner's
+   end-to-end test, and A8i, `npm run mcbridge -- init`, are done (Done
+   above). Left: the test's follow-ups (Later).
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the

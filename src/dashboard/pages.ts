@@ -441,6 +441,12 @@ export function pairedPage(
 				<code>logPath</code> (the server's <code>logs/latest.log</code>), and keep it private (<code>chmod 600</code>):
 				anyone with it can post in its channels and receive its chat.
 			</p>
+			<p>
+				Or, once it's saved, run
+				<code>npm run mcbridge -- init --server &lt;the server's folder&gt; --config mcbridge.json</code> in the
+				repository folder: it fills in <code>logPath</code> and offers to turn on RCON in
+				<code>server.properties</code>, which two-way chat needs.
+			</p>
 			${configBox(view.config)}
 			<p>
 				Messages posted in the chat channel go into the game once the helper first connects, when the bot announces it
