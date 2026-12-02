@@ -19,6 +19,8 @@ export const MAX_BACKOFF_MS = 60_000;
 export const MIN_EMPTY_POLL_GAP_MS = 1000;
 /** A report isn't held like a poll, so an answer this late means something's wrong on the way. */
 export const REPORT_TIMEOUT_MS = 15_000;
+/** The least time between two reports of the server's state; changes meanwhile go as one. */
+export const MIN_STATE_GAP_MS = 1000;
 /** How long a player waits for the bot's answer to their `!link` line before the helper answers for it. */
 export const REPORT_DEADLINE_MS = 60_000;
 
@@ -119,6 +121,7 @@ export function createBotClient(options: BotClientOptions): BotClient {
 	let latestState: ServerState | null = null;
 	let stateToSend = false;
 	let sendingState = false;
+	let lastStateSentAt = -Infinity;
 
 	function wait(ms: number): Promise<void> {
 		return new Promise((resolve) => {
@@ -372,12 +375,20 @@ export function createBotClient(options: BotClientOptions): BotClient {
 	// timer: the next poll answer tries again.
 	function sendState(): void {
 		if (sendingState || !stateToSend || latestState === null || liveSession === null || stopped || refused) return;
-		const message = { session: liveSession, ...latestState };
 		sendingState = true;
-		stateToSend = false;
 		void (async () => {
 			let again = false;
 			try {
+				// Changes further apart than a round trip would each be a request:
+				// a burst of joins could use up the bridge's limit and hold up polls.
+				const gap = MIN_STATE_GAP_MS - (now() - lastStateSentAt);
+				if (gap > 0) await wait(gap);
+				// Still wanted afterwards: the latest is read now, and what's missing
+				// (a session) has it sent when it's back.
+				if (stopped || refused || liveSession === null || latestState === null) return;
+				const message = { session: liveSession, ...latestState };
+				stateToSend = false;
+				lastStateSentAt = now();
 				for (let tries = 0; tries < 2; tries++) {
 					const answer = await request('state', message, REPORT_TIMEOUT_MS);
 					if (stopped) return;
@@ -390,6 +401,10 @@ export function createBotClient(options: BotClientOptions): BotClient {
 						again = stateToSend;
 					} else {
 						stateToSend = true;
+						// Sent with a session that has since been replaced (the poll
+						// loop reconnected meanwhile): the new one needs it now, not at
+						// the next poll answer, up to 50 s away.
+						again = message.session !== liveSession;
 						if (answer.kind === 'failed') log(`couldn't tell the bot the server's state (${answer.why})`);
 					}
 					// Refusals and lapsed sessions reach the poll loop too, which handles them.

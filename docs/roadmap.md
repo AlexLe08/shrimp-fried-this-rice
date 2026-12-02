@@ -1144,10 +1144,17 @@ Later item), not a follow-up.
   change, never the same twice, to `onState`; the startup scan gives the
   first. Once paired, `main.ts` hands it to `botClient.ts`'s
   `reportState`, which sends the latest to `POST /minecraft/state` with
-  its session, one report at a time, again after every connect (the bot
-  forgets it then), and a failed one again after the next poll answer.
-  `docs/MINECRAFT_BRIDGE.md` says the bot now hears who's on. Nothing
-  shows it yet. Not tried against a real server or the live bot.
+  its session, one report at a time and at most one a second (changes
+  meanwhile go as one, so a burst of joins can't use up the bridge's
+  limit and hold up polls), again after every connect (the bot forgets
+  it then), at once when the session changed while one was on its way
+  (from review: it would otherwise wait for the next poll answer, up to
+  50 s, after a deploy), and a failed one again after the next poll
+  answer. Left, from review: a report the bot refuses for good (a 400
+  from a version mismatch, or 413 past about 600 players) is retried
+  and logged after every poll answer. `docs/MINECRAFT_BRIDGE.md` says the
+  bot now hears who's on. Nothing shows it yet. Not tried against a
+  real server or the live bot.
 
 ## Next up
 

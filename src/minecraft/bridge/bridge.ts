@@ -10,6 +10,9 @@ import type { Sender } from './sender.ts';
 import type { PostKind } from './settings.ts';
 import type { ServerState } from '../serverState.ts';
 
+// The lines that change the server's state for the bot (decision 0015).
+const STATE_EVENTS: ReadonlySet<BridgeEvent['type']> = new Set(['started', 'stopping', 'joined', 'left']);
+
 // Which switch in the dashboard each post follows; chat follows none.
 const POST_KIND_OF: Partial<Record<BridgeEvent['type'], PostKind>> = {
 	started: 'status',
@@ -207,7 +210,7 @@ export function createBridge(options: BridgeOptions): Bridge {
 		const classified = classify(entry, { ignore: config.ignore });
 		if (!classified) return;
 		track(classified);
-		reportState();
+		if (STATE_EVENTS.has(classified.type)) reportState();
 		if (classified.type === 'uuid') {
 			// Live lines only, not the startup scan's: the backlog holds players
 			// long gone, and one still on is asked for at their next chat.
