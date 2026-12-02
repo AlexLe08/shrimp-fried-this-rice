@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_LINK_URL_LENGTH } from '../../../src/minecraft/bridge/botClient.ts';
 import { checkCommand, MAX_COMMAND_BYTES } from '../../../src/minecraft/bridge/rcon.ts';
 import {
 	chatCommand,
@@ -192,6 +193,36 @@ describe('privateCommand', () => {
 		expect(command.length).toBeLessThanOrEqual(MAX_COMMAND_BYTES);
 		expect(command).toMatch(/word\\u2026","color":"white"}]}$/);
 		expect(() => checkCommand(command)).not.toThrow();
+	});
+
+	describe('with a page to link', () => {
+		const page = 'https://dash.example/servers/123456789012345678/minecraft/accounts';
+
+		it('ends the line with its host, underlined in the bridge’s colour, opening the page', () => {
+			expect(privateCommand('Steve', 'Linked Steve.', { prefix: '[Discord]', colour: 'gold' }, page)).toBe(
+				'tellraw Steve {"text":"","extra":[{"text":"[Discord]","color":"gold"},{"text":" "},' +
+					'{"text":"Linked Steve.","color":"white"},{"text":" "},{"text":"dash.example","color":"gold",' +
+					`"underlined":true,"click_event":{"action":"open_url","url":"${page}"}}]}`,
+			);
+		});
+
+		it('cuts the text, never the link, to fit RCON’s limit, with the longest page the helper takes', () => {
+			const longest = `https://dash.example/${'a'.repeat(MAX_LINK_URL_LENGTH - 'https://dash.example/'.length)}`;
+			const command = privateCommand(
+				'a'.repeat(16),
+				'word '.repeat(1000),
+				{ prefix: `[${'D'.repeat(22)}]`, colour: '#5865F2' },
+				longest,
+			)!;
+			expect(command.length).toBeLessThanOrEqual(MAX_COMMAND_BYTES);
+			expect(command).toContain('\\u2026","color":"white"}');
+			expect(command).toContain(`"url":"${longest}"`);
+			expect(() => checkCommand(command)).not.toThrow();
+		});
+
+		it.each(['javascript:alert(1)', 'not a url', 'file:///etc/passwd'])('refuses %j', (url) => {
+			expect(() => privateCommand('Steve', 'hi', DEFAULT_STYLE, url)).toThrow(TypeError);
+		});
 	});
 });
 

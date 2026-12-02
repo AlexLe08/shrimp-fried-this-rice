@@ -123,7 +123,7 @@ const reportLink =
 	botClient && game
 		? createLinkReporter({
 				report: (link) => botClient.report(link),
-				tell: (player, text, linkStyle) => game.tell(player, text, linkStyle),
+				tell: (player, text, linkStyle, url) => game.tell(player, text, linkStyle, url),
 				style: () => style,
 				log,
 			})

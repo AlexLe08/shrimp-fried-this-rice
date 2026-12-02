@@ -51,8 +51,8 @@ export interface BotClientOptions {
 
 /** What came of a `!link` report. */
 export type LinkReportOutcome =
-	/** The bot's answer: the text to show that player alone. */
-	| { kind: 'answered'; result: string; text: string }
+	/** The bot's answer: the text to show that player alone, and the page it sends them to, if any. */
+	| { kind: 'answered'; result: string; text: string; url?: string }
 	/** No answer in time, or one that can't be used: the player may try again. */
 	| { kind: 'no-answer' }
 	/** The bot no longer takes this helper (taken over, or its secret refused) until it's restarted. */
@@ -281,7 +281,13 @@ export function createBotClient(options: BotClientOptions): BotClient {
 				case 'ok': {
 					const message = answer.message;
 					if (isObject(message) && typeof message['result'] === 'string' && typeof message['text'] === 'string') {
-						return { kind: 'answered', result: message['result'], text: message['text'] };
+						const url = linkPage(message['url']);
+						return {
+							kind: 'answered',
+							result: message['result'],
+							text: message['text'],
+							...(url !== undefined && { url }),
+						};
 					}
 					return gaveUp(link, 'an answer without text');
 				}
@@ -379,6 +385,21 @@ function settingsIn(message: unknown): unknown {
 	const messages = isObject(message) ? message['messages'] : undefined;
 	if (!Array.isArray(messages)) return undefined;
 	return messages.findLast((m) => isObject(m) && m['kind'] === 'settings');
+}
+
+// The longest page address a `!link` answer may carry: the dashboard's is
+// under 100 characters, and the command must keep room for the text.
+export const MAX_LINK_URL_LENGTH = 300;
+
+// Only a web page: Minecraft opens `open_url` in the player's browser. A
+// missing or unusable one leaves the text alone, as it still reads whole.
+// Measured as sent on, after parsing: percent-encoding can make an address
+// several times longer, past what the command has room for.
+function linkPage(url: unknown): string | undefined {
+	if (typeof url !== 'string') return undefined;
+	const parsed = URL.parse(url);
+	if (!parsed || !(parsed.protocol === 'https:' || parsed.protocol === 'http:')) return undefined;
+	return parsed.href.length <= MAX_LINK_URL_LENGTH ? parsed.href : undefined;
 }
 
 // Names only Minecraft allows, as they're looked up again by name.

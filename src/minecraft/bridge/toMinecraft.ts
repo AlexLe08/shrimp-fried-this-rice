@@ -71,12 +71,17 @@ function toSnbt(value: unknown): string {
 	);
 }
 
-function tellraw(target: string, style: ChatStyle, label: string, text: string): string {
+function tellraw(target: string, style: ChatStyle, label: string, text: string, after: object[] = []): string {
 	// Every list element a compound: the wiki allows mixed lists but contradicts
 	// itself on how they're converted.
 	const component = {
 		text: '',
-		extra: [{ text: style.prefix, color: style.colour.toLowerCase() }, { text: label }, { text, color: 'white' }],
+		extra: [
+			{ text: style.prefix, color: style.colour.toLowerCase() },
+			{ text: label },
+			{ text, color: 'white' },
+			...after,
+		],
 	};
 	return `tellraw ${target} ${toSnbt(component)}`;
 }
@@ -132,17 +137,49 @@ export function chatCommand(sender: string, text: string, style: ChatStyle = DEF
 // this file): nothing that could end the target and start another argument.
 const PLAYER_NAME = /^[A-Za-z0-9_]{1,16}$/;
 
+// The page as a link after the text, showing its host (the owner's call,
+// 2026-12-01, from A8h: the answers named "the dashboard" with no way to it).
+// Fields as minecraft.wiki's Text component format has them since 1.21.5,
+// checked 2026-12-01. tellraw doesn't make a URL in its text clickable, as
+// chat does a player's.
+function linkComponents(url: string, style: ChatStyle): object[] {
+	const page = URL.parse(url);
+	if (!page || !(page.protocol === 'https:' || page.protocol === 'http:')) {
+		throw new TypeError(`Not a web page: ${JSON.stringify(url)}`);
+	}
+	return [
+		{ text: ' ' },
+		{
+			text: page.host,
+			color: style.colour.toLowerCase(),
+			underlined: true,
+			click_event: { action: 'open_url', url: page.href },
+		},
+	];
+}
+
 /**
  * The `tellraw <player>` command showing that player alone the bot's answer
  * to their `!link` line, marked with the prefix as chat from Discord is, and
- * cut to fit like it. Null when nothing is left of the text to show. Throws
- * for a name that isn't a player's, or a style the dashboard wouldn't accept.
+ * cut to fit like it, with `url` (the page the answer sends them to) after it
+ * as a link, never cut. Null when nothing is left of the text to show, or
+ * nothing of it fits beside the link. Throws for a name that isn't a
+ * player's, a style the dashboard wouldn't accept, or a `url` that isn't an
+ * http or https page.
  */
-export function privateCommand(player: string, text: string, style: ChatStyle = DEFAULT_STYLE): string | null {
+export function privateCommand(
+	player: string,
+	text: string,
+	style: ChatStyle = DEFAULT_STYLE,
+	url?: string,
+): string | null {
 	if (!PLAYER_NAME.test(player)) throw new TypeError(`Not a player name: ${JSON.stringify(player)}`);
 	checkStyle(style);
+	const after = url === undefined ? [] : linkComponents(url, style);
 	const body = cleanText(text);
 	if (!body) return null;
-	// A name of 16 and the longest prefix leave over a thousand bytes for the text.
-	return fitted((cut) => tellraw(player, style, ' ', cut), body);
+	// A name of 16 and the longest prefix leave over a thousand bytes for the
+	// text; the bot's link (botClient.ts's MAX_LINK_URL_LENGTH, as the URL and
+	// its host) takes under 700 of them, so some text always fits beside it.
+	return fitted((cut) => tellraw(player, style, ' ', cut, after), body);
 }

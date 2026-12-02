@@ -1026,6 +1026,23 @@ Later item), not a follow-up.
   picks); a member leaving; the weak-password and RCON-unreachable
   alerts; and the server's own reading of `enable-rcon=TRUE` and a
   non-integer `rcon.port` (the plan's A8b). With this, A8h is done.
+- **A8h's two follow-ups** (2026-12-01). The bot's answers to `!link`
+  that send a player to the dashboard (no code, a wrong or voided code,
+  linked) carry the server's My Minecraft accounts address beside their
+  text, and the helper ends the line with the dashboard's host,
+  underlined in the bridge's colour, opening that page (`click_event`
+  `open_url`, the field names minecraft.wiki gives since 1.21.5, checked
+  2026-12-01). The text is unchanged, so a helper from before this shows
+  it as it did and the two can be updated in either order; a page that
+  isn't http or https, or is over 300 characters, is dropped and the
+  text kept. No `hover_event`, to keep the command's bytes for the text.
+  None on a dev bot without dashboard login. My Minecraft accounts'
+  **Get a code** now redirects (303) to the page with a one-time id,
+  held in memory with the member, server and code until the code would
+  run out; the page shows the code once, so a refresh, another member's
+  visit or an expired id shows a note that it was shown once and gives
+  no new code. Not tried in game or on the live dashboard: whether 26.3
+  opens a `tellraw` link, and how the client's link settings treat it.
 
 ## Next up
 
@@ -1106,15 +1123,6 @@ them ahead of items 5 and 6.
 New tooling waits for a real bug or real friction (CLAUDE.md), and a
 runtime dependency is the owner's decision.
 
-- The bot's in-game answers to `!link` name "the dashboard": give its
-  address as a clickable link (a `click_event` in the `tellraw`
-  component; the owner's call, 2026-12-01, from A8h).
-- My Minecraft accounts answers **Get a code** with the page itself, so
-  a refresh asks to resubmit and, confirmed, issues a new code that
-  replaces the one shown and counts towards the 5 per 10 minutes.
-  Post/Redirect/Get would fix it: keep the code in memory under a
-  one-time id and redirect to a page showing it once (from A8h,
-  2026-12-01).
 - Two pairings of one server at once (two members, or two browser tabs
   each with its own form) both pass `pairBridge`'s limit check before
   their webhooks' `await`, so a server can pass its 10 bridges by a few.

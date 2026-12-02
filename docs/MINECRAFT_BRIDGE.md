@@ -314,7 +314,7 @@ Then post in the chat channel: it should show in game a moment later, as `[Disco
 Any member of the Discord server can link their Minecraft name, to choose the picture shown with its chat:
 
 1. In the dashboard's **My Minecraft accounts** (or with `/minecraft link name:` in Discord), they get a six-digit code.
-2. Within 10 minutes, they type `!link 123456` in game chat. Codes live only in the bot's memory, so a bot restart (every deploy) voids waiting ones, and they get a new one. `mcbridge` doesn't post that line to Discord: it checks the code with the bot and answers that player alone in game.
+2. Within 10 minutes, they type `!link 123456` in game chat. Codes live only in the bot's memory, so a bot restart (every deploy) voids waiting ones, and they get a new one. `mcbridge` doesn't post that line to Discord: it checks the code with the bot and answers that player alone in game. An answer that sends them to the dashboard ends with its address, which opens My Minecraft accounts when clicked.
 3. In My Minecraft accounts (or with `/minecraft avatar`), they choose the picture: their Discord picture, their skin's face, a generated picture, or the server's choice.
 
 Linking works only with `online-mode=true` in `server.properties` (the default): on an offline-mode server anyone can log in under any name. A linked picture is used while the member is still in the Discord server and logs in with the account they linked. Otherwise, and while the bot can't be reached, the player gets the server's pictures.

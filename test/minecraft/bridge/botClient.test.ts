@@ -3,6 +3,7 @@ import { __resetForTests } from '../../../src/core/database.ts';
 import { createApp } from '../../../src/dashboard/app.ts';
 import {
 	MAX_BACKOFF_MS,
+	MAX_LINK_URL_LENGTH,
 	MIN_EMPTY_POLL_GAP_MS,
 	REPORT_DEADLINE_MS,
 	REPORT_TIMEOUT_MS,
@@ -457,6 +458,30 @@ describe("a player's `!link` report", () => {
 
 			await expect(client.report(steve)).resolves.toEqual({ kind: 'answered', result: 'linked', text: 'Linked.' });
 			expect(requests.map((r) => [r.route, r.message])).toEqual([['link', steve]]);
+		});
+
+		it("passes on the page the bot's answer sends the player to", async () => {
+			const page = 'https://dash.example/servers/g1/minecraft/accounts';
+			const { client } = reporter([{ status: 200, sealed: { result: 'linked', text: 'Linked.', url: page } }]);
+
+			await expect(client.report(steve)).resolves.toEqual({
+				kind: 'answered',
+				result: 'linked',
+				text: 'Linked.',
+				url: page,
+			});
+		});
+
+		it.each([
+			['a page that is no web page', 'javascript:alert(1)'],
+			['a URL that is not one', 'dash.example/servers'],
+			['a URL that is no string', 5],
+			['a URL past MAX_LINK_URL_LENGTH', `https://dash.example/${'a'.repeat(MAX_LINK_URL_LENGTH)}`],
+			['a URL that only percent-encoding takes past it', `https://dash.example/${'é'.repeat(100)}`],
+		])('keeps the text but drops %s', async (_, url) => {
+			const { client } = reporter([{ status: 200, sealed: { result: 'linked', text: 'Linked.', url } }]);
+
+			await expect(client.report(steve)).resolves.toEqual({ kind: 'answered', result: 'linked', text: 'Linked.' });
 		});
 
 		it("waits out a 429's Retry-After, as reports share the bridge's limit with polls", async () => {
