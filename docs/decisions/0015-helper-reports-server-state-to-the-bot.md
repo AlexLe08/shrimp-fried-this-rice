@@ -1,6 +1,6 @@
 # 0015: The helper reports its server's state to the bot, which shows it and marks chat sent while the server is down
 
-Status: Proposed · 2026-12-02
+Status: Accepted · 2026-12-02
 
 ## Context
 
@@ -67,7 +67,9 @@ posts in a bridge's chat channel while its helper has reported the
 server down, the bot reacts ⛔ to the message. Holding and relaying chat
 don't change.
 
-**Why:** TODO(Alex)
+**Why:**
+
+Server owners and members will likely benefit from being able to see the server's state via Discord automatically. Using reaction emojis in response helps users know messages aren't going across at a glance compared to replies. For a bot on a few servers this is acceptable though this may need a revisit if it ever becomes larger in scale.
 
 ## Consequences
 

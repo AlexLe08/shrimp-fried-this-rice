@@ -37,7 +37,9 @@ then requires its own: `ROUTE_ACCESS` lists it as `server` (Manage
 Server) or `bridges` (owner or allowed role). The server list shows a
 server where the user has either, linking the pages that are theirs.
 
-**Why:** TODO(Alex)
+**Why:**
+
+Server owner should have more control on this point, allowing them to set additional roles to allow certain features of the bot freely, rather than solely relying on a blanket permission check.
 
 ## Consequences
 
