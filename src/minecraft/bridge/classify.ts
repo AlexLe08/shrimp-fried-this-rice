@@ -19,7 +19,7 @@ export type BridgeEvent =
 	 * the player who died.
 	 */
 	| { type: 'death'; text: string }
-	/** A mob with a custom name dying (a pet, a name-tagged villager): logged, never broadcast in game. */
+	/** A mob with a custom name dying (a pet, a name-tagged villager): logged, never broadcast to everyone. */
 	| { type: 'named-death'; text: string }
 	/**
 	 * A chat line starting `!link`: a player linking their account from the
@@ -62,9 +62,10 @@ const PLAYER = '([A-Za-z0-9_]{1,16})';
 const STARTED = /^Done \((\d+(?:\.\d+)?)s\)! For help, type "help"$/;
 // 26.3 prefixes join, leave and death lines with `System chat: `; older
 // versions don't, so both are accepted.
-// A player who changed their name since their last visit joins `(formerly
-// known as Bob)`, which would otherwise be read as a death below.
-const JOINED = new RegExp(`^(?:System chat: )?${PLAYER} joined the game(?: \\(formerly known as ${PLAYER}\\))?$`);
+// A player who changed their name since their last visit joins as `Alex
+// (formerly known as Bob)` (as recalled from the game's wording, not yet seen
+// in a real log), which would otherwise be read as a death below.
+const JOINED = new RegExp(`^(?:System chat: )?${PLAYER}(?: \\(formerly known as ${PLAYER}\\))? joined the game$`);
 const LEFT = new RegExp(`^(?:System chat: )?${PLAYER} left the game$`);
 // Anchored at the start, so a player typing `<Admin> hi` is still themselves
 // sending the text `<Admin> hi`. `[Not Secure]` marks a message without a
@@ -89,17 +90,20 @@ const ADVANCEMENT = new RegExp(
 // are about 80 death messages and updates add more, so they aren't listed
 // (the owner's call, 2026-12-02). Joins, leaves and advancements are matched
 // first. Only with 26.3's prefix: without it, lines such as `Alex lost
-// connection: Disconnected` would match too.
+// connection: Disconnected` would match too. Players' and RCON's command
+// output is logged in brackets (`[Rcon: …]`), so it never matches; whether
+// 26.3 prefixes output of commands typed in the server's console is
+// unchecked, and if it does, `list` would read as a death.
 const DEATH = new RegExp(`^System chat: (${PLAYER} .+)$`);
 // Vanilla logs the death of any mob with a custom name, and of every
-// villager (minecraft.wiki's Death messages, 2026-12-02), in lines the game
-// never shows. Unnamed villagers aren't posted (the owner's call): their
+// villager (minecraft.wiki's Death messages, 2026-12-02), in lines not
+// broadcast to everyone (a pet's owner alone sees its death). Unnamed villagers aren't posted (the owner's call): their
 // line (`Villager … died, message: …`) is left alone, and a named one is
 // expected to get this line as well. Both formats are from vanilla's code
 // as recalled, not yet seen in a real log. The entity's description before
 // `died:` holds its type, name and position, in brackets; only the message
 // is posted. The first `] died: ` ends it, so a name with ` died: ` in it
-// doesn't cut the message short.
+// doesn't cut the message short (one with `] died: ` still would).
 const NAMED_DEATH = /^Named entity .+?\] died: (.+)$/;
 // From the User Authenticator thread: the account's UUID, version 4 for a
 // Mojang account, version 3 on an offline-mode server.

@@ -1076,12 +1076,15 @@ Later item), not a follow-up.
   death is any `System chat: ` line starting with a player name that
   isn't a join, leave or advancement (the owner's call: no list of the
   ~80 death messages), so only on 26.3, which adds that prefix; a
-  renamed player's join (`(formerly known as …)`) is a join. A named
-  mob's `Named entity … died: …` line posts its message; unnamed
-  villagers aren't posted (the owner's call). The owner's real 26.3 log
-  already held one death, so the tests that replay it now post it.
-  Advancement and named-death formats are unverified (a synthetic
-  fixture): to try on the Docker test server.
+  renamed player's join (`Alex (formerly known as Bob) joined the
+  game`) is a join. A named mob's `Named entity … died: …` line posts
+  its message; unnamed villagers aren't posted (the owner's call). The
+  owner's real 26.3 log already held one death, so the tests that replay
+  it now post it. The advancement, named-death and renamed-join formats
+  are as recalled, not seen in a real log (a synthetic fixture), and
+  it's unchecked whether 26.3 prefixes the output of commands typed in
+  the server's console with `System chat: `, which would post `list` as
+  a death: all to try on the Docker test server.
 
 ## Next up
 

@@ -166,7 +166,7 @@ describe('classify rules', () => {
 			kind: 'goal',
 			title: 'The End?',
 		});
-		expect(classify(entry('INFO', 'System chat: Alex joined the game (formerly known as Bob)'), options)).toEqual({
+		expect(classify(entry('INFO', 'System chat: Alex (formerly known as Bob) joined the game'), options)).toEqual({
 			type: 'joined',
 			player: 'Alex',
 		});
