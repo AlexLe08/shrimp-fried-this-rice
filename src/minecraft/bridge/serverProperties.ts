@@ -116,7 +116,7 @@ export interface ServerSettings {
 
 // A missing key is the server's default. A present one is true only if it
 // reads `true` in any case, as Java's Boolean.valueOf (the server's parser,
-// from review, recalled and not checked; A8h checks it). That is also the
+// from review, recalled and not checked; A8h didn't reach it). That is also the
 // safe side for linking: an unclear online-mode reads as offline.
 function booleanOr(value: string | undefined, fallback: boolean): boolean {
 	return value === undefined ? fallback : value.toLowerCase() === 'true';

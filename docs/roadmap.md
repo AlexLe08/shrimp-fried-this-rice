@@ -964,8 +964,68 @@ Later item), not a follow-up.
   post a notice through the old alerts webhook first, under the server's
   name, saying what happened and what to do (`postWithWebhook`, handed in
   by `index.ts`); a refused notice is logged without the token and never
-  stops the deletes. The guide's Troubleshooting row says so. Not tried
-  against Discord (A8h, steps 8 and 10).
+  stops the deletes. The guide's Troubleshooting row says so. Tried in
+  the owner's end-to-end test (next entry).
+- **Two-way chat tested end to end** (2026-12-01, A8h). The owner's test
+  against Discord, the live dashboard and their vanilla 26.3 server in
+  Docker Desktop on macOS (`itzg/minecraft-server`), following a script
+  (#103, deleted here) and the setup guide. Everything it checked
+  passed. Found:
+  - RCON on 26.3, with a probe sending raw packets: the command limit
+    is exactly 1446 bytes (from 1447 the server answers nothing and
+    closes the connection); two commands in one write are both lost and
+    the connection closed, so one at a time is required; text is UTF-8;
+    and `§` in a component's text is applied, so stripping it from
+    Discord text is required. 26.3 logs neither `tellraw`'s output nor
+    the RCON command, so nothing relayed can echo back. The comments in
+    `rcon.ts` and `toMinecraft.ts` now cite these.
+  - Into the game: the JSON-style component, the prefix's hex colour,
+    accents and kanji intact (emoji draw as boxes, Minecraft's font),
+    `§` stripped, mentions, emoji, attachments, stickers and replies by
+    name, a 2000-character message cut with `…` to one line (about 1300
+    characters shown), slash command replies and the stop message as
+    designed. The announcement posted once; restarts don't repeat it.
+    Minecraft to Discord kept working after the container restarted, so
+    Docker Desktop's bind mount reports the new log.
+  - Pairing, the one-time form, a second helper taken over (alert
+    posted), settings applied at once and kept in
+    `mcbridge.settings.json` while the bot is away (name and pictures,
+    a player's `skin` by name), and reconnecting at once.
+  - Linking: no code waiting, a dashboard and a `/minecraft link` code,
+    wrong codes and voiding, a fresh code after it, unlinking and a
+    manager's removal; each picture choice (and `/minecraft avatar`) in
+    the desktop and phone apps and the page in a phone's browser. A
+    player online since before the helper started was linked at once,
+    as the startup scan keeps UUIDs from login lines (since #51), so "log out and back in" now answers only a player whose
+    login isn't in the log; that answer wasn't seen. The real `!link`
+    line is plain chat, `<Steve> !link 123456`, as the parser
+    expects, and a line with `!link` mid-text reaches Discord.
+  - Who may manage: no role gets 404 on every manager's page, the role
+    gets in, and a save after losing it gets 404.
+  - A webhook URL posted to directly (no `allowed_mentions`) **pings
+    `@everyone`**, so a leaked config can; the guide's leak paragraph
+    now says so. Regenerating posted the bot's notice (#103), the old
+    webhook answered 404, the helper stopped with `unauthorized`, and
+    the new config worked. Removing behaved as designed.
+  - A bot deploy (a re-run of the deploy job): messages posted during
+    it reached the game once each, in order.
+  - The container had been made from Docker Desktop's Run form, which
+    published only 25565: it was made again with
+    `-p 127.0.0.1:25575:25575` and the same bind mount. The guide's
+    Docker section now covers that, and `itzg/minecraft-server`'s RCON
+    (on by default, a random password each start, docs checked
+    2026-12-01).
+
+  Once, with the bot away, a chat line went with Discord's default
+  picture rather than the settings' `skin`; a retest gave the skin, and
+  the settings file had been rewritten in between, so probably the
+  "none" picture set earlier in the test, not yet replaced. Not tried:
+  during the deploy, the helper's console lines, its own answer to a
+  `!link` the bot can't take, and a code given before the deploy; more
+  than 20 messages in a restart (which messages Discord's `after`
+  picks); a member leaving; the weak-password and RCON-unreachable
+  alerts; and the server's own reading of `enable-rcon=TRUE` and a
+  non-integer `rcon.port` (the plan's A8b). With this, A8h is done.
 
 ## Next up
 
@@ -1012,9 +1072,10 @@ them ahead of items 5 and 6.
    them, My Minecraft accounts, choosing a linked name's picture
    there, sending linked players' pictures to the helper, and
    `/minecraft link` and `/minecraft avatar` (Done above): A8f is done.
-   A8g, the setup guide for two-way chat, is done (Done above). Next: the
-   owner's end-to-end test (A8h), scripted step by step in
-   [`plans/a8h-end-to-end-test.md`](plans/a8h-end-to-end-test.md).
+   A8g, the setup guide for two-way chat, and A8h, the owner's
+   end-to-end test, are done (Done above). Left: A8i, `npm run mcbridge
+   -- init` (optional in the plan; the owner's call), and the test's
+   follow-ups (Later).
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the
@@ -1045,6 +1106,15 @@ them ahead of items 5 and 6.
 New tooling waits for a real bug or real friction (CLAUDE.md), and a
 runtime dependency is the owner's decision.
 
+- The bot's in-game answers to `!link` name "the dashboard": give its
+  address as a clickable link (a `click_event` in the `tellraw`
+  component; the owner's call, 2026-12-01, from A8h).
+- My Minecraft accounts answers **Get a code** with the page itself, so
+  a refresh asks to resubmit and, confirmed, issues a new code that
+  replaces the one shown and counts towards the 5 per 10 minutes.
+  Post/Redirect/Get would fix it: keep the code in memory under a
+  one-time id and redirect to a page showing it once (from A8h,
+  2026-12-01).
 - Two pairings of one server at once (two members, or two browser tabs
   each with its own form) both pass `pairBridge`'s limit check before
   their webhooks' `await`, so a server can pass its 10 bridges by a few.

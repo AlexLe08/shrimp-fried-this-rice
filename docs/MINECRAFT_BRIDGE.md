@@ -270,9 +270,13 @@ ports:
   - "127.0.0.1:25575:25575"
 ```
 
-`mcbridge` connects to the port `server.properties` names, which is the one inside the container. If you publish it on another host port (`127.0.0.1:25576:25575`), tell `mcbridge` with `"rcon": { "port": 25576 }`. `server.properties` is in the data volume beside `logs/`, so `mcbridge` finds it from `logPath`.
+`mcbridge` connects to the port `server.properties` names, which is the one inside the container. If you publish it on another host port (`127.0.0.1:25576:25575`), tell `mcbridge` with `"rcon": { "port": 25576 }`. `server.properties` is in the data folder beside `logs/`, so `mcbridge` finds it from `logPath`.
 
 Many images write `server.properties` from environment variables at each start, overwriting changes made in the file. Then set RCON and its password through the image's own variables (its docs name them), and after the next start check that the file shows `enable-rcon=true` and your password. If the image already turns RCON on, `mcbridge` uses it as it is, as long as the password passes the rule above.
+
+For example, `itzg/minecraft-server` turns RCON on by default, on port 25575, with a new random password at each start. `mcbridge` reads it from `server.properties` each time the server starts, so leaving `RCON_PASSWORD` unset works; only publishing the port is left to do.
+
+Docker fixes a container's published ports, and its mounts, when it's created. A container made from Docker Desktop's **Run** form usually publishes only the game port, so publishing RCON means creating it again: stop it, rename it (`docker rename mc mc-old`, kept until the new one works), and `docker run` a new one with the same image, environment variables and data folder, adding `-p 127.0.0.1:25575:25575`. `docker inspect <container>` lists what it has now: `.Config.Env`, `.Mounts` and `.HostConfig.PortBindings`. Check that `/data` is a folder on the host (`bind` in `.Mounts`), not a Docker volume: on Docker Desktop a volume lives inside its own VM, where `mcbridge` can't read the log, and an unnamed one can be deleted with the container.
 
 ### Keep the files private
 
@@ -281,9 +285,9 @@ Many images write `server.properties` from environment variables at each start, 
 - **macOS and Linux:** `chmod 600 mcbridge.json`, as the user that runs `mcbridge`.
 - **Windows:** keep the repository folder inside your user folder (`C:\Users\you\…`), which other accounts on the PC can't read by default. A folder at the top of `C:`, such as `C:\mc`, can be read by every account.
 
-The user running `mcbridge` must read the log and `server.properties`, and write `mcbridge.settings.json` beside the config (the bridge's settings from the dashboard, below; no secret in it). In Docker the data volume often belongs to the container's user: if `mcbridge` can't read `server.properties`, it says so in an alert.
+The user running `mcbridge` must read the log and `server.properties`, and write `mcbridge.settings.json` beside the config (the bridge's settings from the dashboard, below; no secret in it). In Docker the data folder often belongs to the container's user: if `mcbridge` can't read `server.properties`, it says so in an alert.
 
-**If `mcbridge.json` leaks**, use **Regenerate its config** on the Minecraft servers page. It replaces the secret and both webhooks and deletes the old webhooks, so the leaked file stops working at once (the page names any old webhook Discord wouldn't delete; delete those by hand in the channel's settings). Put the new `webhooks` and `bot` in `mcbridge.json`, keeping the rest, and restart `mcbridge`.
+**If `mcbridge.json` leaks**, anyone with it can post in the bridge's channels under any name and ping `@everyone` (only `mcbridge`'s own posts are kept from pinging), so use **Regenerate its config** on the Minecraft servers page. It replaces the secret and both webhooks and deletes the old webhooks, so the leaked file stops working at once (the page names any old webhook Discord wouldn't delete; delete those by hand in the channel's settings). Put the new `webhooks` and `bot` in `mcbridge.json`, keeping the rest, and restart `mcbridge`.
 
 ### 3. Start it and announce it
 

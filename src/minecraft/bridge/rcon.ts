@@ -3,7 +3,9 @@ import { createConnection } from 'node:net';
 // Packet layout and limits from minecraft.wiki's RCON page (checked 2026-11-22):
 // little-endian int32 length (of the rest), request id and type, then the
 // payload and two null bytes. The command limit is the wiki's, which it marks
-// "outdated?"; the owner's end-to-end test (A8h) measures it on 26.3.
+// "outdated?"; the owner's end-to-end test (A8h, 2026-12-01) found it exact on
+// 26.3: 1446 bytes runs, and from 1447 the server answers nothing and closes
+// the connection.
 export const MAX_COMMAND_BYTES = 1446;
 const TYPE_LOGIN = 3;
 const TYPE_COMMAND = 2;
@@ -77,8 +79,9 @@ export function checkCommand(text: string): void {
 }
 
 export function encodePacket(id: number, type: number, payload: string): Buffer {
-	// UTF-8, as vanilla decodes it; commands are ASCII anyway, so this matters
-	// only for a password with an accent in it.
+	// UTF-8, as vanilla decodes it (A8h: raw accents and kanji showed intact);
+	// commands are ASCII anyway, so this matters only for a password with an
+	// accent in it.
 	const body = Buffer.from(payload, 'utf8');
 	const packet = Buffer.alloc(14 + body.length);
 	packet.writeInt32LE(MIN_LENGTH + body.length, 0);
@@ -93,8 +96,8 @@ export function connectRcon(options: ConnectOptions): Promise<RconConnection> {
 	const timeoutMs = options.timeoutMs ?? 5000;
 	return new Promise((resolve, reject) => {
 		const socket = createConnection({ host: options.host, port: options.port });
-		// One command at a time: vanilla reads one packet per read and drops a
-		// read that holds two, so commands written back to back could both be lost.
+		// One command at a time: two commands written back to back are both lost,
+		// and the server closes the connection (A8h, on 26.3).
 		const queue: Queued[] = [];
 		let inFlight: InFlight | null = null;
 		let timeoutsInARow = 0;
