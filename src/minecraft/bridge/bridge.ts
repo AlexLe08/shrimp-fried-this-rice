@@ -195,7 +195,11 @@ export function createBridge(options: BridgeOptions): Bridge {
 			const uuid = uuids.get(speaker.toLowerCase());
 			// A linked player's own choice first (the plan's A8, "Which picture a player gets").
 			const linked = offlineMode ? undefined : options.pictures?.forChat(speaker, uuid);
-			const avatarUrl = linked ?? avatarFor(speaker, config.avatars, { uuid, offlineMode });
+			// A command's sender may be no player at all (a named command block, a
+			// mob made to `/say`): with no login seen, a skin looked up by that
+			// name would show whoever owns it on Mojang's side, so it's generated.
+			const unseen = event.type !== 'chat' && uuid === undefined;
+			const avatarUrl = linked ?? avatarFor(speaker, config.avatars, { uuid, offlineMode: offlineMode || unseen });
 			if (avatarUrl) message.avatarUrl = avatarUrl;
 		}
 		sender.send({ webhook: config.webhooks.chat, droppable, ...message });

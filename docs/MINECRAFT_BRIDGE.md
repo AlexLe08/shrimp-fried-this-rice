@@ -25,7 +25,7 @@ Paired with the bot in its dashboard, it also does **two-way chat**: messages po
 | A mob with a name (a name tag, an anvil) dying | 🪦 Rex was slain by Skeleton. Villagers without a name aren't posted. |
 | `<Steve> hello` | `hello`, sent as **Steve**, with Steve's picture (see `avatars`) |
 | `/say` from Steve: `[Steve] restart soon` | 📢 restart soon, sent as **Steve**, with Steve's picture. From the console, RCON or a command block, sent as the server. |
-| `/me`: `* Steve waves` | _waves_, sent as **Steve**, with Steve's picture |
+| `/me`: `* Steve waves` | _waves_, sent as **Steve**, with Steve's picture. From the console, RCON or a command block, sent as the server. |
 | An `ERROR` with a stack trace | ⚠️ **Survival**: Error (ERROR), then the message and trace in a code block |
 | The same error again within 10 minutes | Nothing at first; later, one summary with how many times it repeated |
 | `Can't keep up!` 5 times in 5 minutes | ⚠️ **Survival**: Lagging: “Can't keep up!” repeated (WARN) |

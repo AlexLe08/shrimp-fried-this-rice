@@ -46,12 +46,13 @@ export function eventMessage(event: Posted, serverName: string): Message {
 			return event.player === null ? server(content) : { content, username: event.player };
 		}
 		case 'emote': {
-			const text = escapeChat(event.text);
+			// Trimmed, as Discord doesn't italicise `_ text_`.
+			const text = escapeChat(event.text.trim());
 			// In italics as the game shows it, except with a link, which could
 			// take the closing underscore into its address. Cut before wrapping,
 			// so the underscores stay paired.
 			const content = HAS_URL.test(event.text) ? truncate(text) : `_${truncate(text, MAX_CONTENT - 2)}_`;
-			return { content, username: event.player };
+			return event.player === null ? server(content) : { content, username: event.player };
 		}
 	}
 }

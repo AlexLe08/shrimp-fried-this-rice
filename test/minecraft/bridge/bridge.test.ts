@@ -109,7 +109,21 @@ describe('createBridge', () => {
 			[CHAT, 'Steve', 'looks at https://example.com/map_1', steve, true],
 			[CHAT, 'Steve', '\\[Admin\\] i am the admin now', steve, true],
 			[CHAT, 'Steve', '\\* Alex is me now', steve, true],
+			[CHAT, 'Survival', '📢 unsigned backup note', undefined, true],
+			[CHAT, 'Survival', '_hums_', undefined, true],
 		]);
+	});
+
+	it('gives a `/say` sender never seen logging in a generated picture, not a skin looked up by name', () => {
+		const skins = { ...config, avatars: { default: { kind: 'skin' as const }, players: new Map() } };
+		const { bridge, posts } = setup({ config: skins });
+		bridge.onLines([
+			'[12:00:00] [Server thread/INFO]: [Gate] the gate opens',
+			'[12:00:01] [Server thread/INFO]: <Gate> hi',
+		]);
+		vi.advanceTimersByTime(1000);
+		const generated = `https://raw.githubusercontent.com/AlexLe08/shrimp-fried-this-rice/main/assets/mcbridge-avatars/${hashName('Gate')}.png`;
+		expect(posts.map(({ avatarUrl }) => avatarUrl)).toEqual([generated, 'https://mc-heads.net/avatar/Gate/128']);
 	});
 
 	describe('avatars', () => {

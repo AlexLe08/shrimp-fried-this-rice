@@ -80,6 +80,13 @@ describe('eventMessage', () => {
 		);
 	});
 
+	it("posts the server's own `/me` under the server, trimmed so the italics show", () => {
+		expect(eventMessage({ type: 'emote', player: null, text: ' hums ' }, 'Survival')).toEqual({
+			content: '_hums_',
+			username: 'Survival',
+		});
+	});
+
 	it('cuts a long `/say` or `/me` to fit, keeping the italics paired', () => {
 		expect(eventMessage({ type: 'say', player: null, text: 'a'.repeat(3000) }, 'S').content.length).toBe(MAX_CONTENT);
 		const emote = eventMessage({ type: 'emote', player: 'Steve', text: 'a'.repeat(3000) }, 'S').content;

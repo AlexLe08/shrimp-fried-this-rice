@@ -145,6 +145,8 @@ describe('classify on the synthetic `/say` and `/me` fixture', () => {
 			{ type: 'emote', player: 'Steve', text: 'looks at https://example.com/map_1' },
 			{ type: 'chat', player: 'Steve', text: '[Admin] i am the admin now' },
 			{ type: 'chat', player: 'Steve', text: '* Alex is me now' },
+			{ type: 'say', player: null, text: 'unsigned backup note' },
+			{ type: 'emote', player: null, text: 'hums' },
 		]);
 	});
 });
@@ -155,17 +157,18 @@ describe('classify rules', () => {
 		expect(classify(entry('INFO', 'Steve left the game'), options)).toEqual({ type: 'left', player: 'Steve' });
 	});
 
-	it('reads `/say` and `/me` with the system prefix too, but not bracketed command output or a sender with a space', () => {
-		expect(classify(entry('INFO', 'System chat: [Server] hi'), options)).toEqual({
-			type: 'say',
-			player: null,
-			text: 'hi',
-		});
-		expect(classify(entry('INFO', 'System chat: * Steve waves'), options)).toEqual({
-			type: 'emote',
-			player: 'Steve',
-			text: 'waves',
-		});
+	it('reads no `/say` or `/me` as system chat, where a relayed Discord line would be', () => {
+		expect(classify(entry('INFO', 'System chat: [Discord] Alice: hi'), options)).toBeNull();
+		expect(classify(entry('INFO', 'System chat: [Server] hi'), options)).toBeNull();
+		expect(classify(entry('INFO', 'System chat: * Steve waves'), options)).toBeNull();
+	});
+
+	it('reads no team message as an announcement by the team', () => {
+		expect(classify(entry('INFO', '[Team] <Alex> i speak for the team'), options)).toBeNull();
+		expect(classify(entry('INFO', '[Server] <Alex> hi'), options)).toBeNull();
+	});
+
+	it('reads no bracketed command output or sender with a space as `/say` or `/me`', () => {
 		expect(classify(entry('INFO', '[Steve: Gave 1 [Diamond] to Steve]'), options)).toBeNull();
 		expect(classify(entry('INFO', '[Steve: Set the time to 1000]'), options)).toBeNull();
 		expect(classify(entry('INFO', '[Gate Keeper] hello'), options)).toBeNull();

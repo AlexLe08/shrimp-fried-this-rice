@@ -1087,15 +1087,20 @@ Later item), not a follow-up.
   a death: all to try on the Docker test server.
 - **`/say` and `/me` in the chat channel** (2026-12-02). `classify.ts`
   reads `[Steve] text` as `/say` and `* Steve text` as `/me`, with
-  `[Not Secure] ` and `System chat: ` optional, as neither is known for
-  26.3. A `/say` sender must be a name or `@`, so bracketed command
-  output never matches; the console's `[Server]`, RCON's `[Rcon]` and a
-  command block's `[@]` post under the server's name, anyone else's
-  under theirs with their picture (📢). `/me` posts under the player in
-  italics, plain when it holds a link. A paired bridge posts no `/say`
-  or `/me` starting with `!link`, nor reports it. Command blocks given a
-  name with a space aren't read. As recalled from the game's wording (a
-  synthetic fixture): to try on the Docker test server.
+  `[Not Secure] ` optional, never with `System chat: ` (where a relayed
+  `[Discord] Alice: hi` would be, were a version to log `tellraw`). A
+  sender must be a name or `@`, so bracketed command output never
+  matches, and a `/say` whose text starts `<name> ` is skipped, so a
+  team message (`[Team] <Steve> …`), if logged, can't pass for an
+  announcement. The console's `Server`, RCON's `Rcon` and a command
+  block's `@` post under the server's name, anyone else under theirs
+  with their picture (a generated one when no login was seen, as the
+  sender may be a named command block or a mob): `/say` with 📢, `/me`
+  in italics, plain when it holds a link. A paired bridge posts no
+  `/say` or `/me` starting with `!link`, nor reports it. Command blocks
+  given a name with a space aren't read. As recalled from the game's
+  wording (a synthetic fixture): to try on the Docker test server,
+  along with whether `/teammsg` is logged at all.
 
 ## Next up
 

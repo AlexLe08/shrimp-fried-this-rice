@@ -17,8 +17,8 @@ export type BridgeEvent =
 	 * itself said it (its console, RCON or a command block).
 	 */
 	| { type: 'say'; player: string | null; text: string }
-	/** `/me`: an action in the third person, `* Steve waves`. */
-	| { type: 'emote'; player: string; text: string }
+	/** `/me`: an action in the third person, `* Steve waves`; `player` null as for `say`. */
+	| { type: 'emote'; player: string | null; text: string }
 	| { type: 'advancement'; player: string; kind: AdvancementKind; title: string }
 	/**
 	 * A player's death, as the game broadcast it. Only the whole line: some
@@ -87,15 +87,21 @@ const LINK_CODE = /^!link (\d{6})$/;
 // signed like chat. The sender must be a name (or `@`, a command block's), so
 // bracketed command output such as `[Steve: Gave 1 [Diamond] to Steve]`
 // never reads as one. Only operators can `/say`; anyone can `/me`, and
-// anchoring keeps it their own name. Whether 26.3 adds `System chat: ` to
-// either isn't known, so both are accepted. As recalled from the game's
-// wording, not yet seen in a real log.
-const SAY = new RegExp(`^(?:System chat: )?(?:\\[Not Secure\\] )?\\[(${NAME}|@)\\] (.+)$`);
-const EMOTE = new RegExp(`^(?:System chat: )?(?:\\[Not Secure\\] )?\\* ${PLAYER} (.+)$`);
+// anchoring keeps it their own name. Never with `System chat: `: they're
+// logged as chat is, and a relayed Discord line (`[Discord] Alice: hi`),
+// were a version to log it as system chat, must not read as a `/say`
+// (toMinecraft.ts). As recalled from the game's wording, not yet seen in a
+// real log.
+const SAY = new RegExp(`^(?:\\[Not Secure\\] )?\\[(${NAME}|@)\\] (.+)$`);
+const EMOTE = new RegExp(`^(?:\\[Not Secure\\] )?\\* (${NAME}|@) (.+)$`);
+// A team message (`/teammsg`, open to anyone) shows as `[Team] <Steve> text`:
+// were it logged, it would pass for an announcement by the team.
+const TEAM_MESSAGE = new RegExp(`^<${NAME}> `);
 // The console says `Server`, RCON `Rcon` and a command block `@`. A player
 // who chose one of these names is shown as the server, which is all their
 // announcement could pass for anyway.
 const SERVER_SENDERS = new Set(['Server', 'Rcon', '@']);
+const speaker = (sender: string) => (SERVER_SENDERS.has(sender) ? null : sender);
 
 /** Whether text is a `!link` attempt, which a paired bridge never posts, however it reached the log. */
 export function isLinkCommand(text: string): boolean {
@@ -164,12 +170,9 @@ export function classify(entry: LogEntry, options: ClassifyOptions): BridgeEvent
 			return { type: 'chat', player, text };
 		}
 		const say = SAY.exec(message);
-		if (say) {
-			const sender = say[1]!;
-			return { type: 'say', player: SERVER_SENDERS.has(sender) ? null : sender, text: say[2]! };
-		}
+		if (say) return TEAM_MESSAGE.test(say[2]!) ? null : { type: 'say', player: speaker(say[1]!), text: say[2]! };
 		const emote = EMOTE.exec(message);
-		if (emote) return { type: 'emote', player: emote[1]!, text: emote[2]! };
+		if (emote) return { type: 'emote', player: speaker(emote[1]!), text: emote[2]! };
 		const advancement = ADVANCEMENT.exec(message);
 		if (advancement) {
 			const [, player, wording, title] = advancement;
