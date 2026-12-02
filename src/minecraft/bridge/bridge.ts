@@ -7,6 +7,20 @@ import type { LinkedPictures } from './linkedPictures.ts';
 import { alertMessage, escapeMarkdown, eventMessage, summaryMessage } from './messages.ts';
 import { createEntryAssembler, parseLog, type LogEntry } from './parseLine.ts';
 import type { Sender } from './sender.ts';
+import type { PostKind } from './settings.ts';
+
+// Which switch in the dashboard each post follows; chat follows none.
+const POST_KIND_OF: Partial<Record<BridgeEvent['type'], PostKind>> = {
+	started: 'status',
+	stopping: 'status',
+	joined: 'joins',
+	left: 'leaves',
+	death: 'deaths',
+	'named-death': 'named-deaths',
+	advancement: 'advancements',
+	say: 'say',
+	emote: 'me',
+};
 
 /** A player's `!link` code, for the bot to check against the one it gave (decision 0007). */
 export interface LinkReport {
@@ -45,6 +59,11 @@ export interface BridgeOptions {
 		/** Whether chat from Discord was reaching the game, for the stop message's second line. */
 		isOn(): boolean;
 	};
+	/**
+	 * The kinds of post turned off in the dashboard, read at each post so a
+	 * change applies at once. Unset, everything is posted.
+	 */
+	hiddenPosts?: () => ReadonlySet<PostKind>;
 	log?: (message: string) => void;
 	gate?: AlertGate;
 	/** How long the log stays quiet before a stack trace still collecting lines is posted. Defaults to 1 s. */
@@ -182,6 +201,14 @@ export function createBridge(options: BridgeOptions): Bridge {
 		// A code sent with `/me` or `/say` isn't checked, but it's still the
 		// player's proof, so it stays out of Discord too.
 		if ((event.type === 'say' || event.type === 'emote') && options.link && isLinkCommand(event.text)) return;
+		const kind = POST_KIND_OF[event.type];
+		// Turned off, it isn't posted, but start and stop still move RCON.
+		if (kind === undefined || !options.hiddenPosts?.().has(kind)) postToChat(event);
+		if (event.type === 'started') gameUp();
+		else if (event.type === 'stopping') options.game?.serverDown();
+	}
+
+	function postToChat(event: Exclude<BridgeEvent, { type: 'link' } | { type: 'alert' } | { type: 'uuid' }>): void {
 		// Start and stop say whether the server is up, so they're kept when the
 		// queue overflows; a lost chat or join line matters less.
 		const droppable = event.type !== 'started' && event.type !== 'stopping';
@@ -203,8 +230,6 @@ export function createBridge(options: BridgeOptions): Bridge {
 			if (avatarUrl) message.avatarUrl = avatarUrl;
 		}
 		sender.send({ webhook: config.webhooks.chat, droppable, ...message });
-		if (event.type === 'started') gameUp();
-		else if (event.type === 'stopping') options.game?.serverDown();
 	}
 
 	const flush = guarded('flushing the last entry', () => {

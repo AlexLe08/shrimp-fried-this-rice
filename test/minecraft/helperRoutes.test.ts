@@ -134,6 +134,7 @@ describe("the Minecraft helper's endpoint", () => {
 				colour: 'gold',
 				defaultPicture: 'skin',
 				pictures: [{ name: 'Steve', picture: 'generated:3' }],
+				hiddenPosts: [],
 			},
 		});
 	});

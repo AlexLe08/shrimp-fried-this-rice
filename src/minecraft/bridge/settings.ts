@@ -9,8 +9,24 @@ import { DEFAULT_STYLE, isColour, isPrefix, type ChatStyle } from './toMinecraft
 // ones are kept in a file beside the config, so posts keep their name and
 // pictures while the bot is away or restarting.
 
+/**
+ * The kinds of post a bridge's managers can turn off in the dashboard (the
+ * owner's call, 2026-12-02). Not chat, which is what a bridge is for, nor
+ * alerts, which have a channel of their own.
+ */
+export const POST_KINDS = ['status', 'joins', 'leaves', 'deaths', 'named-deaths', 'advancements', 'say', 'me'] as const;
+export type PostKind = (typeof POST_KINDS)[number];
+
+const POST_KIND_SET: ReadonlySet<string> = new Set(POST_KINDS);
+
+export function isPostKind(value: unknown): value is PostKind {
+	return typeof value === 'string' && POST_KIND_SET.has(value);
+}
+
 /** What the bot sent, checked: a field missing here was absent or refused, and the config's stands. */
 export interface ReceivedSettings {
+	/** Kinds not posted. */
+	hiddenPosts?: ReadonlySet<PostKind>;
 	serverName?: string;
 	prefix?: string;
 	colour?: string;
@@ -25,6 +41,7 @@ export interface LiveSettings {
 	serverName: string;
 	style: ChatStyle;
 	avatars: AvatarConfig;
+	hiddenPosts: ReadonlySet<PostKind>;
 }
 
 const PLAYER_NAME = /^[A-Za-z0-9_]{1,16}$/;
@@ -80,6 +97,9 @@ export function readSettings(raw: unknown, log: (message: string) => void): Rece
 		}
 		settings.pictures = map;
 	} else if (pictures !== undefined) refused.push('pictures');
+	// A kind this helper doesn't know (from a newer bot) has nothing to hide here.
+	if (Array.isArray(given['hiddenPosts'])) settings.hiddenPosts = new Set(given['hiddenPosts'].filter(isPostKind));
+	else if (given['hiddenPosts'] !== undefined) refused.push('hiddenPosts');
 
 	if (refused.length > 0)
 		log(`kept the config's values for settings the bot sent that aren't valid: ${refused.join(', ')}`);
@@ -94,6 +114,7 @@ export function applySettings(config: BridgeConfig, received: ReceivedSettings |
 		serverName: received?.serverName ?? config.serverName,
 		style: { prefix: received?.prefix ?? DEFAULT_STYLE.prefix, colour: received?.colour ?? DEFAULT_STYLE.colour },
 		avatars: { default: received?.defaultPicture ?? config.avatars.default, players },
+		hiddenPosts: received?.hiddenPosts ?? new Set(),
 	};
 }
 

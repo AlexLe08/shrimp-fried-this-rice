@@ -1,5 +1,5 @@
 import { serverNameProblem } from './bridge/config.ts';
-import { isPlayerName, isSettingsPicture } from './bridge/settings.ts';
+import { isPlayerName, isPostKind, isSettingsPicture, type PostKind } from './bridge/settings.ts';
 import { isColour, isPrefix } from './bridge/toMinecraft.ts';
 import { getPlayerPictures, type DefaultPicture, type MinecraftBridge, type PlayerPicture } from './storage.ts';
 
@@ -19,6 +19,8 @@ export interface BridgeSettings {
 	defaultPicture: DefaultPicture | null;
 	/** Set in the dashboard; they win over the config's for the same name. */
 	pictures: { name: string; picture: PlayerPicture }[];
+	/** The kinds of post turned off; a helper too old to know this field posts everything. */
+	hiddenPosts: PostKind[];
 }
 
 export function bridgeSettings(bridge: MinecraftBridge): BridgeSettings {
@@ -29,7 +31,13 @@ export function bridgeSettings(bridge: MinecraftBridge): BridgeSettings {
 		colour: bridge.colour,
 		defaultPicture: bridge.default_picture,
 		pictures: getPlayerPictures(bridge.id).map(({ name, picture }) => ({ name, picture })),
+		hiddenPosts: hiddenPostsOf(bridge),
 	};
+}
+
+/** The kinds of post a bridge has turned off, as stored. */
+export function hiddenPostsOf(bridge: MinecraftBridge): PostKind[] {
+	return bridge.hidden_posts.split(',').filter(isPostKind);
 }
 
 /** The settings a manager changes in the dashboard, as storage takes them. */
@@ -39,9 +47,11 @@ export interface SettingsChange {
 	colour: string;
 	/** null hands the default back to the helper's config. */
 	defaultPicture: DefaultPicture | null;
+	/** Undefined keeps what's saved: a form from before the switches existed. */
+	hiddenPosts?: PostKind[];
 }
 
-export type SettingsField = keyof SettingsChange;
+export type SettingsField = Exclude<keyof SettingsChange, 'hiddenPosts'>;
 
 const DEFAULT_PICTURES: ReadonlySet<string> = new Set(['generated', 'skin', 'none'] satisfies DefaultPicture[]);
 
@@ -56,6 +66,8 @@ export function checkSettingsChange(form: {
 	prefix: string;
 	colour: string;
 	defaultPicture: string;
+	/** The switches can't be refused: each is on or off. */
+	hiddenPosts?: PostKind[];
 }): { ok: true; change: SettingsChange } | { ok: false; refused: SettingsField[] } {
 	const serverName = form.serverName.trim();
 	const prefix = form.prefix.trim();
@@ -71,7 +83,13 @@ export function checkSettingsChange(form: {
 	if (refused.length > 0) return { ok: false, refused };
 	return {
 		ok: true,
-		change: { serverName, prefix, colour, defaultPicture: picture === '' ? null : (picture as DefaultPicture) },
+		change: {
+			serverName,
+			prefix,
+			colour,
+			defaultPicture: picture === '' ? null : (picture as DefaultPicture),
+			...(form.hiddenPosts ? { hiddenPosts: form.hiddenPosts } : {}),
+		},
 	};
 }
 

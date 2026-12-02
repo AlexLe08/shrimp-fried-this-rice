@@ -197,6 +197,11 @@ const MIGRATIONS = [
 		PRIMARY KEY (bridge_id, name_key)
 	);
 	CREATE INDEX minecraft_links_user ON minecraft_links (user_id);`,
+	// The kinds of post a bridge's managers turned off in the dashboard
+	// (POST_KINDS in src/minecraft/bridge/settings.ts), comma-separated; ''
+	// posts everything. Hidden rather than shown, so a kind added later is
+	// posted until someone turns it off.
+	`ALTER TABLE minecraft_bridges ADD COLUMN hidden_posts TEXT NOT NULL DEFAULT '';`,
 ];
 
 const schemaVersion = db.pragma('user_version', { simple: true }) as number;
