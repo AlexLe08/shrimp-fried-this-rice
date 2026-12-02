@@ -52,7 +52,7 @@ describe('createBridge', () => {
 		]);
 	});
 
-	it("posts a real log's start, joins and chat, and none of its routine lines", () => {
+	it("posts a real log's start, joins, chat and death, and none of its routine lines", () => {
 		const { bridge, posts } = setup();
 		bridge.onLines(fixture('vanilla-26.3-startup.log').split('\n'));
 		vi.advanceTimersByTime(1000);
@@ -61,7 +61,26 @@ describe('createBridge', () => {
 			'➕ **Steve** joined',
 			'hello i am here',
 			'what is that',
+			'💀 Steve fell from a high place',
 			'➖ **Steve** left',
+		]);
+	});
+
+	it('posts advancements and deaths to the chat webhook under the server, droppable like joins', () => {
+		const { bridge, posts } = setup();
+		bridge.onLines(fixture('vanilla-synthetic-deaths.log').split('\n'));
+		vi.advanceTimersByTime(1000);
+		expect(posts.map(({ webhook, username, content, droppable }) => [webhook, username, content, droppable])).toEqual([
+			[CHAT, 'Survival', '🟢 **Survival** is up (started in 4.2 s)', false],
+			[CHAT, 'Survival', '➕ **Steve** joined', true],
+			[CHAT, 'Survival', '➕ **Alex** joined', true],
+			[CHAT, 'Survival', '🏆 **Steve** has made the advancement **Stone Age**', true],
+			[CHAT, 'Survival', '🏅 **Alex** has completed the challenge **How Did We Get Here?**', true],
+			[CHAT, 'Survival', '🎯 **Alex** has reached the goal **The End?**', true],
+			[CHAT, 'Survival', '💀 Steve fell from a high place', true],
+			[CHAT, 'Survival', '💀 Alex was slain by Zombie', true],
+			[CHAT, 'Survival', '🪦 Rex was slain by Skeleton', true],
+			[CHAT, 'Survival', '➖ **Alex** left', true],
 		]);
 	});
 
@@ -80,6 +99,7 @@ describe('createBridge', () => {
 				['Survival', undefined],
 				['Steve', steve],
 				['Steve', steve],
+				['Survival', undefined],
 				['Survival', undefined],
 			]);
 		});

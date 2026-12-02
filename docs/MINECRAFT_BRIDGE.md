@@ -20,6 +20,9 @@ Paired with the bot in its dashboard, it also does **two-way chat**: messages po
 | `Done (8.1s)! For help, type "help"` | 🟢 **Survival** is up (started in 8.1 s) |
 | `Stopping server` | 🔴 **Survival** is stopping |
 | `Steve joined the game` / `left the game` | ➕ **Steve** joined / ➖ **Steve** left |
+| `Steve has made the advancement [Stone Age]` (or completed the challenge, reached the goal) | 🏆 **Steve** has made the advancement **Stone Age** (🏅 for a challenge, 🎯 for a goal) |
+| `Steve fell from a high place`, or any other death | 💀 Steve fell from a high place |
+| A mob with a name (a name tag, an anvil) dying | 🪦 Rex was slain by Skeleton. Villagers without a name aren't posted. |
 | `<Steve> hello` | `hello`, sent as **Steve**, with Steve's picture (see `avatars`) |
 | An `ERROR` with a stack trace | ⚠️ **Survival**: Error (ERROR), then the message and trace in a code block |
 | The same error again within 10 minutes | Nothing at first; later, one summary with how many times it repeated |
@@ -377,4 +380,5 @@ These aren't alerts:
 ## Not yet
 
 - Paper, Fabric and Forge log formats.
-- Deaths, advancements, `/say` and `/me`.
+- `/say` and `/me`.
+- Deaths before 26.3, whose log lines don't start with `System chat: `.

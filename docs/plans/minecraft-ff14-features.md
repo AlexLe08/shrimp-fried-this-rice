@@ -179,13 +179,16 @@ Only vanilla ships in the first version. Each further flavor is one new pattern 
 | Server stopping | `Stopping server` (verified 2026-11-21) | chat |
 | Player joined / left | `System chat: Steve joined the game` / `… left the game` in 26.3 (verified 2026-11-21); older versions omit `System chat: ` (both accepted) | chat |
 | Chat | `<Steve> hello`, optionally prefixed `[Not Secure] ` | chat, with `username` set to the player |
+| Advancement | `System chat: Steve has made the advancement [Stone Age]`, `… has completed the challenge [ … ]`, `… has reached the goal [ … ]`; the prefix optional (unverified: no real line yet) | chat |
+| Death | Any other `System chat: ` line starting with a player name (seen in the owner's 26.3 log: `System chat: Steve fell from a high place`). A catch-all rather than the ~80 death messages, which updates add to (the owner's call, 2026-12-02); only with the prefix, as older versions' lines like `Alex lost connection` would match too. A renamed player's join (`… joined the game (formerly known as Bob)`) is a join | chat |
+| A named mob's death | `Named entity <description> died: <message>`; the message only. Unnamed villagers (`Villager … died, message: …`) aren't posted (the owner's call). Both formats as recalled from vanilla's code; minecraft.wiki says only that both are logged | chat |
 | Error | Any entry at `ERROR` or `FATAL`, with its stack trace | alerts |
 | Crash | A new file appears in `crashReportsDir` | alerts |
 | Important warning | `WARN` entry matching the allow-list below | alerts |
 
 Chat matching must be anchored at the start of the message, so a player typing `<Admin> hi` cannot impersonate another sender.
 
-Later additions, not in the first version: deaths (in 26.3 also `System chat: `, for example `System chat: Steve fell from a high place`), advancements, `/say` and `/me` lines. Also seen in the owner's log and posted as nothing: `Server empty for 60 seconds, pausing`, `Player Steve standing on air - force-sending blocks below` (`INFO`, often a hundred an hour), and `System chat: [Rcon: Stopping the server]` before a stop through RCON.
+Later additions, not in the first version: `/say` and `/me` lines (deaths and advancements came on 2026-12-02, in the table). Also seen in the owner's log and posted as nothing: `Server empty for 60 seconds, pausing`, `Player Steve standing on air - force-sending blocks below` (`INFO`, often a hundred an hour), and `System chat: [Rcon: Stopping the server]` before a stop through RCON.
 
 ### Telling real issues from noise
 

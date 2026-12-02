@@ -3,12 +3,24 @@ import type { LogEntry } from './parseLine.ts';
 
 export type AlertKind = 'error' | 'bind-failed' | 'lag' | 'crash';
 
+/** Which of the game's three advancement frames: the chat line differs for each. */
+export type AdvancementKind = 'task' | 'challenge' | 'goal';
+
 export type BridgeEvent =
 	| { type: 'started'; seconds: number }
 	| { type: 'stopping' }
 	| { type: 'joined'; player: string }
 	| { type: 'left'; player: string }
 	| { type: 'chat'; player: string; text: string }
+	| { type: 'advancement'; player: string; kind: AdvancementKind; title: string }
+	/**
+	 * A player's death, as the game broadcast it. Only the whole line: some
+	 * death messages name the killer first, so the first name isn't always
+	 * the player who died.
+	 */
+	| { type: 'death'; text: string }
+	/** A mob with a custom name dying (a pet, a name-tagged villager): logged, never broadcast in game. */
+	| { type: 'named-death'; text: string }
 	/**
 	 * A chat line starting `!link`: a player linking their account from the
 	 * game (decision 0007). `code` only when the text is exactly `!link`
@@ -50,7 +62,9 @@ const PLAYER = '([A-Za-z0-9_]{1,16})';
 const STARTED = /^Done \((\d+(?:\.\d+)?)s\)! For help, type "help"$/;
 // 26.3 prefixes join, leave and death lines with `System chat: `; older
 // versions don't, so both are accepted.
-const JOINED = new RegExp(`^(?:System chat: )?${PLAYER} joined the game$`);
+// A player who changed their name since their last visit joins `(formerly
+// known as Bob)`, which would otherwise be read as a death below.
+const JOINED = new RegExp(`^(?:System chat: )?${PLAYER} joined the game(?: \\(formerly known as ${PLAYER}\\))?$`);
 const LEFT = new RegExp(`^(?:System chat: )?${PLAYER} left the game$`);
 // Anchored at the start, so a player typing `<Admin> hi` is still themselves
 // sending the text `<Admin> hi`. `[Not Secure]` marks a message without a
@@ -60,6 +74,33 @@ const CHAT = new RegExp(`^(?:\\[Not Secure\\] )?<${PLAYER}> (.*)$`);
 // too; the code itself must be exact.
 const LINK = /^!link(?: |$)/i;
 const LINK_CODE = /^!link (\d{6})$/;
+const ADVANCEMENT_KIND: Record<string, AdvancementKind> = {
+	'made the advancement': 'task',
+	'completed the challenge': 'challenge',
+	'reached the goal': 'goal',
+};
+// The title comes in square brackets, as the game shows it in chat (with a
+// tooltip). Older versions log it without `System chat: `, and the wording is
+// specific enough to accept both.
+const ADVANCEMENT = new RegExp(
+	`^(?:System chat: )?${PLAYER} has (made the advancement|completed the challenge|reached the goal) \\[(.+)\\]$`,
+);
+// Any other system line that starts with a player's name is a death: there
+// are about 80 death messages and updates add more, so they aren't listed
+// (the owner's call, 2026-12-02). Joins, leaves and advancements are matched
+// first. Only with 26.3's prefix: without it, lines such as `Alex lost
+// connection: Disconnected` would match too.
+const DEATH = new RegExp(`^System chat: (${PLAYER} .+)$`);
+// Vanilla logs the death of any mob with a custom name, and of every
+// villager (minecraft.wiki's Death messages, 2026-12-02), in lines the game
+// never shows. Unnamed villagers aren't posted (the owner's call): their
+// line (`Villager … died, message: …`) is left alone, and a named one is
+// expected to get this line as well. Both formats are from vanilla's code
+// as recalled, not yet seen in a real log. The entity's description before
+// `died:` holds its type, name and position, in brackets; only the message
+// is posted. The first `] died: ` ends it, so a name with ` died: ` in it
+// doesn't cut the message short.
+const NAMED_DEATH = /^Named entity .+?\] died: (.+)$/;
 // From the User Authenticator thread: the account's UUID, version 4 for a
 // Mojang account, version 3 on an offline-mode server.
 const UUID_OF = new RegExp(
@@ -92,6 +133,15 @@ export function classify(entry: LogEntry, options: ClassifyOptions): BridgeEvent
 			if (LINK.test(text)) return { type: 'link', player, text, code: LINK_CODE.exec(text)?.[1] ?? null };
 			return { type: 'chat', player, text };
 		}
+		const advancement = ADVANCEMENT.exec(message);
+		if (advancement) {
+			const [, player, wording, title] = advancement;
+			return { type: 'advancement', player: player!, kind: ADVANCEMENT_KIND[wording!]!, title: title! };
+		}
+		const death = DEATH.exec(message);
+		if (death) return { type: 'death', text: death[1]! };
+		const namedDeath = NAMED_DEATH.exec(message);
+		if (namedDeath) return { type: 'named-death', text: namedDeath[1]! };
 		const uuid = UUID_OF.exec(message);
 		if (uuid) return { type: 'uuid', player: uuid[1]!, uuid: uuid[2]! };
 		return null;
