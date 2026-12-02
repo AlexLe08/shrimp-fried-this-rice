@@ -477,6 +477,7 @@ describe("a player's `!link` report", () => {
 			['a URL that is not one', 'dash.example/servers'],
 			['a URL that is no string', 5],
 			['a URL past MAX_LINK_URL_LENGTH', `https://dash.example/${'a'.repeat(MAX_LINK_URL_LENGTH)}`],
+			['a URL that only percent-encoding takes past it', `https://dash.example/${'é'.repeat(100)}`],
 		])('keeps the text but drops %s', async (_, url) => {
 			const { client } = reporter([{ status: 200, sealed: { result: 'linked', text: 'Linked.', url } }]);
 

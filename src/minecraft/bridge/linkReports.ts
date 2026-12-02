@@ -53,6 +53,7 @@ export function createLinkReporter(options: LinkReporterOptions): (link: LinkRep
 				break;
 		}
 		// The link may well be saved even so: only the answer is lost.
+		// Without a page, called as before the link existed, with no trailing undefined.
 		const told =
 			url === undefined
 				? options.tell(link.player, text, options.style())

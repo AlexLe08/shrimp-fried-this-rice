@@ -387,19 +387,22 @@ function settingsIn(message: unknown): unknown {
 	return messages.findLast((m) => isObject(m) && m['kind'] === 'settings');
 }
 
-// Names only Minecraft allows, as they're looked up again by name.
 // The longest page address a `!link` answer may carry: the dashboard's is
 // under 100 characters, and the command must keep room for the text.
 export const MAX_LINK_URL_LENGTH = 300;
 
 // Only a web page: Minecraft opens `open_url` in the player's browser. A
 // missing or unusable one leaves the text alone, as it still reads whole.
+// Measured as sent on, after parsing: percent-encoding can make an address
+// several times longer, past what the command has room for.
 function linkPage(url: unknown): string | undefined {
-	if (typeof url !== 'string' || url.length > MAX_LINK_URL_LENGTH) return undefined;
+	if (typeof url !== 'string') return undefined;
 	const parsed = URL.parse(url);
-	return parsed && (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : undefined;
+	if (!parsed || !(parsed.protocol === 'https:' || parsed.protocol === 'http:')) return undefined;
+	return parsed.href.length <= MAX_LINK_URL_LENGTH ? parsed.href : undefined;
 }
 
+// Names only Minecraft allows, as they're looked up again by name.
 function linkChangesIn(message: unknown): string[] {
 	const messages = isObject(message) ? message['messages'] : undefined;
 	if (!Array.isArray(messages)) return [];
