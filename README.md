@@ -301,7 +301,8 @@ src/
       serverProperties.ts # reads the Minecraft server's server.properties: RCON's port and password, or why it's off, and online-mode
       seal.ts             # seals the helper's messages to the bot and its answers (not wired up yet; both ends will use it): keys from the pairing secret with HKDF, AES-256-GCM, the replay window
       bridge.ts           # wiring: lines to entries to events, alerts through the gate, posts to the right webhook, `!link` codes to the bot once paired, linked pictures before the bridge's
-      main.ts             # the entrypoint (npm run mcbridge): --config, the tailer, crash watcher and sender, shutdown on SIGINT, SIGTERM, SIGHUP (and SIGBREAK on Windows)
+      main.ts             # the entrypoint (npm run mcbridge): --config, the tailer, crash watcher and sender, shutdown on SIGINT, SIGTERM, SIGHUP (and SIGBREAK on Windows); init hands over to init.ts
+      init.ts             # npm run mcbridge -- init: finds the log and server.properties (or in data/), offers to turn RCON on with a random password, writes logPath into the config
 test/
   setup.ts                       # points core/database.ts at an in-memory DB before any test imports it
   tsconfig.json                  # type-checks the tests with src's options (npm run typecheck); leaves npm run build as it is
@@ -423,6 +424,7 @@ Repository workflow (for Claude Code and contributors) lives in `CLAUDE.md`, `sc
 | `npm run test:coverage` | Runs the test suite once with a coverage report |
 | `npm run deploycommands` | Registers slash commands globally with Discord's API |
 | `npm run mcbridge -- --config <file>` | Runs the Minecraft bridge helper on the Minecraft host (not the bot; see `mcbridge.example.json`) |
+| `npm run mcbridge -- init [--server <folder>] [--config <file>]` | Sets the helper up: finds the server's log and `server.properties`, offers to turn RCON on with a random password, and writes `logPath` into the config ([`docs/MINECRAFT_BRIDGE.md`](docs/MINECRAFT_BRIDGE.md)) |
 | `npm run zip` | Bundles the project (excluding `node_modules`, `dist`, `.env`, `bot.db`, etc.) into a shareable zip |
 
 ## License

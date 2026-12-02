@@ -52,7 +52,7 @@ To update later: `git pull` (or download the ZIP again, keeping your `mcbridge.j
 
 ## 3. Create the webhooks
 
-**For two-way chat, skip this step:** pairing in the dashboard makes the webhooks and hands over a config that holds them ([Two-way chat](#two-way-chat), step 1). Then fill in step 4's `logPath` in that config.
+**For two-way chat, skip this step:** pairing in the dashboard makes the webhooks and hands over a config that holds them ([Two-way chat](#two-way-chat), step 1). Then fill in step 4's `logPath` in that config, or let [`init`](#let-init-fill-in-logpath-and-turn-on-rcon) do it.
 
 In Discord, for the channel the server's messages should go to: **Edit Channel → Integrations → Webhooks → New Webhook**. Name it after the server, then **Copy Webhook URL**. You need **Manage Webhooks** in that channel.
 
@@ -234,11 +234,30 @@ It needs the bot in the Discord server, and someone who may manage its Minecraft
 
 In the [dashboard](https://shrimp-fried-rice.alexle.dev), log in with Discord, then **Your servers → the Discord server → Minecraft servers → Add a Minecraft server**. Give the Minecraft server's name and pick the chat and alerts channels (they may be the same). The bot makes a webhook in each, so it needs View Channel and Manage Webhooks in both, and Read Message History in the chat channel; you need View Channel and Manage Webhooks in them too.
 
-The next page shows the whole `mcbridge.json` **only once**: the server's name, both webhooks, and `bot` (the bot's address, the bridge's id and its secret). Save it as `mcbridge.json` in the repository folder and fill in `logPath` ([step 4](#4-write-the-config)). Add any of step 4's optional keys you want (`crashReportsDir`, `ignorePatterns`, `avatars`). If it's lost, **Regenerate its config** on the Minecraft servers page gives a new one.
+The next page shows the whole `mcbridge.json` **only once**: the server's name, both webhooks, and `bot` (the bot's address, the bridge's id and its secret). Save it as `mcbridge.json` in the repository folder and fill in `logPath` ([step 4](#4-write-the-config)), or let [`init`](#let-init-fill-in-logpath-and-turn-on-rcon) do it and step 2's RCON settings at once. Add any of step 4's optional keys you want (`crashReportsDir`, `ignorePatterns`, `avatars`). If it's lost, **Regenerate its config** on the Minecraft servers page gives a new one.
 
 **Already running a one-way bridge?** Keep your `mcbridge.json`, replace its `webhooks` with the new ones, and add `bot`. The webhooks you made by hand in step 3 are no longer used: delete them in Discord.
 
+### Let `init` fill in `logPath` and turn on RCON
+
+With `mcbridge.json` saved from the dashboard, `init` does the rest of step 1 and step 2's `server.properties` for you. From the Minecraft server's folder (it also looks in a `data` folder inside it, where Docker images such as `itzg/minecraft-server` keep the server's files):
+
+```sh
+npm --prefix /path/to/shrimp-fried-this-rice run mcbridge -- init --config /path/to/shrimp-fried-this-rice/mcbridge.json
+```
+
+Or from the repository folder, naming the server's: `npm run mcbridge -- init --server /path/to/server --config mcbridge.json`. Relative paths are read from the folder you typed the command in. On Windows, write the paths with backslashes.
+
+It prints the log and `server.properties` it found, then:
+
+- **RCON:** if it's off, or its password is one `mcbridge` would refuse, it asks before turning it on with a new random password, as step 2 describes, and keeps the old file as `server.properties.bak`. Only `enable-rcon` and `rcon.password` change; comments and every other setting stay as they were. The password isn't printed: `mcbridge` reads it from the file. It takes effect at the server's next restart. With RCON already on and a good password, it changes nothing.
+- **The config:** writes `logPath` into it, asking first if it already names another file, then lists anything else `mcbridge` would refuse in it. Without `--config`, it prints the `"logPath"` line to paste instead.
+
+If `server.properties` doesn't exist yet, start the server once (it writes the file), stop it, and run `init` again. A Docker image that writes `server.properties` from its environment variables may undo the RCON change at the next start: then set it through the image, as [below](#a-server-in-docker). The rest of step 2 (never forwarding the port) still applies.
+
 ### 2. Turn on RCON
+
+`init`, above, does this for you. By hand:
 
 RCON is the server's remote console, a TCP port that takes commands. In the server's `server.properties`:
 
