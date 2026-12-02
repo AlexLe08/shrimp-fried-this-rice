@@ -84,6 +84,47 @@ describe("the helper's connection, against the bot's real endpoint", () => {
 		expect(Date.now() - stopping).toBeLessThan(1000);
 		expect(log).toHaveBeenCalledWith('connected to the bot');
 	});
+
+	it("tells the bot the server's state once connected, the latest after a change, and again after connecting anew", async () => {
+		const secret = newBridgeSecret();
+		const bridge = createBridge({
+			guildId: 'g1',
+			chat: { channelId: 'chat', webhookId: 'wh-chat', token: 'tok-chat' },
+			alerts: { channelId: 'alerts', webhookId: 'wh-alerts', token: 'tok-alerts' },
+			keys: deriveKeys(secret),
+			serverName: 'Survival',
+			now: Date.now(),
+		});
+		const hub = new HelperHub();
+		const app = createApp({ auth: null, helpers: hub });
+		const viaApp: typeof fetch = (input, init) =>
+			new Promise((resolve, reject) => {
+				init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+				const headers = { ...(init?.headers as Record<string, string>), 'cf-connecting-ip': '203.0.113.9' };
+				Promise.resolve(app.request(String(input), { ...init, headers })).then(resolve, reject);
+			});
+		const connecting = createBotClient({
+			bot: { url: URL_BASE, bridge: bridge.id, secret },
+			onChat: vi.fn(),
+			onStopped: vi.fn(),
+			fetch: viaApp,
+		});
+		client = connecting;
+
+		// Before it's connected: kept, and sent once it is.
+		connecting.reportState({ up: true, players: [] });
+		connecting.start();
+		await vi.waitFor(() => expect(hub.stateOf(bridge.id)).toMatchObject({ up: true, players: [] }));
+
+		connecting.reportState({ up: true, players: ['Steve'] });
+		connecting.reportState({ up: true, players: ['Steve', 'Alex'] });
+		await vi.waitFor(() => expect(hub.stateOf(bridge.id)).toMatchObject({ players: ['Steve', 'Alex'] }));
+
+		// The session ends (as after a bot restart), so the helper connects
+		// again, which has the bot forget the state; the helper tells it again.
+		hub.end(bridge.id);
+		await vi.waitFor(() => expect(hub.stateOf(bridge.id)).toMatchObject({ players: ['Steve', 'Alex'] }));
+	});
 });
 
 // A fake bot answering each request with the next scripted reply, sealed as
@@ -179,6 +220,41 @@ describe("the helper's connection, answer by answer", () => {
 			['poll', { session: 's1' }],
 		]);
 		expect(onChat).toHaveBeenCalledExactlyOnceWith([{ kind: 'chat', name: 'Alex', text: 'hi' }]);
+	});
+
+	it("sends the server's state with its session once connected, and one that failed again after the next poll answer", async () => {
+		const { requests, log } = startScripted([
+			connected,
+			{ fail: true },
+			{ status: 200, sealed: { messages: [] } },
+			{ status: 200, sealed: {} },
+		]);
+		client!.reportState({ up: true, players: ['Steve'] });
+		await vi.advanceTimersByTimeAsync(MIN_EMPTY_POLL_GAP_MS);
+
+		const state = { session: 's1', up: true, players: ['Steve'] };
+		expect(requests.map((r) => [r.route, r.message])).toEqual([
+			['connect', {}],
+			['state', state],
+			['poll', { session: 's1' }],
+			['state', state],
+			['poll', { session: 's1' }],
+		]);
+		expect(log).toHaveBeenCalledWith("couldn't tell the bot the server's state (fetch failed: ECONNREFUSED)");
+	});
+
+	it('sends no state before it has one, and one report at a time', async () => {
+		const { requests } = startScripted([connected]);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(requests.map((r) => r.route)).toEqual(['connect', 'poll']);
+
+		// The first report is held by the scripted bot past its script: the two
+		// after it wait for it rather than going alongside.
+		client!.reportState({ up: true, players: [] });
+		client!.reportState({ up: true, players: ['Steve'] });
+		client!.reportState({ up: true, players: ['Steve', 'Alex'] });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(requests.map((r) => r.route)).toEqual(['connect', 'poll', 'state']);
 	});
 
 	it('connects again when the session ended (410)', async () => {

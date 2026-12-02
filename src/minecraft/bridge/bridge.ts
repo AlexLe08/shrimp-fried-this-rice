@@ -8,6 +8,7 @@ import { alertMessage, escapeMarkdown, eventMessage, summaryMessage } from './me
 import { createEntryAssembler, parseLog, type LogEntry } from './parseLine.ts';
 import type { Sender } from './sender.ts';
 import type { PostKind } from './settings.ts';
+import type { ServerState } from '../serverState.ts';
 
 // Which switch in the dashboard each post follows; chat follows none.
 const POST_KIND_OF: Partial<Record<BridgeEvent['type'], PostKind>> = {
@@ -64,6 +65,12 @@ export interface BridgeOptions {
 	 * change applies at once. Unset, everything is posted.
 	 */
 	hiddenPosts?: () => ReadonlySet<PostKind>;
+	/**
+	 * The server's whole state, each time it changes (decision 0015): set only
+	 * once paired, for the bot. Read from the log, so a crash without a report
+	 * leaves it as it was until the next start.
+	 */
+	onState?: (state: ServerState) => void;
 	log?: (message: string) => void;
 	gate?: AlertGate;
 	/** How long the log stays quiet before a stack trace still collecting lines is posted. Defaults to 1 s. */
@@ -114,6 +121,11 @@ export function createBridge(options: BridgeOptions): Bridge {
 	// someone who joined before the backlog it reads isn't, until they rejoin.
 	const online = new Set<string>();
 	let offlineMode = false;
+	// The server's state for the bot (decision 0015): unknown until a start or
+	// stop is read, and who's on since the last start, by lowercased name.
+	let serverUp: boolean | null = null;
+	const online = new Map<string, string>();
+	let lastReported: string | null = null;
 
 	function track(event: BridgeEvent): void {
 		if (event.type === 'uuid') {
@@ -130,7 +142,24 @@ export function createBridge(options: BridgeOptions): Bridge {
 			online.clear();
 			offlineMode = false;
 			options.pictures?.clear();
+			serverUp = event.type === 'started';
+			online.clear();
+		} else if (event.type === 'joined') {
+			online.set(event.player.toLowerCase(), event.player);
+		} else if (event.type === 'left') {
+			online.delete(event.player.toLowerCase());
 		}
+	}
+
+	// The whole state, when it has changed since it was last given: a join and
+	// a leave of the same player cancel out.
+	function reportState(): void {
+		if (!options.onState) return;
+		const state: ServerState = { up: serverUp, players: [...online.values()] };
+		const key = JSON.stringify(state);
+		if (key === lastReported) return;
+		lastReported = key;
+		options.onState(state);
 	}
 
 	// The callbacks run from the tailer and from timers: a bug in one must log,
@@ -178,6 +207,7 @@ export function createBridge(options: BridgeOptions): Bridge {
 		const classified = classify(entry, { ignore: config.ignore });
 		if (!classified) return;
 		track(classified);
+		reportState();
 		if (classified.type === 'uuid') {
 			// Live lines only, not the startup scan's: the backlog holds players
 			// long gone, and one still on is asked for at their next chat.
@@ -268,6 +298,7 @@ export function createBridge(options: BridgeOptions): Bridge {
 					? 'no start or stop in the existing log yet'
 					: `the existing log says ${config.serverName} is ${up ? 'up' : 'stopped'}`,
 			);
+			reportState();
 			// When it can't tell, RCON is tried anyway: it retries, and a server that
 			// is in fact stopped (a crash logs no stop) costs retries and, after 2
 			// minutes, the unreachable alert, which says that's all it may be.
@@ -292,6 +323,10 @@ export function createBridge(options: BridgeOptions): Bridge {
 			readError(config.logPath, 'the server log', 'Nothing is posted until it can.', error);
 		}),
 		onCrashReport: guarded('posting a crash report', (file: string, text: string) => {
+			// A crash logs no stop line; its report is the sign it's down (decision 0015).
+			serverUp = false;
+			online.clear();
+			reportState();
 			const { description, exception } = parseCrashReport(text);
 			postAlert({
 				type: 'alert',

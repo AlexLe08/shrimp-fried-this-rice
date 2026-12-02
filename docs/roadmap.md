@@ -1137,6 +1137,17 @@ Later item), not a follow-up.
   share the bridge's 120 requests a minute with polls, so the helper
   should send one at a time, the latest state when the last returns,
   not one per event (from review).
+- **The helper reports its server's state** (2026-12-02, second part of
+  decision 0015). `bridge.ts` follows the server from its log (up at a
+  start, down at a stop or a new crash report, unknown until either is
+  read; who's on since the start, from joins and leaves) and gives each
+  change, never the same twice, to `onState`; the startup scan gives the
+  first. Once paired, `main.ts` hands it to `botClient.ts`'s
+  `reportState`, which sends the latest to `POST /minecraft/state` with
+  its session, one report at a time, again after every connect (the bot
+  forgets it then), and a failed one again after the next poll answer.
+  `docs/MINECRAFT_BRIDGE.md` says the bot now hears who's on. Nothing
+  shows it yet. Not tried against a real server or the live bot.
 
 ## Next up
 
@@ -1189,9 +1200,9 @@ them ahead of items 5 and 6.
    2026-12-02, in this order: deaths and advancements, `/say` and `/me`,
    and a switch per kind of post in a bridge's dashboard settings (Done
    above); then the helper reporting its server's state to the bot
-   (decision 0015): the bot's route and store are done (Done above);
-   next the helper's reports, the state on the dashboard's Minecraft
-   page, and the bot reacting ⛔ to a message posted in the chat channel
+   (decision 0015): the bot's route and store, and the helper's
+   reports, are done (Done above); next the state on the dashboard's
+   Minecraft page, and the bot reacting ⛔ to a message posted in the chat channel
    while the server is reported down, with Add Reactions in pairing.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).

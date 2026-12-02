@@ -1,4 +1,5 @@
 import type { LinkReport } from './bridge.ts';
+import type { ServerState } from '../serverState.ts';
 import type { BotConfig } from './config.ts';
 import { deriveKeys, open, parseEnvelope, seal } from './seal.ts';
 import { isPlayerName } from './settings.ts';
@@ -73,6 +74,8 @@ export interface BotClient {
 	report(link: LinkReport): Promise<LinkReportOutcome>;
 	/** Asks the bot for a player's linked picture as they log in, beside the poll loop. */
 	lookUpPicture(join: { player: string; uuid: string }): Promise<PictureLookup>;
+	/** The server's whole state for the bot (decision 0015): sent once connected, and again after each connect. */
+	reportState(state: ServerState): void;
 	/** Ends a poll or report under way and any wait, and resolves once the loop has ended. */
 	stop(): Promise<void>;
 }
@@ -108,6 +111,14 @@ export function createBotClient(options: BotClientOptions): BotClient {
 	// The bot's clock minus ours, learnt when it refuses our time: it accepts
 	// a sealed time within 5 minutes of its own.
 	let clockOffset = 0;
+	// The poll loop's session, which a state report must carry.
+	let liveSession: string | null = null;
+	// The latest state, sent one report at a time: reports share the bridge's
+	// 120 requests a minute with polls, so a burst of joins is one report, not
+	// one each. `stateToSend` is set while the bot hasn't the latest.
+	let latestState: ServerState | null = null;
+	let stateToSend = false;
+	let sendingState = false;
 
 	function wait(ms: number): Promise<void> {
 		return new Promise((resolve) => {
@@ -122,7 +133,7 @@ export function createBotClient(options: BotClientOptions): BotClient {
 	}
 
 	async function request(
-		route: 'connect' | 'poll' | 'link' | 'joined',
+		route: 'connect' | 'poll' | 'link' | 'joined' | 'state',
 		message: unknown,
 		limitMs = timeoutMs,
 	): Promise<Answer> {
@@ -199,9 +210,15 @@ export function createBotClient(options: BotClientOptions): BotClient {
 						log('connected to the bot');
 						const settings = isObject(answer.message) ? answer.message['settings'] : undefined;
 						if (settings !== undefined) giveSettings(settings);
+						// The bot forgets the state on each connect: tell it again.
+						liveSession = session;
+						stateToSend = latestState !== null;
+						sendState();
 						break;
 					}
 					backoffMs = 0;
+					// A report that failed is tried again here, at the pace of polls.
+					sendState();
 					const latest = settingsIn(answer.message);
 					if (latest !== undefined) giveSettings(latest);
 					const changed = linkChangesIn(answer.message);
@@ -221,6 +238,7 @@ export function createBotClient(options: BotClientOptions): BotClient {
 				case 'session-ended':
 					// The lease lapsed, or the bot restarted: connect again at once.
 					session = null;
+					liveSession = null;
 					break;
 				case 'clock':
 					clockOffset = answer.botTime - now();
@@ -349,6 +367,42 @@ export function createBotClient(options: BotClientOptions): BotClient {
 		return { kind: 'no-answer' };
 	}
 
+	// Beside the poll loop, like a report, never awaited by it. Nobody waits on
+	// it, and the next state replaces it, so a failure isn't retried on its own
+	// timer: the next poll answer tries again.
+	function sendState(): void {
+		if (sendingState || !stateToSend || latestState === null || liveSession === null || stopped || refused) return;
+		const message = { session: liveSession, ...latestState };
+		sendingState = true;
+		stateToSend = false;
+		void (async () => {
+			let again = false;
+			try {
+				for (let tries = 0; tries < 2; tries++) {
+					const answer = await request('state', message, REPORT_TIMEOUT_MS);
+					if (stopped) return;
+					if (answer.kind === 'clock') {
+						clockOffset = answer.botTime - now();
+						continue;
+					}
+					if (answer.kind === 'ok') {
+						// A newer state came while this one was on its way.
+						again = stateToSend;
+					} else {
+						stateToSend = true;
+						if (answer.kind === 'failed') log(`couldn't tell the bot the server's state (${answer.why})`);
+					}
+					// Refusals and lapsed sessions reach the poll loop too, which handles them.
+					return;
+				}
+				stateToSend = true;
+			} finally {
+				sendingState = false;
+				if (again) sendState();
+			}
+		})().catch((error: unknown) => log(`telling the bot the server's state failed: ${describe(error)}`));
+	}
+
 	function gaveUp(link: LinkReport, why: string): LinkReportOutcome {
 		log(`couldn't check ${link.player}'s !link with the bot (${why})`);
 		return { kind: 'no-answer' };
@@ -361,6 +415,11 @@ export function createBotClient(options: BotClientOptions): BotClient {
 		},
 		report,
 		lookUpPicture,
+		reportState(state) {
+			latestState = state;
+			stateToSend = true;
+			sendState();
+		},
 		async stop() {
 			stopped = true;
 			for (const controller of inFlight) controller.abort();
