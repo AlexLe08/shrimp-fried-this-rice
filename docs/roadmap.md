@@ -1085,6 +1085,17 @@ Later item), not a follow-up.
   it's unchecked whether 26.3 prefixes the output of commands typed in
   the server's console with `System chat: `, which would post `list` as
   a death: all to try on the Docker test server.
+- **`/say` and `/me` in the chat channel** (2026-12-02). `classify.ts`
+  reads `[Steve] text` as `/say` and `* Steve text` as `/me`, with
+  `[Not Secure] ` and `System chat: ` optional, as neither is known for
+  26.3. A `/say` sender must be a name or `@`, so bracketed command
+  output never matches; the console's `[Server]`, RCON's `[Rcon]` and a
+  command block's `[@]` post under the server's name, anyone else's
+  under theirs with their picture (📢). `/me` posts under the player in
+  italics, plain when it holds a link. A paired bridge posts no `/say`
+  or `/me` starting with `!link`, nor reports it. Command blocks given a
+  name with a space aren't read. As recalled from the game's wording (a
+  synthetic fixture): to try on the Docker test server.
 
 ## Next up
 
@@ -1134,8 +1145,8 @@ them ahead of items 5 and 6.
    A8g, the setup guide for two-way chat, A8h, the owner's
    end-to-end test, and A8i, `npm run mcbridge -- init`, are done (Done
    above), and so are the test's follow-ups. Next, the owner's picks of
-   2026-12-02, in this order: deaths and advancements (Done above);
-   `/say` and `/me`; a switch per kind of post (joins, leaves, deaths,
+   2026-12-02, in this order: deaths and advancements, `/say` and `/me`
+   (Done above); a switch per kind of post (joins, leaves, deaths,
    named mobs' deaths, advancements and so on) in a bridge's dashboard
    settings, which the helper follows; then the helper reporting events
    to the bot (server up or down, who's online, kept in memory only) with

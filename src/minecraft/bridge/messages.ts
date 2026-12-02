@@ -40,6 +40,19 @@ export function eventMessage(event: Posted, serverName: string): Message {
 			return server(truncate(`🪦 ${escapeChat(event.text)}`));
 		case 'chat':
 			return { content: escapeChat(event.text), username: event.player };
+		// A command's text isn't held to chat's 256 characters, so these are cut to fit.
+		case 'say': {
+			const content = truncate(`📢 ${escapeChat(event.text)}`);
+			return event.player === null ? server(content) : { content, username: event.player };
+		}
+		case 'emote': {
+			const text = escapeChat(event.text);
+			// In italics as the game shows it, except with a link, which could
+			// take the closing underscore into its address. Cut before wrapping,
+			// so the underscores stay paired.
+			const content = HAS_URL.test(event.text) ? truncate(text) : `_${truncate(text, MAX_CONTENT - 2)}_`;
+			return { content, username: event.player };
+		}
 	}
 }
 
@@ -74,6 +87,7 @@ export function escapeMarkdown(text: string): string {
 
 // A backslash inside a link would become part of it.
 const URL_IN_TEXT = /https?:\/\/\S+/g;
+const HAS_URL = /https?:\/\/\S/;
 
 /**
  * Chat as typed in game, not as Discord formatting (the owner's call): no

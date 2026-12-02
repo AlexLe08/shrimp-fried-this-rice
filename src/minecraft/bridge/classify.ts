@@ -12,6 +12,13 @@ export type BridgeEvent =
 	| { type: 'joined'; player: string }
 	| { type: 'left'; player: string }
 	| { type: 'chat'; player: string; text: string }
+	/**
+	 * `/say`: an operator's announcement. `player` is null when the server
+	 * itself said it (its console, RCON or a command block).
+	 */
+	| { type: 'say'; player: string | null; text: string }
+	/** `/me`: an action in the third person, `* Steve waves`. */
+	| { type: 'emote'; player: string; text: string }
 	| { type: 'advancement'; player: string; kind: AdvancementKind; title: string }
 	/**
 	 * A player's death, as the game broadcast it. Only the whole line: some
@@ -57,7 +64,8 @@ export interface ClassifyOptions {
 
 // Vanilla usernames: letters, digits and underscores, at most 16 characters.
 // Strict on purpose: the name becomes the Discord sender of a chat line.
-const PLAYER = '([A-Za-z0-9_]{1,16})';
+const NAME = '[A-Za-z0-9_]{1,16}';
+const PLAYER = `(${NAME})`;
 
 const STARTED = /^Done \((\d+(?:\.\d+)?)s\)! For help, type "help"$/;
 // 26.3 prefixes join, leave and death lines with `System chat: `; older
@@ -75,6 +83,24 @@ const CHAT = new RegExp(`^(?:\\[Not Secure\\] )?<${PLAYER}> (.*)$`);
 // too; the code itself must be exact.
 const LINK = /^!link(?: |$)/i;
 const LINK_CODE = /^!link (\d{6})$/;
+// `/say` shows its sender in square brackets, `/me` after an asterisk, both
+// signed like chat. The sender must be a name (or `@`, a command block's), so
+// bracketed command output such as `[Steve: Gave 1 [Diamond] to Steve]`
+// never reads as one. Only operators can `/say`; anyone can `/me`, and
+// anchoring keeps it their own name. Whether 26.3 adds `System chat: ` to
+// either isn't known, so both are accepted. As recalled from the game's
+// wording, not yet seen in a real log.
+const SAY = new RegExp(`^(?:System chat: )?(?:\\[Not Secure\\] )?\\[(${NAME}|@)\\] (.+)$`);
+const EMOTE = new RegExp(`^(?:System chat: )?(?:\\[Not Secure\\] )?\\* ${PLAYER} (.+)$`);
+// The console says `Server`, RCON `Rcon` and a command block `@`. A player
+// who chose one of these names is shown as the server, which is all their
+// announcement could pass for anyway.
+const SERVER_SENDERS = new Set(['Server', 'Rcon', '@']);
+
+/** Whether text is a `!link` attempt, which a paired bridge never posts, however it reached the log. */
+export function isLinkCommand(text: string): boolean {
+	return LINK.test(text);
+}
 const ADVANCEMENT_KIND: Record<string, AdvancementKind> = {
 	'made the advancement': 'task',
 	'completed the challenge': 'challenge',
@@ -137,6 +163,13 @@ export function classify(entry: LogEntry, options: ClassifyOptions): BridgeEvent
 			if (LINK.test(text)) return { type: 'link', player, text, code: LINK_CODE.exec(text)?.[1] ?? null };
 			return { type: 'chat', player, text };
 		}
+		const say = SAY.exec(message);
+		if (say) {
+			const sender = say[1]!;
+			return { type: 'say', player: SERVER_SENDERS.has(sender) ? null : sender, text: say[2]! };
+		}
+		const emote = EMOTE.exec(message);
+		if (emote) return { type: 'emote', player: emote[1]!, text: emote[2]! };
 		const advancement = ADVANCEMENT.exec(message);
 		if (advancement) {
 			const [, player, wording, title] = advancement;

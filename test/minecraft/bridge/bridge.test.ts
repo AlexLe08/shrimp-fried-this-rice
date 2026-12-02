@@ -84,6 +84,34 @@ describe('createBridge', () => {
 		]);
 	});
 
+	it("posts `/say` and `/me` under the player with their picture, and the server's own `/say` under the server", () => {
+		const { bridge, posts } = setup();
+		bridge.onLines(fixture('vanilla-synthetic-say-me.log').split('\n'));
+		vi.advanceTimersByTime(1000);
+		const steve = `https://raw.githubusercontent.com/AlexLe08/shrimp-fried-this-rice/main/assets/mcbridge-avatars/${hashName('Steve')}.png`;
+		expect(
+			posts.map(({ webhook, username, content, avatarUrl, droppable }) => [
+				webhook,
+				username,
+				content,
+				avatarUrl,
+				droppable,
+			]),
+		).toEqual([
+			[CHAT, 'Survival', '🟢 **Survival** is up (started in 4.2 s)', undefined, false],
+			[CHAT, 'Survival', '➕ **Steve** joined', undefined, true],
+			[CHAT, 'Steve', '📢 restart in 5 minutes', steve, true],
+			[CHAT, 'Steve', '📢 bring your stuff home', steve, true],
+			[CHAT, 'Survival', '📢 backup starting', undefined, true],
+			[CHAT, 'Survival', '📢 backup done', undefined, true],
+			[CHAT, 'Survival', '📢 the gate opens', undefined, true],
+			[CHAT, 'Steve', '_waves_', steve, true],
+			[CHAT, 'Steve', 'looks at https://example.com/map_1', steve, true],
+			[CHAT, 'Steve', '\\[Admin\\] i am the admin now', steve, true],
+			[CHAT, 'Steve', '\\* Alex is me now', steve, true],
+		]);
+	});
+
 	describe('avatars', () => {
 		const ONLINE = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
 		const skins = { ...config, avatars: { default: { kind: 'skin' as const }, players: new Map() } };
@@ -294,6 +322,24 @@ describe('createBridge', () => {
 				'\\<Alex\\> !link 111111',
 				'➖ **Steve** left',
 			]);
+		});
+
+		it('keeps a `!link` sent with `/me` or `/say` out of Discord once paired, without reporting it', () => {
+			const lines = [
+				'[12:00:00] [Server thread/INFO]: * Steve !link 482913',
+				'[12:00:01] [Server thread/INFO]: [Steve] !link 482913',
+				'[12:00:02] [Server thread/INFO]: * Steve waves',
+			];
+			const unpaired = setup();
+			unpaired.bridge.onLines(lines);
+			vi.advanceTimersByTime(1000);
+			expect(unpaired.posts.map(({ content }) => content)).toEqual(['_!link 482913_', '📢 !link 482913', '_waves_']);
+
+			const { bridge, posts, report } = paired();
+			bridge.onLines(lines);
+			vi.advanceTimersByTime(1000);
+			expect(posts.map(({ content }) => content)).toEqual(['_waves_']);
+			expect(report).not.toHaveBeenCalled();
 		});
 
 		it('passes on online-mode as the caller reads it', () => {

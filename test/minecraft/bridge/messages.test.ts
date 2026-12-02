@@ -61,6 +61,32 @@ describe('eventMessage', () => {
 		expect(long.content.length).toBe(MAX_CONTENT);
 	});
 
+	it('posts `/say` under the player or the server, and `/me` in italics under the player', () => {
+		expect(eventMessage({ type: 'say', player: 'Steve', text: 'restart soon' }, 'Survival')).toEqual({
+			content: '📢 restart soon',
+			username: 'Steve',
+		});
+		expect(eventMessage({ type: 'say', player: null, text: 'backup <@1>' }, 'Survival')).toEqual({
+			content: '📢 backup \\<\\@1\\>',
+			username: 'Survival',
+		});
+		expect(eventMessage({ type: 'emote', player: 'Steve', text: 'waves _hard_' }, 'S')).toEqual({
+			content: '_waves \\_hard\\__',
+			username: 'Steve',
+		});
+		// No italics around a link, which could take the underscore into it.
+		expect(eventMessage({ type: 'emote', player: 'Steve', text: 'sees https://example.com/a' }, 'S').content).toBe(
+			'sees https://example.com/a',
+		);
+	});
+
+	it('cuts a long `/say` or `/me` to fit, keeping the italics paired', () => {
+		expect(eventMessage({ type: 'say', player: null, text: 'a'.repeat(3000) }, 'S').content.length).toBe(MAX_CONTENT);
+		const emote = eventMessage({ type: 'emote', player: 'Steve', text: 'a'.repeat(3000) }, 'S').content;
+		expect(emote.length).toBe(MAX_CONTENT);
+		expect(emote).toMatch(/^_a+…_$/);
+	});
+
 	it('escapes Markdown in a player name', () => {
 		expect(eventMessage({ type: 'joined', player: '__bob__' }, 'S').content).toBe('➕ **\\_\\_bob\\_\\_** joined');
 	});
