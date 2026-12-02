@@ -120,24 +120,59 @@ describe("the Minecraft helper's endpoint", () => {
 	it("keeps the server's state a helper reports, shown while its session is live (decision 0015)", async () => {
 		const { app, hub } = setup();
 		const bridge = pairedBridge();
-		hub.connect(bridge.id);
+		const session = hub.connect(bridge.id);
 
-		const answer = await call(app, bridge, 'state', { up: true, players: ['Steve', 'Alex'] });
+		const answer = await call(app, bridge, 'state', { session, up: true, players: ['Steve', 'Alex'] });
 
 		expect(answer).toMatchObject({ status: 200, message: {} });
 		expect(hub.stateOf(bridge.id)).toMatchObject({ up: true, players: ['Steve', 'Alex'] });
 	});
 
-	it('answers a state report it can’t read 400, sealed, keeping the last', async () => {
+	it('answers a state report it can’t read, or without a session, 400, sealed, keeping the last', async () => {
 		const { app, hub } = setup();
 		const bridge = pairedBridge();
-		hub.connect(bridge.id);
-		await call(app, bridge, 'state', { up: false, players: [] });
+		const session = hub.connect(bridge.id);
+		await call(app, bridge, 'state', { session, up: false, players: [] });
 
-		const answer = await call(app, bridge, 'state', { up: 'maybe', players: [] });
-
-		expect(answer).toMatchObject({ status: 400, message: { error: 'bad-request' } });
+		for (const message of [
+			{ session, up: 'maybe', players: [] },
+			{ up: true, players: [] },
+		]) {
+			expect(await call(app, bridge, 'state', message)).toMatchObject({
+				status: 400,
+				message: { error: 'bad-request' },
+			});
+		}
 		expect(hub.stateOf(bridge.id)).toMatchObject({ up: false });
+	});
+
+	it('answers a taken-over or lapsed session as a poll would, keeping the live helper’s state', async () => {
+		const { app, hub } = setup();
+		const bridge = pairedBridge();
+		const old = hub.connect(bridge.id);
+		const current = hub.connect(bridge.id);
+		await call(app, bridge, 'state', { session: current, up: true, players: ['Steve'] });
+
+		expect(await call(app, bridge, 'state', { session: old, up: false, players: [] })).toMatchObject({
+			status: 409,
+			message: { error: 'taken-over' },
+		});
+		expect(await call(app, bridge, 'state', { session: 'gone', up: false, players: [] })).toMatchObject({
+			status: 409,
+		});
+		expect(hub.stateOf(bridge.id)).toMatchObject({ up: true });
+	});
+
+	it('drops a state report sealed before the one it has, answering 200', async () => {
+		const { app, hub } = setup();
+		const bridge = pairedBridge();
+		const session = hub.connect(bridge.id);
+		await call(app, bridge, 'state', { session, up: true, players: ['Steve'] }, time + 2000);
+
+		const late = await call(app, bridge, 'state', { session, up: false, players: [] }, time + 1000);
+
+		expect(late).toMatchObject({ status: 200 });
+		expect(hub.stateOf(bridge.id)).toMatchObject({ up: true, players: ['Steve'] });
 	});
 
 	it("answers a connect with the bridge's settings, the dashboard's pictures among them", async () => {

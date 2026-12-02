@@ -41,9 +41,10 @@ interface BridgeState {
 	server: ReportedState | null;
 }
 
-/** A server's state, and when its helper reported it. */
+/** A server's state, when the bot took it, and when the helper sealed it (to drop a report that arrives late). */
 export interface ReportedState extends ServerState {
 	at: number;
+	sentAt: number;
 }
 
 export class HelperHub {
@@ -71,9 +72,26 @@ export class HelperHub {
 		return state.session;
 	}
 
-	/** Keeps a helper's report of its server's state, replacing the last. */
-	reportState(bridgeId: string, server: ServerState): void {
-		this.#state(bridgeId).server = { ...server, at: this.#now() };
+	/**
+	 * Keeps a helper's report of its server's state, replacing the last, from
+	 * the session that holds the lease only: the older of two copies, or one
+	 * whose session lapsed, would otherwise overwrite the live one's. A report
+	 * sealed before the one kept arrived late, and is dropped (`older`).
+	 */
+	reportState(
+		bridgeId: string,
+		session: string,
+		server: ServerState,
+		sentAt: number,
+	): 'kept' | 'older' | Exclude<PollResult['kind'], 'messages'> {
+		const state = this.#bridges.get(bridgeId);
+		if (!state || state.session !== session) {
+			return state && this.#isLive(state) ? 'taken-over' : 'session-ended';
+		}
+		if (!this.#isLive(state)) return 'session-ended';
+		if (state.server && sentAt < state.server.sentAt) return 'older';
+		state.server = { ...server, at: this.#now(), sentAt };
+		return 'kept';
 	}
 
 	/**

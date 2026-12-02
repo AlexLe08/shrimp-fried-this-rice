@@ -252,25 +252,44 @@ describe('HelperHub', () => {
 	describe("the server's state (decision 0015)", () => {
 		const UP = { up: true, players: ['Steve'] };
 
-		it('keeps the last report, with when it came, while the session is live', () => {
+		it('keeps the last report, with when it came and was sealed, while the session is live', () => {
 			const hub = new HelperHub();
-			hub.connect(BRIDGE);
-			hub.reportState(BRIDGE, { up: null, players: [] });
+			const session = hub.connect(BRIDGE);
+			expect(hub.reportState(BRIDGE, session, { up: null, players: [] }, Date.now())).toBe('kept');
 			vi.advanceTimersByTime(1000);
-			hub.reportState(BRIDGE, UP);
+			expect(hub.reportState(BRIDGE, session, UP, Date.now() - 10)).toBe('kept');
 
-			expect(hub.stateOf(BRIDGE)).toEqual({ ...UP, at: Date.now() });
+			expect(hub.stateOf(BRIDGE)).toEqual({ ...UP, at: Date.now(), sentAt: Date.now() - 10 });
 		});
 
-		it('is unknown before any report, with no session, and once the session lapses', () => {
+		it('drops a report sealed before the one it has, as one that arrived late', () => {
+			const hub = new HelperHub();
+			const session = hub.connect(BRIDGE);
+			hub.reportState(BRIDGE, session, UP, 2000);
+
+			expect(hub.reportState(BRIDGE, session, { up: false, players: [] }, 1000)).toBe('older');
+			expect(hub.stateOf(BRIDGE)).toMatchObject(UP);
+		});
+
+		it('takes reports only from the session holding the lease', () => {
+			const hub = new HelperHub();
+			expect(hub.reportState(BRIDGE, 'none', UP, Date.now())).toBe('session-ended');
+			const old = hub.connect(BRIDGE);
+			const current = hub.connect(BRIDGE);
+
+			expect(hub.reportState(BRIDGE, old, { up: false, players: [] }, Date.now())).toBe('taken-over');
+			expect(hub.stateOf(BRIDGE)).toBeNull();
+			hub.reportState(BRIDGE, current, UP, Date.now());
+			vi.advanceTimersByTime(LEASE_MS + 1);
+			expect(hub.reportState(BRIDGE, current, UP, Date.now())).toBe('session-ended');
+		});
+
+		it('is unknown before any report, and once the session lapses', () => {
 			const hub = new HelperHub();
 			expect(hub.stateOf(BRIDGE)).toBeNull();
-			hub.reportState(BRIDGE, UP);
+			const session = hub.connect(BRIDGE);
 			expect(hub.stateOf(BRIDGE)).toBeNull();
-
-			hub.connect(BRIDGE);
-			expect(hub.stateOf(BRIDGE)).toBeNull();
-			hub.reportState(BRIDGE, UP);
+			hub.reportState(BRIDGE, session, UP, Date.now());
 			expect(hub.stateOf(BRIDGE)).toMatchObject(UP);
 
 			vi.advanceTimersByTime(LEASE_MS + 1);
@@ -280,25 +299,25 @@ describe('HelperHub', () => {
 		it('holds while a poll is open, however long, and forgets on a new connect or end', async () => {
 			const hub = new HelperHub();
 			const session = hub.connect(BRIDGE);
-			hub.reportState(BRIDGE, UP);
+			hub.reportState(BRIDGE, session, UP, Date.now());
 			const held = hub.poll(BRIDGE, session);
 			vi.advanceTimersByTime(LEASE_MS + 1);
 			expect(hub.stateOf(BRIDGE)).toMatchObject(UP);
 			vi.advanceTimersByTime(POLL_HOLD_MS);
 			await held;
 
-			hub.connect(BRIDGE);
+			const next = hub.connect(BRIDGE);
 			expect(hub.stateOf(BRIDGE)).toBeNull();
-			hub.reportState(BRIDGE, UP);
+			hub.reportState(BRIDGE, next, UP, Date.now());
 			hub.end(BRIDGE);
 			expect(hub.stateOf(BRIDGE)).toBeNull();
 		});
 
 		it('keeps each bridge’s state to itself', () => {
 			const hub = new HelperHub();
-			hub.connect(BRIDGE);
+			const session = hub.connect(BRIDGE);
 			hub.connect('bridge-2');
-			hub.reportState(BRIDGE, UP);
+			hub.reportState(BRIDGE, session, UP, Date.now());
 			expect(hub.stateOf('bridge-2')).toBeNull();
 		});
 	});

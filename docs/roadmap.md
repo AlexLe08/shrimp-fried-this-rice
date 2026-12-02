@@ -1125,12 +1125,18 @@ Later item), not a follow-up.
   of decision 0015). A sealed route, `POST /minecraft/state`, takes a
   helper's whole report: `up` (true, false or null for unknown) and the
   players on, checked (`minecraft/serverState.ts`: names as Minecraft
-  allows, each once, nobody on a server that's down). `HelperHub` keeps
-  it with the helper's session, in memory only: `stateOf` answers null
-  (unknown) before a report, after a new connect, once the session
-  lapses, and after a bridge is regenerated or removed. Nothing sends or
-  reads it yet: the helper's reports, the dashboard's status and the ⛔
-  mark come next.
+  allows, each once, nobody on a server that's down), with the helper's
+  session: one from a session taken over or lapsed is answered 409 or
+  410 as a poll would be, and one sealed before the report kept (it
+  arrived late) is dropped, so a stale "down" can't mark chat that
+  reaches the game (from review). `HelperHub` keeps it with the session,
+  in memory only: `stateOf` answers null (unknown) before a report,
+  after a new connect, once the session lapses, and after a bridge is
+  regenerated or removed. Nothing sends or reads it yet: the helper's
+  reports, the dashboard's status and the ⛔ mark come next. Reports
+  share the bridge's 120 requests a minute with polls, so the helper
+  should send one at a time, the latest state when the last returns,
+  not one per event (from review).
 
 ## Next up
 

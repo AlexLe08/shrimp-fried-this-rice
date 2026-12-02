@@ -54,7 +54,13 @@ export interface HelperRouteOptions {
 }
 
 type Reply = { status: ContentfulStatusCode; message: unknown };
-type Handler = (bridge: MinecraftBridge, message: unknown, signal: AbortSignal) => Reply | Promise<Reply>;
+type Handler = (
+	bridge: MinecraftBridge,
+	message: unknown,
+	signal: AbortSignal,
+	/** When the helper sealed it, by its clock corrected to the bot's. */
+	sentAt: number,
+) => Reply | Promise<Reply>;
 
 export function registerHelperRoutes<E extends Env>(app: Hono<E>, options: HelperRouteOptions): void {
 	const { hub, linkCodes, now, visitorOf, announcer, dashboardUrl } = options;
@@ -98,12 +104,17 @@ export function registerHelperRoutes<E extends Env>(app: Hono<E>, options: Helpe
 			if (!report) return { status: 400, message: { error: 'bad-request' } };
 			return { status: 200, message: { url: await linkedPictureFor(bridge, report, guildOf) } };
 		},
-		// The server's whole state (decision 0015). Needs no session to be
-		// taken, but it's shown only while one is live (HelperHub.stateOf).
-		state: (bridge, message) => {
+		// The server's whole state (decision 0015), with the helper's session,
+		// so only the copy holding the lease is believed, answered as a poll
+		// would be otherwise. A late one is answered 200: there's nothing for
+		// the helper to do about it.
+		state: (bridge, message, _signal, sentAt) => {
 			const state = readStateReport(message);
-			if (!state) return { status: 400, message: { error: 'bad-request' } };
-			hub.reportState(bridge.id, state);
+			if (!state || !isObject(message) || typeof message['session'] !== 'string') {
+				return { status: 400, message: { error: 'bad-request' } };
+			}
+			const result = hub.reportState(bridge.id, message['session'], state, sentAt);
+			if (result === 'taken-over' || result === 'session-ended') return pollReply({ kind: result });
 			return { status: 200, message: {} };
 		},
 	};
@@ -154,7 +165,7 @@ export function registerHelperRoutes<E extends Env>(app: Hono<E>, options: Helpe
 				// Not awaited: the helper's answer doesn't wait on Discord. It's tried
 				// on every request, as a refused post is tried again later.
 				if (announcer) void announcer.ensure(bridge);
-				return reply(await handlers[route](bridge, opened.message, c.req.raw.signal));
+				return reply(await handlers[route](bridge, opened.message, c.req.raw.signal, opened.sentAt));
 			},
 		);
 	}
