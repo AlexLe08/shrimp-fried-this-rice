@@ -1155,6 +1155,18 @@ Later item), not a follow-up.
   and logged after every poll answer. `docs/MINECRAFT_BRIDGE.md` says the
   bot now hears who's on. Nothing shows it yet. Not tried against a
   real server or the live bot.
+- **Refactor after the Minecraft features** (2026-12-03). No behaviour
+  change. `core/discord.ts` holds what three copies each did:
+  `describeDiscordFailure` (an error without its token-bearing URL),
+  `isNoLongerMember`, and `rankChoices` for the three autocompletes.
+  `minecraft/bridge/shapes.ts` holds `isObject`, `isPlayerName` and
+  `canonicalUuid` for the helper and the bot, importing nothing as the
+  helper has no npm install. Pairing deletes a bridge's old webhooks
+  through one helper and shares its channel checks with the dashboard's
+  pairing; `dashboard/app.ts` folds its repeated form limits, field
+  reads, fresh rights checks and `Retry-After`. The tests share a
+  `testBridge` fixture and `discordError` builder. `dashboard/pages.ts`
+  keeps its shape for the dashboard's frontend work.
 
 ## Next up
 
