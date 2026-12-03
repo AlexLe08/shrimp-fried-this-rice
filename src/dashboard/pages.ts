@@ -208,7 +208,7 @@ function channelText(channel: { id: string; name: string | null }): Page {
 // when the last report came isn't when the server went up or down.
 function serverStateText(state: ServerState | null): string {
 	if (state === null) {
-		return "Its state is unknown: its helper isn't connected, or is an older version that doesn't report it (update it to see it here).";
+		return "Its state is unknown: its helper isn't connected, has only just connected, or is an older version that doesn't report it (update it to see it here).";
 	}
 	if (state.up === null) return "Its helper is connected but hasn't seen the server start or stop yet.";
 	if (!state.up) return 'The server is down.';

@@ -328,7 +328,7 @@ describe("a server's Minecraft servers", () => {
 			bridge('Survival');
 
 			expect(await withHub(new HelperHub(() => NOW))).toMatch(
-				/<h2>Survival<\/h2>\s*<p>Its state is unknown: its helper isn&#39;t connected, or is an older version/,
+				/<h2>Survival<\/h2>\s*<p>Its state is unknown: its helper isn&#39;t connected, has only just connected, or is an older version/,
 			);
 		});
 
