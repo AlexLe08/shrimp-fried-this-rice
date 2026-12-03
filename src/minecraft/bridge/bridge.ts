@@ -118,14 +118,13 @@ export function createBridge(options: BridgeOptions): Bridge {
 	// player logging in again while online logs the new UUID before the old
 	// session's leave line.
 	const uuids = new Map<string, string>();
-	// By lowercased name, as the game matches names. A death is posted only for
-	// a player in here: replies to commands typed in the server's console look
-	// like one (`System chat: There are 0 of …`). Seeded by the startup scan;
-	// someone who joined before the backlog it reads isn't, until they rejoin.
-	const online = new Set<string>();
 	let offlineMode = false;
 	// The server's state for the bot (decision 0015): unknown until a start or
 	// stop is read, and who's on since the last start, by lowercased name.
+	// A death is posted only for a player in here too: replies to commands
+	// typed in the server's console look like one (`System chat: There are 0
+	// of …`). Seeded by the startup scan; someone who joined before the
+	// backlog it reads isn't, until they rejoin.
 	let serverUp: boolean | null = null;
 	const online = new Map<string, string>();
 	let lastReported: string | null = null;
@@ -134,15 +133,10 @@ export function createBridge(options: BridgeOptions): Bridge {
 		if (event.type === 'uuid') {
 			uuids.set(event.player.toLowerCase(), event.uuid);
 			if (!isMojangUuid(event.uuid)) offlineMode = true;
-		} else if (event.type === 'joined') {
-			online.add(event.player.toLowerCase());
-		} else if (event.type === 'left') {
-			online.delete(event.player.toLowerCase());
 		} else if (event.type === 'stopping' || event.type === 'started') {
 			// A crash logs no stop; a start begins a new run either way, and the
 			// server's online-mode setting may have changed with it.
 			uuids.clear();
-			online.clear();
 			offlineMode = false;
 			options.pictures?.clear();
 			serverUp = event.type === 'started';
