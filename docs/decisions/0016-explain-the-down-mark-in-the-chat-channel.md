@@ -56,8 +56,9 @@ the server up; an unknown state in between (the helper reconnecting)
 doesn't start a new one.
 
 A bridge whose reaction Discord refuses with Missing Permissions or
-Missing Access isn't marked for 10 minutes, then is tried again, rather
-than until its channels change or the bot restarts.
+Missing Access isn't marked for 10 minutes, or until its chat channel
+changes, then is tried again with one message, rather than until the bot
+restarts.
 
 **Why:**
 

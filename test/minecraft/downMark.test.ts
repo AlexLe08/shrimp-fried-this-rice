@@ -186,6 +186,53 @@ describe('marking chat sent while the server is down (decision 0015)', () => {
 		expect(warn.mock.calls[0]?.[0]).toContain('Not marking chat there for 10 minutes');
 	});
 
+	it('retries with one message, the rest waiting for its answer, and waits another REFUSED_RETRY_MS when refused again', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		reported(bridgeIn(), false);
+		const missing = () => discordError(RESTJSONErrorCodes.MissingPermissions, 403);
+		const first = message();
+		first.react.mockRejectedValue(missing());
+		relayMessage(first.sent, hub);
+		await settled();
+
+		vi.advanceTimersByTime(REFUSED_RETRY_MS);
+		const burst = [message(), message(), message()];
+		for (const { react } of burst) react.mockRejectedValue(missing());
+		for (const { sent } of burst) relayMessage(sent, hub);
+		await settled();
+
+		expect(burst.map(({ react }) => react.mock.calls.length)).toEqual([1, 0, 0]);
+		expect(warn).toHaveBeenCalledTimes(2);
+
+		vi.advanceTimersByTime(REFUSED_RETRY_MS - 1);
+		const tooSoon = message();
+		relayMessage(tooSoon.sent, hub);
+		await settled();
+		expect(tooSoon.react).not.toHaveBeenCalled();
+	});
+
+	it('marks every message again once a retry is taken', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		reported(bridgeIn(), false);
+		const first = message();
+		first.react.mockRejectedValue(discordError(RESTJSONErrorCodes.MissingPermissions, 403));
+		relayMessage(first.sent, hub);
+		await settled();
+
+		vi.advanceTimersByTime(REFUSED_RETRY_MS);
+		const retry = message();
+		relayMessage(retry.sent, hub);
+		await settled();
+		const after = [message(), message()];
+		for (const { sent } of after) relayMessage(sent, hub);
+		await settled();
+
+		expect(retry.react).toHaveBeenCalledOnce();
+		for (const { react } of after) expect(react).toHaveBeenCalledExactlyOnceWith(DOWN_MARK);
+	});
+
 	it('stops marking after Missing Access too, but goes on marking other bridges', async () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const hidden = bridgeIn();

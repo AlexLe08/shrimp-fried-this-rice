@@ -23,7 +23,8 @@ export const REFUSED_RETRY_MS = 10 * 60_000;
 // isn't marked for REFUSED_RETRY_MS, or until its chat moves (a new key):
 // at most one refused request per bridge in that time, and a manager who
 // grants the permission sees the ⛔ again without waiting for a restart.
-// Date.now read at each call, so fake timers in tests move it.
+// Then one message tries it, and the rest wait for its answer (Infinity
+// meanwhile): a busy channel would otherwise send a refused request each.
 const keyOf = (bridge: MinecraftBridge) => `${bridge.id}:${bridge.chat_channel_id}`;
 const refusedUntil = new Map<string, number>();
 const isRefused = (bridge: MinecraftBridge) => (refusedUntil.get(keyOf(bridge)) ?? 0) > Date.now();
@@ -42,15 +43,19 @@ export function markIfDown(message: Message, bridges: MinecraftBridge[], hub: He
 	if (bridges.length === 0) return;
 	if (!bridges.every((bridge) => hub.stateOf(bridge.id)?.up === false)) return;
 	if (bridges.some(isRefused)) return;
-	void react(message, bridges);
+	const retrying = bridges.filter((bridge) => refusedUntil.has(keyOf(bridge)));
+	for (const bridge of retrying) refusedUntil.set(keyOf(bridge), Infinity);
+	void react(message, bridges, retrying);
 }
 
-async function react(message: Message, bridges: MinecraftBridge[]): Promise<void> {
+async function react(message: Message, bridges: MinecraftBridge[], retrying: MinecraftBridge[]): Promise<void> {
+	let refused = false;
 	try {
 		await message.react(DOWN_MARK);
 	} catch (error) {
 		if (isRefusedByDiscord(error) && EXPECTED.has(error.code)) return;
 		if (isRefusedByDiscord(error) && STOPS_MARKING.has(error.code)) {
+			refused = true;
 			for (const bridge of bridges) refusedUntil.set(keyOf(bridge), Date.now() + REFUSED_RETRY_MS);
 			console.warn(
 				`Minecraft bridge ${ids(bridges)}: can't react ${DOWN_MARK} in its chat channel ${message.channelId} (${describeDiscordFailure(error)}); it needs Add Reactions and Read Message History there. Not marking chat there for ${REFUSED_RETRY_MS / 60_000} minutes.`,
@@ -60,6 +65,9 @@ async function react(message: Message, bridges: MinecraftBridge[]): Promise<void
 		console.error(
 			`Minecraft bridge ${ids(bridges)}: couldn't react ${DOWN_MARK} in its chat channel: ${describeDiscordFailure(error)}`,
 		);
+	} finally {
+		// Anything but another refusal says nothing against the permission.
+		if (!refused) for (const bridge of retrying) refusedUntil.delete(keyOf(bridge));
 	}
 }
 
