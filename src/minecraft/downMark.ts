@@ -1,0 +1,63 @@
+import { RESTJSONErrorCodes, type Message } from 'discord.js';
+import { describeDiscordFailure, isRefusedByDiscord } from '../core/discord.ts';
+import type { HelperHub } from './helperHub.ts';
+import type { BotPermission } from './pairing.ts';
+import type { MinecraftBridge } from './storage.ts';
+
+// Decision 0015: a message posted in a bridge's chat channel while its
+// helper has reported the server down gets a ⛔, as the helper drops chat
+// then. Only what the bot knows won't arrive is marked: an unknown state
+// (no report yet, or no live session, as just after a deploy) never is.
+
+export const DOWN_MARK = '⛔';
+
+/** What reacting needs in the chat channel: Add Reactions for an emoji nobody has used on the message yet. */
+export const MARK_PERMISSIONS = ['ReadMessageHistory', 'AddReactions'] as const satisfies readonly BotPermission[];
+
+// Bridges paired before pairing asked for Add Reactions may lack it. A
+// refused reaction counts toward Discord's invalid-request limit (10,000 per
+// 10 minutes, then the bot's address is cut off), so after the first the
+// bridge isn't marked again until its chat moves (a new key) or the bot
+// restarts.
+const refused = new Set<string>();
+const keyOf = (bridge: MinecraftBridge) => `${bridge.id}:${bridge.chat_channel_id}`;
+const ids = (bridges: MinecraftBridge[]) => bridges.map((bridge) => bridge.id).join(', ');
+
+const STOPS_MARKING = new Set<unknown>([RESTJSONErrorCodes.MissingPermissions, RESTJSONErrorCodes.MissingAccess]);
+// Deleted before the reaction landed, or its author blocked the bot: nothing to fix.
+const EXPECTED = new Set<unknown>([RESTJSONErrorCodes.UnknownMessage, RESTJSONErrorCodes.ReactionWasBlocked]);
+
+/**
+ * Reacts ⛔ to `message` when every bridge it goes to has reported its server
+ * down: with one still up, it reaches that game. Not waited on, so the relay
+ * never waits on Discord.
+ */
+export function markIfDown(message: Message, bridges: MinecraftBridge[], hub: HelperHub): void {
+	if (bridges.length === 0) return;
+	if (!bridges.every((bridge) => hub.stateOf(bridge.id)?.up === false)) return;
+	if (bridges.some((bridge) => refused.has(keyOf(bridge)))) return;
+	void react(message, bridges);
+}
+
+async function react(message: Message, bridges: MinecraftBridge[]): Promise<void> {
+	try {
+		await message.react(DOWN_MARK);
+	} catch (error) {
+		if (isRefusedByDiscord(error) && EXPECTED.has(error.code)) return;
+		if (isRefusedByDiscord(error) && STOPS_MARKING.has(error.code)) {
+			for (const bridge of bridges) refused.add(keyOf(bridge));
+			console.warn(
+				`Minecraft bridge ${ids(bridges)}: can't react ${DOWN_MARK} in its chat channel ${message.channelId} (${describeDiscordFailure(error)}); it needs Add Reactions and Read Message History there. Not marking chat there again until the channel changes or the bot restarts.`,
+			);
+			return;
+		}
+		console.error(
+			`Minecraft bridge ${ids(bridges)}: couldn't react ${DOWN_MARK} in its chat channel: ${describeDiscordFailure(error)}`,
+		);
+	}
+}
+
+/** Test-only: forgets the bridges that stopped being marked. Not used in application code. */
+export function __resetDownMarksForTests(): void {
+	refused.clear();
+}

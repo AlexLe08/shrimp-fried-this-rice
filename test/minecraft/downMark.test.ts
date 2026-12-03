@@ -1,0 +1,220 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Collection, MessageType, RESTJSONErrorCodes, type Message } from 'discord.js';
+import { __resetForTests } from '../../src/core/database.ts';
+import { DOWN_MARK, __resetDownMarksForTests } from '../../src/minecraft/downMark.ts';
+import { HelperHub, LEASE_MS } from '../../src/minecraft/helperHub.ts';
+import { relayMessage } from '../../src/minecraft/relay.ts';
+import { markBridgeAnnounced, replaceBridgeConnection, type MinecraftBridge } from '../../src/minecraft/storage.ts';
+import { discordError } from '../mocks.ts';
+import { testBridge } from './testBridge.ts';
+
+let time = 1_000_000;
+let hub: HelperHub;
+
+beforeEach(() => {
+	__resetForTests();
+	__resetDownMarksForTests();
+	hub = new HelperHub(() => time);
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+function bridgeIn(chatChannelId = 'chat') {
+	const bridge = testBridge({ chat: { channelId: chatChannelId } });
+	markBridgeAnnounced(bridge.id, chatChannelId);
+	return bridge;
+}
+
+function reported(bridge: MinecraftBridge, up: boolean | null) {
+	expect(hub.reportState(bridge.id, hub.connect(bridge.id), { up, players: [] }, time)).toBe('kept');
+}
+
+let nextId = 1_300_000_000_000_000_000n;
+
+// The reaction isn't waited on by the relay, so a test lets it settle.
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function message(overrides: Record<string, unknown> = {}) {
+	nextId += 1n;
+	const react = vi.fn<(emoji: string) => Promise<unknown>>(async () => ({}));
+	const sent = {
+		id: String(nextId),
+		type: MessageType.Default,
+		webhookId: null,
+		author: { id: 'u1', bot: false, displayName: 'alex_global' },
+		member: { displayName: 'Alex' },
+		guildId: 'g1',
+		channelId: 'chat',
+		guild: { members: { cache: new Collection() } },
+		cleanContent: 'anyone on?',
+		attachments: new Collection(),
+		stickers: new Collection(),
+		mentions: { repliedUser: null },
+		inGuild: () => true,
+		react,
+		...overrides,
+	} as unknown as Message;
+	return { sent, react };
+}
+
+describe('marking chat sent while the server is down (decision 0015)', () => {
+	it('reacts ⛔ to a message while the server is reported down, and still passes it on', async () => {
+		const bridge = bridgeIn();
+		reported(bridge, false);
+		const deliver = vi.spyOn(hub, 'deliver');
+		const { sent, react } = message();
+
+		relayMessage(sent, hub);
+		await settled();
+
+		expect(react).toHaveBeenCalledExactlyOnceWith(DOWN_MARK);
+		expect(deliver).toHaveBeenCalledOnce();
+	});
+
+	it.each([
+		['up', true],
+		["the helper can't tell yet", null],
+	] as const)('marks nothing while the server is reported %s', async (_, up) => {
+		reported(bridgeIn(), up);
+		const { sent, react } = message();
+
+		relayMessage(sent, hub);
+		await settled();
+
+		expect(react).not.toHaveBeenCalled();
+	});
+
+	it('marks nothing while the state is unknown: no report since connecting, or a lapsed session', async () => {
+		const quiet = bridgeIn();
+		hub.connect(quiet.id);
+		const first = message();
+		relayMessage(first.sent, hub);
+
+		reported(quiet, false);
+		time += LEASE_MS + 1;
+		const second = message();
+		relayMessage(second.sent, hub);
+		await settled();
+
+		expect(first.react).not.toHaveBeenCalled();
+		expect(second.react).not.toHaveBeenCalled();
+	});
+
+	it('marks a message for bridges sharing the channel only when all of them are down, and once', async () => {
+		const survival = bridgeIn();
+		const creative = bridgeIn();
+		reported(survival, false);
+		reported(creative, true);
+		const reachesCreative = message();
+		relayMessage(reachesCreative.sent, hub);
+
+		reported(creative, false);
+		const reachesNeither = message();
+		relayMessage(reachesNeither.sent, hub);
+		await settled();
+
+		expect(reachesCreative.react).not.toHaveBeenCalled();
+		expect(reachesNeither.react).toHaveBeenCalledExactlyOnceWith(DOWN_MARK);
+	});
+
+	it("marks nothing the relay doesn't take: an app's message, another channel, one with nothing to show", async () => {
+		reported(bridgeIn(), false);
+		const messages = [
+			message({ author: { id: 'b1', bot: true, displayName: 'Some app' } }),
+			message({ channelId: 'general' }),
+			message({ cleanContent: '' }),
+		];
+
+		for (const { sent } of messages) relayMessage(sent, hub);
+		await settled();
+
+		for (const { react } of messages) expect(react).not.toHaveBeenCalled();
+	});
+
+	it('stops marking a bridge after Missing Permissions, logged once, until its chat channel changes', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const bridge = bridgeIn();
+		reported(bridge, false);
+		const refused = message();
+		refused.react.mockRejectedValue(discordError(RESTJSONErrorCodes.MissingPermissions, 403));
+		relayMessage(refused.sent, hub);
+		await settled();
+
+		const later = message();
+		relayMessage(later.sent, hub);
+		await settled();
+
+		expect(refused.react).toHaveBeenCalledOnce();
+		expect(later.react).not.toHaveBeenCalled();
+		expect(warn).toHaveBeenCalledOnce();
+		expect(warn.mock.calls[0]?.[0]).toContain('Add Reactions and Read Message History');
+		expect(warn.mock.calls[0]?.[0]).not.toContain('discord.com');
+
+		replaceBridgeConnection(bridge.id, { chat: { channelId: 'chat-2', webhookId: 'wh-2', token: 'tok-2' } });
+		markBridgeAnnounced(bridge.id, 'chat-2');
+		const moved = message({ channelId: 'chat-2' });
+		relayMessage(moved.sent, hub);
+		await settled();
+
+		expect(moved.react).toHaveBeenCalledExactlyOnceWith(DOWN_MARK);
+	});
+
+	it('stops marking after Missing Access too, but goes on marking other bridges', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const hidden = bridgeIn();
+		const other = bridgeIn('chat-other');
+		reported(hidden, false);
+		reported(other, false);
+		const refused = message();
+		refused.react.mockRejectedValue(discordError(RESTJSONErrorCodes.MissingAccess, 403));
+		relayMessage(refused.sent, hub);
+		await settled();
+
+		const elsewhere = message({ channelId: 'chat-other' });
+		relayMessage(elsewhere.sent, hub);
+		await settled();
+
+		expect(elsewhere.react).toHaveBeenCalledExactlyOnceWith(DOWN_MARK);
+	});
+
+	it.each([
+		['the message was deleted first', RESTJSONErrorCodes.UnknownMessage, 404],
+		['its author blocked the bot', RESTJSONErrorCodes.ReactionWasBlocked, 403],
+	])('says nothing and goes on marking when %s', async (_, code, status) => {
+		const warn = vi.spyOn(console, 'warn');
+		const error = vi.spyOn(console, 'error');
+		reported(bridgeIn(), false);
+		const first = message();
+		first.react.mockRejectedValue(discordError(code, status));
+		relayMessage(first.sent, hub);
+		await settled();
+
+		const next = message();
+		relayMessage(next.sent, hub);
+		await settled();
+
+		expect(next.react).toHaveBeenCalledOnce();
+		expect(warn).not.toHaveBeenCalled();
+		expect(error).not.toHaveBeenCalled();
+	});
+
+	it("logs any other failure without the request's URL, and goes on marking", async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		reported(bridgeIn(), false);
+		const first = message();
+		first.react.mockRejectedValue(discordError(RESTJSONErrorCodes.MaximumNumberOfReactionsReached, 400));
+		relayMessage(first.sent, hub);
+		await settled();
+
+		const next = message();
+		relayMessage(next.sent, hub);
+		await settled();
+
+		expect(error).toHaveBeenCalledOnce();
+		expect(error.mock.calls[0]?.[0]).toContain('30010');
+		expect(error.mock.calls[0]?.[0]).not.toContain('discord.com');
+		expect(next.react).toHaveBeenCalledOnce();
+	});
+});

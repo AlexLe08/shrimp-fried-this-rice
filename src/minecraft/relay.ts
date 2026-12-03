@@ -1,5 +1,6 @@
 import { MessageType, type Guild, type Message, type User } from 'discord.js';
 import { createRateLimiter } from '../dashboard/rateLimit.ts';
+import { markIfDown } from './downMark.ts';
 import type { HelperHub } from './helperHub.ts';
 import { getGuildBridges, recordRelayedMessage } from './storage.ts';
 
@@ -35,6 +36,8 @@ export function relayMessage(message: Message, hub: HelperHub): void {
 	if (bridges.length === 0) return;
 	const chat = chatFor(message);
 	if (!chat) return;
+	// Still passed on: the helper drops it, as before the mark (decision 0015).
+	markIfDown(message, bridges, hub);
 	for (const bridge of bridges) {
 		// The catch-up may have relayed it already, fetched before the gateway brought it.
 		if (!isLaterMessage(message.id, bridge.last_relayed_message_id)) continue;

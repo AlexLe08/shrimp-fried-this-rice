@@ -26,7 +26,9 @@ function bridgeIn(guildId: string, chatChannelId = 'chat', announced: string | n
 
 function fakeHub(accepts = true) {
 	const deliver = vi.fn<HelperHub['deliver']>(() => accepts);
-	return { hub: { deliver } as unknown as HelperHub, deliver };
+	// Every server's state unknown, so nothing is marked ⛔ (downMark.test.ts).
+	const stateOf = vi.fn<HelperHub['stateOf']>(() => null);
+	return { hub: { deliver, stateOf } as unknown as HelperHub, deliver };
 }
 
 type FakeMessage = Record<string, unknown>;
