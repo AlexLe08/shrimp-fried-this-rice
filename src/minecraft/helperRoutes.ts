@@ -9,6 +9,7 @@ import { bridgeSettings } from './bridgeSettings.ts';
 import type { LinkedMemberGuild } from './linkedMember.ts';
 import { linkedPictureFor, queueLinkChanged, readJoinReport } from './linkedPictures.ts';
 import { answerLinkReport, readLinkReport, type LinkCodes } from './linking.ts';
+import { readStateReport } from './serverState.ts';
 import { getBridge, type BridgeKeys, type MinecraftBridge } from './storage.ts';
 
 // The helper's endpoint (decision 0009; the plan's A8, "The helper's
@@ -22,10 +23,11 @@ import { getBridge, type BridgeKeys, type MinecraftBridge } from './storage.ts';
 // it until it's restarted.
 
 /** The routes, each `POST /minecraft/<route>`, for ROUTE_ACCESS. */
-export const HELPER_ROUTES = ['connect', 'poll', 'link', 'joined'] as const;
+export const HELPER_ROUTES = ['connect', 'poll', 'link', 'joined', 'state'] as const;
 type HelperRoute = (typeof HELPER_ROUTES)[number];
 
-// A poll, a `!link` report or a login is a few hundred bytes sealed; this bounds
+// A poll, a `!link` report or a login is a few hundred bytes sealed, and a
+// server's state with a few hundred players on still fits; this bounds
 // what's read before the seal is checked, as the rate limits count requests,
 // not bytes.
 export const MAX_REQUEST_BYTES = 16 * 1024;
@@ -52,7 +54,13 @@ export interface HelperRouteOptions {
 }
 
 type Reply = { status: ContentfulStatusCode; message: unknown };
-type Handler = (bridge: MinecraftBridge, message: unknown, signal: AbortSignal) => Reply | Promise<Reply>;
+type Handler = (
+	bridge: MinecraftBridge,
+	message: unknown,
+	signal: AbortSignal,
+	/** When the helper sealed it, by its clock corrected to the bot's. */
+	sentAt: number,
+) => Reply | Promise<Reply>;
 
 export function registerHelperRoutes<E extends Env>(app: Hono<E>, options: HelperRouteOptions): void {
 	const { hub, linkCodes, now, visitorOf, announcer, dashboardUrl } = options;
@@ -95,6 +103,19 @@ export function registerHelperRoutes<E extends Env>(app: Hono<E>, options: Helpe
 			const report = readJoinReport(message);
 			if (!report) return { status: 400, message: { error: 'bad-request' } };
 			return { status: 200, message: { url: await linkedPictureFor(bridge, report, guildOf) } };
+		},
+		// The server's whole state (decision 0015), with the helper's session,
+		// so only the copy holding the lease is believed, answered as a poll
+		// would be otherwise. A late one is answered 200: there's nothing for
+		// the helper to do about it.
+		state: (bridge, message, _signal, sentAt) => {
+			const state = readStateReport(message);
+			if (!state || !isObject(message) || typeof message['session'] !== 'string') {
+				return { status: 400, message: { error: 'bad-request' } };
+			}
+			const result = hub.reportState(bridge.id, message['session'], state, sentAt);
+			if (result === 'taken-over' || result === 'session-ended') return pollReply({ kind: result });
+			return { status: 200, message: {} };
 		},
 	};
 
@@ -144,7 +165,7 @@ export function registerHelperRoutes<E extends Env>(app: Hono<E>, options: Helpe
 				// Not awaited: the helper's answer doesn't wait on Discord. It's tried
 				// on every request, as a refused post is tried again later.
 				if (announcer) void announcer.ensure(bridge);
-				return reply(await handlers[route](bridge, opened.message, c.req.raw.signal));
+				return reply(await handlers[route](bridge, opened.message, c.req.raw.signal, opened.sentAt));
 			},
 		);
 	}
