@@ -104,6 +104,23 @@ describe('applySettings', () => {
 		expect(config.avatars.players.get('steve')).toEqual({ kind: 'url', url: 'https://example.com/steve.png' });
 	});
 
+	it('reads the kinds of post turned off, skipping kinds it does not know, and posts everything without them', () => {
+		const log = vi.fn();
+		const received = readSettings({ ...SENT, hiddenPosts: ['deaths', 'me', 'from-a-newer-bot'] }, log);
+		expect(received?.hiddenPosts).toEqual(new Set(['deaths', 'me']));
+		expect(applySettings(config, received).hiddenPosts).toEqual(new Set(['deaths', 'me']));
+		expect(log).not.toHaveBeenCalled();
+
+		expect(readSettings({ ...SENT, hiddenPosts: 'deaths' }, log)?.hiddenPosts).toBeUndefined();
+		expect(log).toHaveBeenCalledWith(expect.stringContaining('hiddenPosts'));
+		expect(
+			applySettings(
+				config,
+				readSettings(SENT, () => {}),
+			).hiddenPosts.size,
+		).toBe(0);
+	});
+
 	it("keeps the config's values where the dashboard sets none, and before the bot has answered", () => {
 		const live = applySettings(
 			config,
@@ -115,6 +132,7 @@ describe('applySettings', () => {
 			serverName: 'Survival',
 			style: DEFAULT_STYLE,
 			avatars: config.avatars,
+			hiddenPosts: new Set(),
 		});
 		expect(applySettings({ ...config, avatars: DEFAULT_AVATARS }, null).avatars.players.size).toBe(0);
 	});

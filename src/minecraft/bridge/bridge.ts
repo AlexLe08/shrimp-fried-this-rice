@@ -1,12 +1,30 @@
 import { avatarFor, isMojangUuid } from './avatars.ts';
 import { createAlertGate, type AlertGate } from './alertGate.ts';
-import { classify, type BridgeEvent } from './classify.ts';
+import { classify, isLinkCommand, type BridgeEvent } from './classify.ts';
 import type { BridgeConfig } from './config.ts';
 import { parseCrashReport } from './crashReports.ts';
 import type { LinkedPictures } from './linkedPictures.ts';
 import { alertMessage, escapeMarkdown, eventMessage, summaryMessage } from './messages.ts';
 import { createEntryAssembler, parseLog, type LogEntry } from './parseLine.ts';
 import type { Sender } from './sender.ts';
+import type { PostKind } from './settings.ts';
+import type { ServerState } from '../serverState.ts';
+
+// The lines that change the server's state for the bot (decision 0015).
+const STATE_EVENTS: ReadonlySet<BridgeEvent['type']> = new Set(['started', 'stopping', 'joined', 'left']);
+
+// Which switch in the dashboard each post follows; chat follows none.
+const POST_KIND_OF: Partial<Record<BridgeEvent['type'], PostKind>> = {
+	started: 'status',
+	stopping: 'status',
+	joined: 'joins',
+	left: 'leaves',
+	death: 'deaths',
+	'named-death': 'named-deaths',
+	advancement: 'advancements',
+	say: 'say',
+	emote: 'me',
+};
 
 /** A player's `!link` code, for the bot to check against the one it gave (decision 0007). */
 export interface LinkReport {
@@ -45,6 +63,17 @@ export interface BridgeOptions {
 		/** Whether chat from Discord was reaching the game, for the stop message's second line. */
 		isOn(): boolean;
 	};
+	/**
+	 * The kinds of post turned off in the dashboard, read at each post so a
+	 * change applies at once. Unset, everything is posted.
+	 */
+	hiddenPosts?: () => ReadonlySet<PostKind>;
+	/**
+	 * The server's whole state, each time it changes (decision 0015): set only
+	 * once paired, for the bot. Read from the log, so a crash without a report
+	 * leaves it as it was until the next start.
+	 */
+	onState?: (state: ServerState) => void;
 	log?: (message: string) => void;
 	gate?: AlertGate;
 	/** How long the log stays quiet before a stack trace still collecting lines is posted. Defaults to 1 s. */
@@ -90,6 +119,15 @@ export function createBridge(options: BridgeOptions): Bridge {
 	// session's leave line.
 	const uuids = new Map<string, string>();
 	let offlineMode = false;
+	// The server's state for the bot (decision 0015): unknown until a start or
+	// stop is read, and who's on since the last start, by lowercased name.
+	// A death is posted only for a player in here too: replies to commands
+	// typed in the server's console look like one (`System chat: There are 0
+	// of …`). Seeded by the startup scan; someone who joined before the
+	// backlog it reads isn't, until they rejoin.
+	let serverUp: boolean | null = null;
+	const online = new Map<string, string>();
+	let lastReported: string | null = null;
 
 	function track(event: BridgeEvent): void {
 		if (event.type === 'uuid') {
@@ -101,7 +139,24 @@ export function createBridge(options: BridgeOptions): Bridge {
 			uuids.clear();
 			offlineMode = false;
 			options.pictures?.clear();
+			serverUp = event.type === 'started';
+			online.clear();
+		} else if (event.type === 'joined') {
+			online.set(event.player.toLowerCase(), event.player);
+		} else if (event.type === 'left') {
+			online.delete(event.player.toLowerCase());
 		}
+	}
+
+	// The whole state, when it has changed since it was last given: a join and
+	// a leave of the same player cancel out.
+	function reportState(): void {
+		if (!options.onState) return;
+		const state: ServerState = { up: serverUp, players: [...online.values()] };
+		const key = JSON.stringify(state);
+		if (key === lastReported) return;
+		lastReported = key;
+		options.onState(state);
 	}
 
 	// The callbacks run from the tailer and from timers: a bug in one must log,
@@ -149,6 +204,7 @@ export function createBridge(options: BridgeOptions): Bridge {
 		const classified = classify(entry, { ignore: config.ignore });
 		if (!classified) return;
 		track(classified);
+		if (STATE_EVENTS.has(classified.type)) reportState();
 		if (classified.type === 'uuid') {
 			// Live lines only, not the startup scan's: the backlog holds players
 			// long gone, and one still on is asked for at their next chat.
@@ -179,6 +235,21 @@ export function createBridge(options: BridgeOptions): Bridge {
 			postAlert(event);
 			return;
 		}
+		// A code sent with `/me` or `/say` isn't checked, but it's still the
+		// player's proof, so it stays out of Discord too.
+		if ((event.type === 'say' || event.type === 'emote') && options.link && isLinkCommand(event.text)) return;
+		if (event.type === 'death' && !online.has(event.player.toLowerCase())) {
+			log(`not posted, as ${event.player} isn't online: ${event.text}`);
+			return;
+		}
+		const kind = POST_KIND_OF[event.type];
+		// Turned off, it isn't posted, but start and stop still move RCON.
+		if (kind === undefined || !options.hiddenPosts?.().has(kind)) postToChat(event);
+		if (event.type === 'started') gameUp();
+		else if (event.type === 'stopping') options.game?.serverDown();
+	}
+
+	function postToChat(event: Exclude<BridgeEvent, { type: 'link' } | { type: 'alert' } | { type: 'uuid' }>): void {
 		// Start and stop say whether the server is up, so they're kept when the
 		// queue overflows; a lost chat or join line matters less.
 		const droppable = event.type !== 'started' && event.type !== 'stopping';
@@ -187,16 +258,19 @@ export function createBridge(options: BridgeOptions): Bridge {
 			// Dropped, not queued, while it's down (the owner's call), so say so where people post.
 			message.content += "\nMessages sent here won't reach the game until it's back.";
 		}
-		if (event.type === 'chat') {
-			const uuid = uuids.get(event.player.toLowerCase());
+		const speaker = event.type === 'chat' || event.type === 'emote' || event.type === 'say' ? event.player : null;
+		if (speaker !== null) {
+			const uuid = uuids.get(speaker.toLowerCase());
 			// A linked player's own choice first (the plan's A8, "Which picture a player gets").
-			const linked = offlineMode ? undefined : options.pictures?.forChat(event.player, uuid);
-			const avatarUrl = linked ?? avatarFor(event.player, config.avatars, { uuid, offlineMode });
+			const linked = offlineMode ? undefined : options.pictures?.forChat(speaker, uuid);
+			// A command's sender may be no player at all (a named command block, a
+			// mob made to `/say`): with no login seen, a skin looked up by that
+			// name would show whoever owns it on Mojang's side, so it's generated.
+			const unseen = event.type !== 'chat' && uuid === undefined;
+			const avatarUrl = linked ?? avatarFor(speaker, config.avatars, { uuid, offlineMode: offlineMode || unseen });
 			if (avatarUrl) message.avatarUrl = avatarUrl;
 		}
 		sender.send({ webhook: config.webhooks.chat, droppable, ...message });
-		if (event.type === 'started') gameUp();
-		else if (event.type === 'stopping') options.game?.serverDown();
 	}
 
 	const flush = guarded('flushing the last entry', () => {
@@ -221,6 +295,7 @@ export function createBridge(options: BridgeOptions): Bridge {
 					? 'no start or stop in the existing log yet'
 					: `the existing log says ${config.serverName} is ${up ? 'up' : 'stopped'}`,
 			);
+			reportState();
 			// When it can't tell, RCON is tried anyway: it retries, and a server that
 			// is in fact stopped (a crash logs no stop) costs retries and, after 2
 			// minutes, the unreachable alert, which says that's all it may be.
@@ -245,6 +320,10 @@ export function createBridge(options: BridgeOptions): Bridge {
 			readError(config.logPath, 'the server log', 'Nothing is posted until it can.', error);
 		}),
 		onCrashReport: guarded('posting a crash report', (file: string, text: string) => {
+			// A crash logs no stop line; its report is the sign it's down (decision 0015).
+			serverUp = false;
+			online.clear();
+			reportState();
 			const { description, exception } = parseCrashReport(text);
 			postAlert({
 				type: 'alert',

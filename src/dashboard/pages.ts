@@ -3,6 +3,7 @@ import type { HtmlEscapedString } from 'hono/utils/html';
 import type { ReminderState } from '../reminders/reminderState.ts';
 import type { PictureField, SettingsField } from '../minecraft/bridgeSettings.ts';
 import { GENERATED_AVATARS, hashName, skinUrl } from '../minecraft/bridge/avatars.ts';
+import { POST_KINDS, type PostKind } from '../minecraft/bridge/settings.ts';
 import type { ChannelChoice } from '../minecraft/dashboardPairing.ts';
 import type { BotPermission, HelperConfig, PairingRefusal } from '../minecraft/pairing.ts';
 import type { DefaultPicture, LinkPicture, PlayerPicture } from '../minecraft/storage.ts';
@@ -649,7 +650,19 @@ export interface SettingsValues {
 	colour: string;
 	/** '' leaves it to the helper's config. */
 	defaultPicture: string;
+	hiddenPosts: readonly PostKind[];
 }
+
+const POST_LABELS: Record<PostKind, string> = {
+	status: "The server starting and stopping (off, nothing says that chat from Discord waits while it's down)",
+	joins: 'Players joining',
+	leaves: 'Players leaving',
+	deaths: "Players' deaths",
+	'named-deaths': 'Deaths of mobs with a name (pets, name-tagged mobs)',
+	advancements: 'Advancements, challenges and goals',
+	say: 'Announcements made with /say',
+	me: 'Actions with /me',
+};
 
 const REFUSED_TEXT: Record<SettingsField, string> = {
 	serverName:
@@ -772,6 +785,19 @@ export function bridgeSettingsPage(server: { id: string; name: string }, view: B
 						</select></label
 					>
 				</p>
+				<fieldset>
+					<legend>Posted in its chat channel, besides chat (alerts have their own channel)</legend>
+					<input type="hidden" name="posts" value="1" />
+					${POST_KINDS.map(
+						(kind) =>
+							html`<p>
+								<label
+									><input type="checkbox" name="post-${kind}" ${values.hiddenPosts.includes(kind) ? '' : 'checked'} />
+									${POST_LABELS[kind]}</label
+								>
+							</p>`,
+					)}
+				</fieldset>
 				<p><button type="submit">Save</button></p>
 			</form>
 			<h2>Pictures for players</h2>

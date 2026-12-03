@@ -19,11 +19,13 @@ import {
 	readSettings,
 	createSettingsSaver,
 	settingsCachePath,
+	type PostKind,
 	type ReceivedSettings,
 } from './settings.ts';
 import { DEFAULT_STYLE, type ChatStyle } from './toMinecraft.ts';
 import { createSender } from './sender.ts';
 import { createTailer } from './tailer.ts';
+import type { ServerState } from '../serverState.ts';
 
 const SUMMARY_INTERVAL_MS = 60_000;
 
@@ -64,12 +66,14 @@ const log = (message: string) => console.error(`[mcbridge] ${message}`);
 // post, so a change the bot sends applies at once.
 const live: BridgeConfig = { ...config };
 let style: ChatStyle = DEFAULT_STYLE;
+let hiddenPosts: ReadonlySet<PostKind> = new Set();
 const cachePath = settingsCachePath(configPath);
 function useSettings(received: ReceivedSettings | null): void {
 	const applied = applySettings(config, received);
 	live.serverName = applied.serverName;
 	live.avatars = applied.avatars;
 	style = applied.style;
+	hiddenPosts = applied.hiddenPosts;
 }
 // The last settings the bot sent, so posts keep their name and pictures
 // while it's away; the config's until it first answers.
@@ -140,6 +144,8 @@ const pictures = botClient ? createLinkedPictures({ lookUp: (join) => botClient.
 const bridge = createBridge({
 	config: live,
 	sender,
+	hiddenPosts: () => hiddenPosts,
+	...(botClient ? { onState: (state: ServerState) => botClient.reportState(state) } : {}),
 	...(game ? { game } : {}),
 	...(pictures ? { pictures } : {}),
 	...(reportLink && game

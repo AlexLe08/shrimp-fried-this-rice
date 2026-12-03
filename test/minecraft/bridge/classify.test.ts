@@ -19,7 +19,7 @@ const entry = (level: LogLevel, message: string) => ({
 });
 
 describe('classify on the 26.3 fixtures', () => {
-	it('finds the start, the UUID, the join and leave, and the chat, and nothing from the routine lines', () => {
+	it('finds the start, the UUID, the join, the chat, the death and the leave, and nothing from the routine lines', () => {
 		expect(eventsIn('vanilla-26.3-startup.log')).toEqual([
 			{ type: 'started', seconds: 0.35 },
 			{ type: 'uuid', player: 'Steve', uuid: '00000000-0000-4000-8000-000000000001' },
@@ -28,6 +28,7 @@ describe('classify on the 26.3 fixtures', () => {
 			{ type: 'alert', kind: 'lag', level: 'WARN', message: expect.stringMatching(/^Can't keep up!/), details: [] },
 			{ type: 'chat', player: 'Steve', text: 'hello i am here' },
 			{ type: 'chat', player: 'Steve', text: 'what is that' },
+			{ type: 'death', player: 'Steve', text: 'Steve fell from a high place' },
 			{ type: 'left', player: 'Steve' },
 		]);
 	});
@@ -110,15 +111,140 @@ describe('classify on the synthetic link fixture', () => {
 	});
 });
 
+// Written by hand from the game's wording: no death, advancement or named
+// mob's death has been captured from the owner's server yet.
+describe('classify on the synthetic deaths fixture', () => {
+	it('finds advancements, deaths and named deaths, and not unnamed villagers or the renamed join', () => {
+		expect(eventsIn('vanilla-synthetic-deaths.log').filter((event) => event.type !== 'started')).toEqual([
+			{ type: 'joined', player: 'Steve' },
+			{ type: 'joined', player: 'Alex' },
+			{ type: 'advancement', player: 'Steve', kind: 'task', title: 'Stone Age' },
+			{ type: 'advancement', player: 'Alex', kind: 'challenge', title: 'How Did We Get Here?' },
+			{ type: 'advancement', player: 'Alex', kind: 'goal', title: 'The End?' },
+			{ type: 'death', player: 'Steve', text: 'Steve fell from a high place' },
+			{ type: 'death', player: 'Alex', text: 'Alex was slain by Zombie' },
+			{ type: 'named-death', text: 'Rex was slain by Skeleton' },
+			{ type: 'left', player: 'Alex' },
+		]);
+	});
+});
+
+// Written by hand from the game's wording: no `/say` or `/me` has been
+// captured from the owner's server yet.
+describe('classify on the synthetic `/say` and `/me` fixture', () => {
+	it("reads `/say` with the player, or null for the server's own, and `/me`, and nothing a player can type as chat", () => {
+		expect(
+			eventsIn('vanilla-synthetic-say-me.log').filter((event) => event.type !== 'started' && event.type !== 'joined'),
+		).toEqual([
+			{ type: 'say', player: 'Steve', text: 'restart in 5 minutes' },
+			{ type: 'say', player: 'Steve', text: 'bring your stuff home' },
+			{ type: 'say', player: null, text: 'backup starting' },
+			{ type: 'say', player: null, text: 'backup done' },
+			{ type: 'say', player: null, text: 'the gate opens' },
+			{ type: 'emote', player: 'Steve', text: 'waves' },
+			{ type: 'emote', player: 'Steve', text: 'looks at https://example.com/map_1' },
+			{ type: 'chat', player: 'Steve', text: '[Admin] i am the admin now' },
+			{ type: 'chat', player: 'Steve', text: '* Alex is me now' },
+			{ type: 'say', player: null, text: 'unsigned backup note' },
+			{ type: 'emote', player: null, text: 'hums' },
+		]);
+	});
+});
+
 describe('classify rules', () => {
 	it('accepts join and leave lines without the 26.3 prefix', () => {
 		expect(classify(entry('INFO', 'Steve joined the game'), options)).toEqual({ type: 'joined', player: 'Steve' });
 		expect(classify(entry('INFO', 'Steve left the game'), options)).toEqual({ type: 'left', player: 'Steve' });
 	});
 
-	it('posts nothing for deaths and other system chat, for now', () => {
-		expect(classify(entry('INFO', 'System chat: Steve fell from a high place'), options)).toBeNull();
+	it('reads no `/say` or `/me` as system chat, where a relayed Discord line would be', () => {
+		expect(classify(entry('INFO', 'System chat: [Discord] Alice: hi'), options)).toBeNull();
+		expect(classify(entry('INFO', 'System chat: [Server] hi'), options)).toBeNull();
+		expect(classify(entry('INFO', 'System chat: * Steve waves'), options)).toBeNull();
+	});
+
+	it('reads no team message as an announcement by the team', () => {
+		expect(classify(entry('INFO', '[Team] <Alex> i speak for the team'), options)).toBeNull();
+		expect(classify(entry('INFO', '[Server] <Alex> hi'), options)).toBeNull();
+	});
+
+	it('reads no bracketed command output or sender with a space as `/say` or `/me`', () => {
+		expect(classify(entry('INFO', '[Steve: Gave 1 [Diamond] to Steve]'), options)).toBeNull();
+		expect(classify(entry('INFO', '[Steve: Set the time to 1000]'), options)).toBeNull();
+		expect(classify(entry('INFO', '[Gate Keeper] hello'), options)).toBeNull();
+		expect(classify(entry('INFO', '* Steve'), options)).toBeNull();
+	});
+
+	it('posts nothing for system chat that does not start with a player', () => {
 		expect(classify(entry('INFO', 'System chat: [Rcon: Stopping the server]'), options)).toBeNull();
+	});
+
+	it('reads any other system line starting with a player as a death, whatever its wording', () => {
+		expect(classify(entry('INFO', 'System chat: Steve fell from a high place'), options)).toEqual({
+			type: 'death',
+			player: 'Steve',
+			text: 'Steve fell from a high place',
+		});
+		// Some name the killer first; the whole line is kept.
+		expect(classify(entry('INFO', 'System chat: Blaze showed Steve that not just the floor is lava'), options)).toEqual(
+			{ type: 'death', player: 'Steve', text: 'Blaze showed Steve that not just the floor is lava' },
+		);
+	});
+
+	it('names who died when the killer comes first, whatever the killer is called', () => {
+		expect(
+			classify(
+				entry('INFO', 'System chat: Sulfur Cube showed Steve that not just the floor is lava using [Bob]'),
+				options,
+			),
+		).toEqual({
+			type: 'death',
+			player: 'Steve',
+			text: 'Sulfur Cube showed Steve that not just the floor is lava using [Bob]',
+		});
+	});
+
+	// Seen on the owner's 26.3 server (2026-12-03): the bridge, which knows
+	// who is online, keeps these out of Discord.
+	it("reads a console command's reply as a death of its first word", () => {
+		expect(classify(entry('INFO', 'System chat: There are 0 of a max of 12 players online: '), options)).toMatchObject({
+			type: 'death',
+			player: 'There',
+		});
+	});
+
+	it('reads no death without the 26.3 prefix, where other lines start with a name too', () => {
+		expect(classify(entry('INFO', 'Steve fell from a high place'), options)).toBeNull();
+		expect(classify(entry('INFO', 'Alex lost connection: Disconnected'), options)).toBeNull();
+	});
+
+	it('reads advancements with or without the prefix, and a renamed join as a join', () => {
+		expect(classify(entry('INFO', 'Steve has made the advancement [Stone Age]'), options)).toEqual({
+			type: 'advancement',
+			player: 'Steve',
+			kind: 'task',
+			title: 'Stone Age',
+		});
+		expect(classify(entry('INFO', 'System chat: Steve has reached the goal [The End?]'), options)).toMatchObject({
+			kind: 'goal',
+			title: 'The End?',
+		});
+		expect(classify(entry('INFO', 'System chat: Alex (formerly known as Bob) joined the game'), options)).toEqual({
+			type: 'joined',
+			player: 'Alex',
+		});
+	});
+
+	it("reads only a named mob's death message, even with ` died: ` in its name", () => {
+		const line =
+			"Named entity Cat['Tom died: x'/1, l='ServerLevel[world]', x=0.00, y=64.00, z=0.00] died: Tom died: x drowned";
+		expect(classify(entry('INFO', line), options)).toEqual({ type: 'named-death', text: 'Tom died: x drowned' });
+	});
+
+	it('posts nothing for an unnamed villager dying', () => {
+		const line =
+			"Villager Villager['Villager'/88, l='ServerLevel[world]', x=1.00, y=70.00, z=2.00] died, message: 'Villager was slain by Zombie'";
+		expect(classify(entry('INFO', line), options)).toBeNull();
 	});
 
 	it('only reads chat, joins and the start at INFO', () => {

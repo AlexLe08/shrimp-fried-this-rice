@@ -113,6 +113,15 @@ describe('minecraft bridge storage', () => {
 		expect(updateBridgeSettings('gone', { prefix: '[DC]' })).toBeUndefined();
 	});
 
+	it('posts everything on a new bridge, and keeps the kinds turned off until changed', () => {
+		const bridge = newBridge();
+		expect(bridge.hidden_posts).toBe('');
+
+		expect(updateBridgeSettings(bridge.id, { hiddenPosts: ['deaths', 'me'] })?.hidden_posts).toBe('deaths,me');
+		expect(updateBridgeSettings(bridge.id, { prefix: '[DC]' })?.hidden_posts).toBe('deaths,me');
+		expect(updateBridgeSettings(bridge.id, { hiddenPosts: [] })?.hidden_posts).toBe('');
+	});
+
 	it('replaces webhooks and keys together when regenerating, and only what is given otherwise', () => {
 		const bridge = newBridge();
 

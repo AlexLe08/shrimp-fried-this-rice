@@ -7,6 +7,7 @@ import { createBridge, type LinkReport } from '../../../src/minecraft/bridge/bri
 import { DEFAULT_IGNORE } from '../../../src/minecraft/bridge/classify.ts';
 import type { BridgeConfig } from '../../../src/minecraft/bridge/config.ts';
 import type { Post } from '../../../src/minecraft/bridge/sender.ts';
+import { POST_KINDS, type PostKind } from '../../../src/minecraft/bridge/settings.ts';
 
 const CHAT = 'https://discord.com/api/webhooks/1/chat';
 const ALERTS = 'https://discord.com/api/webhooks/2/alerts';
@@ -52,7 +53,7 @@ describe('createBridge', () => {
 		]);
 	});
 
-	it("posts a real log's start, joins and chat, and none of its routine lines", () => {
+	it("posts a real log's start, joins, chat and death, and none of its routine lines", () => {
 		const { bridge, posts } = setup();
 		bridge.onLines(fixture('vanilla-26.3-startup.log').split('\n'));
 		vi.advanceTimersByTime(1000);
@@ -61,8 +62,158 @@ describe('createBridge', () => {
 			'➕ **Steve** joined',
 			'hello i am here',
 			'what is that',
+			'💀 Steve fell from a high place',
 			'➖ **Steve** left',
 		]);
+	});
+
+	it('posts advancements and deaths to the chat webhook under the server, droppable like joins', () => {
+		const { bridge, posts } = setup();
+		bridge.onLines(fixture('vanilla-synthetic-deaths.log').split('\n'));
+		vi.advanceTimersByTime(1000);
+		expect(posts.map(({ webhook, username, content, droppable }) => [webhook, username, content, droppable])).toEqual([
+			[CHAT, 'Survival', '🟢 **Survival** is up (started in 4.2 s)', false],
+			[CHAT, 'Survival', '➕ **Steve** joined', true],
+			[CHAT, 'Survival', '➕ **Alex** joined', true],
+			[CHAT, 'Survival', '🏆 **Steve** has made the advancement **Stone Age**', true],
+			[CHAT, 'Survival', '🏅 **Alex** has completed the challenge **How Did We Get Here?**', true],
+			[CHAT, 'Survival', '🎯 **Alex** has reached the goal **The End?**', true],
+			[CHAT, 'Survival', '💀 Steve fell from a high place', true],
+			[CHAT, 'Survival', '💀 Alex was slain by Zombie', true],
+			[CHAT, 'Survival', '🪦 Rex was slain by Skeleton', true],
+			[CHAT, 'Survival', '➖ **Alex** left', true],
+		]);
+	});
+
+	it('posts no kind turned off in the dashboard, reading the switches at each post, and always posts chat', () => {
+		let hidden = new Set<PostKind>(POST_KINDS);
+		const { bridge, posts } = setup({ hiddenPosts: () => hidden });
+		const lines = [
+			...fixture('vanilla-synthetic-deaths.log').split('\n'),
+			'[14:05:00] [Server thread/INFO]: [Steve] restart soon',
+			'[14:05:01] [Server thread/INFO]: * Steve waves',
+			'[14:05:02] [Server thread/INFO]: <Steve> hi',
+			'[14:05:03] [Server thread/INFO]: Stopping server',
+		];
+		bridge.onLines(lines);
+		vi.advanceTimersByTime(1000);
+		expect(posts.map(({ content }) => content)).toEqual(['hi']);
+
+		posts.length = 0;
+		hidden = new Set(['deaths', 'named-deaths', 'joins']);
+		bridge.onLines(lines);
+		vi.advanceTimersByTime(1000);
+		expect(posts.map(({ content }) => content)).toEqual([
+			'🟢 **Survival** is up (started in 4.2 s)',
+			'🏆 **Steve** has made the advancement **Stone Age**',
+			'🏅 **Alex** has completed the challenge **How Did We Get Here?**',
+			'🎯 **Alex** has reached the goal **The End?**',
+			'➖ **Alex** left',
+			'📢 restart soon',
+			'_waves_',
+			'hi',
+			'🔴 **Survival** is stopping',
+		]);
+	});
+
+	it("posts `/say` and `/me` under the player with their picture, and the server's own `/say` under the server", () => {
+		const { bridge, posts } = setup();
+		bridge.onLines(fixture('vanilla-synthetic-say-me.log').split('\n'));
+		vi.advanceTimersByTime(1000);
+		const steve = `https://raw.githubusercontent.com/AlexLe08/shrimp-fried-this-rice/main/assets/mcbridge-avatars/${hashName('Steve')}.png`;
+		expect(
+			posts.map(({ webhook, username, content, avatarUrl, droppable }) => [
+				webhook,
+				username,
+				content,
+				avatarUrl,
+				droppable,
+			]),
+		).toEqual([
+			[CHAT, 'Survival', '🟢 **Survival** is up (started in 4.2 s)', undefined, false],
+			[CHAT, 'Survival', '➕ **Steve** joined', undefined, true],
+			[CHAT, 'Steve', '📢 restart in 5 minutes', steve, true],
+			[CHAT, 'Steve', '📢 bring your stuff home', steve, true],
+			[CHAT, 'Survival', '📢 backup starting', undefined, true],
+			[CHAT, 'Survival', '📢 backup done', undefined, true],
+			[CHAT, 'Survival', '📢 the gate opens', undefined, true],
+			[CHAT, 'Steve', '_waves_', steve, true],
+			[CHAT, 'Steve', 'looks at https://example.com/map_1', steve, true],
+			[CHAT, 'Steve', '\\[Admin\\] i am the admin now', steve, true],
+			[CHAT, 'Steve', '\\* Alex is me now', steve, true],
+			[CHAT, 'Survival', '📢 unsigned backup note', undefined, true],
+			[CHAT, 'Survival', '_hums_', undefined, true],
+		]);
+	});
+
+	it('gives a `/say` sender never seen logging in a generated picture, not a skin looked up by name', () => {
+		const skins = { ...config, avatars: { default: { kind: 'skin' as const }, players: new Map() } };
+		const { bridge, posts } = setup({ config: skins });
+		bridge.onLines([
+			'[12:00:00] [Server thread/INFO]: [Gate] the gate opens',
+			'[12:00:01] [Server thread/INFO]: <Gate> hi',
+		]);
+		vi.advanceTimersByTime(1000);
+		const generated = `https://raw.githubusercontent.com/AlexLe08/shrimp-fried-this-rice/main/assets/mcbridge-avatars/${hashName('Gate')}.png`;
+		expect(posts.map(({ avatarUrl }) => avatarUrl)).toEqual([generated, 'https://mc-heads.net/avatar/Gate/128']);
+	});
+
+	describe('deaths only of players online', () => {
+		const contents = (posts: Post[]) => posts.map(({ content }) => content);
+
+		// The owner's 26.3 server, 2026-12-03: `list` and `time set day` typed
+		// in the server's console.
+		it("doesn't post replies to commands typed in the server's console", () => {
+			const { bridge, posts, log } = setup();
+			bridge.onLines([
+				'[09:57:13] [Server thread/INFO]: Done (0.335s)! For help, type "help"',
+				'[09:57:53] [Server thread/INFO]: System chat: There are 0 of a max of 12 players online: ',
+				'[09:57:57] [Server thread/INFO]: System chat: Set minecraft:overworld to time marker minecraft:day',
+			]);
+			vi.advanceTimersByTime(1000);
+			expect(contents(posts)).toEqual(['🟢 **Survival** is up (started in 0.335 s)']);
+			expect(log).toHaveBeenCalledWith(
+				"not posted, as There isn't online: There are 0 of a max of 12 players online: ",
+			);
+		});
+
+		it('posts a death whatever the case of the name, but not after the player left or the server restarted', () => {
+			const { bridge, posts } = setup();
+			bridge.onLines([
+				'[12:00:00] [Server thread/INFO]: System chat: Steve joined the game',
+				'[12:00:01] [Server thread/INFO]: System chat: steve fell from a high place',
+				'[12:00:02] [Server thread/INFO]: System chat: Steve left the game',
+				'[12:00:03] [Server thread/INFO]: System chat: Steve fell from a high place',
+				'[12:00:04] [Server thread/INFO]: System chat: Alex joined the game',
+				'[12:00:05] [Server thread/INFO]: Stopping server',
+				'[12:01:00] [Server thread/INFO]: Done (1.0s)! For help, type "help"',
+				'[12:01:01] [Server thread/INFO]: System chat: Alex fell from a high place',
+			]);
+			vi.advanceTimersByTime(1000);
+			expect(contents(posts).filter((content) => content.startsWith('💀'))).toEqual([
+				'💀 steve fell from a high place',
+			]);
+		});
+
+		it('posts the death of a player the startup scan saw join, and of one who joined renamed', () => {
+			const { bridge, posts } = setup();
+			bridge.onBacklog(
+				[
+					'[11:00:00] [Server thread/INFO]: Done (1.0s)! For help, type "help"',
+					'[11:00:01] [Server thread/INFO]: System chat: Steve joined the game',
+				].join('\n'),
+			);
+			bridge.onLines([
+				'[12:00:00] [Server thread/INFO]: System chat: Alex (formerly known as Bob) joined the game',
+				'[12:00:01] [Server thread/INFO]: System chat: Steve fell from a high place',
+				'[12:00:02] [Server thread/INFO]: System chat: Sulfur Cube showed Alex that not just the floor is lava using [Bob]',
+			]);
+			vi.advanceTimersByTime(1000);
+			expect(contents(posts).filter((content) => content.startsWith('💀'))).toEqual([
+				'💀 Steve fell from a high place',
+				'💀 Sulfur Cube showed Alex that not just the floor is lava using \\[Bob\\]',
+			]);
+		});
 	});
 
 	describe('avatars', () => {
@@ -80,6 +231,7 @@ describe('createBridge', () => {
 				['Survival', undefined],
 				['Steve', steve],
 				['Steve', steve],
+				['Survival', undefined],
 				['Survival', undefined],
 			]);
 		});
@@ -274,6 +426,24 @@ describe('createBridge', () => {
 				'\\<Alex\\> !link 111111',
 				'➖ **Steve** left',
 			]);
+		});
+
+		it('keeps a `!link` sent with `/me` or `/say` out of Discord once paired, without reporting it', () => {
+			const lines = [
+				'[12:00:00] [Server thread/INFO]: * Steve !link 482913',
+				'[12:00:01] [Server thread/INFO]: [Steve] !link 482913',
+				'[12:00:02] [Server thread/INFO]: * Steve waves',
+			];
+			const unpaired = setup();
+			unpaired.bridge.onLines(lines);
+			vi.advanceTimersByTime(1000);
+			expect(unpaired.posts.map(({ content }) => content)).toEqual(['_!link 482913_', '📢 !link 482913', '_waves_']);
+
+			const { bridge, posts, report } = paired();
+			bridge.onLines(lines);
+			vi.advanceTimersByTime(1000);
+			expect(posts.map(({ content }) => content)).toEqual(['_waves_']);
+			expect(report).not.toHaveBeenCalled();
 		});
 
 		it('passes on online-mode as the caller reads it', () => {
@@ -471,6 +641,54 @@ describe('createBridge', () => {
 		]);
 	});
 
+	describe("the server's state for the bot (decision 0015)", () => {
+		const line = (message: string) => `[12:00:00] [Server thread/INFO]: ${message}`;
+
+		it('gives the state the existing log ends in, then each change, never the same twice', () => {
+			const onState = vi.fn();
+			const { bridge } = setup({ onState });
+			bridge.onBacklog(
+				[
+					line('Done (4.2s)! For help, type "help"'),
+					line('System chat: Steve joined the game'),
+					line('System chat: Alex joined the game'),
+					line('System chat: Alex left the game'),
+				].join('\n'),
+			);
+			expect(onState.mock.calls).toEqual([[{ up: true, players: ['Steve'] }]]);
+
+			bridge.onLines([
+				line('System chat: Alex joined the game'),
+				line('<Alex> hi'),
+				line('System chat: Steve left the game'),
+				line('Stopping server'),
+			]);
+			bridge.flush();
+			expect(onState.mock.calls.slice(1)).toEqual([
+				[{ up: true, players: ['Steve', 'Alex'] }],
+				[{ up: true, players: ['Alex'] }],
+				[{ up: false, players: [] }],
+			]);
+		});
+
+		it('says unknown when the existing log has no start or stop', () => {
+			const onState = vi.fn();
+			setup({ onState }).bridge.onBacklog(line('System chat: Steve joined the game'));
+			expect(onState).toHaveBeenCalledExactlyOnceWith({ up: null, players: ['Steve'] });
+		});
+
+		it('takes a crash report as the server down, as a crash logs no stop', () => {
+			const onState = vi.fn();
+			const { bridge } = setup({ onState });
+			bridge.onLines([line('Done (4.2s)! For help, type "help"'), line('System chat: Steve joined the game')]);
+			bridge.flush();
+
+			bridge.onCrashReport('crash-2026-12-02.txt', 'Description: Ticking entity\n');
+
+			expect(onState.mock.lastCall).toEqual([{ up: false, players: [] }]);
+		});
+	});
+
 	describe('two-way chat (the game relay)', () => {
 		const START = '[12:00:00] [Server thread/INFO]: Done (8.123s)! For help, type "help"';
 		const STOP = '[12:00:07] [Server thread/INFO]: Stopping server';
@@ -484,6 +702,22 @@ describe('createBridge', () => {
 			};
 			return { ...setup({ game }), game, calls };
 		}
+
+		it('still connects and disconnects with start and stop turned off in the dashboard, posting neither', () => {
+			const calls: string[] = [];
+			const game = {
+				serverUp: vi.fn(async () => void calls.push('up')),
+				serverDown: vi.fn(() => void calls.push('down')),
+				isOn: vi.fn(() => true),
+			};
+			const { bridge, posts } = setup({ game, hiddenPosts: () => new Set(['status'] as const) });
+
+			bridge.onLines([START, STOP]);
+			bridge.flush();
+
+			expect(calls).toEqual(['up', 'down']);
+			expect(posts).toEqual([]);
+		});
 
 		it('connects as the server starts and disconnects as it stops, saying in the stop message that chat waits', () => {
 			const { bridge, posts, calls } = withGame();

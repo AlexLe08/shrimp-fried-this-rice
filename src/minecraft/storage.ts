@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { db } from '../core/database.ts';
+import type { PostKind } from './bridge/settings.ts';
 
 // Row shapes, written by hand: query results are cast to these unchecked,
 // so a column change updates its interface in the same commit.
@@ -33,6 +34,8 @@ export interface MinecraftBridge {
 	announced_channel_id: string | null;
 	last_relayed_message_id: string | null;
 	created_at: number;
+	/** The kinds of post turned off, comma-separated (bridgeSettings.ts reads them); '' posts everything. */
+	hidden_posts: string;
 }
 
 export interface MinecraftBridgePicture {
@@ -161,17 +164,24 @@ export function createBridge(bridge: {
  */
 export function updateBridgeSettings(
 	id: string,
-	updates: { serverName?: string; prefix?: string; colour?: string; defaultPicture?: DefaultPicture | null },
+	updates: {
+		serverName?: string;
+		prefix?: string;
+		colour?: string;
+		defaultPicture?: DefaultPicture | null;
+		hiddenPosts?: readonly PostKind[];
+	},
 ): MinecraftBridge | undefined {
 	const existing = getBridge(id);
 	if (!existing) return undefined;
 	db.prepare(
-		'UPDATE minecraft_bridges SET server_name = ?, prefix = ?, colour = ?, default_picture = ? WHERE id = ?',
+		'UPDATE minecraft_bridges SET server_name = ?, prefix = ?, colour = ?, default_picture = ?, hidden_posts = ? WHERE id = ?',
 	).run(
 		updates.serverName ?? existing.server_name,
 		updates.prefix ?? existing.prefix,
 		updates.colour ?? existing.colour,
 		updates.defaultPicture === undefined ? existing.default_picture : updates.defaultPicture,
+		updates.hiddenPosts?.join(',') ?? existing.hidden_posts,
 		id,
 	);
 	return getBridge(id);

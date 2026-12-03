@@ -51,12 +51,12 @@ import { SESSION_LIFETIME_MS, type DashboardSession } from './storage.ts';
 import { MAX_REMINDERS_PER_GUILD, getGuildReminders, isGuildMasterEnabled } from '../reminders/storage.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
-import { bridgeSettings, checkPictureChange, checkSettingsChange } from '../minecraft/bridgeSettings.ts';
+import { bridgeSettings, checkPictureChange, checkSettingsChange, hiddenPostsOf } from '../minecraft/bridgeSettings.ts';
 import type { BridgePairing } from '../minecraft/dashboardPairing.ts';
 import { HelperHub, LEASE_MS, POLL_HOLD_MS } from '../minecraft/helperHub.ts';
 import { registerHelperRoutes } from '../minecraft/helperRoutes.ts';
 import { queueLinkChanged } from '../minecraft/linkedPictures.ts';
-import { isPlayerName } from '../minecraft/bridge/settings.ts';
+import { isPlayerName, POST_KINDS } from '../minecraft/bridge/settings.ts';
 import { GENERATED_AVATARS } from '../minecraft/bridge/avatars.ts';
 import { LINK_CODE_TTL_MS, LinkCodes } from '../minecraft/linking.ts';
 import {
@@ -149,6 +149,7 @@ export const ROUTE_ACCESS = {
 	'POST /minecraft/poll': 'helper',
 	'POST /minecraft/link': 'helper',
 	'POST /minecraft/joined': 'helper',
+	'POST /minecraft/state': 'helper',
 } as const;
 
 // Read once: the bundled pictures the helper's `generated` choice posts with
@@ -568,6 +569,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			prefix: bridge.prefix,
 			colour: bridge.colour,
 			defaultPicture: bridge.default_picture ?? '',
+			hiddenPosts: hiddenPostsOf(bridge),
 		},
 		...(form.refused ? { refused: form.refused } : {}),
 		pictures: getPlayerPictures(bridge.id).map(({ name, picture }) => ({ name, picture })),
@@ -607,7 +609,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	app.post(
 		'/servers/:guildId/minecraft/bridges/:bridgeId',
 		requires('bridges'),
-		// Four short fields; a name of 80 characters percent-encoded is under 1 KiB.
+		// Four short fields and the post switches; a name of 80 characters percent-encoded is under 1 KiB.
 		bodyLimit({ maxSize: 4 * 1024, onError: (c) => c.html(messagePage('Too large', 'That form was too large.'), 413) }),
 		async (c) => {
 			const server = c.get('server');
@@ -622,15 +624,23 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 				const value = body[name];
 				return typeof value === 'string' ? value : '';
 			};
+			// A box left unticked isn't sent at all, so without the form's marker
+			// (a page loaded before the switches existed) nothing is turned off.
+			const hiddenPosts =
+				field('posts') === '1' ? POST_KINDS.filter((kind) => field(`post-${kind}`) === '') : undefined;
 			const values = {
 				serverName: field('serverName'),
 				prefix: field('prefix'),
 				colour: field('colour'),
 				defaultPicture: field('defaultPicture'),
 			};
-			const checked = checkSettingsChange(values);
+			const checked = checkSettingsChange({ ...values, ...(hiddenPosts ? { hiddenPosts } : {}) });
 			if (!checked.ok) {
-				return c.html(bridgeSettingsPage(server, settingsView(bridge, { values, refused: checked.refused })), 400);
+				const shown = { ...values, hiddenPosts: hiddenPosts ?? hiddenPostsOf(bridge) };
+				return c.html(
+					bridgeSettingsPage(server, settingsView(bridge, { values: shown, refused: checked.refused })),
+					400,
+				);
 			}
 			const updated = updateBridgeSettings(bridge.id, checked.change);
 			if (!updated) return notFound(c);

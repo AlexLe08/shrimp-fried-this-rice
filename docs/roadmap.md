@@ -1068,6 +1068,93 @@ Later item), not a follow-up.
   through `npm --prefix` on a fake server folder; not against a real
   server: whether 26.3 keeps the edited file at its next start, and
   whether a running server ever writes `server.properties` back over it.
+- **Deaths and advancements in the chat channel** (2026-12-02).
+  `classify.ts` reads advancements (made, completed a challenge, reached
+  a goal), players' deaths and the deaths of mobs with a custom name;
+  `messages.ts` posts them under the server's name (🏆, 🏅, 🎯, 💀, 🪦),
+  droppable like joins, with anvil-typed names escaped as chat is. A
+  death is any `System chat: ` line starting with a player name that
+  isn't a join, leave or advancement (the owner's call: no list of the
+  ~80 death messages), so only on 26.3, which adds that prefix; a
+  renamed player's join (`Alex (formerly known as Bob) joined the
+  game`) is a join. A named mob's `Named entity … died: …` line posts
+  its message; unnamed villagers aren't posted (the owner's call). The
+  owner's real 26.3 log already held one death, so the tests that replay
+  it now post it. The advancement, named-death and renamed-join formats
+  are as recalled, not seen in a real log (a synthetic fixture): to try
+  on the Docker test server. 26.3 does prefix replies to commands typed
+  in the server's console with `System chat: ` (`There are 0 of a max of
+  12 players online:`, seen on the owner's Docker test server on
+  2026-12-03), so a death is posted only for a player who is online
+  (the owner's call, 2026-12-03), tracked from joins and leaves and
+  seeded from the helper's startup scan; the one killer-first message
+  minecraft.wiki lists (`… showed Steve that not just the floor is
+  lava`) is read for the player after `showed`.
+- **`/say` and `/me` in the chat channel** (2026-12-02). `classify.ts`
+  reads `[Steve] text` as `/say` and `* Steve text` as `/me`, with
+  `[Not Secure] ` optional, never with `System chat: ` (where a relayed
+  `[Discord] Alice: hi` would be, were a version to log `tellraw`). A
+  sender must be a name or `@`, so bracketed command output never
+  matches, and a `/say` whose text starts `<name> ` is skipped, so a
+  team message (`[Team] <Steve> …`), if logged, can't pass for an
+  announcement. The console's `Server`, RCON's `Rcon` and a command
+  block's `@` post under the server's name, anyone else under theirs
+  with their picture (a generated one when no login was seen, as the
+  sender may be a named command block or a mob): `/say` with 📢, `/me`
+  in italics, plain when it holds a link. A paired bridge posts no
+  `/say` or `/me` starting with `!link`, nor reports it. Command blocks
+  given a name with a space aren't read. As recalled from the game's
+  wording (a synthetic fixture): to try on the Docker test server,
+  along with whether `/teammsg` is logged at all.
+- **A switch per kind of post** (2026-12-02, the owner's call). A
+  bridge's settings page has a box per kind posted in its chat channel
+  besides chat: start and stop, joins, leaves, deaths, named mobs'
+  deaths, advancements, `/say` and `/me` (`POST_KINDS` in
+  `minecraft/bridge/settings.ts`), all ticked at first. One additive
+  migration (version 6): `minecraft_bridges.hidden_posts`, the kinds
+  turned off, so a kind added later is posted until someone turns it
+  off. The settings sent to the helper carry them (`hiddenPosts`); the
+  helper skips those posts at once and keeps them in its settings cache,
+  and with start and stop off it still connects RCON and stops relaying
+  as before. A form loaded before the deploy has no boxes, so a hidden
+  `posts` field marks the new one: without it, the saved choice stays.
+  A helper too old to know the field posts everything, and unpaired
+  helpers (no dashboard) post everything too. Not tried in a browser or
+  with a real helper.
+- **The bot keeps each server's reported state** (2026-12-02, first part
+  of decision 0015). A sealed route, `POST /minecraft/state`, takes a
+  helper's whole report: `up` (true, false or null for unknown) and the
+  players on, checked (`minecraft/serverState.ts`: names as Minecraft
+  allows, each once, nobody on a server that's down), with the helper's
+  session: one from a session taken over or lapsed is answered 409 or
+  410 as a poll would be, and one sealed before the report kept (it
+  arrived late) is dropped, so a stale "down" can't mark chat that
+  reaches the game (from review). `HelperHub` keeps it with the session,
+  in memory only: `stateOf` answers null (unknown) before a report,
+  after a new connect, once the session lapses, and after a bridge is
+  regenerated or removed. Nothing sends or reads it yet: the helper's
+  reports, the dashboard's status and the ⛔ mark come next. Reports
+  share the bridge's 120 requests a minute with polls, so the helper
+  should send one at a time, the latest state when the last returns,
+  not one per event (from review).
+- **The helper reports its server's state** (2026-12-02, second part of
+  decision 0015). `bridge.ts` follows the server from its log (up at a
+  start, down at a stop or a new crash report, unknown until either is
+  read; who's on since the start, from joins and leaves) and gives each
+  change, never the same twice, to `onState`; the startup scan gives the
+  first. Once paired, `main.ts` hands it to `botClient.ts`'s
+  `reportState`, which sends the latest to `POST /minecraft/state` with
+  its session, one report at a time and at most one a second (changes
+  meanwhile go as one, so a burst of joins can't use up the bridge's
+  limit and hold up polls), again after every connect (the bot forgets
+  it then), at once when the session changed while one was on its way
+  (from review: it would otherwise wait for the next poll answer, up to
+  50 s, after a deploy), and a failed one again after the next poll
+  answer. Left, from review: a report the bot refuses for good (a 400
+  from a version mismatch, or 413 past about 600 players) is retried
+  and logged after every poll answer. `docs/MINECRAFT_BRIDGE.md` says the
+  bot now hears who's on. Nothing shows it yet. Not tried against a
+  real server or the live bot.
 
 ## Next up
 
@@ -1116,7 +1203,14 @@ them ahead of items 5 and 6.
    `/minecraft link` and `/minecraft avatar` (Done above): A8f is done.
    A8g, the setup guide for two-way chat, A8h, the owner's
    end-to-end test, and A8i, `npm run mcbridge -- init`, are done (Done
-   above). Left: the test's follow-ups (Later).
+   above), and so are the test's follow-ups. Next, the owner's picks of
+   2026-12-02, in this order: deaths and advancements, `/say` and `/me`,
+   and a switch per kind of post in a bridge's dashboard settings (Done
+   above); then the helper reporting its server's state to the bot
+   (decision 0015): the bot's route and store, and the helper's
+   reports, are done (Done above); next the state on the dashboard's
+   Minecraft page, and the bot reacting ⛔ to a message posted in the chat channel
+   while the server is reported down, with Add Reactions in pairing.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the

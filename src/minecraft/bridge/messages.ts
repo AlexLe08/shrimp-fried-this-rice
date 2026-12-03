@@ -1,5 +1,5 @@
 import type { GatedAlert } from './alertGate.ts';
-import type { AlertKind, BridgeEvent } from './classify.ts';
+import type { AdvancementKind, AlertKind, BridgeEvent } from './classify.ts';
 
 /** Discord's limit on a message's content. */
 export const MAX_CONTENT = 2000;
@@ -25,10 +25,44 @@ export function eventMessage(event: Posted, serverName: string): Message {
 			return server(`➕ **${escapeMarkdown(event.player)}** joined`);
 		case 'left':
 			return server(`➖ **${escapeMarkdown(event.player)}** left`);
+		case 'advancement':
+			// A datapack's title can be any length.
+			return server(
+				truncate(
+					`${ADVANCEMENT_ICON[event.kind]} **${escapeMarkdown(event.player)}** has ${ADVANCEMENT_WORDING[event.kind]} **${escapeChat(event.title)}**`,
+				),
+			);
+		// Mob and item names in them can be anything typed on an anvil, so
+		// they're escaped as chat is.
+		case 'death':
+			return server(truncate(`💀 ${escapeChat(event.text)}`));
+		case 'named-death':
+			return server(truncate(`🪦 ${escapeChat(event.text)}`));
 		case 'chat':
 			return { content: escapeChat(event.text), username: event.player };
+		// A command's text isn't held to chat's 256 characters, so these are cut to fit.
+		case 'say': {
+			const content = truncate(`📢 ${escapeChat(event.text)}`);
+			return event.player === null ? server(content) : { content, username: event.player };
+		}
+		case 'emote': {
+			// Trimmed, as Discord doesn't italicise `_ text_`.
+			const text = escapeChat(event.text.trim());
+			// In italics as the game shows it, except with a link, which could
+			// take the closing underscore into its address. Cut before wrapping,
+			// so the underscores stay paired.
+			const content = HAS_URL.test(event.text) ? truncate(text) : `_${truncate(text, MAX_CONTENT - 2)}_`;
+			return event.player === null ? server(content) : { content, username: event.player };
+		}
 	}
 }
+
+const ADVANCEMENT_ICON: Record<AdvancementKind, string> = { task: '🏆', challenge: '🏅', goal: '🎯' };
+const ADVANCEMENT_WORDING: Record<AdvancementKind, string> = {
+	task: 'made the advancement',
+	challenge: 'completed the challenge',
+	goal: 'reached the goal',
+};
 
 const KIND_TITLE: Record<AlertKind, string> = {
 	error: 'Error',
@@ -54,6 +88,7 @@ export function escapeMarkdown(text: string): string {
 
 // A backslash inside a link would become part of it.
 const URL_IN_TEXT = /https?:\/\/\S+/g;
+const HAS_URL = /https?:\/\/\S/;
 
 /**
  * Chat as typed in game, not as Discord formatting (the owner's call): no

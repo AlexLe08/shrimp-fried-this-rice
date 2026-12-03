@@ -20,7 +20,12 @@ Paired with the bot in its dashboard, it also does **two-way chat**: messages po
 | `Done (8.1s)! For help, type "help"` | 🟢 **Survival** is up (started in 8.1 s) |
 | `Stopping server` | 🔴 **Survival** is stopping |
 | `Steve joined the game` / `left the game` | ➕ **Steve** joined / ➖ **Steve** left |
+| `Steve has made the advancement [Stone Age]` (or completed the challenge, reached the goal) | 🏆 **Steve** has made the advancement **Stone Age** (🏅 for a challenge, 🎯 for a goal) |
+| `System chat: Steve fell from a high place`, or any other death of a player who is online | 💀 Steve fell from a high place. Replies to commands typed in the server's console look like deaths in the log and aren't posted. |
+| A mob with a name (a name tag, an anvil) dying | 🪦 Rex was slain by Skeleton. Villagers without a name aren't posted. |
 | `<Steve> hello` | `hello`, sent as **Steve**, with Steve's picture (see `avatars`) |
+| `/say` from Steve: `[Steve] restart soon` | 📢 restart soon, sent as **Steve**, with Steve's picture. From the console, RCON or a command block, sent as the server. |
+| `/me`: `* Steve waves` | _waves_, sent as **Steve**, with Steve's picture. From the console, RCON or a command block, sent as the server. |
 | An `ERROR` with a stack trace | ⚠️ **Survival**: Error (ERROR), then the message and trace in a code block |
 | The same error again within 10 minutes | Nothing at first; later, one summary with how many times it repeated |
 | `Can't keep up!` 5 times in 5 minutes | ⚠️ **Survival**: Lagging: “Can't keep up!” repeated (WARN) |
@@ -323,10 +328,11 @@ Then post in the chat channel: it should show in game a moment later, as `[Disco
 - While the server is down, messages are dropped, not kept for later, and the "is stopping" post says so. A crash logs no stop, so then nothing says so.
 - While the bot restarts (a deploy takes seconds), it catches up afterwards: up to 20 messages from the last 5 minutes go in, in order ([decision 0010](decisions/0010-catch-up-after-bot-restarts.md)).
 - Chat passes through the bot's server in memory only, encrypted between `mcbridge` and the bot, and is never stored or logged.
+- `mcbridge` also tells the bot whether the server is up and which players are on, each time that changes (from its log, and a new crash report counts as down), the same way: in memory only, never stored or logged.
 
 ### Settings in the dashboard
 
-**Change its settings** on the Minecraft servers page sets the server's name, the prefix (`[Discord]` by default) and its colour, the picture players get in Discord by default, and one for a particular player. `mcbridge` applies them at once, and they win over `serverName` and `avatars` in `mcbridge.json`. It keeps them in `mcbridge.settings.json` beside the config, so its posts keep them while the bot is away; delete that file to forget them. The same page lists linked players, any of which can be removed. The Discord server's owner chooses a role whose members may manage its Minecraft servers too.
+**Change its settings** on the Minecraft servers page sets the server's name, the prefix (`[Discord]` by default) and its colour, the picture players get in Discord by default, and one for a particular player, and which posts go to the chat channel besides chat (start and stop, joins, leaves, deaths, named mobs' deaths, advancements, `/say`, `/me`; all on at first). `mcbridge` applies them at once, and they win over `serverName` and `avatars` in `mcbridge.json`. It keeps them in `mcbridge.settings.json` beside the config, so its posts keep them while the bot is away; delete that file to forget them. The same page lists linked players, any of which can be removed. The Discord server's owner chooses a role whose members may manage its Minecraft servers too.
 
 ### Linking a player's account
 
@@ -377,4 +383,6 @@ These aren't alerts:
 ## Not yet
 
 - Paper, Fabric and Forge log formats.
-- Deaths, advancements, `/say` and `/me`.
+- `/say` from a command block that was given a name with a space in it.
+- Deaths before 26.3, whose log lines don't start with `System chat: `.
+- Deaths of a player who has been on since before `mcbridge` started, if their join is further back in the log than it reads at startup: posted again once they rejoin.

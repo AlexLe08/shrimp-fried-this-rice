@@ -1,0 +1,13 @@
+[14:00:00] [Server thread/INFO]: Done (4.2s)! For help, type "help"
+[14:01:00] [Server thread/INFO]: System chat: Steve joined the game
+[14:01:05] [Server thread/INFO]: System chat: Alex (formerly known as Alex_Old) joined the game
+[14:02:00] [Server thread/INFO]: System chat: Steve has made the advancement [Stone Age]
+[14:02:30] [Server thread/INFO]: System chat: Alex has completed the challenge [How Did We Get Here?]
+[14:02:40] [Server thread/INFO]: System chat: Alex has reached the goal [The End?]
+[14:03:00] [Server thread/INFO]: System chat: Steve fell from a high place
+[14:03:10] [Server thread/INFO]: System chat: Alex was slain by Zombie
+[14:03:20] [Server thread/INFO]: Named entity Wolf['Rex'/312, l='ServerLevel[world]', x=10.50, y=64.00, z=-3.20] died: Rex was slain by Skeleton
+[14:03:30] [Server thread/INFO]: Villager Villager['Villager'/88, l='ServerLevel[world]', x=1.00, y=70.00, z=2.00] died, message: 'Villager was slain by Zombie'
+[14:03:40] [Server thread/INFO]: Alex lost connection: Disconnected
+[14:03:40] [Server thread/INFO]: System chat: Alex left the game
+[14:04:00] [Server thread/INFO]: System chat: [Rcon: Stopping the server]
