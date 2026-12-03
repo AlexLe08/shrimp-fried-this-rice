@@ -325,7 +325,7 @@ describe('explaining the ⛔ once per outage (decision 0016)', () => {
 
 	it('says the server is down, that chat waits for it, and what the ⛔ means, its name escaped', () => {
 		expect(downMarkText('Survival')).toBe(
-			"⛔ **Survival** is down, so messages posted here won't reach the game until it's back. Until then, the bot reacts ⛔ to each one.",
+			"⛔ **Survival** is down, so messages posted here won't reach it until it's back. Until then, they get a ⛔.",
 		);
 		expect(downMarkText('*Sky_block*')).toContain('**\\*Sky\\_block\\***');
 	});
@@ -347,6 +347,7 @@ describe('explaining the ⛔ once per outage (decision 0016)', () => {
 	});
 
 	it('posts again for a new outage, but not when the helper reconnects during one', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
 		const bridge = bridgeIn();
 		reported(bridge, false);
 		await marked();
@@ -357,11 +358,43 @@ describe('explaining the ⛔ once per outage (decision 0016)', () => {
 		await marked();
 		expect(posted).toHaveBeenCalledOnce();
 
+		vi.advanceTimersByTime(ANNOUNCEMENT_RETRY_MS);
 		time += 1000;
 		reported(bridge, true);
 		reported(bridge, false);
 		await marked();
 		expect(posted).toHaveBeenCalledTimes(2);
+	});
+
+	it('posts no more than once per ANNOUNCEMENT_RETRY_MS, however often a crash loop starts an outage', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const bridge = bridgeIn();
+		reported(bridge, false);
+		await marked();
+		for (let crash = 0; crash < 5; crash++) {
+			vi.advanceTimersByTime(60_000);
+			time += 60_000;
+			reported(bridge, true);
+			reported(bridge, false);
+			await marked();
+		}
+		expect(posted).toHaveBeenCalledOnce();
+
+		vi.advanceTimersByTime(ANNOUNCEMENT_RETRY_MS);
+		await marked();
+		expect(posted).toHaveBeenCalledTimes(2);
+	});
+
+	it('posts once for two marks at once, the first post still on its way', async () => {
+		posted.mockReturnValue(new Promise(() => {}));
+		reported(bridgeIn(), false);
+		const both = [message(), message()];
+
+		for (const { sent } of both) relayMessage(sent, hub);
+		await settled();
+
+		for (const { react } of both) expect(react).toHaveBeenCalledOnce();
+		expect(posted).toHaveBeenCalledOnce();
 	});
 
 	it('posts once for each bridge sharing the channel, under its own name', async () => {

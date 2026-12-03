@@ -1204,8 +1204,9 @@ Later item), not a follow-up.
   the server's name, saying the server is down and what the ⛔ means.
   `HelperHub.downSince` tells outages apart: from the first down report
   since the last up, kept across a reconnect. Not posted for a ⛔ Discord
-  refused; a gone webhook stops it until regenerating, any other failure
-  waits 10 minutes, like the announcement. Not tried against a real
+  refused; at most one per bridge every 10 minutes, for a server in a
+  crash loop (from review); a gone webhook stops it until regenerating,
+  any other failure waits 10 minutes, like the announcement. Not tried against a real
   server or the live bot.
 
 ## Next up

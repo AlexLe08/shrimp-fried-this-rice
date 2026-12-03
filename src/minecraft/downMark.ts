@@ -84,8 +84,8 @@ async function react(
 
 export function downMarkText(serverName: string): string {
 	return (
-		`${DOWN_MARK} **${escapeMarkdown(serverName)}** is down, so messages posted here won't reach the game until it's back. ` +
-		`Until then, the bot reacts ${DOWN_MARK} to each one.`
+		`${DOWN_MARK} **${escapeMarkdown(serverName)}** is down, so messages posted here won't reach it until it's back. ` +
+		`Until then, they get a ${DOWN_MARK}.`
 	);
 }
 
@@ -93,17 +93,19 @@ export function downMarkText(serverName: string): string {
 // posting so two marks at once post once. Memory only: a restart may explain
 // an outage again, once.
 const explained = new Map<string, number>();
-// After a failed post, as for the announcement: a webhook refusing every post
-// would otherwise be asked again at each mark, and refused requests count
-// toward Discord's invalid-request limit.
-const explainRetryAt = new Map<string, number>();
+// After any post, as the announcement waits after a failed one. After a
+// failure, a webhook refusing every post would otherwise be asked at each
+// mark, and refused requests count toward Discord's invalid-request limit;
+// after a success, a server in a crash loop starts an outage each time and
+// would be explained each time while members chat (from review).
+const nextExplainAt = new Map<string, number>();
 // A webhook Discord says is gone won't come back; regenerating makes a new one.
 const goneWebhooks = new Set<string>();
 
 async function explain(bridge: MinecraftBridge, hub: HelperHub): Promise<void> {
 	const since = hub.downSince(bridge.id);
 	if (since === null || explained.get(bridge.id) === since) return;
-	if (goneWebhooks.has(bridge.chat_webhook_id) || (explainRetryAt.get(bridge.id) ?? 0) > Date.now()) return;
+	if (goneWebhooks.has(bridge.chat_webhook_id) || (nextExplainAt.get(bridge.id) ?? 0) > Date.now()) return;
 	explained.set(bridge.id, since);
 	try {
 		await postWithWebhook({
@@ -111,8 +113,10 @@ async function explain(bridge: MinecraftBridge, hub: HelperHub): Promise<void> {
 			username: bridge.server_name,
 			content: downMarkText(bridge.server_name),
 		});
+		nextExplainAt.set(bridge.id, Date.now() + ANNOUNCEMENT_RETRY_MS);
 	} catch (error) {
-		explained.delete(bridge.id);
+		// Only this outage's: a later one's post may have set its own meanwhile.
+		if (explained.get(bridge.id) === since) explained.delete(bridge.id);
 		if ((error as { code?: unknown } | null)?.code === RESTJSONErrorCodes.UnknownWebhook) {
 			goneWebhooks.add(bridge.chat_webhook_id);
 			console.error(
@@ -120,7 +124,7 @@ async function explain(bridge: MinecraftBridge, hub: HelperHub): Promise<void> {
 			);
 			return;
 		}
-		explainRetryAt.set(bridge.id, Date.now() + ANNOUNCEMENT_RETRY_MS);
+		nextExplainAt.set(bridge.id, Date.now() + ANNOUNCEMENT_RETRY_MS);
 		console.error(
 			`Minecraft bridge ${bridge.id}: explaining the ${DOWN_MARK} failed (${describeDiscordFailure(error)}); trying again at a mark in ${ANNOUNCEMENT_RETRY_MS / 60_000} minutes or more.`,
 		);
@@ -131,6 +135,6 @@ async function explain(bridge: MinecraftBridge, hub: HelperHub): Promise<void> {
 export function __resetDownMarksForTests(): void {
 	refusedUntil.clear();
 	explained.clear();
-	explainRetryAt.clear();
+	nextExplainAt.clear();
 	goneWebhooks.clear();
 }

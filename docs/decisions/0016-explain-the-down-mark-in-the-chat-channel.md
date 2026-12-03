@@ -71,7 +71,9 @@ TODO(Alex)
   minutes. When this record is accepted, 0015's status line and the
   index say so.
 - One message in the chat channel per outage, and only when someone
-  posts while the server is down. A bot restart forgets which outages
+  posts while the server is down; at most one per bridge every 10
+  minutes, so a server in a crash loop, which starts an outage at each
+  crash, isn't explained at each (from review). A bot restart forgets which outages
   were explained, so one may be explained again once.
 - The post goes through the bridge's own webhook, with its token: no
   new permission, and it shows under the server's name. A webhook
