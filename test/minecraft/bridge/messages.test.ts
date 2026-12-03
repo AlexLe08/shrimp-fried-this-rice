@@ -41,7 +41,7 @@ describe('eventMessage', () => {
 		expect(eventMessage({ type: 'advancement', player: 'Alex', kind: 'goal', title: 'The End?' }, 'S').content).toBe(
 			'🎯 **Alex** has reached the goal **The End?**',
 		);
-		expect(eventMessage({ type: 'death', text: 'Steve fell from a high place' }, 'Survival')).toEqual({
+		expect(eventMessage({ type: 'death', player: 'Steve', text: 'Steve fell from a high place' }, 'Survival')).toEqual({
 			content: '💀 Steve fell from a high place',
 			username: 'Survival',
 		});
@@ -51,9 +51,9 @@ describe('eventMessage', () => {
 	});
 
 	it('escapes names typed on an anvil in deaths, and long advancement titles fit', () => {
-		expect(eventMessage({ type: 'death', text: 'Steve was slain by __Bob__ using <@1>' }, 'S').content).toBe(
-			'💀 Steve was slain by \\_\\_Bob\\_\\_ using \\<\\@1\\>',
-		);
+		expect(
+			eventMessage({ type: 'death', player: 'Steve', text: 'Steve was slain by __Bob__ using <@1>' }, 'S').content,
+		).toBe('💀 Steve was slain by \\_\\_Bob\\_\\_ using \\<\\@1\\>');
 		expect(eventMessage({ type: 'named-death', text: '# Rex was slain by Zombie' }, 'S').content).toBe(
 			'🪦 \\# Rex was slain by Zombie',
 		);

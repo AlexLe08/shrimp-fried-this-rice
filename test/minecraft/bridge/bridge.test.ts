@@ -126,6 +126,64 @@ describe('createBridge', () => {
 		expect(posts.map(({ avatarUrl }) => avatarUrl)).toEqual([generated, 'https://mc-heads.net/avatar/Gate/128']);
 	});
 
+	describe('deaths only of players online', () => {
+		const contents = (posts: Post[]) => posts.map(({ content }) => content);
+
+		// The owner's 26.3 server, 2026-12-03: `list` and `time set day` typed
+		// in the server's console.
+		it("doesn't post replies to commands typed in the server's console", () => {
+			const { bridge, posts, log } = setup();
+			bridge.onLines([
+				'[09:57:13] [Server thread/INFO]: Done (0.335s)! For help, type "help"',
+				'[09:57:53] [Server thread/INFO]: System chat: There are 0 of a max of 12 players online: ',
+				'[09:57:57] [Server thread/INFO]: System chat: Set minecraft:overworld to time marker minecraft:day',
+			]);
+			vi.advanceTimersByTime(1000);
+			expect(contents(posts)).toEqual(['🟢 **Survival** is up (started in 0.335 s)']);
+			expect(log).toHaveBeenCalledWith(
+				"not posted, as There isn't online: There are 0 of a max of 12 players online: ",
+			);
+		});
+
+		it('posts a death whatever the case of the name, but not after the player left or the server restarted', () => {
+			const { bridge, posts } = setup();
+			bridge.onLines([
+				'[12:00:00] [Server thread/INFO]: System chat: Steve joined the game',
+				'[12:00:01] [Server thread/INFO]: System chat: steve fell from a high place',
+				'[12:00:02] [Server thread/INFO]: System chat: Steve left the game',
+				'[12:00:03] [Server thread/INFO]: System chat: Steve fell from a high place',
+				'[12:00:04] [Server thread/INFO]: System chat: Alex joined the game',
+				'[12:00:05] [Server thread/INFO]: Stopping server',
+				'[12:01:00] [Server thread/INFO]: Done (1.0s)! For help, type "help"',
+				'[12:01:01] [Server thread/INFO]: System chat: Alex fell from a high place',
+			]);
+			vi.advanceTimersByTime(1000);
+			expect(contents(posts).filter((content) => content.startsWith('💀'))).toEqual([
+				'💀 steve fell from a high place',
+			]);
+		});
+
+		it('posts the death of a player the startup scan saw join, and of one who joined renamed', () => {
+			const { bridge, posts } = setup();
+			bridge.onBacklog(
+				[
+					'[11:00:00] [Server thread/INFO]: Done (1.0s)! For help, type "help"',
+					'[11:00:01] [Server thread/INFO]: System chat: Steve joined the game',
+				].join('\n'),
+			);
+			bridge.onLines([
+				'[12:00:00] [Server thread/INFO]: System chat: Alex (formerly known as Bob) joined the game',
+				'[12:00:01] [Server thread/INFO]: System chat: Steve fell from a high place',
+				'[12:00:02] [Server thread/INFO]: System chat: Sulfur Cube showed Alex that not just the floor is lava using [Bob]',
+			]);
+			vi.advanceTimersByTime(1000);
+			expect(contents(posts).filter((content) => content.startsWith('💀'))).toEqual([
+				'💀 Steve fell from a high place',
+				'💀 Sulfur Cube showed Alex that not just the floor is lava using \\[Bob\\]',
+			]);
+		});
+	});
+
 	describe('avatars', () => {
 		const ONLINE = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
 		const skins = { ...config, avatars: { default: { kind: 'skin' as const }, players: new Map() } };
