@@ -65,6 +65,11 @@ export function createRateLimiter(limit: number, windowMs: number, now: () => nu
  * the block one home or server is usually given, so cycling through its
  * addresses doesn't buy more requests.
  */
+/** Tells the client how long to wait, in whole seconds, rounded up. */
+export function setRetryAfter(c: { header(name: string, value: string): void }, waitMs: number): void {
+	c.header('Retry-After', String(Math.ceil(waitMs / 1000)));
+}
+
 export function visitorKey(header: string | undefined): string {
 	const address = header?.trim() ?? '';
 	if (isIPv4(address)) return address;

@@ -1,7 +1,7 @@
 import type { Context, Env, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { MINUTE_MS, createRateLimiter } from '../dashboard/rateLimit.ts';
+import { MINUTE_MS, createRateLimiter, setRetryAfter } from '../dashboard/rateLimit.ts';
 import type { Announcer } from './announcement.ts';
 import { ReplayGuard, open, parseEnvelope, seal } from './bridge/seal.ts';
 import { isObject } from './bridge/shapes.ts';
@@ -184,7 +184,7 @@ function pollReply(result: PollResult): Reply {
 }
 
 function tooMany(c: Context, waitMs: number) {
-	c.header('Retry-After', String(Math.ceil(waitMs / 1000)));
+	setRetryAfter(c, waitMs);
 	return c.json({ error: 'rate-limited' }, 429);
 }
 
