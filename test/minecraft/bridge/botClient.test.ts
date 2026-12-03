@@ -5,6 +5,7 @@ import {
 	MAX_BACKOFF_MS,
 	MAX_LINK_URL_LENGTH,
 	MIN_EMPTY_POLL_GAP_MS,
+	MIN_STATE_GAP_MS,
 	REPORT_DEADLINE_MS,
 	REPORT_TIMEOUT_MS,
 	createBotClient,
@@ -84,13 +85,58 @@ describe("the helper's connection, against the bot's real endpoint", () => {
 		expect(Date.now() - stopping).toBeLessThan(1000);
 		expect(log).toHaveBeenCalledWith('connected to the bot');
 	});
+
+	it("tells the bot the server's state once connected, the latest after a change, and again after connecting anew", async () => {
+		const secret = newBridgeSecret();
+		const bridge = createBridge({
+			guildId: 'g1',
+			chat: { channelId: 'chat', webhookId: 'wh-chat', token: 'tok-chat' },
+			alerts: { channelId: 'alerts', webhookId: 'wh-alerts', token: 'tok-alerts' },
+			keys: deriveKeys(secret),
+			serverName: 'Survival',
+			now: Date.now(),
+		});
+		const hub = new HelperHub();
+		const app = createApp({ auth: null, helpers: hub });
+		const viaApp: typeof fetch = (input, init) =>
+			new Promise((resolve, reject) => {
+				init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+				const headers = { ...(init?.headers as Record<string, string>), 'cf-connecting-ip': '203.0.113.9' };
+				Promise.resolve(app.request(String(input), { ...init, headers })).then(resolve, reject);
+			});
+		const connecting = createBotClient({
+			bot: { url: URL_BASE, bridge: bridge.id, secret },
+			onChat: vi.fn(),
+			onStopped: vi.fn(),
+			fetch: viaApp,
+		});
+		client = connecting;
+
+		// Real time here, and a report waits up to MIN_STATE_GAP_MS after the
+		// last: past waitFor's default 1 s on a busy machine.
+		const within = { timeout: MIN_STATE_GAP_MS * 5 };
+
+		// Before it's connected: kept, and sent once it is.
+		connecting.reportState({ up: true, players: [] });
+		connecting.start();
+		await vi.waitFor(() => expect(hub.stateOf(bridge.id)).toMatchObject({ up: true, players: [] }), within);
+
+		connecting.reportState({ up: true, players: ['Steve'] });
+		connecting.reportState({ up: true, players: ['Steve', 'Alex'] });
+		await vi.waitFor(() => expect(hub.stateOf(bridge.id)).toMatchObject({ players: ['Steve', 'Alex'] }), within);
+
+		// The session ends (as after a bot restart), so the helper connects
+		// again, which has the bot forget the state; the helper tells it again.
+		hub.end(bridge.id);
+		await vi.waitFor(() => expect(hub.stateOf(bridge.id)).toMatchObject({ players: ['Steve', 'Alex'] }), within);
+	});
 });
 
 // A fake bot answering each request with the next scripted reply, sealed as
 // the real one seals them, so each kind of answer can be tried on its own.
 const BRIDGE = 'AAECAwQFBgcICQoLDA0ODw';
 type Reply =
-	| { status: number; sealed: unknown; botTime?: number; keys?: ReturnType<typeof deriveKeys> }
+	| { status: number; sealed: unknown; botTime?: number; keys?: ReturnType<typeof deriveKeys>; delayMs?: number }
 	| { status: number; plain: string; headers?: Record<string, string> }
 	| { fail: true };
 
@@ -114,6 +160,8 @@ function scriptedBot(replies: Reply[]) {
 		}
 		if ('fail' in reply) throw new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });
 		if ('plain' in reply) return new Response(reply.plain, { status: reply.status, headers: reply.headers ?? {} });
+		// Answered later than the requests after it, as a slow request would be.
+		if (reply.delayMs) await new Promise((resolve) => setTimeout(resolve, reply.delayMs));
 		const answer = seal(
 			reply.keys ?? keys,
 			'response',
@@ -179,6 +227,118 @@ describe("the helper's connection, answer by answer", () => {
 			['poll', { session: 's1' }],
 		]);
 		expect(onChat).toHaveBeenCalledExactlyOnceWith([{ kind: 'chat', name: 'Alex', text: 'hi' }]);
+	});
+
+	it("sends the server's state with its session once connected, and one that failed again after the next poll answer", async () => {
+		const { requests, log } = startScripted([
+			connected,
+			{ fail: true },
+			{ status: 200, sealed: { messages: [] } },
+			{ status: 200, sealed: {} },
+		]);
+		client!.reportState({ up: true, players: ['Steve'] });
+		await vi.advanceTimersByTimeAsync(MIN_EMPTY_POLL_GAP_MS);
+
+		const state = { session: 's1', up: true, players: ['Steve'] };
+		expect(requests.map((r) => [r.route, r.message])).toEqual([
+			['connect', {}],
+			['state', state],
+			['poll', { session: 's1' }],
+			['state', state],
+			['poll', { session: 's1' }],
+		]);
+		expect(log).toHaveBeenCalledWith("couldn't tell the bot the server's state (fetch failed: ECONNREFUSED)");
+	});
+
+	it('sends no state before it has one, and one report at a time', async () => {
+		const { requests } = startScripted([connected]);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(requests.map((r) => r.route)).toEqual(['connect', 'poll']);
+
+		// The first report is held by the scripted bot past its script: the two
+		// after it wait for it rather than going alongside.
+		client!.reportState({ up: true, players: [] });
+		client!.reportState({ up: true, players: ['Steve'] });
+		client!.reportState({ up: true, players: ['Steve', 'Alex'] });
+		await vi.advanceTimersByTimeAsync(MIN_STATE_GAP_MS * 5);
+		expect(requests.map((r) => r.route)).toEqual(['connect', 'poll', 'state']);
+	});
+
+	it(`sends the latest state once the last report is answered, at most one every ${MIN_STATE_GAP_MS / 1000} s`, async () => {
+		const { requests } = startScripted([connected, { status: 200, sealed: {} }]);
+		client!.reportState({ up: true, players: [] });
+		await vi.advanceTimersByTimeAsync(0);
+
+		client!.reportState({ up: true, players: ['Steve'] });
+		client!.reportState({ up: true, players: ['Steve', 'Alex'] });
+		await vi.advanceTimersByTimeAsync(MIN_STATE_GAP_MS - 1);
+		expect(requests.filter((r) => r.route === 'state')).toHaveLength(1);
+		await vi.advanceTimersByTimeAsync(1);
+
+		expect(requests.filter((r) => r.route === 'state').map((r) => r.message)).toEqual([
+			{ session: 's1', up: true, players: [] },
+			{ session: 's1', up: true, players: ['Steve', 'Alex'] },
+		]);
+	});
+
+	it('sends the state with the new session at once when the bot reconnected while a report was on its way', async () => {
+		const { requests } = startScripted([
+			connected,
+			{ status: 409, sealed: { error: 'taken-over' }, delayMs: 100 },
+			{ status: 410, sealed: { error: 'session-ended' } },
+			{ status: 200, sealed: { session: 's2' } },
+		]);
+		client!.reportState({ up: true, players: ['Steve'] });
+		await vi.advanceTimersByTimeAsync(MIN_STATE_GAP_MS);
+
+		expect(requests.filter((r) => r.route === 'state').map((r) => r.message)).toEqual([
+			{ session: 's1', up: true, players: ['Steve'] },
+			{ session: 's2', up: true, players: ['Steve'] },
+		]);
+	});
+
+	it('corrects for its clock once for a state report, then gives up on it until the next poll answer', async () => {
+		const botTime = Date.now() + 10 * 60_000;
+		const clock: Reply = { status: 400, sealed: { error: 'clock' }, botTime };
+		const corrected = startScripted([connected, clock, { status: 200, sealed: {} }]);
+		client!.reportState({ up: true, players: [] });
+		await vi.advanceTimersByTimeAsync(0);
+		const states = corrected.requests.filter((r) => r.route === 'state');
+		expect(states).toHaveLength(2);
+		expect(Math.abs(states[1]!.sentAt - botTime)).toBeLessThan(1000);
+		await client!.stop();
+
+		const twice = startScripted([connected, clock, clock]);
+		client!.reportState({ up: true, players: [] });
+		await vi.advanceTimersByTimeAsync(MIN_STATE_GAP_MS * 5);
+		expect(twice.requests.filter((r) => r.route === 'state')).toHaveLength(2);
+	});
+
+	it('logs nothing for a report cut off by stopping, and sends none after', async () => {
+		const { requests, log } = startScripted([connected]);
+		client!.reportState({ up: true, players: [] });
+		await vi.advanceTimersByTimeAsync(0);
+
+		await client!.stop();
+		client!.reportState({ up: false, players: [] });
+		await vi.advanceTimersByTimeAsync(MIN_STATE_GAP_MS * 5);
+
+		expect(requests.filter((r) => r.route === 'state')).toHaveLength(1);
+		expect(log).not.toHaveBeenCalledWith(expect.stringContaining("server's state"));
+	});
+
+	it('sends no state once the bot has refused this helper', async () => {
+		const { requests } = startScripted([
+			connected,
+			{ status: 401, plain: '{"error":"unauthorized"}' },
+			{ status: 401, plain: '{"error":"unauthorized"}' },
+		]);
+		client!.reportState({ up: true, players: [] });
+		await vi.advanceTimersByTimeAsync(0);
+		client!.reportState({ up: false, players: [] });
+		await vi.advanceTimersByTimeAsync(MAX_BACKOFF_MS * 2);
+
+		expect(requests.map((r) => r.route)).toEqual(['connect', 'state', 'poll']);
 	});
 
 	it('connects again when the session ended (410)', async () => {

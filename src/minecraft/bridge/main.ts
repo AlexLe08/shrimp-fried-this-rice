@@ -25,6 +25,7 @@ import {
 import { DEFAULT_STYLE, type ChatStyle } from './toMinecraft.ts';
 import { createSender } from './sender.ts';
 import { createTailer } from './tailer.ts';
+import type { ServerState } from '../serverState.ts';
 
 const SUMMARY_INTERVAL_MS = 60_000;
 
@@ -144,6 +145,7 @@ const bridge = createBridge({
 	config: live,
 	sender,
 	hiddenPosts: () => hiddenPosts,
+	...(botClient ? { onState: (state: ServerState) => botClient.reportState(state) } : {}),
 	...(game ? { game } : {}),
 	...(pictures ? { pictures } : {}),
 	...(reportLink && game

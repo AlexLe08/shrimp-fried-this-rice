@@ -641,6 +641,54 @@ describe('createBridge', () => {
 		]);
 	});
 
+	describe("the server's state for the bot (decision 0015)", () => {
+		const line = (message: string) => `[12:00:00] [Server thread/INFO]: ${message}`;
+
+		it('gives the state the existing log ends in, then each change, never the same twice', () => {
+			const onState = vi.fn();
+			const { bridge } = setup({ onState });
+			bridge.onBacklog(
+				[
+					line('Done (4.2s)! For help, type "help"'),
+					line('System chat: Steve joined the game'),
+					line('System chat: Alex joined the game'),
+					line('System chat: Alex left the game'),
+				].join('\n'),
+			);
+			expect(onState.mock.calls).toEqual([[{ up: true, players: ['Steve'] }]]);
+
+			bridge.onLines([
+				line('System chat: Alex joined the game'),
+				line('<Alex> hi'),
+				line('System chat: Steve left the game'),
+				line('Stopping server'),
+			]);
+			bridge.flush();
+			expect(onState.mock.calls.slice(1)).toEqual([
+				[{ up: true, players: ['Steve', 'Alex'] }],
+				[{ up: true, players: ['Alex'] }],
+				[{ up: false, players: [] }],
+			]);
+		});
+
+		it('says unknown when the existing log has no start or stop', () => {
+			const onState = vi.fn();
+			setup({ onState }).bridge.onBacklog(line('System chat: Steve joined the game'));
+			expect(onState).toHaveBeenCalledExactlyOnceWith({ up: null, players: ['Steve'] });
+		});
+
+		it('takes a crash report as the server down, as a crash logs no stop', () => {
+			const onState = vi.fn();
+			const { bridge } = setup({ onState });
+			bridge.onLines([line('Done (4.2s)! For help, type "help"'), line('System chat: Steve joined the game')]);
+			bridge.flush();
+
+			bridge.onCrashReport('crash-2026-12-02.txt', 'Description: Ticking entity\n');
+
+			expect(onState.mock.lastCall).toEqual([{ up: false, players: [] }]);
+		});
+	});
+
 	describe('two-way chat (the game relay)', () => {
 		const START = '[12:00:00] [Server thread/INFO]: Done (8.123s)! For help, type "help"';
 		const STOP = '[12:00:07] [Server thread/INFO]: Stopping server';

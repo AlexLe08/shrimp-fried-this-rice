@@ -328,6 +328,7 @@ Then post in the chat channel: it should show in game a moment later, as `[Disco
 - While the server is down, messages are dropped, not kept for later, and the "is stopping" post says so. A crash logs no stop, so then nothing says so.
 - While the bot restarts (a deploy takes seconds), it catches up afterwards: up to 20 messages from the last 5 minutes go in, in order ([decision 0010](decisions/0010-catch-up-after-bot-restarts.md)).
 - Chat passes through the bot's server in memory only, encrypted between `mcbridge` and the bot, and is never stored or logged.
+- `mcbridge` also tells the bot whether the server is up and which players are on, each time that changes (from its log, and a new crash report counts as down), the same way: in memory only, never stored or logged.
 
 ### Settings in the dashboard
 
