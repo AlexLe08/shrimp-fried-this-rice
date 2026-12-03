@@ -2,7 +2,7 @@ import type { LinkReport } from './bridge.ts';
 import type { ServerState } from '../serverState.ts';
 import type { BotConfig } from './config.ts';
 import { deriveKeys, open, parseEnvelope, seal } from './seal.ts';
-import { isPlayerName } from './settings.ts';
+import { isObject, isPlayerName } from './shapes.ts';
 
 // The helper's side of two-way chat (decision 0006; the plan's A8, "The
 // helper's connection to the bot"): the Minecraft host can't be reached from
@@ -503,10 +503,6 @@ function chatIn(message: unknown): BotChat[] {
 		(m): m is BotChat =>
 			isObject(m) && m['kind'] === 'chat' && typeof m['name'] === 'string' && typeof m['text'] === 'string',
 	);
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 // Errors from before a connection opened: the address didn't resolve, or

@@ -1,4 +1,4 @@
-import { isPlayerName } from './bridge/settings.ts';
+import { isObject, isPlayerName } from './bridge/shapes.ts';
 
 // A Minecraft server's state as its helper reports it (decision 0015): the
 // whole state each time, so a lost report is corrected by the next. Kept in
@@ -13,8 +13,8 @@ export interface ServerState {
 
 /** The report as sent, or null if it isn't one. */
 export function readStateReport(message: unknown): ServerState | null {
-	if (typeof message !== 'object' || message === null) return null;
-	const { up, players } = message as Record<string, unknown>;
+	if (!isObject(message)) return null;
+	const { up, players } = message;
 	if (up !== true && up !== false && up !== null) return null;
 	if (!Array.isArray(players) || !players.every(isPlayerName)) return null;
 	// Minecraft names don't depend on case. The body limit (16 KiB) bounds how

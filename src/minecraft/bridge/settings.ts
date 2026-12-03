@@ -1,6 +1,7 @@
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { parseChoice, type AvatarChoice, type AvatarConfig } from './avatars.ts';
 import { serverNameProblem, type BridgeConfig } from './config.ts';
+import { isObject, isPlayerName } from './shapes.ts';
 import { DEFAULT_STYLE, isColour, isPrefix, type ChatStyle } from './toMinecraft.ts';
 
 // The bridge's settings from the dashboard, which the bot sends with each
@@ -44,13 +45,6 @@ export interface LiveSettings {
 	hiddenPosts: ReadonlySet<PostKind>;
 }
 
-const PLAYER_NAME = /^[A-Za-z0-9_]{1,16}$/;
-
-/** A name the helper takes a picture for; the dashboard checks with it too. */
-export function isPlayerName(value: unknown): value is string {
-	return typeof value === 'string' && PLAYER_NAME.test(value);
-}
-
 // The dashboard sets no links (the plan's A8): one arriving means something's wrong.
 function picture(value: unknown): AvatarChoice | null {
 	if (typeof value !== 'string') return null;
@@ -68,7 +62,7 @@ export function isSettingsPicture(value: string): boolean {
  * dashboard is dropped (and logged), so the rest still apply.
  */
 export function readSettings(raw: unknown, log: (message: string) => void): ReceivedSettings | null {
-	if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+	if (!isObject(raw)) return null;
 	const given = raw as Record<string, unknown>;
 	const settings: ReceivedSettings = {};
 	const refused: string[] = [];

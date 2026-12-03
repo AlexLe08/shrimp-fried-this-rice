@@ -4,6 +4,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { MINUTE_MS, createRateLimiter } from '../dashboard/rateLimit.ts';
 import type { Announcer } from './announcement.ts';
 import { ReplayGuard, open, parseEnvelope, seal } from './bridge/seal.ts';
+import { isObject } from './bridge/shapes.ts';
 import type { HelperHub, PollResult } from './helperHub.ts';
 import { bridgeSettings } from './bridgeSettings.ts';
 import type { LinkedMemberGuild } from './linkedMember.ts';
@@ -189,8 +190,4 @@ function tooMany(c: Context, waitMs: number) {
 
 function isJson(contentType: string | undefined): boolean {
 	return contentType?.split(';')[0]?.trim().toLowerCase() === 'application/json';
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

@@ -1,4 +1,5 @@
 import { MAX_COMMAND_BYTES } from './rcon.ts';
+import { isPlayerName } from './shapes.ts';
 
 /** How a Discord message is marked in game: `[Discord] Name: text`, the prefix in its colour. */
 export interface ChatStyle {
@@ -136,10 +137,6 @@ export function chatCommand(sender: string, text: string, style: ChatStyle = DEF
 	return command;
 }
 
-// Minecraft's rule for a name, as settings.ts's isPlayerName (which imports
-// this file): nothing that could end the target and start another argument.
-const PLAYER_NAME = /^[A-Za-z0-9_]{1,16}$/;
-
 // The page as a link after the text, showing its host (the owner's call,
 // 2026-12-01, from A8h: the answers named "the dashboard" with no way to it).
 // Fields as minecraft.wiki's Text component format has them since 1.21.5,
@@ -176,7 +173,7 @@ export function privateCommand(
 	style: ChatStyle = DEFAULT_STYLE,
 	url?: string,
 ): string | null {
-	if (!PLAYER_NAME.test(player)) throw new TypeError(`Not a player name: ${JSON.stringify(player)}`);
+	if (!isPlayerName(player)) throw new TypeError(`Not a player name: ${JSON.stringify(player)}`);
 	checkStyle(style);
 	const after = url === undefined ? [] : linkComponents(url, style);
 	const body = cleanText(text);

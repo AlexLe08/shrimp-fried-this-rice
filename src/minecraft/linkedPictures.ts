@@ -1,5 +1,5 @@
 import { avatarFor, isMojangUuid } from './bridge/avatars.ts';
-import { isPlayerName } from './bridge/settings.ts';
+import { canonicalUuid, isObject, isPlayerName } from './bridge/shapes.ts';
 import { fetchLinkedMember, type LinkedMemberGuild } from './linkedMember.ts';
 import { LEASE_MS, POLL_HOLD_MS, type HelperHub } from './helperHub.ts';
 import { getLink, type MinecraftBridge } from './storage.ts';
@@ -18,17 +18,13 @@ export interface JoinReport {
 	uuid: string;
 }
 
-const CANONICAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
 /** The report as sent, or null if it isn't one. */
 export function readJoinReport(message: unknown): JoinReport | null {
-	if (typeof message !== 'object' || message === null) return null;
-	const { player, uuid } = message as Record<string, unknown>;
+	if (!isObject(message)) return null;
+	const { player, uuid } = message;
 	if (!isPlayerName(player) || typeof uuid !== 'string') return null;
-	// The log's own form, as readLinkReport keeps it: one account written two
-	// ways would never match its link.
-	const canonical = uuid.toLowerCase();
-	return CANONICAL_UUID.test(canonical) ? { player, uuid: canonical } : null;
+	const canonical = canonicalUuid(uuid);
+	return canonical === null ? null : { player, uuid: canonical };
 }
 
 // Discord's CDN picks the size from the URL. 128 px, as the helper asks

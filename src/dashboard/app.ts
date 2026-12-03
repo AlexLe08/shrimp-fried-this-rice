@@ -56,7 +56,8 @@ import type { BridgePairing } from '../minecraft/dashboardPairing.ts';
 import { HelperHub, LEASE_MS, POLL_HOLD_MS } from '../minecraft/helperHub.ts';
 import { registerHelperRoutes } from '../minecraft/helperRoutes.ts';
 import { queueLinkChanged } from '../minecraft/linkedPictures.ts';
-import { isPlayerName, POST_KINDS } from '../minecraft/bridge/settings.ts';
+import { POST_KINDS } from '../minecraft/bridge/settings.ts';
+import { isPlayerName } from '../minecraft/bridge/shapes.ts';
 import { GENERATED_AVATARS } from '../minecraft/bridge/avatars.ts';
 import { LINK_CODE_TTL_MS, LinkCodes } from '../minecraft/linking.ts';
 import {

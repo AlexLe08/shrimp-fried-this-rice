@@ -1,3 +1,5 @@
+import { isObject, isPlayerName } from './shapes.ts';
+
 /** What a player's chat lines show as their picture in Discord. */
 export type AvatarChoice =
 	{ kind: 'skin' } | { kind: 'generated'; index?: number } | { kind: 'none' } | { kind: 'url'; url: string };
@@ -24,7 +26,6 @@ const SKIN_SIZE = 128;
 /** Without an `avatars` key: players look different, and no name leaves for a skin service. */
 export const DEFAULT_AVATARS: AvatarConfig = { default: { kind: 'generated' }, players: new Map() };
 
-const PLAYER_NAME = /^[A-Za-z0-9_]{1,16}$/;
 const UUID = /^[0-9a-f]{8}-?[0-9a-f]{4}-?([0-9a-f])[0-9a-f]{3}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
 
 /** Whether a UUID is a Mojang account's (version 4), not one an offline-mode server made up. */
@@ -89,7 +90,7 @@ export function hashName(player: string): number {
 /** Checks a config's `avatars`, adding what's wrong to `problems`. */
 export function parseAvatars(raw: unknown, problems: string[]): AvatarConfig {
 	if (raw === undefined) return DEFAULT_AVATARS;
-	if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+	if (!isObject(raw)) {
 		problems.push('"avatars" must be an object with "default" and "players"');
 		return DEFAULT_AVATARS;
 	}
@@ -115,11 +116,11 @@ export function parseAvatars(raw: unknown, problems: string[]): AvatarConfig {
 
 	const players = new Map<string, AvatarChoice>();
 	if (listed !== undefined) {
-		if (typeof listed !== 'object' || listed === null || Array.isArray(listed)) {
+		if (!isObject(listed)) {
 			problems.push('"avatars.players" must be an object of player names');
 		} else {
 			for (const [name, value] of Object.entries(listed as Record<string, unknown>)) {
-				if (!PLAYER_NAME.test(name)) {
+				if (!isPlayerName(name)) {
 					problems.push(`"avatars.players.${name}" isn't a Minecraft name (letters, digits and _, up to 16)`);
 					continue;
 				}
