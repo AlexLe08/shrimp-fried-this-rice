@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PermissionFlagsBits } from 'discord.js';
 import { ROUTE_ACCESS, createApp } from '../../src/dashboard/app.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
@@ -1031,6 +1032,51 @@ describe("a Minecraft server's settings", () => {
 		expect(text).toContain('value="#5865F2"');
 		expect(text).toMatch(/<option value="" selected>As the helper/);
 		expect(text).not.toContain('<b>');
+	});
+
+	describe('what the bot lacks to mark chat sent while the server is down (decision 0015)', () => {
+		async function settingsText(botCan?: Record<string, bigint[]>) {
+			const bridge = pairedBridge();
+			const app = createApp({
+				auth,
+				client: fakeClient([
+					fakeGuild(
+						'g1',
+						'Shrimp Hall',
+						members,
+						{ c1: 'mc-chat', c2: 'mc-alerts' },
+						{ ownerId: 'u1', ...(botCan && { botCan }) },
+					),
+				]),
+				now: () => NOW,
+				helpers: hub,
+			});
+			return (await app.request(settingsPath(bridge.id), { headers: signedIn() })).text();
+		}
+
+		it('names what to grant in the chat channel, for a bridge paired before pairing asked for it', async () => {
+			const text = await settingsText({ c1: [PermissionFlagsBits.ReadMessageHistory] });
+
+			expect(text).toMatch(
+				/<p role="alert">\s*The bot needs Add Reactions in\s+this\s+server's\s+chat\s+channel[\s\S]*Allow\s+it\s+for the bot/,
+			);
+		});
+
+		it('names both when it lacks both', async () => {
+			const text = await settingsText({ c1: [] });
+
+			expect(text).toContain('The bot needs Read Message History and Add Reactions');
+			expect(text).toMatch(/Allow\s+them\s+for the bot/);
+		});
+
+		it("says nothing when the bot has them, or when it can't tell", async () => {
+			const has = await settingsText({
+				c1: [PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AddReactions],
+			});
+
+			expect(has).not.toContain('The bot needs');
+			expect(await settingsText()).not.toContain('The bot needs');
+		});
 	});
 
 	it('shows a default picture set before as chosen', async () => {

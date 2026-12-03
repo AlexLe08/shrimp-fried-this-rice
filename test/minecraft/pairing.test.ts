@@ -291,6 +291,23 @@ describe('pairBridge', () => {
 		expect(made).toEqual([]);
 	});
 
+	it('needs Add Reactions in the chat channel only, for the ⛔ while the server is down (decision 0015)', async () => {
+		const noReactions = (id: string, permission: bigint) =>
+			id !== BOT || permission !== PermissionFlagsBits.AddReactions;
+		guild = fakeGuild([fakeChannel('chat', { allows: noReactions }), fakeChannel('alerts', { allows: noReactions })]);
+		expect(await pair()).toEqual({
+			ok: false,
+			reason: 'bot-missing-permissions',
+			channelId: 'chat',
+			missing: ['AddReactions'],
+		});
+		expect(await pair({ chatChannelId: 'alerts', alertsChannelId: 'chat' })).toMatchObject({
+			ok: false,
+			channelId: 'alerts',
+		});
+		expect(made).toEqual([]);
+	});
+
 	it('names what the bot lacks, needing Read Message History only in the chat channel', async () => {
 		const noHistory = (id: string, permission: bigint) =>
 			id !== BOT || permission !== PermissionFlagsBits.ReadMessageHistory;

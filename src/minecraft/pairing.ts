@@ -72,7 +72,7 @@ export interface HelperConfig {
 	bot: { url: string; bridge: string; secret: string };
 }
 
-export type BotPermission = 'ViewChannel' | 'ManageWebhooks' | 'ReadMessageHistory';
+export type BotPermission = 'ViewChannel' | 'ManageWebhooks' | 'ReadMessageHistory' | 'AddReactions';
 
 export type PairingRefusal =
 	| { reason: 'not-allowed' }
@@ -99,10 +99,11 @@ export type Regenerated = Paired & { undeletedWebhooks: UndeletedWebhook[] };
 // nickname rules, and the helper names each post itself anyway.
 const WEBHOOK_NAMES = { chat: 'Minecraft chat', alerts: 'Minecraft alerts' } as const;
 
-const BOT_PERMISSIONS: Record<BotPermission, bigint> = {
+export const BOT_PERMISSIONS: Record<BotPermission, bigint> = {
 	ViewChannel: PermissionFlagsBits.ViewChannel,
 	ManageWebhooks: PermissionFlagsBits.ManageWebhooks,
 	ReadMessageHistory: PermissionFlagsBits.ReadMessageHistory,
+	AddReactions: PermissionFlagsBits.AddReactions,
 };
 
 /**
@@ -305,9 +306,16 @@ function checkChannels<M extends PairingMember>(
 ): ChannelPair | PairingRefusal {
 	const me = guild.members.me;
 	if (!me) return { reason: 'error' };
-	const chat = checkChannel(guild, member, me, chatId, ['ViewChannel', 'ManageWebhooks', 'ReadMessageHistory']);
+	// Reading history is for catching up the chat after a restart (decision
+	// 0010), and with Add Reactions for marking chat sent while the server is
+	// down (decision 0015).
+	const chat = checkChannel(guild, member, me, chatId, [
+		'ViewChannel',
+		'ManageWebhooks',
+		'ReadMessageHistory',
+		'AddReactions',
+	]);
 	if ('reason' in chat) return chat;
-	// Reading history is for catching up the chat after a restart (decision 0010).
 	const alerts = checkChannel(guild, member, me, alertsId, ['ViewChannel', 'ManageWebhooks']);
 	if ('reason' in alerts) return alerts;
 	return { chat, alerts };

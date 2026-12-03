@@ -237,7 +237,7 @@ It needs the bot in the Discord server, and someone who may manage its Minecraft
 
 ### 1. Pair the server in the dashboard
 
-In the [dashboard](https://shrimp-fried-rice.alexle.dev), log in with Discord, then **Your servers → the Discord server → Minecraft servers → Add a Minecraft server**. Give the Minecraft server's name and pick the chat and alerts channels (they may be the same). The bot makes a webhook in each, so it needs View Channel and Manage Webhooks in both, and Read Message History in the chat channel; you need View Channel and Manage Webhooks in them too.
+In the [dashboard](https://shrimp-fried-rice.alexle.dev), log in with Discord, then **Your servers → the Discord server → Minecraft servers → Add a Minecraft server**. Give the Minecraft server's name and pick the chat and alerts channels (they may be the same). The bot makes a webhook in each, so it needs View Channel and Manage Webhooks in both, and Read Message History and Add Reactions in the chat channel (it reacts ⛔ to messages posted there while the server is down, as they won't reach the game); you need View Channel and Manage Webhooks in them too.
 
 The next page shows the whole `mcbridge.json` **only once**: the server's name, both webhooks, and `bot` (the bot's address, the bridge's id and its secret). Save it as `mcbridge.json` in the repository folder and fill in `logPath` ([step 4](#4-write-the-config)), or let [`init`](#let-init-fill-in-logpath-and-turn-on-rcon) do it and step 2's RCON settings at once. Add any of step 4's optional keys you want (`crashReportsDir`, `ignorePatterns`, `avatars`). If it's lost, **Regenerate its config** on the Minecraft servers page gives a new one.
 

@@ -25,9 +25,17 @@ export interface DashboardGuild {
 		 * it names a member here but never says whether they still are one.
 		 */
 		cache: { get(id: string): CachedMember | undefined };
+		/** The bot itself; null before discord.js has it. */
+		me?: object | null;
 	};
-	/** Kept current by the Guilds intent, so reading a channel's name asks Discord nothing. */
-	channels: { cache: { get(id: string): { name: string } | undefined } };
+	/** Kept current by the Guilds intent, so reading a channel's name, or the bot's permissions there, asks Discord nothing. */
+	channels: {
+		cache: {
+			get(
+				id: string,
+			): { name: string; permissionsFor?(member: object): { has(bit: bigint): boolean } | null } | undefined;
+		};
+	};
 	/** Kept current by the Guilds intent too. */
 	roles: { cache: { get(id: string): DashboardRole | undefined; values(): Iterable<DashboardRole> } };
 }

@@ -10,6 +10,8 @@ export interface FakeGuildPeople {
 	serverRoles?: Record<string, string | { name: string; managed: boolean }>;
 	/** Members in the bot's cache, by id: their display name and username. */
 	cached?: Record<string, { displayName: string; username: string }>;
+	/** The bot's permissions in its cached channels, by channel id; without it, the bot's permissions can't be told. */
+	botCan?: Record<string, bigint[]>;
 }
 
 /**
@@ -41,8 +43,14 @@ export function fakeGuild(
 				`https://cdn.discordapp.com/avatars/${user}/a.webp?size=${size}`,
 		};
 	});
+	const me = { id: 'bot' };
 	const channelCache = new Map(
-		Object.entries(channels).map(([channelId, channelName]) => [channelId, { name: channelName }]),
+		Object.entries(channels).map(([channelId, channelName]) => {
+			const allowed = people.botCan?.[channelId] ?? [];
+			const permissionsFor = (member: object) =>
+				member === me ? { has: (bit: bigint) => allowed.includes(bit) } : null;
+			return [channelId, people.botCan ? { name: channelName, permissionsFor } : { name: channelName }];
+		}),
 	);
 	// Listed in the order given, highest first, as Discord's positions go.
 	const roleEntries = Object.entries(people.serverRoles ?? {});
@@ -62,7 +70,7 @@ export function fakeGuild(
 		id,
 		name,
 		ownerId: people.ownerId ?? 'owner-elsewhere',
-		members: { fetch, cache: memberCache },
+		members: { fetch, cache: memberCache, ...(people.botCan && { me }) },
 		channels: { cache: channelCache },
 		roles: { cache: roleCache },
 	} satisfies DashboardGuild;
