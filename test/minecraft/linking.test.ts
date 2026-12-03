@@ -8,7 +8,8 @@ import {
 	answerLinkReport,
 	readLinkReport,
 } from '../../src/minecraft/linking.ts';
-import { createBridge, getBridgeLinks, getLink, saveLink, setLinkPicture } from '../../src/minecraft/storage.ts';
+import { getBridgeLinks, getLink, saveLink, setLinkPicture } from '../../src/minecraft/storage.ts';
+import { testBridge } from './testBridge.ts';
 
 // The codes `randomInt` gives next, so a collision can be made to happen;
 // the real one once they run out.
@@ -34,14 +35,7 @@ beforeEach(() => {
 });
 
 function bridge(): string {
-	return createBridge({
-		guildId: 'g1',
-		chat: { channelId: 'chat', webhookId: 'wh-chat', token: 'tok-chat' },
-		alerts: { channelId: 'alerts', webhookId: 'wh-alerts', token: 'tok-alerts' },
-		keys: deriveKeys(newBridgeSecret()),
-		serverName: 'Survival',
-		now: time,
-	}).id;
+	return testBridge({ keys: deriveKeys(newBridgeSecret()), now: time }).id;
 }
 
 describe('LinkCodes', () => {

@@ -2,17 +2,18 @@ import { describe, it, expect, vi } from 'vitest';
 import { DiscordAPIError, MessageFlags } from 'discord.js';
 import {
 	CODE,
+	MAX_CHOICES,
+	describeDiscordFailure,
 	discordTime,
 	fitLines,
 	fitTo,
+	isNoLongerMember,
 	isRefusedByDiscord,
+	rankChoices,
 	replyEphemeral,
 	DISCORD_MESSAGE_LIMIT,
 } from '../../src/core/discord.ts';
-
-function discordError(code: number, status: number): DiscordAPIError {
-	return new DiscordAPIError({ message: 'mock', code }, code, status, 'POST', 'https://discord.com/api/v10/mock', {});
-}
+import { discordError } from '../mocks.ts';
 
 describe('replyEphemeral', () => {
 	it('replies with the content, visible only to the user', async () => {
@@ -91,5 +92,55 @@ describe('isRefusedByDiscord', () => {
 describe('CODE', () => {
 	it('matches inline code and code blocks, not plain text', () => {
 		expect('a `b` c ```d\ne``` f'.match(CODE)).toEqual(['`b`', '```d\ne```']);
+	});
+});
+
+describe('describeDiscordFailure', () => {
+	it("gives the status, code and message, never the request's URL", () => {
+		const error = new DiscordAPIError(
+			{ message: 'Unknown Webhook', code: 10015 },
+			10015,
+			404,
+			'DELETE',
+			'https://discord.com/api/v10/webhooks/1/the-token',
+			{},
+		);
+		const described = describeDiscordFailure(error);
+		expect(described).toBe('404 10015 Unknown Webhook');
+		expect(described).not.toContain('the-token');
+	});
+
+	it('leaves out what it lacks, and describes a non-error as nothing', () => {
+		expect(describeDiscordFailure(new Error('socket hang up'))).toBe('socket hang up');
+		expect(describeDiscordFailure(null)).toBe('');
+		expect(describeDiscordFailure('a string')).toBe('');
+	});
+});
+
+describe('isNoLongerMember', () => {
+	it('is true for Unknown Member and Unknown User only', () => {
+		expect(isNoLongerMember(discordError(10007, 404))).toBe(true);
+		expect(isNoLongerMember(discordError(10013, 404))).toBe(true);
+		expect(isNoLongerMember(discordError(50001, 403))).toBe(false);
+		expect(isNoLongerMember(new Error('network'))).toBe(false);
+		expect(isNoLongerMember(null)).toBe(false);
+	});
+});
+
+describe('rankChoices', () => {
+	const key = (s: string) => s;
+
+	it('puts keys starting with what was typed first, then ones containing it, each alphabetically', () => {
+		expect(rankChoices(['zalpha', 'alpha', 'beta', 'xalp', 'alps'], ' ALP ', key)).toEqual([
+			'alpha',
+			'alps',
+			'xalp',
+			'zalpha',
+		]);
+	});
+
+	it("offers everything for nothing typed, up to Discord's 25", () => {
+		const items = Array.from({ length: 30 }, (_, i) => `item${String(i).padStart(2, '0')}`);
+		expect(rankChoices(items, '', key)).toEqual(items.slice(0, MAX_CHOICES));
 	});
 });

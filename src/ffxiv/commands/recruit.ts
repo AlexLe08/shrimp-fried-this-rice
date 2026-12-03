@@ -5,8 +5,8 @@ import {
 	type AutocompleteInteraction,
 	type ChatInputCommandInteraction,
 } from 'discord.js';
-import { getOpenRecruits, recruitNameKey, DAY_MS, type Recruit } from '../recruit/storage.ts';
-import { fitTo, replyEphemeral } from '../../core/discord.ts';
+import { getOpenRecruits, DAY_MS, type Recruit } from '../recruit/storage.ts';
+import { MAX_CHOICE_NAME, fitTo, rankChoices, replyEphemeral } from '../../core/discord.ts';
 import type { RecruitSubcommand } from '../recruit/subcommands/helpers.ts';
 import add from '../recruit/subcommands/add.ts';
 import list from '../recruit/subcommands/list.ts';
@@ -20,10 +20,6 @@ import config from '../recruit/subcommands/config.ts';
 const SUBCOMMANDS: RecruitSubcommand[] = [add, list, edit, resolve, snooze, remove, config];
 const BY_NAME = new Map(SUBCOMMANDS.map((subcommand) => [subcommand.name, subcommand]));
 
-// Discord shows at most 25 choices, each name at most 100 characters.
-const MAX_CHOICES = 25;
-const MAX_CHOICE_NAME = 100;
-
 // Plain text, as a choice can't show a Discord timestamp.
 function dueLabel(recruit: Recruit, now: number): string {
 	if (recruit.status === 'reminded') return 'followed up';
@@ -32,19 +28,11 @@ function dueLabel(recruit: Recruit, now: number): string {
 	return `due in ${days} day${days === 1 ? '' : 's'}`;
 }
 
-// Names that start with what was typed come first, then ones that only
-// contain it, as /reminder's label autocomplete does.
 function nameChoices(recruits: Recruit[], typed: string, now: number): { name: string; value: string }[] {
-	const query = recruitNameKey(typed);
-	return recruits
-		.filter((r) => r.name_key.includes(query))
-		.sort(
-			(a, b) =>
-				Number(!a.name_key.startsWith(query)) - Number(!b.name_key.startsWith(query)) ||
-				a.name_key.localeCompare(b.name_key),
-		)
-		.slice(0, MAX_CHOICES)
-		.map((r) => ({ name: fitTo(`${r.name} · ${dueLabel(r, now)}`, MAX_CHOICE_NAME), value: r.name }));
+	return rankChoices(recruits, typed, (r) => r.name_key).map((r) => ({
+		name: fitTo(`${r.name} · ${dueLabel(r, now)}`, MAX_CHOICE_NAME),
+		value: r.name,
+	}));
 }
 
 // Manage Server by default: notes about people are for moderators. A server

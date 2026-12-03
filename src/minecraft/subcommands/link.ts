@@ -1,6 +1,6 @@
 import { discordTime, replyEphemeral } from '../../core/discord.ts';
 import { runningLinking } from '../../dashboard/server.ts';
-import { isPlayerName } from '../bridge/settings.ts';
+import { isPlayerName } from '../bridge/shapes.ts';
 import { LINK_CODE_TTL_MS } from '../linking.ts';
 import { getGuildBridges } from '../storage.ts';
 import { bold, findBridge, replyNoSuchServer, serverOption, type MinecraftSubcommand } from './helpers.ts';

@@ -13,7 +13,7 @@ import {
 import { __resetForTests } from '../../src/core/database.ts';
 import { type Envelope, deriveKeys, newBridgeSecret, open, seal } from '../../src/minecraft/bridge/seal.ts';
 import { HelperHub } from '../../src/minecraft/helperHub.ts';
-import { createBridge } from '../../src/minecraft/storage.ts';
+import { testBridge } from '../minecraft/testBridge.ts';
 
 afterEach(async () => {
 	await stopDashboard();
@@ -29,14 +29,7 @@ function quietLogs(): { error: ReturnType<typeof vi.spyOn> } {
 function helperFor(port: number) {
 	__resetForTests();
 	const keys = deriveKeys(newBridgeSecret());
-	const { id } = createBridge({
-		guildId: 'g1',
-		chat: { channelId: 'chat', webhookId: 'wh-chat', token: 'tok-chat' },
-		alerts: { channelId: 'alerts', webhookId: 'wh-alerts', token: 'tok-alerts' },
-		keys,
-		serverName: 'Survival',
-		now: Date.now(),
-	});
+	const { id } = testBridge({ keys, now: Date.now() });
 	async function call(route: string, message: unknown, signal?: AbortSignal) {
 		const request = seal(keys, 'request', { bridgeId: id, route }, message, Date.now());
 		const response = await fetch(`http://127.0.0.1:${port}/minecraft/${route}`, {

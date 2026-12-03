@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { parseAvatars, type AvatarConfig } from './avatars.ts';
 import { DEFAULT_IGNORE } from './classify.ts';
 import { deriveKeys, isBridgeId } from './seal.ts';
+import { isObject } from './shapes.ts';
 
 export interface BridgeConfig {
 	/** Shown in messages, and the sender name for everything but chat. */
@@ -75,7 +76,7 @@ export function serverNameProblem(name: unknown): string | undefined {
 
 /** Checks a parsed config file, reporting every problem at once. */
 export function parseConfig(raw: unknown): BridgeConfig {
-	if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+	if (!isObject(raw)) {
 		throw new ConfigError(['the config must be a JSON object']);
 	}
 	const input = raw as Record<string, unknown>;
@@ -116,7 +117,7 @@ export function parseConfig(raw: unknown): BridgeConfig {
 	}
 
 	const urls = { chat: '', alerts: '' };
-	if (typeof webhooks !== 'object' || webhooks === null || Array.isArray(webhooks)) {
+	if (!isObject(webhooks)) {
 		problems.push('"webhooks" must be an object with "chat" and "alerts" webhook URLs');
 	} else {
 		const given = webhooks as Record<string, unknown>;
@@ -183,7 +184,7 @@ function parseRcon(rcon: unknown, paired: boolean, problems: string[]): RconOver
 		problems.push('"rcon" is only for two-way chat, with "bot"');
 		return undefined;
 	}
-	if (typeof rcon !== 'object' || rcon === null || Array.isArray(rcon)) {
+	if (!isObject(rcon)) {
 		problems.push('"rcon" must be an object with "host", "port" or both');
 		return undefined;
 	}
@@ -206,10 +207,9 @@ function parseRcon(rcon: unknown, paired: boolean, problems: string[]): RconOver
 	};
 }
 
-// What pairing in the dashboard wrote. Nothing reads it yet: the helper
-// connects to the bot only once two-way chat is wired up.
+// What pairing in the dashboard wrote.
 function parseBot(bot: unknown, problems: string[]): BotConfig | undefined {
-	if (typeof bot !== 'object' || bot === null || Array.isArray(bot)) {
+	if (!isObject(bot)) {
 		problems.push('"bot" must be an object with "url", "bridge" and "secret", as the dashboard gave it');
 		return undefined;
 	}

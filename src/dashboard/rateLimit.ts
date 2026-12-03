@@ -58,6 +58,11 @@ export function createRateLimiter(limit: number, windowMs: number, now: () => nu
 	};
 }
 
+/** Tells the client how long to wait, in whole seconds, rounded up. */
+export function setRetryAfter(c: { header(name: string, value: string): void }, waitMs: number): void {
+	c.header('Retry-After', String(Math.ceil(waitMs / 1000)));
+}
+
 /**
  * The visitor's key from Cloudflare's CF-Connecting-IP header, which can be
  * trusted only because the server listens on 127.0.0.1 and only cloudflared

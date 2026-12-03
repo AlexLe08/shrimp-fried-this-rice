@@ -13,13 +13,13 @@ import { createAnnouncer } from '../../src/minecraft/announcement.ts';
 import type { HelperHub } from '../../src/minecraft/helperHub.ts';
 import { RELAYED_PER_SECOND, relayMessage } from '../../src/minecraft/relay.ts';
 import {
-	createBridge,
 	getBridge,
 	getBridgesToCatchUp,
 	markBridgeAnnounced,
 	recordRelayedMessage,
 	replaceBridgeConnection,
 } from '../../src/minecraft/storage.ts';
+import { testBridge } from './testBridge.ts';
 
 const NOW = 1_790_000_000_000;
 
@@ -68,14 +68,7 @@ function message(id: string, overrides: Record<string, unknown> = {}): Message<t
 }
 
 function relayingBridge(lastRelayed: string | null) {
-	const bridge = createBridge({
-		guildId: 'g1',
-		chat: { channelId: 'chat', webhookId: 'wh-chat', token: 'tok-chat' },
-		alerts: { channelId: 'alerts', webhookId: 'wh-alerts', token: 'tok-alerts' },
-		keys: { request: Buffer.alloc(32, 1), response: Buffer.alloc(32, 2) },
-		serverName: 'Survival',
-		now: 1000,
-	});
+	const bridge = testBridge();
 	markBridgeAnnounced(bridge.id, 'chat');
 	if (lastRelayed) recordRelayedMessage(bridge.id, lastRelayed);
 	return bridge;

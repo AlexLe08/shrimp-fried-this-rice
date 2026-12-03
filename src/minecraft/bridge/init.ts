@@ -11,6 +11,7 @@ import { parseArgs } from 'node:util';
 import { ConfigError, loadConfig } from './config.ts';
 import { weakPasswordReason } from './gameRelay.ts';
 import { decodeServerProperties, parseProperties, serverSettings } from './serverProperties.ts';
+import { isObject } from './shapes.ts';
 
 export interface FoundServer {
 	dir: string;
@@ -151,7 +152,7 @@ export function setLogPath(text: string, configDir: string, logPath: string, rep
 		// Not the parser's message: it quotes the text, which may hold a webhook's token.
 		return { kind: 'invalid', why: "isn't valid JSON" };
 	}
-	if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+	if (!isObject(raw)) {
 		return { kind: 'invalid', why: "isn't a JSON object" };
 	}
 	const config = raw as Record<string, unknown>;

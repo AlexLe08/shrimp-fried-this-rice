@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import { DiscordAPIError, PermissionFlagsBits, type EmbedBuilder, type MessageCreateOptions } from 'discord.js';
+import { PermissionFlagsBits, type EmbedBuilder, type MessageCreateOptions } from 'discord.js';
 import { startScheduler, stopScheduler } from '../../src/core/scheduler.ts';
 import { dueReminderChecks } from '../../src/reminders/dueReminders.ts';
 import {
@@ -13,7 +13,7 @@ import {
 	snoozeUser,
 } from '../../src/reminders/storage.ts';
 import { __resetForTests } from '../../src/core/database.ts';
-import { createMockClient, createMockChannel, createMockGuildChannel, createMockUser } from '../mocks.ts';
+import { createMockClient, createMockChannel, createMockGuildChannel, createMockUser, discordError } from '../mocks.ts';
 
 beforeEach(() => {
 	__resetForTests();
@@ -24,10 +24,6 @@ afterEach(async () => {
 	await stopScheduler();
 	vi.useRealTimers();
 });
-
-function discordError(code: number, status: number): DiscordAPIError {
-	return new DiscordAPIError({ message: 'mock', code }, code, status, 'POST', 'https://discord.com/api/v10/mock', {});
-}
 
 // Reminders are sent as embeds (src/reminders/reminderMessage.ts): the embed of a send call, as Discord receives it.
 function sentEmbed(send: Mock, call = 0) {

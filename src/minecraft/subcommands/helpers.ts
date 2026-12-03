@@ -35,9 +35,13 @@ export function serverOption(description: string) {
 export function findBridge(guildId: string, value: string): MinecraftBridge | undefined {
 	const byId = getBridge(value);
 	if (byId?.guild_id === guildId) return byId;
-	const wanted = value.trim().toLowerCase();
-	const named = getGuildBridges(guildId).filter((bridge) => bridge.server_name.toLowerCase() === wanted);
+	const named = bridgesNamed(guildId, value);
 	return named.length === 1 ? named[0] : undefined;
+}
+
+function bridgesNamed(guildId: string, value: string): MinecraftBridge[] {
+	const wanted = value.trim().toLowerCase();
+	return getGuildBridges(guildId).filter((bridge) => bridge.server_name.toLowerCase() === wanted);
 }
 
 // Minecraft names allow `_`, and server names anything, so neither is markdown.
@@ -46,11 +50,9 @@ export function bold(text: string): string {
 }
 
 export async function replyNoSuchServer(interaction: GuildCommandInteraction, value: string): Promise<void> {
-	const wanted = value.trim().toLowerCase();
-	const several = getGuildBridges(interaction.guildId).filter((bridge) => bridge.server_name.toLowerCase() === wanted);
 	await replyEphemeral(
 		interaction,
-		several.length > 1
+		bridgesNamed(interaction.guildId, value).length > 1
 			? `Several Minecraft servers here are called ${bold(value.trim())}. Pick one from the list \`server:\` offers.`
 			: `There's no Minecraft server called ${bold(value.trim())} here. Pick one from the list \`server:\` offers.`,
 	);

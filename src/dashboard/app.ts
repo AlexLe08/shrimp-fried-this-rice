@@ -17,6 +17,7 @@ import {
 	VISITOR_REQUESTS_PER_MINUTE,
 	UNKNOWN_VISITOR,
 	createRateLimiter,
+	setRetryAfter,
 	type RateLimiter,
 	visitorKey,
 } from './rateLimit.ts';
@@ -56,7 +57,8 @@ import type { BridgePairing } from '../minecraft/dashboardPairing.ts';
 import { HelperHub, LEASE_MS, POLL_HOLD_MS } from '../minecraft/helperHub.ts';
 import { registerHelperRoutes } from '../minecraft/helperRoutes.ts';
 import { queueLinkChanged } from '../minecraft/linkedPictures.ts';
-import { isPlayerName, POST_KINDS } from '../minecraft/bridge/settings.ts';
+import { POST_KINDS } from '../minecraft/bridge/settings.ts';
+import { isPlayerName } from '../minecraft/bridge/shapes.ts';
 import { GENERATED_AVATARS } from '../minecraft/bridge/avatars.ts';
 import { LINK_CODE_TTL_MS, LinkCodes } from '../minecraft/linking.ts';
 import {
@@ -201,6 +203,19 @@ function sameState(a: string, b: string): boolean {
 	return left.length === right.length && timingSafeEqual(left, right);
 }
 
+// A form field's text; empty when it's missing, or a file.
+function formText(body: Record<string, unknown>, name: string): string {
+	const value = body[name];
+	return typeof value === 'string' ? value : '';
+}
+
+const bridgeRef = (bridge: MinecraftBridge) => ({ id: bridge.id, serverName: bridge.server_name });
+
+// Bounds what's read of a form; each route's limit is well above its fields.
+const formLimit = (maxSize: number) =>
+	bodyLimit({ maxSize, onError: (c) => c.html(messagePage('Too large', 'That form was too large.'), 413) });
+const smallForm = formLimit(1024);
+
 export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	const { auth } = options;
 	const fetchFn = options.fetch ?? fetch;
@@ -217,9 +232,13 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	const codeRequests = options.linkCodeRequests ?? createLinkCodeRequests(now);
 
 	const tooMany = (c: Context, waitMs: number, message: string) => {
-		c.header('Retry-After', String(Math.ceil(waitMs / 1000)));
+		setRetryAfter(c, waitMs);
 		return c.html(messagePage('Too many requests', message), 429);
 	};
+	const guildIn = (guildId: string) => options.client?.guilds.cache.get(guildId);
+	// A change checks with Discord, not the 30 s answer (decision 0012).
+	const freshRights = async (c: Context<Env>) =>
+		access ? access.rightsIn(c.get('server').id, c.get('session').user_id, { fresh: true }) : null;
 
 	app.use(
 		secureHeaders({
@@ -388,7 +407,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const server = c.get('server');
 		const time = now();
 		const masterEnabled = isGuildMasterEnabled(server.id);
-		const channels = options.client?.guilds.cache.get(server.id)?.channels.cache;
+		const channels = guildIn(server.id)?.channels.cache;
 		const reminders = getGuildReminders(server.id).map((reminder) => ({
 			label: reminder.reminder_label,
 			channelId: reminder.channel_id,
@@ -403,7 +422,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	app.get('/servers/:guildId/minecraft', requires('bridges'), (c) => {
 		const server = c.get('server');
-		const channels = options.client?.guilds.cache.get(server.id)?.channels.cache;
+		const channels = guildIn(server.id)?.channels.cache;
 		const channel = (id: string) => ({ id, name: channels?.get(id)?.name ?? null });
 		const bridges = getGuildBridges(server.id).map((bridge) => ({
 			id: bridge.id,
@@ -413,7 +432,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			announced: bridge.announced_channel_id === bridge.chat_channel_id,
 		}));
 		const roleId = getMinecraftGuildSettings(server.id)?.allowed_role_id ?? null;
-		const roles = options.client?.guilds.cache.get(server.id)?.roles.cache;
+		const roles = guildIn(server.id)?.roles.cache;
 		const allowedRole = roleId === null ? null : { id: roleId, name: roles?.get(roleId)?.name ?? null };
 		return c.html(minecraftPage(server, { bridges, max: MAX_BRIDGES_PER_GUILD, allowedRole, isOwner: server.owner }));
 	});
@@ -422,7 +441,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// would make every member a manager, nor one an integration holds, which
 	// can't be given to members. Highest first, as Discord lists them.
 	const roleChoices = (guildId: string): RoleChoice[] => {
-		const roles = options.client?.guilds.cache.get(guildId)?.roles.cache;
+		const roles = guildIn(guildId)?.roles.cache;
 		if (!roles) return [];
 		return [...roles.values()]
 			.filter((role) => role.id !== guildId && !role.managed)
@@ -438,31 +457,24 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	app.get('/servers/:guildId/minecraft/role', requires('owner'), (c) => c.html(rolePageFor(c.get('server'))));
 
-	app.post(
-		'/servers/:guildId/minecraft/role',
-		requires('owner'),
-		bodyLimit({ maxSize: 1024, onError: (c) => c.html(messagePage('Too large', 'That form was too large.'), 413) }),
-		async (c) => {
-			const server = c.get('server');
-			// A change checks with Discord, not the 30 s answer (decision 0012):
-			// after the server changes hands, the cached answer still calls the
-			// former owner its owner for up to 30 s.
-			const fresh = access && (await access.rightsIn(server.id, c.get('session').user_id, { fresh: true }));
-			if (!fresh?.owner) return notFound(c);
-			const body = await c.req.parseBody();
-			const role = typeof body['role'] === 'string' ? body['role'] : '';
-			if (role === '') {
-				setAllowedRole(server.id, null);
-			} else {
-				if (!roleChoices(server.id).some((choice) => choice.id === role)) {
-					return c.html(rolePageFor(server, 'unknown-role'), 400);
-				}
-				setAllowedRole(server.id, role);
+	app.post('/servers/:guildId/minecraft/role', requires('owner'), smallForm, async (c) => {
+		const server = c.get('server');
+		// After the server changes hands, the cached answer still calls the
+		// former owner its owner for up to 30 s.
+		const fresh = await freshRights(c);
+		if (!fresh?.owner) return notFound(c);
+		const role = formText(await c.req.parseBody(), 'role');
+		if (role === '') {
+			setAllowedRole(server.id, null);
+		} else {
+			if (!roleChoices(server.id).some((choice) => choice.id === role)) {
+				return c.html(rolePageFor(server, 'unknown-role'), 400);
 			}
-			// Nothing secret in the answer, so back to the list: a reload doesn't send it again.
-			return c.redirect(`/servers/${server.id}/minecraft`, 303);
-		},
-	);
+			setAllowedRole(server.id, role);
+		}
+		// Nothing secret in the answer, so back to the list: a reload doesn't send it again.
+		return c.redirect(`/servers/${server.id}/minecraft`, 303);
+	});
 
 	const pairingOff = (c: Context) =>
 		c.html(messagePage('Pairing unavailable', "Minecraft servers can't be paired on this bot."), 503);
@@ -486,17 +498,14 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		'/servers/:guildId/minecraft/new',
 		requires('bridges'),
 		// The form has three short fields; anything much larger isn't it.
-		bodyLimit({ maxSize: 8 * 1024, onError: (c) => c.html(messagePage('Too large', 'That form was too large.'), 413) }),
+		formLimit(8 * 1024),
 		async (c) => {
 			const server = c.get('server');
 			const pairing = options.pairing;
 			if (!pairing || !auth) return pairingOff(c);
 			const userId = c.get('session').user_id;
 			const body = await c.req.parseBody();
-			const field = (name: string) => {
-				const value = body[name];
-				return typeof value === 'string' ? value.trim() : '';
-			};
+			const field = (name: string) => formText(body, name).trim();
 			// Used up before anything else, synchronously, so a second submit of
 			// the same form (a reload, a double click) can't pair a second bridge.
 			if (!formTokens.take(field('form'), pairForm(server.id, userId))) {
@@ -545,8 +554,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const bridge = getBridge(c.req.param('bridgeId') ?? '');
 		return bridge && bridge.guild_id === c.get('server').id ? bridge : undefined;
 	};
-	const channelNameIn = (guildId: string) => (id: string) =>
-		options.client?.guilds.cache.get(guildId)?.channels.cache.get(id)?.name ?? null;
+	const channelNameIn = (guildId: string) => (id: string) => guildIn(guildId)?.channels.cache.get(id)?.name ?? null;
 	const undeletedIn = (guildId: string, webhooks: { channelId: string; webhookId: string }[]): UndeletedWebhookView[] =>
 		webhooks.map(({ channelId, webhookId }) => ({
 			channel: { id: channelId, name: channelNameIn(guildId)(channelId) },
@@ -554,16 +562,12 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		}));
 	const regenerateForm = (guildId: string, userId: string, bridgeId: string) =>
 		`regenerate:${guildId}:${userId}:${bridgeId}`;
-	const smallForm = bodyLimit({
-		maxSize: 1024,
-		onError: (c) => c.html(messagePage('Too large', 'That form was too large.'), 413),
-	});
 
 	const settingsView = (
 		bridge: MinecraftBridge,
 		form: Pick<BridgeSettingsView, 'refused' | 'pictureForm'> & { values?: SettingsValues } = {},
 	): BridgeSettingsView => ({
-		bridge: { id: bridge.id, serverName: bridge.server_name },
+		bridge: bridgeRef(bridge),
 		values: form.values ?? {
 			serverName: bridge.server_name,
 			prefix: bridge.prefix,
@@ -578,7 +582,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		links: getBridgeLinks(bridge.id).map((link) => {
 			// The cache, not a fetch per link: a page of links would wait on
 			// Discord's rate limit, and the id names the member regardless.
-			const cached = options.client?.guilds.cache.get(bridge.guild_id)?.members.cache.get(link.user_id);
+			const cached = guildIn(bridge.guild_id)?.members.cache.get(link.user_id);
 			return {
 				name: link.name,
 				userId: link.user_id,
@@ -610,20 +614,16 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		'/servers/:guildId/minecraft/bridges/:bridgeId',
 		requires('bridges'),
 		// Four short fields and the post switches; a name of 80 characters percent-encoded is under 1 KiB.
-		bodyLimit({ maxSize: 4 * 1024, onError: (c) => c.html(messagePage('Too large', 'That form was too large.'), 413) }),
+		formLimit(4 * 1024),
 		async (c) => {
 			const server = c.get('server');
-			// A change checks with Discord, not the 30 s answer (decision 0012).
-			const fresh = access && (await access.rightsIn(server.id, c.get('session').user_id, { fresh: true }));
+			const fresh = await freshRights(c);
 			if (!fresh?.manageBridges) return notFound(c);
 			// Looked up after that await, as it may have been removed meanwhile.
 			const bridge = bridgeIn(c);
 			if (!bridge) return notFound(c);
 			const body = await c.req.parseBody();
-			const field = (name: string) => {
-				const value = body[name];
-				return typeof value === 'string' ? value : '';
-			};
+			const field = (name: string) => formText(body, name);
 			// A box left unticked isn't sent at all, so without the form's marker
 			// (a page loaded before the switches existed) nothing is turned off.
 			const hiddenPosts =
@@ -653,7 +653,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// for the settings: sending it twice changes nothing.
 	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/pictures', requires('bridges'), smallForm, async (c) => {
 		const server = c.get('server');
-		const fresh = access && (await access.rightsIn(server.id, c.get('session').user_id, { fresh: true }));
+		const fresh = await freshRights(c);
 		if (!fresh?.manageBridges) return notFound(c);
 		const body = await c.req.parseBody();
 		// Looked up after the last await: a bridge removed meanwhile would get
@@ -661,11 +661,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		// overwritten on the helper by the older ones queued here.
 		const bridge = bridgeIn(c);
 		if (!bridge) return notFound(c);
-		const field = (name: string) => {
-			const value = body[name];
-			return typeof value === 'string' ? value : '';
-		};
-		const values = { name: field('name'), picture: field('picture') };
+		const values = { name: formText(body, 'name'), picture: formText(body, 'picture') };
 		const checked = checkPictureChange(values);
 		if (!checked.ok) {
 			return c.html(
@@ -689,7 +685,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// the player's chat stops showing the member's picture.
 	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/links/remove', requires('bridges'), smallForm, async (c) => {
 		const server = c.get('server');
-		const fresh = access && (await access.rightsIn(server.id, c.get('session').user_id, { fresh: true }));
+		const fresh = await freshRights(c);
 		if (!fresh?.manageBridges) return notFound(c);
 		const body = await c.req.parseBody();
 		const bridge = bridgeIn(c);
@@ -703,7 +699,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// server's bridges, and codes to link more. Never anyone else's.
 	const accountsView = (server: ServerRights, userId: string, extra: Partial<AccountsView> = {}): AccountsView => {
 		const guildBridges = new Map(getGuildBridges(server.id).map((bridge) => [bridge.id, bridge]));
-		const bridges = [...guildBridges.values()].map((bridge) => ({ id: bridge.id, serverName: bridge.server_name }));
+		const bridges = [...guildBridges.values()].map(bridgeRef);
 		const pictures = new Map<string, ReturnType<typeof getPlayerPictures>>();
 		const links = getMemberLinks(server.id, userId).map((link) => {
 			const bridge = guildBridges.get(link.bridge_id);
@@ -772,14 +768,11 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	app.post('/servers/:guildId/minecraft/accounts/code', requires('member'), smallForm, async (c) => {
 		const server = c.get('server');
 		const userId = c.get('session').user_id;
-		// A code changes what the bot will accept, so membership is asked afresh (decision 0012).
-		const fresh = access && (await access.rightsIn(server.id, userId, { fresh: true }));
+		// A code changes what the bot will accept, so membership is asked afresh.
+		const fresh = await freshRights(c);
 		if (!fresh) return notFound(c);
 		const body = await c.req.parseBody();
-		const values = {
-			bridge: typeof body['bridge'] === 'string' ? body['bridge'] : '',
-			name: typeof body['name'] === 'string' ? body['name'].trim() : '',
-		};
+		const values = { bridge: formText(body, 'bridge'), name: formText(body, 'name').trim() };
 		accountsImages(c, false);
 		const refuse = (problem: CodeProblem, status: 400 | 429) =>
 			c.html(accountsPage(server, accountsView(server, userId, { form: { values, problem } })), status);
@@ -788,7 +781,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (!isPlayerName(values.name)) return refuse('name', 400);
 		const wait = codeRequests.take(userId);
 		if (wait > 0) {
-			c.header('Retry-After', String(Math.ceil(wait / 1000)));
+			setRetryAfter(c, wait);
 			return refuse('too-many', 429);
 		}
 		const code = linkCodes.issue(bridge.id, values.name, userId);
@@ -808,7 +801,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	app.post('/servers/:guildId/minecraft/accounts/unlink', requires('member'), smallForm, async (c) => {
 		const server = c.get('server');
 		const userId = c.get('session').user_id;
-		const fresh = access && (await access.rightsIn(server.id, userId, { fresh: true }));
+		const fresh = await freshRights(c);
 		if (!fresh) return notFound(c);
 		const body = await c.req.parseBody();
 		const bridge = formBridge(server, body['bridge']);
@@ -824,7 +817,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	app.post('/servers/:guildId/minecraft/accounts/picture', requires('member'), smallForm, async (c) => {
 		const server = c.get('server');
 		const userId = c.get('session').user_id;
-		const fresh = access && (await access.rightsIn(server.id, userId, { fresh: true }));
+		const fresh = await freshRights(c);
 		if (!fresh) return notFound(c);
 		const body = await c.req.parseBody();
 		const showSkins = body['skins'] === 'show';
@@ -850,9 +843,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const bridge = bridgeIn(c);
 		if (!bridge) return notFound(c);
 		const token = formTokens.issue(regenerateForm(server.id, c.get('session').user_id, bridge.id));
-		return c.html(
-			regeneratePage(server, { kind: 'confirm', bridge: { id: bridge.id, serverName: bridge.server_name }, token }),
-		);
+		return c.html(regeneratePage(server, { kind: 'confirm', bridge: bridgeRef(bridge), token }));
 	});
 
 	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requires('bridges'), smallForm, async (c) => {
@@ -863,7 +854,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (!bridge) return notFound(c);
 		const userId = c.get('session').user_id;
 		const body = await c.req.parseBody();
-		const token = typeof body['form'] === 'string' ? body['form'] : '';
+		const token = formText(body, 'form');
 		// As with pairing: the new secret is only in this answer, so a second
 		// submit would revoke the config the first one showed.
 		if (!formTokens.take(token, regenerateForm(server.id, userId, bridge.id))) {
@@ -895,7 +886,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return c.html(
 			regeneratePage(server, {
 				kind: 'confirm',
-				bridge: { id: bridge.id, serverName: bridge.server_name },
+				bridge: bridgeRef(bridge),
 				token: formTokens.issue(regenerateForm(server.id, userId, bridge.id)),
 				problem,
 				channelName: channelNameIn(server.id),
@@ -908,9 +899,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (!options.pairing) return pairingOff(c);
 		const bridge = bridgeIn(c);
 		if (!bridge) return notFound(c);
-		return c.html(
-			removePage(c.get('server'), { kind: 'confirm', bridge: { id: bridge.id, serverName: bridge.server_name } }),
-		);
+		return c.html(removePage(c.get('server'), { kind: 'confirm', bridge: bridgeRef(bridge) }));
 	});
 
 	// No one-time token: nothing in the answer is secret, and removing twice
@@ -940,7 +929,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			return c.html(
 				removePage(server, {
 					kind: 'confirm',
-					bridge: { id: bridge.id, serverName: bridge.server_name },
+					bridge: bridgeRef(bridge),
 					problem: 'error',
 				}),
 				502,
@@ -962,7 +951,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		visitorOf,
 		...(auth && { dashboardUrl: auth.origin }),
 		...(options.announcer && { announcer: options.announcer }),
-		guildOf: (guildId) => options.client?.guilds.cache.get(guildId),
+		guildOf: guildIn,
 	});
 
 	return app;

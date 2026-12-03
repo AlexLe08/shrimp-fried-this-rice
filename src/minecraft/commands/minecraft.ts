@@ -4,7 +4,7 @@ import {
 	type AutocompleteInteraction,
 	type ChatInputCommandInteraction,
 } from 'discord.js';
-import { fitTo, replyEphemeral } from '../../core/discord.ts';
+import { MAX_CHOICE_NAME, fitTo, rankChoices, replyEphemeral } from '../../core/discord.ts';
 import { findBridge, type MinecraftSubcommand } from '../subcommands/helpers.ts';
 import link from '../subcommands/link.ts';
 import avatar from '../subcommands/avatar.ts';
@@ -14,24 +14,7 @@ import { getGuildBridges, getMemberLinks, playerNameKey } from '../storage.ts';
 const SUBCOMMANDS: MinecraftSubcommand[] = [link, avatar];
 const BY_NAME = new Map(SUBCOMMANDS.map((subcommand) => [subcommand.name, subcommand]));
 
-// Discord shows at most 25 choices, each name at most 100 characters.
-const MAX_CHOICES = 25;
-const MAX_CHOICE_NAME = 100;
-
 type Choice = { name: string; value: string };
-
-// What starts with the typed text first, then what only contains it, as
-// /recruit's and /reminder's autocompletes do.
-function matching<T>(items: T[], typed: string, keyOf: (item: T) => string): T[] {
-	const query = typed.trim().toLowerCase();
-	return items
-		.filter((item) => keyOf(item).includes(query))
-		.sort(
-			(a, b) =>
-				Number(!keyOf(a).startsWith(query)) - Number(!keyOf(b).startsWith(query)) || keyOf(a).localeCompare(keyOf(b)),
-		)
-		.slice(0, MAX_CHOICES);
-}
 
 // `link` offers every Minecraft server here; `avatar` only those where the
 // member has linked a name (one starting with what's in `name:`, which may
@@ -47,7 +30,7 @@ function serverChoices(interaction: AutocompleteInteraction<'cached'>, typed: st
 		);
 		bridges = bridges.filter((bridge) => linked.has(bridge.id));
 	}
-	return matching(bridges, typed, (bridge) => bridge.server_name.toLowerCase()).map((bridge) => ({
+	return rankChoices(bridges, typed, (bridge) => bridge.server_name.toLowerCase()).map((bridge) => ({
 		name: fitTo(bridge.server_name, MAX_CHOICE_NAME),
 		value: bridge.id,
 	}));
@@ -67,7 +50,7 @@ function nameChoices(interaction: AutocompleteInteraction<'cached'>, typed: stri
 		byName.set(link.name_key, entry);
 	}
 	const several = serverNames.size > 1;
-	return matching([...byName.values()], typed, (entry) => entry.name.toLowerCase()).map((entry) => ({
+	return rankChoices([...byName.values()], typed, (entry) => entry.name.toLowerCase()).map((entry) => ({
 		name: fitTo(several ? `${entry.name} · ${entry.servers.sort().join(', ')}` : entry.name, MAX_CHOICE_NAME),
 		value: entry.name,
 	}));

@@ -19,13 +19,13 @@ import {
 } from '../../src/minecraft/helperRoutes.ts';
 import {
 	type BridgeKeys,
-	createBridge,
 	getBridgeLinks,
 	saveLink,
 	setLinkPicture,
 	setPlayerPicture,
 	updateBridgeSettings,
 } from '../../src/minecraft/storage.ts';
+import { testBridge } from './testBridge.ts';
 
 const STARTED = 1_790_000_000_000;
 const ADDRESS = '203.0.113.5';
@@ -42,14 +42,7 @@ afterEach(() => {
 });
 
 function pairedBridge(keys: BridgeKeys = deriveKeys(newBridgeSecret())) {
-	const bridge = createBridge({
-		guildId: 'g1',
-		chat: { channelId: 'chat', webhookId: 'wh-chat', token: 'tok-chat' },
-		alerts: { channelId: 'alerts', webhookId: 'wh-alerts', token: 'tok-alerts' },
-		keys,
-		serverName: 'Survival',
-		now: time,
-	});
+	const bridge = testBridge({ keys, now: time });
 	return { id: bridge.id, keys };
 }
 

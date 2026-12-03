@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_KEYS, createRateLimiter, visitorKey } from '../../src/dashboard/rateLimit.ts';
+import { MAX_KEYS, createRateLimiter, setRetryAfter, visitorKey } from '../../src/dashboard/rateLimit.ts';
 
 describe('createRateLimiter', () => {
 	it('allows `limit` requests per key in a window, then says how long until it resets', () => {
@@ -64,6 +64,19 @@ describe('createRateLimiter', () => {
 		time = 60_000;
 		expect(limiter.take('new-1')).toBe(0);
 		expect(limiter.take('new-2')).toBe(0);
+	});
+});
+
+describe('setRetryAfter', () => {
+	it('sets Retry-After in whole seconds, rounded up so the client never retries early', () => {
+		const headers = new Map<string, string>();
+		const c = { header: (name: string, value: string) => void headers.set(name, value) };
+		setRetryAfter(c, 40_000);
+		expect(headers.get('Retry-After')).toBe('40');
+		setRetryAfter(c, 1);
+		expect(headers.get('Retry-After')).toBe('1');
+		setRetryAfter(c, 1001);
+		expect(headers.get('Retry-After')).toBe('2');
 	});
 });
 

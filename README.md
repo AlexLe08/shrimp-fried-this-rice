@@ -219,7 +219,7 @@ src/
     scheduler.ts          # polling loop — runs a list of named checks every 60 s, one at a time each, and waits for them on shutdown
     eventListener.ts      # wraps each event handler so a rejection is logged, not an unhandled crash
     customEmoji.ts        # finds custom emoji in a reminder's text that the bot can't use where it sends
-    discord.ts            # shared Discord helpers: ephemeral replies, timestamps, fitting text under Discord's limits, refused requests
+    discord.ts            # shared Discord helpers: ephemeral replies, timestamps, fitting text under Discord's limits, refused requests, failures described without their URL, members gone, autocomplete ranking
     types/
       command.ts          # shared Command interface
       event.ts            # shared Event interface, typed by the event's name
@@ -255,7 +255,7 @@ src/
     pages.ts              # the pages' HTML, through Hono's escaping html helper
     formTokens.ts         # one-time tokens for forms whose POST mustn't run twice (pairing and regenerating show a secret only once)
     loginGate.ts          # at most 30 logins a minute for the whole dashboard, and none while Discord says to wait
-    rateLimit.ts          # per-visitor and per-account rate limits, and the visitor's key from CF-Connecting-IP
+    rateLimit.ts          # per-visitor and per-account rate limits, Retry-After, and the visitor's key from CF-Connecting-IP
     server.ts             # serves it on 127.0.0.1 at DASHBOARD_PORT, and stops it on shutdown; the running hub and link codes, for the relay and /minecraft
     storage.ts            # login sessions' queries, row type and limits (7 days from login, 10 per user)
     sessions.ts           # session tokens: 32 random bytes in the cookie, only their SHA-256 in bot.db
@@ -300,6 +300,7 @@ src/
       rcon.ts             # RCON client for two-way chat: login, one command at a time with a timeout, reconnecting with backoff, off after a wrong password
       toMinecraft.ts      # a Discord message as a tellraw @a command, or a line to one player as tellraw <player>, with a page as a link after it: prefix and colour, one line, \u escapes, cut to fit RCON's limit
       serverProperties.ts # reads the Minecraft server's server.properties: RCON's port and password, or why it's off, and online-mode
+      shapes.ts           # checks the helper and the bot share (a JSON object, a player's name, a UUID's canonical form); imports nothing, so both can use it
       seal.ts             # seals the helper's messages to the bot and its answers (not wired up yet; both ends will use it): keys from the pairing secret with HKDF, AES-256-GCM, the replay window
       bridge.ts           # wiring: lines to entries to events, alerts through the gate, posts to the right webhook, `!link` codes to the bot once paired, linked pictures before the bridge's
       main.ts             # the entrypoint (npm run mcbridge): --config, the tailer, crash watcher and sender, shutdown on SIGINT, SIGTERM, SIGHUP (and SIGBREAK on Windows); init hands over to init.ts
@@ -307,7 +308,7 @@ src/
 test/
   setup.ts                       # points core/database.ts at an in-memory DB before any test imports it
   tsconfig.json                  # type-checks the tests with src's options (npm run typecheck); leaves npm run build as it is
-  mocks.ts                        # shared fake Client/guild/channel/user builders (scheduler, embed + command tests)
+  mocks.ts                        # shared fake Client/guild/channel/user builders and Discord API errors (scheduler, embed + command tests)
   mockInteraction.ts               # shared fake ChatInputCommandInteraction/AutocompleteInteraction builder (command + event tests)
   deployCommands.test.ts           # a failed registration sets a nonzero exit code; the registered definitions match a snapshot (mocked REST and dotenv)
   __snapshots__/                   # Vitest snapshots: every command's registered definition
@@ -379,6 +380,7 @@ test/
     linkedMember.test.ts            # the member asked for uncached, Unknown Member and Unknown User deleting only that server's links, every other failure keeping them, a real Guild fitting
     linkedPictures.test.ts          # a join report read, each link picture's URL (Discord's at 128 px PNG, skin, generated), null for no link, another UUID, default, a member gone or Discord failing; link-changed queued and held
     serverState.test.ts             # a state report read: up, down, unknown, each player once, nobody on a server that's down, anything else refused
+    testBridge.ts                   # a bridge saved with fixed webhooks and keys, for the tests above and the dashboard's
     storage.test.ts                 # bridges (random ids, settings, regenerating), the last relayed id moving forward only, pictures (the cap per bridge), links (replacing, who may change them), deleting
     commands/
       minecraft.test.ts             # /minecraft link (codes LinkCodes accepts, which server, refusals, the shared limit, the dashboard off) and avatar (which link, only the member's own, the helper told), and the autocomplete
@@ -406,6 +408,7 @@ test/
       rcon.test.ts                  # against a fake RCON server on port 0: framing, split reads, one command at a time, timeouts, drops and retry, backoff, stop races, unreachable for 2 minutes
       toMinecraft.test.ts           # the component's shape, quotes and backslashes kept in the string, escapes, § and control characters, cutting to the limit, prefix and colour rules
       serverProperties.test.ts      # Java properties syntax (separators, escapes, continuations, comments), UTF-8 with the ISO-8859-1 fallback, RCON settings and defaults
+      shapes.test.ts                # JSON objects, player names and canonical UUIDs, taken and refused
       seal.test.ts                  # pinned keys and wire format, round trips, every tampering refused (ciphertext, tag, IV, key, bridge, route, direction, reply), envelope checks, the replay window
       bridge.test.ts                # a real log's posts, stack traces flushed when quiet, summaries, the backlog scan, `!link` lines (chat until paired, then reported), crash reports, read errors, the game relay at start and stop and the stop line, linked pictures (asked at live logins only, used first, never in offline mode, forgotten at start and stop, changed names)
 ```

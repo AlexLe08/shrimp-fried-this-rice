@@ -1,4 +1,5 @@
 import { RESTJSONErrorCodes, WebhookClient, escapeMarkdown } from 'discord.js';
+import { describeDiscordFailure } from '../core/discord.ts';
 import { getBridge, markBridgeAnnounced, recordRelayedMessage, type MinecraftBridge } from './storage.ts';
 
 // The relay's opt-in (decision 0006): before anything posted in a bridge's
@@ -70,7 +71,7 @@ export function createAnnouncer(options: {
 				} else {
 					nextTryAt.set(bridge.id, now() + ANNOUNCEMENT_RETRY_MS);
 					console.error(
-						`Minecraft bridge ${bridge.id}: announcing the relay failed (${describeFailure(error)}); trying again later.`,
+						`Minecraft bridge ${bridge.id}: announcing the relay failed (${describeDiscordFailure(error)}); trying again later.`,
 					);
 				}
 				inFlight.delete(bridge.id);
@@ -98,13 +99,6 @@ export function createAnnouncer(options: {
 			closed = true;
 		},
 	};
-}
-
-// Never the error itself: @discordjs/rest's errors carry the request's URL,
-// and a webhook's URL holds its token, the whole secret.
-function describeFailure(error: unknown): string {
-	const { status, code, message } = (error ?? {}) as { status?: unknown; code?: unknown; message?: unknown };
-	return [status, code, message].filter((part) => typeof part === 'number' || typeof part === 'string').join(' ');
 }
 
 /** Posts through the bridge's webhook with its token, which needs no permission of the bot's. */

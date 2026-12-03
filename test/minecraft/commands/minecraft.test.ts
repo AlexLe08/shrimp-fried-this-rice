@@ -6,8 +6,9 @@ import type { RunningLinking } from '../../../src/dashboard/server.ts';
 import { __resetForTests } from '../../../src/core/database.ts';
 import { HelperHub } from '../../../src/minecraft/helperHub.ts';
 import { LinkCodes } from '../../../src/minecraft/linking.ts';
-import { createBridge, getLink, saveLink, type LinkPicture } from '../../../src/minecraft/storage.ts';
+import { getLink, saveLink, type LinkPicture } from '../../../src/minecraft/storage.ts';
 import { createMockInteraction, replyContent, type MockOptionsConfig } from '../../mockInteraction.ts';
+import { testBridge } from '../testBridge.ts';
 
 // What the running dashboard would give the commands; null while it's off.
 const running = vi.hoisted(() => ({
@@ -36,13 +37,12 @@ afterEach(() => {
 });
 
 function pairedBridge(serverName = 'Survival', guildId = 'g1') {
-	return createBridge({
+	return testBridge({
 		guildId,
-		chat: { channelId: 'c1', webhookId: '901', token: 'tok-chat' },
-		alerts: { channelId: 'c2', webhookId: '902', token: 'tok-alerts' },
-		keys: { request: Buffer.alloc(32, 1), response: Buffer.alloc(32, 2) },
 		serverName,
 		now: NOW,
+		chat: { channelId: 'c1', webhookId: '901' },
+		alerts: { channelId: 'c2', webhookId: '902' },
 	});
 }
 

@@ -1,5 +1,6 @@
 import { serverNameProblem } from './bridge/config.ts';
-import { isPlayerName, isPostKind, isSettingsPicture, type PostKind } from './bridge/settings.ts';
+import { isPostKind, isSettingsPicture, type PostKind } from './bridge/settings.ts';
+import { isPlayerName } from './bridge/shapes.ts';
 import { isColour, isPrefix } from './bridge/toMinecraft.ts';
 import { getPlayerPictures, type DefaultPicture, type MinecraftBridge, type PlayerPicture } from './storage.ts';
 

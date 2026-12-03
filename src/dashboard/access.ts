@@ -1,4 +1,5 @@
-import { PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
+import { PermissionFlagsBits } from 'discord.js';
+import { isNoLongerMember } from '../core/discord.ts';
 import { canManageBridges } from '../minecraft/pairing.ts';
 
 /** What the dashboard uses of a member; discord.js's GuildMember fits it. */
@@ -96,9 +97,6 @@ export const ACCESS_CACHE_MS = 30_000;
 // Shown at 64 px; 128 covers high-DPI screens, as the helper's skin pictures do.
 const AVATAR_PREVIEW_SIZE = 128;
 
-// Neither is a member: Discord's answers for someone not in the server, and for a deleted account.
-const NOT_A_MEMBER = new Set<unknown>([RESTJSONErrorCodes.UnknownMember, RESTJSONErrorCodes.UnknownUser]);
-
 /**
  * Manage Server decides a server's settings: the default permission of the commands that change
  * a server's settings (Administrator and the owner have it too). A member in
@@ -125,7 +123,7 @@ async function askDiscord(guild: DashboardGuild, userId: string): Promise<Server
 			avatarUrl: member.displayAvatarURL({ size: AVATAR_PREVIEW_SIZE }),
 		};
 	} catch (error) {
-		if (!NOT_A_MEMBER.has((error as { code?: unknown }).code)) {
+		if (!isNoLongerMember(error)) {
 			console.error(`Dashboard: couldn't check ${userId}'s permissions in ${guild.id}:`, error);
 		}
 		return null;
