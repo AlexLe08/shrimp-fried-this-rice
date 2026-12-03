@@ -1058,7 +1058,7 @@ describe("a Minecraft server's settings", () => {
 			const text = await settingsText({ c1: [PermissionFlagsBits.ReadMessageHistory] });
 
 			expect(text).toMatch(
-				/<p role="alert">\s*The bot needs Add Reactions in\s+its\s+chat\s+channel[\s\S]*Allow\s+it\s+for the bot[\s\S]*comes\s+back\s+after\s+its\s+next\s+restart/,
+				/<p role="alert">\s*The bot needs Add Reactions in\s+its\s+chat\s+channel[\s\S]*Allow\s+it\s+for the bot[\s\S]*comes\s+back\s+within\s+10\s+minutes/,
 			);
 		});
 
