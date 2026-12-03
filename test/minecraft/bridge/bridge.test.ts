@@ -52,7 +52,7 @@ describe('createBridge', () => {
 		]);
 	});
 
-	it("posts a real log's start, joins and chat, and none of its routine lines", () => {
+	it("posts a real log's start, joins, chat and death, and none of its routine lines", () => {
 		const { bridge, posts } = setup();
 		bridge.onLines(fixture('vanilla-26.3-startup.log').split('\n'));
 		vi.advanceTimersByTime(1000);
@@ -61,8 +61,85 @@ describe('createBridge', () => {
 			'➕ **Steve** joined',
 			'hello i am here',
 			'what is that',
+			'💀 Steve fell from a high place',
 			'➖ **Steve** left',
 		]);
+	});
+
+	it('posts advancements and deaths to the chat webhook under the server, droppable like joins', () => {
+		const { bridge, posts } = setup();
+		bridge.onLines(fixture('vanilla-synthetic-deaths.log').split('\n'));
+		vi.advanceTimersByTime(1000);
+		expect(posts.map(({ webhook, username, content, droppable }) => [webhook, username, content, droppable])).toEqual([
+			[CHAT, 'Survival', '🟢 **Survival** is up (started in 4.2 s)', false],
+			[CHAT, 'Survival', '➕ **Steve** joined', true],
+			[CHAT, 'Survival', '➕ **Alex** joined', true],
+			[CHAT, 'Survival', '🏆 **Steve** has made the advancement **Stone Age**', true],
+			[CHAT, 'Survival', '🏅 **Alex** has completed the challenge **How Did We Get Here?**', true],
+			[CHAT, 'Survival', '🎯 **Alex** has reached the goal **The End?**', true],
+			[CHAT, 'Survival', '💀 Steve fell from a high place', true],
+			[CHAT, 'Survival', '💀 Alex was slain by Zombie', true],
+			[CHAT, 'Survival', '🪦 Rex was slain by Skeleton', true],
+			[CHAT, 'Survival', '➖ **Alex** left', true],
+		]);
+	});
+
+	describe('deaths only of players online', () => {
+		const contents = (posts: Post[]) => posts.map(({ content }) => content);
+
+		// The owner's 26.3 server, 2026-12-03: `list` and `time set day` typed
+		// in the server's console.
+		it("doesn't post replies to commands typed in the server's console", () => {
+			const { bridge, posts, log } = setup();
+			bridge.onLines([
+				'[09:57:13] [Server thread/INFO]: Done (0.335s)! For help, type "help"',
+				'[09:57:53] [Server thread/INFO]: System chat: There are 0 of a max of 12 players online: ',
+				'[09:57:57] [Server thread/INFO]: System chat: Set minecraft:overworld to time marker minecraft:day',
+			]);
+			vi.advanceTimersByTime(1000);
+			expect(contents(posts)).toEqual(['🟢 **Survival** is up (started in 0.335 s)']);
+			expect(log).toHaveBeenCalledWith(
+				"not posted, as There isn't online: There are 0 of a max of 12 players online: ",
+			);
+		});
+
+		it('posts a death whatever the case of the name, but not after the player left or the server restarted', () => {
+			const { bridge, posts } = setup();
+			bridge.onLines([
+				'[12:00:00] [Server thread/INFO]: System chat: Steve joined the game',
+				'[12:00:01] [Server thread/INFO]: System chat: steve fell from a high place',
+				'[12:00:02] [Server thread/INFO]: System chat: Steve left the game',
+				'[12:00:03] [Server thread/INFO]: System chat: Steve fell from a high place',
+				'[12:00:04] [Server thread/INFO]: System chat: Alex joined the game',
+				'[12:00:05] [Server thread/INFO]: Stopping server',
+				'[12:01:00] [Server thread/INFO]: Done (1.0s)! For help, type "help"',
+				'[12:01:01] [Server thread/INFO]: System chat: Alex fell from a high place',
+			]);
+			vi.advanceTimersByTime(1000);
+			expect(contents(posts).filter((content) => content.startsWith('💀'))).toEqual([
+				'💀 steve fell from a high place',
+			]);
+		});
+
+		it('posts the death of a player the startup scan saw join, and of one who joined renamed', () => {
+			const { bridge, posts } = setup();
+			bridge.onBacklog(
+				[
+					'[11:00:00] [Server thread/INFO]: Done (1.0s)! For help, type "help"',
+					'[11:00:01] [Server thread/INFO]: System chat: Steve joined the game',
+				].join('\n'),
+			);
+			bridge.onLines([
+				'[12:00:00] [Server thread/INFO]: System chat: Alex (formerly known as Bob) joined the game',
+				'[12:00:01] [Server thread/INFO]: System chat: Steve fell from a high place',
+				'[12:00:02] [Server thread/INFO]: System chat: Sulfur Cube showed Alex that not just the floor is lava using [Bob]',
+			]);
+			vi.advanceTimersByTime(1000);
+			expect(contents(posts).filter((content) => content.startsWith('💀'))).toEqual([
+				'💀 Steve fell from a high place',
+				'💀 Sulfur Cube showed Alex that not just the floor is lava using \\[Bob\\]',
+			]);
+		});
 	});
 
 	describe('avatars', () => {
@@ -80,6 +157,7 @@ describe('createBridge', () => {
 				['Survival', undefined],
 				['Steve', steve],
 				['Steve', steve],
+				['Survival', undefined],
 				['Survival', undefined],
 			]);
 		});

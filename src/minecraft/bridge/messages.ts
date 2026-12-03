@@ -1,5 +1,5 @@
 import type { GatedAlert } from './alertGate.ts';
-import type { AlertKind, BridgeEvent } from './classify.ts';
+import type { AdvancementKind, AlertKind, BridgeEvent } from './classify.ts';
 
 /** Discord's limit on a message's content. */
 export const MAX_CONTENT = 2000;
@@ -25,10 +25,30 @@ export function eventMessage(event: Posted, serverName: string): Message {
 			return server(`➕ **${escapeMarkdown(event.player)}** joined`);
 		case 'left':
 			return server(`➖ **${escapeMarkdown(event.player)}** left`);
+		case 'advancement':
+			// A datapack's title can be any length.
+			return server(
+				truncate(
+					`${ADVANCEMENT_ICON[event.kind]} **${escapeMarkdown(event.player)}** has ${ADVANCEMENT_WORDING[event.kind]} **${escapeChat(event.title)}**`,
+				),
+			);
+		// Mob and item names in them can be anything typed on an anvil, so
+		// they're escaped as chat is.
+		case 'death':
+			return server(truncate(`💀 ${escapeChat(event.text)}`));
+		case 'named-death':
+			return server(truncate(`🪦 ${escapeChat(event.text)}`));
 		case 'chat':
 			return { content: escapeChat(event.text), username: event.player };
 	}
 }
+
+const ADVANCEMENT_ICON: Record<AdvancementKind, string> = { task: '🏆', challenge: '🏅', goal: '🎯' };
+const ADVANCEMENT_WORDING: Record<AdvancementKind, string> = {
+	task: 'made the advancement',
+	challenge: 'completed the challenge',
+	goal: 'reached the goal',
+};
 
 const KIND_TITLE: Record<AlertKind, string> = {
 	error: 'Error',

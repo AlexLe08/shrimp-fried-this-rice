@@ -1068,6 +1068,28 @@ Later item), not a follow-up.
   through `npm --prefix` on a fake server folder; not against a real
   server: whether 26.3 keeps the edited file at its next start, and
   whether a running server ever writes `server.properties` back over it.
+- **Deaths and advancements in the chat channel** (2026-12-02).
+  `classify.ts` reads advancements (made, completed a challenge, reached
+  a goal), players' deaths and the deaths of mobs with a custom name;
+  `messages.ts` posts them under the server's name (🏆, 🏅, 🎯, 💀, 🪦),
+  droppable like joins, with anvil-typed names escaped as chat is. A
+  death is any `System chat: ` line starting with a player name that
+  isn't a join, leave or advancement (the owner's call: no list of the
+  ~80 death messages), so only on 26.3, which adds that prefix; a
+  renamed player's join (`Alex (formerly known as Bob) joined the
+  game`) is a join. A named mob's `Named entity … died: …` line posts
+  its message; unnamed villagers aren't posted (the owner's call). The
+  owner's real 26.3 log already held one death, so the tests that replay
+  it now post it. The advancement, named-death and renamed-join formats
+  are as recalled, not seen in a real log (a synthetic fixture): to try
+  on the Docker test server. 26.3 does prefix replies to commands typed
+  in the server's console with `System chat: ` (`There are 0 of a max of
+  12 players online:`, seen on the owner's Docker test server on
+  2026-12-03), so a death is posted only for a player who is online
+  (the owner's call, 2026-12-03), tracked from joins and leaves and
+  seeded from the helper's startup scan; the one killer-first message
+  minecraft.wiki lists (`… showed Steve that not just the floor is
+  lava`) is read for the player after `showed`.
 
 ## Next up
 
@@ -1116,7 +1138,15 @@ them ahead of items 5 and 6.
    `/minecraft link` and `/minecraft avatar` (Done above): A8f is done.
    A8g, the setup guide for two-way chat, A8h, the owner's
    end-to-end test, and A8i, `npm run mcbridge -- init`, are done (Done
-   above). Left: the test's follow-ups (Later).
+   above), and so are the test's follow-ups. Next, the owner's picks of
+   2026-12-02, in this order: deaths and advancements (Done above);
+   `/say` and `/me`; a switch per kind of post (joins, leaves, deaths,
+   named mobs' deaths, advancements and so on) in a bridge's dashboard
+   settings, which the helper follows; then the helper reporting events
+   to the bot (server up or down, who's online, kept in memory only) with
+   a decision record, shown on the dashboard's Minecraft page, and the
+   bot marking a message posted in the chat channel while the server is
+   down, as it won't reach the game.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the

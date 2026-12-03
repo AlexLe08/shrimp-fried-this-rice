@@ -30,6 +30,37 @@ describe('eventMessage', () => {
 		expect(eventMessage({ type: 'left', player: 'Steve' }, 'Survival').content).toBe('➖ **Steve** left');
 	});
 
+	it("posts advancements and deaths under the server's name", () => {
+		expect(
+			eventMessage({ type: 'advancement', player: 'Steve', kind: 'task', title: 'Stone Age' }, 'Survival'),
+		).toEqual({ content: '🏆 **Steve** has made the advancement **Stone Age**', username: 'Survival' });
+		expect(
+			eventMessage({ type: 'advancement', player: 'Alex', kind: 'challenge', title: 'How Did We Get Here?' }, 'S')
+				.content,
+		).toBe('🏅 **Alex** has completed the challenge **How Did We Get Here?**');
+		expect(eventMessage({ type: 'advancement', player: 'Alex', kind: 'goal', title: 'The End?' }, 'S').content).toBe(
+			'🎯 **Alex** has reached the goal **The End?**',
+		);
+		expect(eventMessage({ type: 'death', player: 'Steve', text: 'Steve fell from a high place' }, 'Survival')).toEqual({
+			content: '💀 Steve fell from a high place',
+			username: 'Survival',
+		});
+		expect(eventMessage({ type: 'named-death', text: 'Rex was slain by Skeleton' }, 'S').content).toBe(
+			'🪦 Rex was slain by Skeleton',
+		);
+	});
+
+	it('escapes names typed on an anvil in deaths, and long advancement titles fit', () => {
+		expect(
+			eventMessage({ type: 'death', player: 'Steve', text: 'Steve was slain by __Bob__ using <@1>' }, 'S').content,
+		).toBe('💀 Steve was slain by \\_\\_Bob\\_\\_ using \\<\\@1\\>');
+		expect(eventMessage({ type: 'named-death', text: '# Rex was slain by Zombie' }, 'S').content).toBe(
+			'🪦 \\# Rex was slain by Zombie',
+		);
+		const long = eventMessage({ type: 'advancement', player: 'S', kind: 'task', title: 'a'.repeat(3000) }, 'S');
+		expect(long.content.length).toBe(MAX_CONTENT);
+	});
+
 	it('escapes Markdown in a player name', () => {
 		expect(eventMessage({ type: 'joined', player: '__bob__' }, 'S').content).toBe('➕ **\\_\\_bob\\_\\_** joined');
 	});
