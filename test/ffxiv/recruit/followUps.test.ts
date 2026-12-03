@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { DiscordAPIError, RESTJSONErrorCodes, type MessageCreateOptions } from 'discord.js';
+import { RESTJSONErrorCodes, type MessageCreateOptions } from 'discord.js';
 import { startScheduler, stopScheduler } from '../../../src/core/scheduler.ts';
 import { recruitFollowUpCheck } from '../../../src/ffxiv/recruit/followUps.ts';
 import {
@@ -13,7 +13,7 @@ import {
 	updateRecruit,
 } from '../../../src/ffxiv/recruit/storage.ts';
 import { __resetForTests } from '../../../src/core/database.ts';
-import { createMockChannel, createMockClient } from '../../mocks.ts';
+import { createMockChannel, createMockClient, discordError } from '../../mocks.ts';
 
 const POLL_MS = 60_000;
 
@@ -28,10 +28,6 @@ afterEach(async () => {
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
-
-function discordError(code: number, status: number): DiscordAPIError {
-	return new DiscordAPIError({ message: 'mock', code }, code, status, 'POST', 'https://discord.com/api/v10/mock', {});
-}
 
 function addDue(name: string, overrides: { guildId?: string; note?: string } = {}) {
 	return addRecruit({

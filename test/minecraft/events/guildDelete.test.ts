@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { __resetForTests } from '../../../src/core/database.ts';
 import guildDeleteEvent from '../../../src/minecraft/events/guildDelete.ts';
 import {
-	createBridge,
 	getBridgeLinks,
 	getGuildBridges,
 	getMinecraftGuildSettings,
@@ -11,20 +10,14 @@ import {
 	setAllowedRole,
 	setPlayerPicture,
 } from '../../../src/minecraft/storage.ts';
+import { testBridge } from '../testBridge.ts';
 
 beforeEach(() => {
 	__resetForTests();
 });
 
 function bridgeIn(guildId: string) {
-	return createBridge({
-		guildId,
-		chat: { channelId: 'chat', webhookId: 'wh-chat', token: 'tok-chat' },
-		alerts: { channelId: 'alerts', webhookId: 'wh-alerts', token: 'tok-alerts' },
-		keys: { request: Buffer.alloc(32, 1), response: Buffer.alloc(32, 2) },
-		serverName: 'Survival',
-		now: 1000,
-	});
+	return testBridge({ guildId });
 }
 
 describe('guildDelete event (Minecraft)', () => {

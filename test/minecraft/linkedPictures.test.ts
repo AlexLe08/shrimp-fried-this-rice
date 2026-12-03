@@ -6,13 +6,13 @@ import { HelperHub, LEASE_MS, MESSAGE_HOLD_MS } from '../../src/minecraft/helper
 import type { LinkedMember } from '../../src/minecraft/linkedMember.ts';
 import { linkedPictureFor, queueLinkChanged, readJoinReport } from '../../src/minecraft/linkedPictures.ts';
 import {
-	createBridge,
 	getBridgeLinks,
 	saveLink,
 	setLinkPicture,
 	type LinkPicture,
 	type MinecraftBridge,
 } from '../../src/minecraft/storage.ts';
+import { testBridge } from './testBridge.ts';
 
 const STEVE_UUID = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
 const OTHER_UUID = '853c80ef-3c37-49fd-aa49-938b674adae6';
@@ -23,14 +23,7 @@ let bridge: MinecraftBridge;
 
 beforeEach(() => {
 	__resetForTests();
-	bridge = createBridge({
-		guildId: 'g1',
-		chat: { channelId: 'chat', webhookId: 'wh-chat', token: 'tok-chat' },
-		alerts: { channelId: 'alerts', webhookId: 'wh-alerts', token: 'tok-alerts' },
-		keys: { request: Buffer.alloc(32, 1), response: Buffer.alloc(32, 2) },
-		serverName: 'Survival',
-		now: 1000,
-	});
+	bridge = testBridge();
 	saveLink({ bridgeId: bridge.id, name: 'Steve', userId: 'u1', uuid: STEVE_UUID, now: 2000 });
 });
 

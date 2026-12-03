@@ -1,5 +1,5 @@
 import { vi, type Mock } from 'vitest';
-import { Collection } from 'discord.js';
+import { Collection, DiscordAPIError } from 'discord.js';
 
 // code only ever calls a handful of specific methods on the client; keep it simple
 interface MockClientOptions {
@@ -12,6 +12,11 @@ interface MockClientOptions {
 interface FakeChannelParts {
 	send: Mock;
 	messages: { fetch: Mock };
+}
+
+/** An error as discord.js raises it for a Discord answer with this JSON code and HTTP status. */
+export function discordError(code: number, status: number): DiscordAPIError {
+	return new DiscordAPIError({ message: 'mock', code }, code, status, 'POST', 'https://discord.com/api/v10/mock', {});
 }
 
 export function createMockChannel(options: { sendable?: boolean; textBased?: boolean } = {}) {

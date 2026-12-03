@@ -13,7 +13,6 @@ import { LinkCodes } from '../../src/minecraft/linking.ts';
 import { readFileSync } from 'node:fs';
 import { hashName } from '../../src/minecraft/bridge/avatars.ts';
 import {
-	createBridge,
 	getBridgeLinks,
 	getLink,
 	saveLink,
@@ -21,6 +20,7 @@ import {
 	updateBridgeSettings,
 } from '../../src/minecraft/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
+import { testBridge } from '../minecraft/testBridge.ts';
 
 // My Minecraft accounts: any member's page for their own links (decision
 // 0007), the third access level decision 0013 foresaw.
@@ -73,13 +73,12 @@ async function queued(hub: HelperHub, bridgeId: string): Promise<unknown[]> {
 }
 
 function pairedBridge(guildId = 'g1', serverName = 'Survival') {
-	return createBridge({
+	return testBridge({
 		guildId,
-		chat: { channelId: 'c1', webhookId: '901', token: 'tok-chat' },
-		alerts: { channelId: 'c2', webhookId: '902', token: 'tok-alerts' },
-		keys: { request: Buffer.alloc(32, 1), response: Buffer.alloc(32, 2) },
 		serverName,
 		now: NOW,
+		chat: { channelId: 'c1', webhookId: '901' },
+		alerts: { channelId: 'c2', webhookId: '902' },
 	});
 }
 

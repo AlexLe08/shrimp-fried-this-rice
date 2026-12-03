@@ -4,7 +4,8 @@ import { __resetForTests } from '../../../src/core/database.ts';
 import { startDashboard, stopDashboard } from '../../../src/dashboard/server.ts';
 import messageCreateEvent from '../../../src/minecraft/events/messageCreate.ts';
 import { HelperHub } from '../../../src/minecraft/helperHub.ts';
-import { createBridge, markBridgeAnnounced } from '../../../src/minecraft/storage.ts';
+import { markBridgeAnnounced } from '../../../src/minecraft/storage.ts';
+import { testBridge } from '../testBridge.ts';
 
 beforeEach(() => {
 	__resetForTests();
@@ -15,14 +16,7 @@ afterEach(async () => {
 });
 
 function announcedBridge() {
-	const bridge = createBridge({
-		guildId: 'g1',
-		chat: { channelId: 'chat', webhookId: 'wh-chat', token: 'tok-chat' },
-		alerts: { channelId: 'alerts', webhookId: 'wh-alerts', token: 'tok-alerts' },
-		keys: { request: Buffer.alloc(32, 1), response: Buffer.alloc(32, 2) },
-		serverName: 'Survival',
-		now: 1000,
-	});
+	const bridge = testBridge();
 	markBridgeAnnounced(bridge.id, 'chat');
 	return bridge;
 }

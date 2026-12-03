@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { __resetForTests, db } from '../../src/core/database.ts';
 import {
-	createBridge,
 	deleteBridge,
 	deleteGuildMinecraftData,
 	deleteLink,
@@ -25,6 +24,7 @@ import {
 	updateBridgeSettings,
 	type BridgeKeys,
 } from '../../src/minecraft/storage.ts';
+import { testBridge } from './testBridge.ts';
 
 beforeEach(() => {
 	__resetForTests();
@@ -38,14 +38,7 @@ function keys(fill: number): BridgeKeys {
 }
 
 function newBridge(guildId = 'g1', now = 1000) {
-	return createBridge({
-		guildId,
-		chat: { channelId: 'chat', webhookId: 'wh-chat', token: 'tok-chat' },
-		alerts: { channelId: 'alerts', webhookId: 'wh-alerts', token: 'tok-alerts' },
-		keys: keys(1),
-		serverName: 'Survival',
-		now,
-	});
+	return testBridge({ guildId, now, keys: keys(1) });
 }
 
 function count(table: string): number {

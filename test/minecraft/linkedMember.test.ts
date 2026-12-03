@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'v
 import { RESTJSONErrorCodes, type Guild } from 'discord.js';
 import { __resetForTests } from '../../src/core/database.ts';
 import { fetchLinkedMember, type LinkedMember, type LinkedMemberGuild } from '../../src/minecraft/linkedMember.ts';
-import { createBridge, getBridgeLinks, saveLink, type BridgeKeys } from '../../src/minecraft/storage.ts';
+import { getBridgeLinks, saveLink, type BridgeKeys } from '../../src/minecraft/storage.ts';
+import { testBridge } from './testBridge.ts';
 
 const STEVE_UUID = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
 const ALEX_UUID = '853c80ef-3c37-49fd-aa49-938b674adae6';
@@ -12,13 +13,11 @@ function keys(fill: number): BridgeKeys {
 }
 
 function newBridge(guildId: string) {
-	return createBridge({
+	return testBridge({
 		guildId,
-		chat: { channelId: `${guildId}-chat`, webhookId: `${guildId}-wh-chat`, token: 'tok-chat' },
-		alerts: { channelId: `${guildId}-alerts`, webhookId: `${guildId}-wh-alerts`, token: 'tok-alerts' },
+		chat: { channelId: `${guildId}-chat`, webhookId: `${guildId}-wh-chat` },
+		alerts: { channelId: `${guildId}-alerts`, webhookId: `${guildId}-wh-alerts` },
 		keys: keys(1),
-		serverName: 'Survival',
-		now: 1000,
 	});
 }
 

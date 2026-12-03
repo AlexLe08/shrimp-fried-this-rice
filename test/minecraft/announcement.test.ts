@@ -10,12 +10,12 @@ import {
 	type AnnouncementPost,
 } from '../../src/minecraft/announcement.ts';
 import {
-	createBridge,
 	getBridge,
 	markBridgeAnnounced,
 	replaceBridgeConnection,
 	type MinecraftBridge,
 } from '../../src/minecraft/storage.ts';
+import { testBridge } from './testBridge.ts';
 
 let time = 1_790_000_000_000;
 const now = () => time;
@@ -30,14 +30,7 @@ afterEach(() => {
 });
 
 function paired(): MinecraftBridge {
-	return createBridge({
-		guildId: 'g1',
-		chat: { channelId: 'chat', webhookId: 'wh-chat', token: 'tok-chat' },
-		alerts: { channelId: 'alerts', webhookId: 'wh-alerts', token: 'tok-alerts' },
-		keys: { request: Buffer.alloc(32, 1), response: Buffer.alloc(32, 2) },
-		serverName: 'Survival',
-		now: 1000,
-	});
+	return testBridge();
 }
 
 const fresh = (bridge: MinecraftBridge) => getBridge(bridge.id)!;

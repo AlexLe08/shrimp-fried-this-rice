@@ -3,7 +3,8 @@ import { Collection, MessageType, type Message } from 'discord.js';
 import { __resetForTests } from '../../src/core/database.ts';
 import type { HelperHub } from '../../src/minecraft/helperHub.ts';
 import { RELAYED_PER_SECOND, relayMessage } from '../../src/minecraft/relay.ts';
-import { createBridge, getBridge, markBridgeAnnounced } from '../../src/minecraft/storage.ts';
+import { getBridge, markBridgeAnnounced } from '../../src/minecraft/storage.ts';
+import { testBridge } from './testBridge.ts';
 
 beforeEach(() => {
 	__resetForTests();
@@ -18,14 +19,7 @@ afterEach(() => {
 });
 
 function bridgeIn(guildId: string, chatChannelId = 'chat', announced: string | null = chatChannelId) {
-	const bridge = createBridge({
-		guildId,
-		chat: { channelId: chatChannelId, webhookId: 'wh-chat', token: 'tok-chat' },
-		alerts: { channelId: 'alerts', webhookId: 'wh-alerts', token: 'tok-alerts' },
-		keys: { request: Buffer.alloc(32, 1), response: Buffer.alloc(32, 2) },
-		serverName: 'Survival',
-		now: 1000,
-	});
+	const bridge = testBridge({ guildId, chat: { channelId: chatChannelId } });
 	if (announced) markBridgeAnnounced(bridge.id, announced);
 	return bridge;
 }

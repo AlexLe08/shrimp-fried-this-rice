@@ -12,7 +12,6 @@ import {
 } from '../../src/reminders/storage.ts';
 import {
 	MAX_PICTURES_PER_BRIDGE,
-	createBridge,
 	deleteBridge,
 	getBridge,
 	getMinecraftGuildSettings,
@@ -28,6 +27,7 @@ import { fakeClient, fakeGuild, type FakeGuildPeople } from './fakeGuilds.ts';
 import { fakePairing } from './fakePairing.ts';
 import type { BridgePairing, PairAnswer } from '../../src/minecraft/dashboardPairing.ts';
 import { HelperHub, LEASE_MS, MAX_HELD_MESSAGES } from '../../src/minecraft/helperHub.ts';
+import { testBridge } from '../minecraft/testBridge.ts';
 
 const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
 const NOW = 1_000_000;
@@ -261,13 +261,12 @@ describe("a server's Minecraft servers", () => {
 	// Each paired after the last, as bridges are listed by when they were paired.
 	let paired = 0;
 	function bridge(serverName: string, guildId = 'g1', chat = 'c1') {
-		return createBridge({
+		return testBridge({
 			guildId,
-			chat: { channelId: chat, webhookId: 'wh-chat', token: 'tok-chat' },
-			alerts: { channelId: 'c2', webhookId: 'wh-alerts', token: 'tok-alerts' },
-			keys: { request: Buffer.alloc(32, 1), response: Buffer.alloc(32, 2) },
 			serverName,
 			now: NOW + paired++,
+			chat: { channelId: chat },
+			alerts: { channelId: 'c2' },
 		});
 	}
 
@@ -362,13 +361,11 @@ describe('adding a Minecraft server', () => {
 
 	function pairTenBridges() {
 		for (let i = 0; i < 10; i += 1) {
-			createBridge({
-				guildId: 'g1',
-				chat: { channelId: 'c1', webhookId: `w${i}`, token: 't' },
-				alerts: { channelId: 'c2', webhookId: `x${i}`, token: 't' },
-				keys: { request: Buffer.alloc(32, 1), response: Buffer.alloc(32, 2) },
+			testBridge({
 				serverName: `S${i}`,
 				now: NOW + i,
+				chat: { channelId: 'c1', webhookId: `w${i}`, token: 't' },
+				alerts: { channelId: 'c2', webhookId: `x${i}`, token: 't' },
 			});
 		}
 	}
@@ -648,13 +645,12 @@ describe("regenerating and removing a Minecraft server's config", () => {
 	}
 
 	function pairedBridge(guildId = 'g1', serverName = 'Survival') {
-		return createBridge({
+		return testBridge({
 			guildId,
-			chat: { channelId: 'c1', webhookId: '901', token: 'tok-chat' },
-			alerts: { channelId: 'c2', webhookId: '902', token: 'tok-alerts' },
-			keys: { request: Buffer.alloc(32, 1), response: Buffer.alloc(32, 2) },
 			serverName,
 			now: NOW,
+			chat: { channelId: 'c1', webhookId: '901' },
+			alerts: { channelId: 'c2', webhookId: '902' },
 		});
 	}
 
@@ -932,13 +928,12 @@ describe("a Minecraft server's settings", () => {
 	}
 
 	function pairedBridge(guildId = 'g1', serverName = 'Survival') {
-		return createBridge({
+		return testBridge({
 			guildId,
-			chat: { channelId: 'c1', webhookId: '901', token: 'tok-chat' },
-			alerts: { channelId: 'c2', webhookId: '902', token: 'tok-alerts' },
-			keys: { request: Buffer.alloc(32, 1), response: Buffer.alloc(32, 2) },
 			serverName,
 			now: NOW,
+			chat: { channelId: 'c1', webhookId: '901' },
+			alerts: { channelId: 'c2', webhookId: '902' },
 		});
 	}
 
@@ -1808,13 +1803,10 @@ describe('route access', () => {
 
 		it.each(guarded)('answers %s only to a user with its right (%s)', async (route, level) => {
 			setAllowedRole('g1', 'r-mc');
-			const bridge = createBridge({
-				guildId: 'g1',
+			const bridge = testBridge({
+				now: NOW,
 				chat: { channelId: 'c1', webhookId: 'w1', token: 't' },
 				alerts: { channelId: 'c1', webhookId: 'w2', token: 't' },
-				keys: { request: Buffer.alloc(32, 1), response: Buffer.alloc(32, 2) },
-				serverName: 'Survival',
-				now: NOW,
 			});
 			const { method, path } = withGuild(route, bridge.id);
 			const otherLevel = other[level];
@@ -1845,13 +1837,10 @@ describe('route access', () => {
 		};
 
 		it.each(memberRoutes)('answers %s to any member, one with no right included', async (route) => {
-			const bridge = createBridge({
-				guildId: 'g1',
+			const bridge = testBridge({
+				now: NOW,
 				chat: { channelId: 'c1', webhookId: 'w1', token: 't' },
 				alerts: { channelId: 'c1', webhookId: 'w2', token: 't' },
-				keys: { request: Buffer.alloc(32, 1), response: Buffer.alloc(32, 2) },
-				serverName: 'Survival',
-				now: NOW,
 			});
 			const { method, path } = withGuild(route);
 			const init = send(method, signedIn('u-none'));

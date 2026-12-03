@@ -13,10 +13,7 @@ import {
 	replyEphemeral,
 	DISCORD_MESSAGE_LIMIT,
 } from '../../src/core/discord.ts';
-
-function discordError(code: number, status: number): DiscordAPIError {
-	return new DiscordAPIError({ message: 'mock', code }, code, status, 'POST', 'https://discord.com/api/v10/mock', {});
-}
+import { discordError } from '../mocks.ts';
 
 describe('replyEphemeral', () => {
 	it('replies with the content, visible only to the user', async () => {
