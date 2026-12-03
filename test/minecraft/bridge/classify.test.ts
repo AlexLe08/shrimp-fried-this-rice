@@ -28,7 +28,7 @@ describe('classify on the 26.3 fixtures', () => {
 			{ type: 'alert', kind: 'lag', level: 'WARN', message: expect.stringMatching(/^Can't keep up!/), details: [] },
 			{ type: 'chat', player: 'Steve', text: 'hello i am here' },
 			{ type: 'chat', player: 'Steve', text: 'what is that' },
-			{ type: 'death', text: 'Steve fell from a high place' },
+			{ type: 'death', player: 'Steve', text: 'Steve fell from a high place' },
 			{ type: 'left', player: 'Steve' },
 		]);
 	});
@@ -121,8 +121,8 @@ describe('classify on the synthetic deaths fixture', () => {
 			{ type: 'advancement', player: 'Steve', kind: 'task', title: 'Stone Age' },
 			{ type: 'advancement', player: 'Alex', kind: 'challenge', title: 'How Did We Get Here?' },
 			{ type: 'advancement', player: 'Alex', kind: 'goal', title: 'The End?' },
-			{ type: 'death', text: 'Steve fell from a high place' },
-			{ type: 'death', text: 'Alex was slain by Zombie' },
+			{ type: 'death', player: 'Steve', text: 'Steve fell from a high place' },
+			{ type: 'death', player: 'Alex', text: 'Alex was slain by Zombie' },
 			{ type: 'named-death', text: 'Rex was slain by Skeleton' },
 			{ type: 'left', player: 'Alex' },
 		]);
@@ -182,12 +182,35 @@ describe('classify rules', () => {
 	it('reads any other system line starting with a player as a death, whatever its wording', () => {
 		expect(classify(entry('INFO', 'System chat: Steve fell from a high place'), options)).toEqual({
 			type: 'death',
+			player: 'Steve',
 			text: 'Steve fell from a high place',
 		});
 		// Some name the killer first; the whole line is kept.
 		expect(classify(entry('INFO', 'System chat: Blaze showed Steve that not just the floor is lava'), options)).toEqual(
-			{ type: 'death', text: 'Blaze showed Steve that not just the floor is lava' },
+			{ type: 'death', player: 'Steve', text: 'Blaze showed Steve that not just the floor is lava' },
 		);
+	});
+
+	it('names who died when the killer comes first, whatever the killer is called', () => {
+		expect(
+			classify(
+				entry('INFO', 'System chat: Sulfur Cube showed Steve that not just the floor is lava using [Bob]'),
+				options,
+			),
+		).toEqual({
+			type: 'death',
+			player: 'Steve',
+			text: 'Sulfur Cube showed Steve that not just the floor is lava using [Bob]',
+		});
+	});
+
+	// Seen on the owner's 26.3 server (2026-12-03): the bridge, which knows
+	// who is online, keeps these out of Discord.
+	it("reads a console command's reply as a death of its first word", () => {
+		expect(classify(entry('INFO', 'System chat: There are 0 of a max of 12 players online: '), options)).toMatchObject({
+			type: 'death',
+			player: 'There',
+		});
 	});
 
 	it('reads no death without the 26.3 prefix, where other lines start with a name too', () => {

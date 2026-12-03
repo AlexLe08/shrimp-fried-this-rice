@@ -108,16 +108,26 @@ export function createBridge(options: BridgeOptions): Bridge {
 	// player logging in again while online logs the new UUID before the old
 	// session's leave line.
 	const uuids = new Map<string, string>();
+	// By lowercased name, as the game matches names. A death is posted only for
+	// a player in here: replies to commands typed in the server's console look
+	// like one (`System chat: There are 0 of …`). Seeded by the startup scan;
+	// someone who joined before the backlog it reads isn't, until they rejoin.
+	const online = new Set<string>();
 	let offlineMode = false;
 
 	function track(event: BridgeEvent): void {
 		if (event.type === 'uuid') {
 			uuids.set(event.player.toLowerCase(), event.uuid);
 			if (!isMojangUuid(event.uuid)) offlineMode = true;
+		} else if (event.type === 'joined') {
+			online.add(event.player.toLowerCase());
+		} else if (event.type === 'left') {
+			online.delete(event.player.toLowerCase());
 		} else if (event.type === 'stopping' || event.type === 'started') {
 			// A crash logs no stop; a start begins a new run either way, and the
 			// server's online-mode setting may have changed with it.
 			uuids.clear();
+			online.clear();
 			offlineMode = false;
 			options.pictures?.clear();
 		}
@@ -201,6 +211,10 @@ export function createBridge(options: BridgeOptions): Bridge {
 		// A code sent with `/me` or `/say` isn't checked, but it's still the
 		// player's proof, so it stays out of Discord too.
 		if ((event.type === 'say' || event.type === 'emote') && options.link && isLinkCommand(event.text)) return;
+		if (event.type === 'death' && !online.has(event.player.toLowerCase())) {
+			log(`not posted, as ${event.player} isn't online: ${event.text}`);
+			return;
+		}
 		const kind = POST_KIND_OF[event.type];
 		// Turned off, it isn't posted, but start and stop still move RCON.
 		if (kind === undefined || !options.hiddenPosts?.().has(kind)) postToChat(event);

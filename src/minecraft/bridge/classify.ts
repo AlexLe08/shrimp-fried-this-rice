@@ -21,11 +21,11 @@ export type BridgeEvent =
 	| { type: 'emote'; player: string | null; text: string }
 	| { type: 'advancement'; player: string; kind: AdvancementKind; title: string }
 	/**
-	 * A player's death, as the game broadcast it. Only the whole line: some
-	 * death messages name the killer first, so the first name isn't always
-	 * the player who died.
+	 * A player's death, as the game broadcast it: the whole line is posted,
+	 * as one names the killer first. `player` is who died, for the bridge to
+	 * check they're online.
 	 */
-	| { type: 'death'; text: string }
+	| { type: 'death'; player: string; text: string }
 	/** A mob with a custom name dying (a pet, a name-tagged villager): logged, never broadcast to everyone. */
 	| { type: 'named-death'; text: string }
 	/**
@@ -123,10 +123,14 @@ const ADVANCEMENT = new RegExp(
 // (the owner's call, 2026-12-02). Joins, leaves and advancements are matched
 // first. Only with 26.3's prefix: without it, lines such as `Alex lost
 // connection: Disconnected` would match too. Players' and RCON's command
-// output is logged in brackets (`[Rcon: …]`), so it never matches; whether
-// 26.3 prefixes output of commands typed in the server's console is
-// unchecked, and if it does, `list` would read as a death.
+// output is logged in brackets (`[Rcon: …]`), but replies to commands typed
+// in the server's console aren't (`System chat: There are 0 of a max of 12
+// players online:`, seen on the owner's 26.3 server on 2026-12-03), so they
+// match here too: the bridge posts a death only for a player who is online.
 const DEATH = new RegExp(`^System chat: (${PLAYER} .+)$`);
+// The one death message minecraft.wiki lists with the killer first
+// (2026-12-03), a mob's or a player's name, which may hold spaces.
+const DEATH_KILLER_FIRST = new RegExp(`^System chat: (.+ showed ${PLAYER} that not just the floor is lava.*)$`);
 // Vanilla logs the death of any mob with a custom name, and of every
 // villager (minecraft.wiki's Death messages, 2026-12-02), in lines not
 // broadcast to everyone (a pet's owner alone sees its death). Unnamed villagers aren't posted (the owner's call): their
@@ -178,8 +182,10 @@ export function classify(entry: LogEntry, options: ClassifyOptions): BridgeEvent
 			const [, player, wording, title] = advancement;
 			return { type: 'advancement', player: player!, kind: ADVANCEMENT_KIND[wording!]!, title: title! };
 		}
+		const killerFirst = DEATH_KILLER_FIRST.exec(message);
+		if (killerFirst) return { type: 'death', player: killerFirst[2]!, text: killerFirst[1]! };
 		const death = DEATH.exec(message);
-		if (death) return { type: 'death', text: death[1]! };
+		if (death) return { type: 'death', player: death[2]!, text: death[1]! };
 		const namedDeath = NAMED_DEATH.exec(message);
 		if (namedDeath) return { type: 'named-death', text: namedDeath[1]! };
 		const uuid = UUID_OF.exec(message);

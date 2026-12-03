@@ -21,7 +21,7 @@ Paired with the bot in its dashboard, it also does **two-way chat**: messages po
 | `Stopping server` | 🔴 **Survival** is stopping |
 | `Steve joined the game` / `left the game` | ➕ **Steve** joined / ➖ **Steve** left |
 | `Steve has made the advancement [Stone Age]` (or completed the challenge, reached the goal) | 🏆 **Steve** has made the advancement **Stone Age** (🏅 for a challenge, 🎯 for a goal) |
-| `System chat: Steve fell from a high place`, or any other death | 💀 Steve fell from a high place |
+| `System chat: Steve fell from a high place`, or any other death of a player who is online | 💀 Steve fell from a high place. Replies to commands typed in the server's console look like deaths in the log and aren't posted. |
 | A mob with a name (a name tag, an anvil) dying | 🪦 Rex was slain by Skeleton. Villagers without a name aren't posted. |
 | `<Steve> hello` | `hello`, sent as **Steve**, with Steve's picture (see `avatars`) |
 | `/say` from Steve: `[Steve] restart soon` | 📢 restart soon, sent as **Steve**, with Steve's picture. From the console, RCON or a command block, sent as the server. |
@@ -384,3 +384,4 @@ These aren't alerts:
 - Paper, Fabric and Forge log formats.
 - `/say` from a command block that was given a name with a space in it.
 - Deaths before 26.3, whose log lines don't start with `System chat: `.
+- Deaths of a player who has been on since before `mcbridge` started, if their join is further back in the log than it reads at startup: posted again once they rejoin.
