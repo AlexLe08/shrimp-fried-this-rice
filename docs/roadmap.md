@@ -1081,10 +1081,15 @@ Later item), not a follow-up.
   its message; unnamed villagers aren't posted (the owner's call). The
   owner's real 26.3 log already held one death, so the tests that replay
   it now post it. The advancement, named-death and renamed-join formats
-  are as recalled, not seen in a real log (a synthetic fixture), and
-  it's unchecked whether 26.3 prefixes the output of commands typed in
-  the server's console with `System chat: `, which would post `list` as
-  a death: all to try on the Docker test server.
+  are as recalled, not seen in a real log (a synthetic fixture): to try
+  on the Docker test server. 26.3 does prefix replies to commands typed
+  in the server's console with `System chat: ` (`There are 0 of a max of
+  12 players online:`, seen on the owner's Docker test server on
+  2026-12-03), so a death is posted only for a player who is online
+  (the owner's call, 2026-12-03), tracked from joins and leaves and
+  seeded from the helper's startup scan; the one killer-first message
+  minecraft.wiki lists (`… showed Steve that not just the floor is
+  lava`) is read for the player after `showed`.
 
 ## Next up
 
