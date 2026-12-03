@@ -1106,6 +1106,21 @@ Later item), not a follow-up.
   given a name with a space aren't read. As recalled from the game's
   wording (a synthetic fixture): to try on the Docker test server,
   along with whether `/teammsg` is logged at all.
+- **A switch per kind of post** (2026-12-02, the owner's call). A
+  bridge's settings page has a box per kind posted in its chat channel
+  besides chat: start and stop, joins, leaves, deaths, named mobs'
+  deaths, advancements, `/say` and `/me` (`POST_KINDS` in
+  `minecraft/bridge/settings.ts`), all ticked at first. One additive
+  migration (version 6): `minecraft_bridges.hidden_posts`, the kinds
+  turned off, so a kind added later is posted until someone turns it
+  off. The settings sent to the helper carry them (`hiddenPosts`); the
+  helper skips those posts at once and keeps them in its settings cache,
+  and with start and stop off it still connects RCON and stops relaying
+  as before. A form loaded before the deploy has no boxes, so a hidden
+  `posts` field marks the new one: without it, the saved choice stays.
+  A helper too old to know the field posts everything, and unpaired
+  helpers (no dashboard) post everything too. Not tried in a browser or
+  with a real helper.
 
 ## Next up
 
@@ -1155,10 +1170,9 @@ them ahead of items 5 and 6.
    A8g, the setup guide for two-way chat, A8h, the owner's
    end-to-end test, and A8i, `npm run mcbridge -- init`, are done (Done
    above), and so are the test's follow-ups. Next, the owner's picks of
-   2026-12-02, in this order: deaths and advancements, `/say` and `/me`
-   (Done above); a switch per kind of post (joins, leaves, deaths,
-   named mobs' deaths, advancements and so on) in a bridge's dashboard
-   settings, which the helper follows; then the helper reporting events
+   2026-12-02, in this order: deaths and advancements, `/say` and `/me`,
+   and a switch per kind of post in a bridge's dashboard settings (Done
+   above); then the helper reporting events
    to the bot (server up or down, who's online, kept in memory only) with
    a decision record, shown on the dashboard's Minecraft page, and the
    bot marking a message posted in the chat channel while the server is

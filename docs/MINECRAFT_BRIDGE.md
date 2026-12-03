@@ -331,7 +331,7 @@ Then post in the chat channel: it should show in game a moment later, as `[Disco
 
 ### Settings in the dashboard
 
-**Change its settings** on the Minecraft servers page sets the server's name, the prefix (`[Discord]` by default) and its colour, the picture players get in Discord by default, and one for a particular player. `mcbridge` applies them at once, and they win over `serverName` and `avatars` in `mcbridge.json`. It keeps them in `mcbridge.settings.json` beside the config, so its posts keep them while the bot is away; delete that file to forget them. The same page lists linked players, any of which can be removed. The Discord server's owner chooses a role whose members may manage its Minecraft servers too.
+**Change its settings** on the Minecraft servers page sets the server's name, the prefix (`[Discord]` by default) and its colour, the picture players get in Discord by default, and one for a particular player, and which posts go to the chat channel besides chat (start and stop, joins, leaves, deaths, named mobs' deaths, advancements, `/say`, `/me`; all on at first). `mcbridge` applies them at once, and they win over `serverName` and `avatars` in `mcbridge.json`. It keeps them in `mcbridge.settings.json` beside the config, so its posts keep them while the bot is away; delete that file to forget them. The same page lists linked players, any of which can be removed. The Discord server's owner chooses a role whose members may manage its Minecraft servers too.
 
 ### Linking a player's account
 

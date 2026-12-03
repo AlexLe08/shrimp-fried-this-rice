@@ -7,6 +7,7 @@ import { createBridge, type LinkReport } from '../../../src/minecraft/bridge/bri
 import { DEFAULT_IGNORE } from '../../../src/minecraft/bridge/classify.ts';
 import type { BridgeConfig } from '../../../src/minecraft/bridge/config.ts';
 import type { Post } from '../../../src/minecraft/bridge/sender.ts';
+import { POST_KINDS, type PostKind } from '../../../src/minecraft/bridge/settings.ts';
 
 const CHAT = 'https://discord.com/api/webhooks/1/chat';
 const ALERTS = 'https://discord.com/api/webhooks/2/alerts';
@@ -81,6 +82,37 @@ describe('createBridge', () => {
 			[CHAT, 'Survival', '💀 Alex was slain by Zombie', true],
 			[CHAT, 'Survival', '🪦 Rex was slain by Skeleton', true],
 			[CHAT, 'Survival', '➖ **Alex** left', true],
+		]);
+	});
+
+	it('posts no kind turned off in the dashboard, reading the switches at each post, and always posts chat', () => {
+		let hidden = new Set<PostKind>(POST_KINDS);
+		const { bridge, posts } = setup({ hiddenPosts: () => hidden });
+		const lines = [
+			...fixture('vanilla-synthetic-deaths.log').split('\n'),
+			'[14:05:00] [Server thread/INFO]: [Steve] restart soon',
+			'[14:05:01] [Server thread/INFO]: * Steve waves',
+			'[14:05:02] [Server thread/INFO]: <Steve> hi',
+			'[14:05:03] [Server thread/INFO]: Stopping server',
+		];
+		bridge.onLines(lines);
+		vi.advanceTimersByTime(1000);
+		expect(posts.map(({ content }) => content)).toEqual(['hi']);
+
+		posts.length = 0;
+		hidden = new Set(['deaths', 'named-deaths', 'joins']);
+		bridge.onLines(lines);
+		vi.advanceTimersByTime(1000);
+		expect(posts.map(({ content }) => content)).toEqual([
+			'🟢 **Survival** is up (started in 4.2 s)',
+			'🏆 **Steve** has made the advancement **Stone Age**',
+			'🏅 **Alex** has completed the challenge **How Did We Get Here?**',
+			'🎯 **Alex** has reached the goal **The End?**',
+			'➖ **Alex** left',
+			'📢 restart soon',
+			'_waves_',
+			'hi',
+			'🔴 **Survival** is stopping',
 		]);
 	});
 
@@ -622,6 +654,22 @@ describe('createBridge', () => {
 			};
 			return { ...setup({ game }), game, calls };
 		}
+
+		it('still connects and disconnects with start and stop turned off in the dashboard, posting neither', () => {
+			const calls: string[] = [];
+			const game = {
+				serverUp: vi.fn(async () => void calls.push('up')),
+				serverDown: vi.fn(() => void calls.push('down')),
+				isOn: vi.fn(() => true),
+			};
+			const { bridge, posts } = setup({ game, hiddenPosts: () => new Set(['status'] as const) });
+
+			bridge.onLines([START, STOP]);
+			bridge.flush();
+
+			expect(calls).toEqual(['up', 'down']);
+			expect(posts).toEqual([]);
+		});
 
 		it('connects as the server starts and disconnects as it stops, saying in the stop message that chat waits', () => {
 			const { bridge, posts, calls } = withGame();

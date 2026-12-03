@@ -10,8 +10,9 @@ let dir: string;
 let dbPath: string;
 
 // user_version once every migration has run: 0 added snoozed_until, 1 embed,
-// 2 the /recruit tables, 3 dashboard_sessions, 4 the Minecraft bridge tables.
-const LATEST_VERSION = 5;
+// 2 the /recruit tables, 3 dashboard_sessions, 4 the Minecraft bridge tables,
+// 5 minecraft_bridges.hidden_posts.
+const LATEST_VERSION = 6;
 
 function createPreMigrationDatabase(): void {
 	const db = new Database(dbPath);
@@ -285,6 +286,27 @@ describe('schema migrations', () => {
 			now: 1,
 		});
 		expect(minecraft.getMemberLinks('g1', 'u1')).toHaveLength(1);
+		storage.closeDatabase();
+		expect(inspect().version).toBe(LATEST_VERSION);
+	});
+
+	it("takes a database at version 5 to the latest, posting everything on a bridge that's already paired", async () => {
+		// Built at the latest, then taken back to version 5's minecraft_bridges.
+		const fresh = await openStorage();
+		fresh.closeDatabase();
+		const db = new Database(dbPath);
+		db.exec(`
+			ALTER TABLE minecraft_bridges DROP COLUMN hidden_posts;
+			INSERT INTO minecraft_bridges (id, guild_id, chat_channel_id, chat_webhook_id, chat_webhook_token,
+				alerts_channel_id, alerts_webhook_id, alerts_webhook_token, request_key, response_key, server_name, created_at)
+				VALUES ('b1', 'g1', 'c1', 'w1', 't1', 'c2', 'w2', 't2', zeroblob(32), zeroblob(32), 'Survival', 1);
+		`);
+		db.pragma('user_version = 5');
+		db.close();
+
+		const storage = await openStorage();
+		const minecraft = await import('../../../src/minecraft/storage.ts');
+		expect(minecraft.getBridge('b1')).toMatchObject({ server_name: 'Survival', hidden_posts: '' });
 		storage.closeDatabase();
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});

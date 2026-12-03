@@ -1012,6 +1012,59 @@ describe("a Minecraft server's settings", () => {
 		});
 	});
 
+	it('shows a switch per kind of post, ticked unless turned off', async () => {
+		const bridge = pairedBridge();
+		updateBridgeSettings(bridge.id, { hiddenPosts: ['deaths'] });
+
+		const text = await (await settingsApp().request(settingsPath(bridge.id), { headers: signedIn() })).text();
+
+		expect(text).toContain('<input type="hidden" name="posts" value="1" />');
+		expect(text).toMatch(/name="post-joins" checked \/>\s*Players joining/);
+		expect(text).toMatch(/name="post-deaths" {2}\/>\s*Players&#39; deaths/);
+		expect(text.match(/type="checkbox"/g)).toHaveLength(8);
+	});
+
+	it('turns off the kinds left unticked, and tells a connected helper', async () => {
+		const bridge = pairedBridge();
+		const session = hub.connect(bridge.id);
+		const poll = hub.poll(bridge.id, session);
+
+		const response = await settingsApp().request(
+			settingsPath(bridge.id),
+			save({ ...filled, posts: '1', 'post-status': 'on', 'post-joins': 'on', 'post-leaves': 'on', 'post-say': 'on' }),
+		);
+
+		expect(response.status).toBe(303);
+		expect(getBridge(bridge.id)?.hidden_posts).toBe('deaths,named-deaths,advancements,me');
+		expect(await poll).toMatchObject({
+			messages: [{ kind: 'settings', hiddenPosts: ['deaths', 'named-deaths', 'advancements', 'me'] }],
+		});
+	});
+
+	it('keeps the kinds turned off when a form from before the switches is saved', async () => {
+		const bridge = pairedBridge();
+		updateBridgeSettings(bridge.id, { hiddenPosts: ['deaths'] });
+
+		await settingsApp().request(settingsPath(bridge.id), save());
+
+		expect(getBridge(bridge.id)).toMatchObject({ server_name: 'Creative', hidden_posts: 'deaths' });
+	});
+
+	it('keeps the switches as sent when another field is refused', async () => {
+		const bridge = pairedBridge();
+
+		const response = await settingsApp().request(
+			settingsPath(bridge.id),
+			save({ ...filled, colour: 'not a colour', posts: '1', 'post-joins': 'on' }),
+		);
+		const text = await response.text();
+
+		expect(response.status).toBe(400);
+		expect(text).toMatch(/name="post-joins" checked \/>/);
+		expect(text).toMatch(/name="post-leaves" {2}\/>/);
+		expect(getBridge(bridge.id)?.hidden_posts).toBe('');
+	});
+
 	it('sends the new settings to a connected helper at once', async () => {
 		const bridge = pairedBridge();
 		const session = hub.connect(bridge.id);
@@ -1029,6 +1082,7 @@ describe("a Minecraft server's settings", () => {
 					colour: 'gold',
 					defaultPicture: 'skin',
 					pictures: [],
+					hiddenPosts: [],
 				},
 			],
 		});
@@ -1184,6 +1238,7 @@ describe("a Minecraft server's settings", () => {
 						colour: '#5865F2',
 						defaultPicture: null,
 						pictures: [{ name: 'Steve', picture: 'generated:9' }],
+						hiddenPosts: [],
 					},
 				],
 			});
