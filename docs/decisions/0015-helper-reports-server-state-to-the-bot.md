@@ -1,6 +1,6 @@
 # 0015: The helper reports its server's state to the bot, which shows it and marks chat sent while the server is down
 
-Status: Accepted · 2026-12-02
+Status: Accepted · 2026-12-02; superseded in part by [0016](0016-explain-the-down-mark-in-the-chat-channel.md) (the ⛔ explained once per outage in the chat channel; a refused bridge tried again after 10 minutes)
 
 ## Context
 
