@@ -1,4 +1,5 @@
-import { RESTJSONErrorCodes, type ImageURLOptions } from 'discord.js';
+import type { ImageURLOptions } from 'discord.js';
+import { isNoLongerMember } from '../core/discord.ts';
 import { deleteMemberLinks } from './storage.ts';
 
 /** What a link uses of its member; discord.js's GuildMember fits it. */
@@ -12,8 +13,6 @@ export interface LinkedMemberGuild {
 	id: string;
 	members: { fetch(options: { user: string; force: boolean; cache: boolean }): Promise<LinkedMember> };
 }
-
-const GONE = new Set<unknown>([RESTJSONErrorCodes.UnknownMember, RESTJSONErrorCodes.UnknownUser]);
 
 /**
  * The member behind a link, or null to fall back to the bridge's own
@@ -33,7 +32,7 @@ export async function fetchLinkedMember(guild: LinkedMemberGuild, userId: string
 	try {
 		return await guild.members.fetch({ user: userId, force: true, cache: false });
 	} catch (error) {
-		if (GONE.has((error as { code?: unknown } | null)?.code)) {
+		if (isNoLongerMember(error)) {
 			const deleted = deleteMemberLinks(guild.id, userId);
 			if (deleted > 0) {
 				console.log(`Minecraft: ${userId} is no longer in ${guild.id}; deleted their ${deleted} link(s).`);

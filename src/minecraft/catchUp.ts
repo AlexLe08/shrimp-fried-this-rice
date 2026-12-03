@@ -1,4 +1,5 @@
 import { SnowflakeUtil, type Channel } from 'discord.js';
+import { describeDiscordFailure } from '../core/discord.ts';
 import type { HelperHub } from './helperHub.ts';
 import {
 	chatFor,
@@ -56,7 +57,10 @@ export async function catchUpBridges(client: CatchUpClient, hub: HelperHub | nul
 			} catch (error) {
 				// Discord's errors carry no chat text; the message ids aren't logged either.
 				if (!gaveUp) {
-					console.error(`Minecraft bridge ${bridge.id}: catching up after the restart failed:`, describe(error));
+					console.error(
+						`Minecraft bridge ${bridge.id}: catching up after the restart failed:`,
+						describeDiscordFailure(error),
+					);
 				}
 			} finally {
 				clearTimeout(giveUp);
@@ -101,9 +105,4 @@ async function catchUp(
 		const chat = chatFor(message);
 		if (chat && hub.deliver(bridge.id, chat, CATCH_UP_HOLD_MS)) recordRelayedMessage(bridge.id, message.id);
 	}
-}
-
-function describe(error: unknown): string {
-	const { status, code, message } = (error ?? {}) as { status?: unknown; code?: unknown; message?: unknown };
-	return [status, code, message].filter((part) => typeof part === 'number' || typeof part === 'string').join(' ');
 }

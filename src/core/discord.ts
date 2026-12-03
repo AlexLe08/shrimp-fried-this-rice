@@ -1,4 +1,10 @@
-import { DiscordAPIError, MessageFlags, type InteractionResponse, type RepliableInteraction } from 'discord.js';
+import {
+	DiscordAPIError,
+	MessageFlags,
+	RESTJSONErrorCodes,
+	type InteractionResponse,
+	type RepliableInteraction,
+} from 'discord.js';
 
 // Discord refuses a message or reply longer than this.
 export const DISCORD_MESSAGE_LIMIT = 2000;
@@ -54,4 +60,43 @@ export function fitTo(text: string, max: number): string {
 // worth trying again.
 export function isRefusedByDiscord(error: unknown): error is DiscordAPIError {
 	return error instanceof DiscordAPIError && error.status >= 400 && error.status < 500 && error.status !== 429;
+}
+
+/**
+ * A Discord error as its status, code and message, never the error itself:
+ * @discordjs/rest's errors carry the request's URL, and a webhook's URL (or a
+ * delete with its token) holds the whole secret.
+ */
+export function describeDiscordFailure(error: unknown): string {
+	const { status, code, message } = (error ?? {}) as { status?: unknown; code?: unknown; message?: unknown };
+	return [status, code, message].filter((part) => typeof part === 'number' || typeof part === 'string').join(' ');
+}
+
+const NOT_A_MEMBER = new Set<unknown>([RESTJSONErrorCodes.UnknownMember, RESTJSONErrorCodes.UnknownUser]);
+
+// Discord's answers for someone not in the server, and for a deleted account.
+// Anything else (a network error, a 5xx, a rate limit) says nothing about
+// membership.
+export function isNoLongerMember(error: unknown): boolean {
+	return NOT_A_MEMBER.has((error as { code?: unknown } | null)?.code);
+}
+
+// Discord shows at most 25 autocomplete choices, each name at most 100 characters.
+export const MAX_CHOICES = 25;
+export const MAX_CHOICE_NAME = 100;
+
+/**
+ * The items whose key contains what was typed, those starting with it first,
+ * so a short prefix finds its item at the top, then by key; at most
+ * MAX_CHOICES. Keys are compared as given, so they should be lowercase.
+ */
+export function rankChoices<T>(items: T[], typed: string, keyOf: (item: T) => string): T[] {
+	const query = typed.trim().toLowerCase();
+	return items
+		.filter((item) => keyOf(item).includes(query))
+		.sort(
+			(a, b) =>
+				Number(!keyOf(a).startsWith(query)) - Number(!keyOf(b).startsWith(query)) || keyOf(a).localeCompare(keyOf(b)),
+		)
+		.slice(0, MAX_CHOICES);
 }

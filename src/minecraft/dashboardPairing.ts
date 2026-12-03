@@ -1,4 +1,5 @@
-import { ChannelType, PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
+import { ChannelType, PermissionFlagsBits } from 'discord.js';
+import { isNoLongerMember } from '../core/discord.ts';
 import {
 	pairBridge,
 	regenerateBridge,
@@ -79,8 +80,7 @@ async function freshMember<M extends PairingMember>(guild: PairingServer<M>, use
 	try {
 		return await guild.members.fetch({ user: userId, force: true, cache: false });
 	} catch (error) {
-		const code = (error as { code?: unknown }).code;
-		if (code !== RESTJSONErrorCodes.UnknownMember && code !== RESTJSONErrorCodes.UnknownUser) {
+		if (!isNoLongerMember(error)) {
 			console.error(`Minecraft pairing: couldn't fetch member ${userId} in ${guild.id}:`, error);
 		}
 		return null;

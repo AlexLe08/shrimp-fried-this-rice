@@ -1,4 +1,5 @@
 import { ChannelType, escapeMarkdown, PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
+import { describeDiscordFailure } from '../core/discord.ts';
 import type { AnnouncementPost } from './announcement.ts';
 import { serverNameProblem } from './bridge/config.ts';
 import { deriveKeys, newBridgeSecret } from './bridge/seal.ts';
@@ -461,7 +462,7 @@ async function postNotice(notify: NoticePoster, bridge: MinecraftBridge, text: s
 		}
 	} catch (error) {
 		console.error(
-			`Minecraft pairing: couldn't post the notice in bridge ${bridge.id}'s alerts channel (${describeFailure(error)})`,
+			`Minecraft pairing: couldn't post the notice in bridge ${bridge.id}'s alerts channel (${describeDiscordFailure(error)})`,
 		);
 	} finally {
 		clearTimeout(timer);
@@ -492,14 +493,7 @@ async function deleteWebhook(
 		return true;
 	} catch (error) {
 		if ((error as { code?: unknown }).code === RESTJSONErrorCodes.UnknownWebhook) return true;
-		console.error(`Minecraft pairing: couldn't delete webhook ${webhook.webhookId} (${describeFailure(error)})`);
+		console.error(`Minecraft pairing: couldn't delete webhook ${webhook.webhookId} (${describeDiscordFailure(error)})`);
 		return false;
 	}
-}
-
-// Never the error itself: deleting with the token puts it in the request's
-// URL, which @discordjs/rest's errors carry, and the webhook still posts.
-function describeFailure(error: unknown): string {
-	const { status, code, message } = (error ?? {}) as { status?: unknown; code?: unknown; message?: unknown };
-	return [status, code, message].filter((part) => typeof part === 'number' || typeof part === 'string').join(' ');
 }
