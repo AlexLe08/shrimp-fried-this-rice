@@ -1198,6 +1198,15 @@ Later item), not a follow-up.
   brings the ⛔ back without a deploy; the settings page says so. Decision
   0016 also has the bot explain the ⛔ once per outage in the chat
   channel, which follows in its own PR.
+- **The ⛔ explained once per outage** (2026-12-03, decision 0016, the
+  owner's pick of option B). The first ⛔ Discord takes in an outage also
+  gets one post in the chat channel, through the bridge's webhook under
+  the server's name, saying the server is down and what the ⛔ means.
+  `HelperHub.downSince` tells outages apart: from the first down report
+  since the last up, kept across a reconnect. Not posted for a ⛔ Discord
+  refused; a gone webhook stops it until regenerating, any other failure
+  waits 10 minutes, like the announcement. Not tried against a real
+  server or the live bot.
 
 ## Next up
 
@@ -1251,14 +1260,11 @@ them ahead of items 5 and 6.
    and a switch per kind of post in a bridge's dashboard settings (Done
    above); then the helper reporting its server's state to the bot
    (decision 0015): the bot's route and store, and the helper's
-   reports, the state on the dashboard's Minecraft page, and the ⛔ on
-   chat sent while the server is down, are done (Done above). Next, raised
-   by the owner on 2026-12-03 (decision 0016, option B): the bot saying
-   in the chat channel, at the first ⛔ of an outage, that the server is
-   down and what the ⛔ means. Today only a clean stop says so (the stop
-   post's second line, and not when that post is switched off); a crash,
-   RCON failing, or the helper not connected say nothing in the chat
-   channel.
+   reports, the state on the dashboard's Minecraft page, the ⛔ on chat
+   sent while the server is down, and its explanation once per outage
+   (decision 0016), are done (Done above). Still saying nothing in the
+   chat channel: RCON failing with the server up, and the helper not
+   connected (0016's Consequences).
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the

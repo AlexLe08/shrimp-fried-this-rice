@@ -77,7 +77,9 @@ TODO(Alex)
   new permission, and it shows under the server's name. A webhook
   Discord says is gone (10015) isn't posted to until regenerating
   replaces it, as for the announcement; any other failure is logged
-  without the token and tried at the next mark.
+  without the token and tried again at a mark at least 10 minutes later,
+  as the announcement waits, so a webhook refusing every post isn't
+  asked at each mark.
 - A clean stop with the stop post on says it twice: the stop post's
   second line, then the bot's post if someone writes. Accepted: the
   bot's also says what the ⛔ means, and the helper's line stays for

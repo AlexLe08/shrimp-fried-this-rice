@@ -325,7 +325,7 @@ Then post in the chat channel: it should show in game a moment later, as `[Disco
 
 - Messages and replies in the chat channel from members: not from apps or webhooks, so the bridge's own posts don't come back. Each shows on one line under the sender's server nickname. Mentions show as `@name`, `@role` and `#channel`, custom emoji as `:name:`, attachments as `[image]` or `[file]`, a sticker as `[sticker]`, and a reply starts `(reply to Name)`. A long message is cut with `…` to fit RCON's limit on a command.
 - At most 5 messages a second; more are dropped. Slowmode on the channel is the tool for a busy one.
-- While the server is down, messages are dropped, not kept for later, and the "is stopping" post says so. A crash logs no stop, so then nothing says so.
+- While the server is down, messages are dropped, not kept for later, and the "is stopping" post says so. With this helper up to date, the bot also reacts ⛔ to each one, and at the first of each outage says in the channel what the ⛔ means; that covers a crash too, which logs no stop line but leaves a crash report the helper reads (`crashReportsDir`). A crash without a report still shows nothing until the server next starts.
 - While the bot restarts (a deploy takes seconds), it catches up afterwards: up to 20 messages from the last 5 minutes go in, in order ([decision 0010](decisions/0010-catch-up-after-bot-restarts.md)).
 - Chat passes through the bot's server in memory only, encrypted between `mcbridge` and the bot, and is never stored or logged.
 - `mcbridge` also tells the bot whether the server is up and which players are on, each time that changes (from its log, and a new crash report counts as down), the same way: in memory only, never stored or logged.
