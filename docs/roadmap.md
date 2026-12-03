@@ -1167,6 +1167,16 @@ Later item), not a follow-up.
   reads, fresh rights checks and `Retry-After`. The tests share a
   `testBridge` fixture and `discordError` builder. `dashboard/pages.ts`
   keeps its shape for the dashboard's frontend work.
+- **The server's state on the dashboard** (2026-12-03, third part of
+  decision 0015). Each bridge on a server's Minecraft page says whether
+  its server is up and who's on, from `HelperHub.stateOf`: unknown (no
+  helper connected, one that hasn't reported, an older helper that
+  doesn't, or a lapsed session), not yet seen start or stop, down, or up
+  with nobody on or the players named. No time beside it, as the helper
+  reports on every change, a join included, so the last report isn't
+  when the server went up or down. Only the bridge managers see it, as
+  the page is theirs (0013). Not tried against a real server or the live
+  dashboard.
 
 ## Next up
 
@@ -1220,9 +1230,10 @@ them ahead of items 5 and 6.
    and a switch per kind of post in a bridge's dashboard settings (Done
    above); then the helper reporting its server's state to the bot
    (decision 0015): the bot's route and store, and the helper's
-   reports, are done (Done above); next the state on the dashboard's
-   Minecraft page, and the bot reacting ⛔ to a message posted in the chat channel
-   while the server is reported down, with Add Reactions in pairing.
+   reports, and the state on the dashboard's Minecraft page, are done
+   (Done above); next the bot reacting ⛔ to a message posted in the chat
+   channel while the server is reported down, with Add Reactions in
+   pairing.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the
