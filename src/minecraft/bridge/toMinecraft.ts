@@ -40,6 +40,9 @@ export function isColour(colour: string): boolean {
 // does. Such a line would start with the prefix, so the prefix can't contain
 // `<` or `>`, start with a character a player name can, or start with
 // `[Not Secure]`, and the line can't read back as a player's chat or a join.
+// A `[Discord]` prefix does look like a `/say` sender, so classify.ts reads
+// `/say` and `/me` only without `System chat: `, the way such a line would
+// most likely be logged.
 const PREFIX = /^[[\](){}\-.:|*#!~][A-Za-z0-9 [\](){}\-.:|*#!~]{0,23}$/;
 
 export function isPrefix(prefix: string): boolean {

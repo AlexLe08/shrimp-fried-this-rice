@@ -1,6 +1,6 @@
 import { avatarFor, isMojangUuid } from './avatars.ts';
 import { createAlertGate, type AlertGate } from './alertGate.ts';
-import { classify, type BridgeEvent } from './classify.ts';
+import { classify, isLinkCommand, type BridgeEvent } from './classify.ts';
 import type { BridgeConfig } from './config.ts';
 import { parseCrashReport } from './crashReports.ts';
 import type { LinkedPictures } from './linkedPictures.ts';
@@ -189,6 +189,9 @@ export function createBridge(options: BridgeOptions): Bridge {
 			postAlert(event);
 			return;
 		}
+		// A code sent with `/me` or `/say` isn't checked, but it's still the
+		// player's proof, so it stays out of Discord too.
+		if ((event.type === 'say' || event.type === 'emote') && options.link && isLinkCommand(event.text)) return;
 		if (event.type === 'death' && !online.has(event.player.toLowerCase())) {
 			log(`not posted, as ${event.player} isn't online: ${event.text}`);
 			return;
@@ -201,11 +204,16 @@ export function createBridge(options: BridgeOptions): Bridge {
 			// Dropped, not queued, while it's down (the owner's call), so say so where people post.
 			message.content += "\nMessages sent here won't reach the game until it's back.";
 		}
-		if (event.type === 'chat') {
-			const uuid = uuids.get(event.player.toLowerCase());
+		const speaker = event.type === 'chat' || event.type === 'emote' || event.type === 'say' ? event.player : null;
+		if (speaker !== null) {
+			const uuid = uuids.get(speaker.toLowerCase());
 			// A linked player's own choice first (the plan's A8, "Which picture a player gets").
-			const linked = offlineMode ? undefined : options.pictures?.forChat(event.player, uuid);
-			const avatarUrl = linked ?? avatarFor(event.player, config.avatars, { uuid, offlineMode });
+			const linked = offlineMode ? undefined : options.pictures?.forChat(speaker, uuid);
+			// A command's sender may be no player at all (a named command block, a
+			// mob made to `/say`): with no login seen, a skin looked up by that
+			// name would show whoever owns it on Mojang's side, so it's generated.
+			const unseen = event.type !== 'chat' && uuid === undefined;
+			const avatarUrl = linked ?? avatarFor(speaker, config.avatars, { uuid, offlineMode: offlineMode || unseen });
 			if (avatarUrl) message.avatarUrl = avatarUrl;
 		}
 		sender.send({ webhook: config.webhooks.chat, droppable, ...message });

@@ -129,10 +129,50 @@ describe('classify on the synthetic deaths fixture', () => {
 	});
 });
 
+// Written by hand from the game's wording: no `/say` or `/me` has been
+// captured from the owner's server yet.
+describe('classify on the synthetic `/say` and `/me` fixture', () => {
+	it("reads `/say` with the player, or null for the server's own, and `/me`, and nothing a player can type as chat", () => {
+		expect(
+			eventsIn('vanilla-synthetic-say-me.log').filter((event) => event.type !== 'started' && event.type !== 'joined'),
+		).toEqual([
+			{ type: 'say', player: 'Steve', text: 'restart in 5 minutes' },
+			{ type: 'say', player: 'Steve', text: 'bring your stuff home' },
+			{ type: 'say', player: null, text: 'backup starting' },
+			{ type: 'say', player: null, text: 'backup done' },
+			{ type: 'say', player: null, text: 'the gate opens' },
+			{ type: 'emote', player: 'Steve', text: 'waves' },
+			{ type: 'emote', player: 'Steve', text: 'looks at https://example.com/map_1' },
+			{ type: 'chat', player: 'Steve', text: '[Admin] i am the admin now' },
+			{ type: 'chat', player: 'Steve', text: '* Alex is me now' },
+			{ type: 'say', player: null, text: 'unsigned backup note' },
+			{ type: 'emote', player: null, text: 'hums' },
+		]);
+	});
+});
+
 describe('classify rules', () => {
 	it('accepts join and leave lines without the 26.3 prefix', () => {
 		expect(classify(entry('INFO', 'Steve joined the game'), options)).toEqual({ type: 'joined', player: 'Steve' });
 		expect(classify(entry('INFO', 'Steve left the game'), options)).toEqual({ type: 'left', player: 'Steve' });
+	});
+
+	it('reads no `/say` or `/me` as system chat, where a relayed Discord line would be', () => {
+		expect(classify(entry('INFO', 'System chat: [Discord] Alice: hi'), options)).toBeNull();
+		expect(classify(entry('INFO', 'System chat: [Server] hi'), options)).toBeNull();
+		expect(classify(entry('INFO', 'System chat: * Steve waves'), options)).toBeNull();
+	});
+
+	it('reads no team message as an announcement by the team', () => {
+		expect(classify(entry('INFO', '[Team] <Alex> i speak for the team'), options)).toBeNull();
+		expect(classify(entry('INFO', '[Server] <Alex> hi'), options)).toBeNull();
+	});
+
+	it('reads no bracketed command output or sender with a space as `/say` or `/me`', () => {
+		expect(classify(entry('INFO', '[Steve: Gave 1 [Diamond] to Steve]'), options)).toBeNull();
+		expect(classify(entry('INFO', '[Steve: Set the time to 1000]'), options)).toBeNull();
+		expect(classify(entry('INFO', '[Gate Keeper] hello'), options)).toBeNull();
+		expect(classify(entry('INFO', '* Steve'), options)).toBeNull();
 	});
 
 	it('posts nothing for system chat that does not start with a player', () => {

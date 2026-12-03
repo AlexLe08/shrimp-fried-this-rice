@@ -24,6 +24,8 @@ Paired with the bot in its dashboard, it also does **two-way chat**: messages po
 | `System chat: Steve fell from a high place`, or any other death of a player who is online | 💀 Steve fell from a high place. Replies to commands typed in the server's console look like deaths in the log and aren't posted. |
 | A mob with a name (a name tag, an anvil) dying | 🪦 Rex was slain by Skeleton. Villagers without a name aren't posted. |
 | `<Steve> hello` | `hello`, sent as **Steve**, with Steve's picture (see `avatars`) |
+| `/say` from Steve: `[Steve] restart soon` | 📢 restart soon, sent as **Steve**, with Steve's picture. From the console, RCON or a command block, sent as the server. |
+| `/me`: `* Steve waves` | _waves_, sent as **Steve**, with Steve's picture. From the console, RCON or a command block, sent as the server. |
 | An `ERROR` with a stack trace | ⚠️ **Survival**: Error (ERROR), then the message and trace in a code block |
 | The same error again within 10 minutes | Nothing at first; later, one summary with how many times it repeated |
 | `Can't keep up!` 5 times in 5 minutes | ⚠️ **Survival**: Lagging: “Can't keep up!” repeated (WARN) |
@@ -380,6 +382,6 @@ These aren't alerts:
 ## Not yet
 
 - Paper, Fabric and Forge log formats.
-- `/say` and `/me`.
+- `/say` from a command block that was given a name with a space in it.
 - Deaths before 26.3, whose log lines don't start with `System chat: `.
 - Deaths of a player who has been on since before `mcbridge` started, if their join is further back in the log than it reads at startup: posted again once they rejoin.
