@@ -19,7 +19,8 @@ import {
 // the bridge's two webhooks, its secret, and the config to download. The
 // dashboard's pages call these (A8f).
 
-interface Permissions {
+/** What pairing reads of a member's or the bot's permissions in a channel. */
+export interface Permissions {
 	has(permission: bigint): boolean;
 }
 
@@ -89,10 +90,10 @@ export type PairingRefusal =
 	| { reason: 'error' };
 
 export type Paired = { ok: true; bridge: MinecraftBridge; config: HelperConfig };
-export type Regenerated = Paired & {
-	/** Old webhooks Discord wouldn't delete: they still post, so the manager deletes them by hand. */
-	undeletedWebhooks: { channelId: string; webhookId: string }[];
-};
+/** A webhook Discord wouldn't delete: it still posts, so the manager deletes it by hand. */
+export type UndeletedWebhook = { channelId: string; webhookId: string };
+
+export type Regenerated = Paired & { undeletedWebhooks: UndeletedWebhook[] };
 
 // Fixed rather than the server's name: Discord holds a webhook's name to its
 // nickname rules, and the helper names each post itself anyway.
@@ -237,28 +238,11 @@ export async function regenerateBridge<M extends PairingMember>(request: {
 		replaced,
 		"its mcbridge config was regenerated in the dashboard, so the one mcbridge is using no longer works: its posts stop here, and messages from Discord don't reach the game. Put the new config's `webhooks` and `bot` in mcbridge.json and restart mcbridge.",
 	);
-	const undeletedWebhooks: Regenerated['undeletedWebhooks'] = [];
-	for (const old of [
-		{ channelId: replaced.chat_channel_id, webhookId: replaced.chat_webhook_id, token: replaced.chat_webhook_token },
-		{
-			channelId: replaced.alerts_channel_id,
-			webhookId: replaced.alerts_webhook_id,
-			token: replaced.alerts_webhook_token,
-		},
-	]) {
-		if (!(await deleteWebhook(guild, old, reason))) {
-			undeletedWebhooks.push({ channelId: old.channelId, webhookId: old.webhookId });
-		}
-	}
+	const undeletedWebhooks = await deleteBridgeWebhooks(guild, replaced, reason);
 	return { ok: true, bridge: saved, config: helperConfig(saved, secret, request.dashboardUrl), undeletedWebhooks };
 }
 
-export type Removed = {
-	ok: true;
-	bridge: MinecraftBridge;
-	/** Webhooks Discord wouldn't delete: they still post, so the manager deletes them by hand. */
-	undeletedWebhooks: { channelId: string; webhookId: string }[];
-};
+export type Removed = { ok: true; bridge: MinecraftBridge; undeletedWebhooks: UndeletedWebhook[] };
 
 /**
  * Removes a bridge with its pictures and links, then deletes its webhooks.
@@ -291,16 +275,7 @@ export async function removeBridge<M extends PairingMember>(request: {
 		'this Minecraft server was removed in the dashboard, so its mcbridge no longer posts here or takes messages from Discord. Stop mcbridge, or pair the server again with Add a Minecraft server.',
 	);
 	const reason = `Minecraft bridge "${bridge.server_name}" removed by member ${member.id}`;
-	const undeletedWebhooks: Removed['undeletedWebhooks'] = [];
-	for (const webhook of [
-		{ channelId: bridge.chat_channel_id, webhookId: bridge.chat_webhook_id, token: bridge.chat_webhook_token },
-		{ channelId: bridge.alerts_channel_id, webhookId: bridge.alerts_webhook_id, token: bridge.alerts_webhook_token },
-	]) {
-		if (!(await deleteWebhook(guild, webhook, reason))) {
-			undeletedWebhooks.push({ channelId: webhook.channelId, webhookId: webhook.webhookId });
-		}
-	}
-	return { ok: true, bridge, undeletedWebhooks };
+	return { ok: true, bridge, undeletedWebhooks: await deleteBridgeWebhooks(guild, bridge, reason) };
 }
 
 export function helperConfig(bridge: MinecraftBridge, secret: string, dashboardUrl: string): HelperConfig {
@@ -338,6 +313,20 @@ function checkChannels<M extends PairingMember>(
 	return { chat, alerts };
 }
 
+/** A channel a bridge can post in: forum channels take webhooks only into a thread, which the helper doesn't name. */
+export function isBridgeChannelType(type: ChannelType): boolean {
+	return type === ChannelType.GuildText || type === ChannelType.GuildAnnouncement;
+}
+
+/**
+ * Whether a member may pick the channel for a bridge: so the relay can't be
+ * aimed at a channel they can't see, nor its webhook URLs handed to someone
+ * who couldn't make one there.
+ */
+export function memberCanPick(theirs: Permissions | null | undefined): boolean {
+	return !!theirs?.has(PermissionFlagsBits.ViewChannel) && theirs.has(PermissionFlagsBits.ManageWebhooks);
+}
+
 function checkChannel<M extends PairingMember>(
 	guild: PairingGuild<M>,
 	member: M,
@@ -346,22 +335,11 @@ function checkChannel<M extends PairingMember>(
 	needed: BotPermission[],
 ): PairingChannel<M> | PairingRefusal {
 	const channel = guild.channels.cache.get(channelId);
-	// Forum channels take webhooks only into a thread, which the helper doesn't name.
-	if (
-		!channel ||
-		(channel.type !== ChannelType.GuildText && channel.type !== ChannelType.GuildAnnouncement) ||
-		!channel.permissionsFor ||
-		!channel.createWebhook
-	) {
+	if (!channel || !isBridgeChannelType(channel.type) || !channel.permissionsFor || !channel.createWebhook) {
 		return { reason: 'unusable-channel', channelId };
 	}
 	const usable = channel as PairingChannel<M>;
-	// So the relay can't be aimed at a channel the member can't see, nor its
-	// webhook URLs handed to someone who couldn't make one there.
-	const theirs = usable.permissionsFor(member);
-	if (!theirs?.has(PermissionFlagsBits.ViewChannel) || !theirs.has(PermissionFlagsBits.ManageWebhooks)) {
-		return { reason: 'member-cant-manage-channel', channelId };
-	}
+	if (!memberCanPick(usable.permissionsFor(member))) return { reason: 'member-cant-manage-channel', channelId };
 	const ours = usable.permissionsFor(me);
 	const missing = needed.filter((name) => !ours?.has(BOT_PERMISSIONS[name]));
 	if (missing.length) return { reason: 'bot-missing-permissions', channelId, missing };
@@ -476,6 +454,24 @@ async function deleteWebhooks(
 ): Promise<void> {
 	await deleteWebhook(guild, webhooks.chat, reason);
 	await deleteWebhook(guild, webhooks.alerts, reason);
+}
+
+/** Deletes a bridge's chat and alerts webhooks, returning those Discord wouldn't delete. */
+async function deleteBridgeWebhooks(
+	guild: Pick<PairingGuild, 'client'>,
+	bridge: MinecraftBridge,
+	reason: string,
+): Promise<UndeletedWebhook[]> {
+	const undeleted: UndeletedWebhook[] = [];
+	for (const webhook of [
+		{ channelId: bridge.chat_channel_id, webhookId: bridge.chat_webhook_id, token: bridge.chat_webhook_token },
+		{ channelId: bridge.alerts_channel_id, webhookId: bridge.alerts_webhook_id, token: bridge.alerts_webhook_token },
+	]) {
+		if (!(await deleteWebhook(guild, webhook, reason))) {
+			undeleted.push({ channelId: webhook.channelId, webhookId: webhook.webhookId });
+		}
+	}
+	return undeleted;
 }
 
 /**

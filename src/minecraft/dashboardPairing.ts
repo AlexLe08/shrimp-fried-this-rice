@@ -1,6 +1,8 @@
-import { ChannelType, PermissionFlagsBits } from 'discord.js';
+import type { ChannelType } from 'discord.js';
 import { isNoLongerMember } from '../core/discord.ts';
 import {
+	isBridgeChannelType,
+	memberCanPick,
 	pairBridge,
 	regenerateBridge,
 	removeBridge,
@@ -8,6 +10,7 @@ import {
 	type PairingGuild,
 	type PairingMember,
 	type PairingRefusal,
+	type Permissions,
 	type NoticePoster,
 	type Regenerated,
 	type Removed,
@@ -45,10 +48,6 @@ export interface BridgePairing {
 		dashboardUrl: string;
 	}): Promise<RegenerateAnswer>;
 	remove(request: { guildId: string; userId: string; bridgeId: string }): Promise<RemoveAnswer>;
-}
-
-interface Permissions {
-	has(permission: bigint): boolean;
 }
 
 /** Any channel in the server, as discord.js's cache holds it. */
@@ -91,18 +90,20 @@ export function bridgePairing<M extends PairingMember>(
 	client: PairingClient<M>,
 	{ notify }: { notify: NoticePoster },
 ): BridgePairing {
+	const memberIn = async ({ guildId, userId }: { guildId: string; userId: string }) => {
+		const guild = client.guilds.cache.get(guildId);
+		const member = guild && (await freshMember(guild, userId));
+		return guild && member ? { guild, member } : null;
+	};
 	return {
 		async channelChoices(guildId, userId) {
-			const guild = client.guilds.cache.get(guildId);
-			const member = guild && (await freshMember(guild, userId));
-			if (!guild || !member) return null;
+			const found = await memberIn({ guildId, userId });
+			if (!found) return null;
 			// Only channels pairing would accept from them, so the list names no
 			// channel they can't see.
 			const choices: ChannelChoice[] = [];
-			for (const channel of guild.channels.cache.values()) {
-				if (channel.type !== ChannelType.GuildText && channel.type !== ChannelType.GuildAnnouncement) continue;
-				const theirs = channel.permissionsFor?.(member);
-				if (theirs?.has(PermissionFlagsBits.ViewChannel) && theirs.has(PermissionFlagsBits.ManageWebhooks)) {
+			for (const channel of found.guild.channels.cache.values()) {
+				if (isBridgeChannelType(channel.type) && memberCanPick(channel.permissionsFor?.(found.member))) {
 					choices.push({ id: channel.id, name: channel.name });
 				}
 			}
@@ -110,24 +111,18 @@ export function bridgePairing<M extends PairingMember>(
 		},
 
 		async pair(request) {
-			const guild = client.guilds.cache.get(request.guildId);
-			const member = guild && (await freshMember(guild, request.userId));
-			if (!guild || !member) return { ok: false, reason: 'not-allowed' };
-			return pairBridge({ ...request, guild, member });
+			const found = await memberIn(request);
+			return found ? pairBridge({ ...request, ...found }) : { ok: false, reason: 'not-allowed' };
 		},
 
 		async regenerate(request) {
-			const guild = client.guilds.cache.get(request.guildId);
-			const member = guild && (await freshMember(guild, request.userId));
-			if (!guild || !member) return { ok: false, reason: 'not-allowed' };
-			return regenerateBridge({ ...request, guild, member, notify });
+			const found = await memberIn(request);
+			return found ? regenerateBridge({ ...request, ...found, notify }) : { ok: false, reason: 'not-allowed' };
 		},
 
 		async remove(request) {
-			const guild = client.guilds.cache.get(request.guildId);
-			const member = guild && (await freshMember(guild, request.userId));
-			if (!guild || !member) return { ok: false, reason: 'not-allowed' };
-			return removeBridge({ ...request, guild, member, notify });
+			const found = await memberIn(request);
+			return found ? removeBridge({ ...request, ...found, notify }) : { ok: false, reason: 'not-allowed' };
 		},
 	};
 }
