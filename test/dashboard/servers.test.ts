@@ -270,11 +270,15 @@ describe("a server's Minecraft servers", () => {
 		});
 	}
 
-	async function page(channels: Record<string, string> = { c1: 'mc-chat', c2: 'mc-alerts' }): Promise<string> {
+	async function page(
+		channels: Record<string, string> = { c1: 'mc-chat', c2: 'mc-alerts' },
+		hub?: HelperHub,
+	): Promise<string> {
 		const app = createApp({
 			auth,
 			client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u1: false }, channels, { ownerId: 'u1' })]),
 			now: () => NOW,
+			...(hub && { helpers: hub }),
 		});
 		const response = await app.request('/servers/g1/minecraft', { headers: signedIn() });
 		expect(response.status).toBe(200);
@@ -312,6 +316,67 @@ describe("a server's Minecraft servers", () => {
 		bridge('Survival');
 
 		expect(await page({ c2: 'mc-alerts' })).toContain("Chat in a channel the bot can't see (ID c1)");
+	});
+
+	describe("the server's state (decision 0015)", () => {
+		const withHub = (hub: HelperHub) => page(undefined, hub);
+		function reported(hub: HelperHub, bridgeId: string, up: boolean | null, players: string[] = []) {
+			expect(hub.reportState(bridgeId, hub.connect(bridgeId), { up, players }, NOW)).toBe('kept');
+		}
+
+		it("says it's unknown while no helper is connected", async () => {
+			bridge('Survival');
+
+			expect(await withHub(new HelperHub(() => NOW))).toMatch(
+				/<h2>Survival<\/h2>\s*<p>Its state is unknown: its helper isn&#39;t connected, or is an older version/,
+			);
+		});
+
+		it("says it's unknown while a connected helper hasn't reported", async () => {
+			const hub = new HelperHub(() => NOW);
+			hub.connect(bridge('Survival').id);
+
+			expect(await withHub(hub)).toContain('Its state is unknown');
+		});
+
+		it("says the helper hasn't seen the server start or stop yet", async () => {
+			const hub = new HelperHub(() => NOW);
+			reported(hub, bridge('Survival').id, null);
+
+			expect(await withHub(hub)).toContain('Its helper is connected but hasn&#39;t seen the server start or stop yet.');
+		});
+
+		it('says the server is down', async () => {
+			const hub = new HelperHub(() => NOW);
+			reported(hub, bridge('Survival').id, false);
+
+			expect(await withHub(hub)).toContain('<p>The server is down.</p>');
+		});
+
+		it('says the server is up with nobody on, or who is on', async () => {
+			const hub = new HelperHub(() => NOW);
+			reported(hub, bridge('Survival').id, true);
+			reported(hub, bridge('Creative').id, true, ['Alex', 'Sam_2']);
+			reported(hub, bridge('Skyblock').id, true, ['Notch']);
+
+			const text = await withHub(hub);
+
+			expect(text).toMatch(/<h2>Survival<\/h2>\s*<p>The server is up, with nobody on\.<\/p>/);
+			expect(text).toMatch(/<h2>Creative<\/h2>\s*<p>The server is up, with 2 players on: Alex, Sam_2\.<\/p>/);
+			expect(text).toMatch(/<h2>Skyblock<\/h2>\s*<p>The server is up, with 1 player on: Notch\.<\/p>/);
+		});
+
+		it("says it's unknown again once the helper's session lapses", async () => {
+			let time = NOW;
+			const hub = new HelperHub(() => time);
+			reported(hub, bridge('Survival').id, true, ['Alex']);
+			time += LEASE_MS + 1;
+
+			const text = await withHub(hub);
+
+			expect(text).toContain('Its state is unknown');
+			expect(text).not.toContain('Alex');
+		});
 	});
 
 	it("shows only this server's bridges, escaping names", async () => {

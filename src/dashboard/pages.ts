@@ -6,6 +6,7 @@ import { GENERATED_AVATARS, hashName, skinUrl } from '../minecraft/bridge/avatar
 import { POST_KINDS, type PostKind } from '../minecraft/bridge/settings.ts';
 import type { ChannelChoice } from '../minecraft/dashboardPairing.ts';
 import type { BotPermission, HelperConfig, PairingRefusal } from '../minecraft/pairing.ts';
+import type { ServerState } from '../minecraft/serverState.ts';
 import type { DefaultPicture, LinkPicture, PlayerPicture } from '../minecraft/storage.ts';
 import type { ServerRights } from './access.ts';
 
@@ -195,16 +196,31 @@ export interface BridgeView {
 	alerts: { id: string; name: string | null };
 	/** The relay was announced in the chat channel, so its chat goes into the game (decision 0006). */
 	announced: boolean;
+	/** The Minecraft server's state as its helper last reported it, null for unknown (decision 0015). */
+	state: ServerState | null;
 }
 
 function channelText(channel: { id: string; name: string | null }): Page {
 	return channel.name === null ? html`a channel the bot can't see (ID ${channel.id})` : html`#${channel.name}`;
 }
 
+// No time beside it: the helper reports on each change, a join included, so
+// when the last report came isn't when the server went up or down.
+function serverStateText(state: ServerState | null): string {
+	if (state === null) {
+		return "Its state is unknown: its helper isn't connected, or is an older version that doesn't report it (update it to see it here).";
+	}
+	if (state.up === null) return "Its helper is connected but hasn't seen the server start or stop yet.";
+	if (!state.up) return 'The server is down.';
+	if (state.players.length === 0) return 'The server is up, with nobody on.';
+	return `The server is up, with ${plural(state.players.length, 'player')} on: ${state.players.join(', ')}.`;
+}
+
 function bridgeItem(serverId: string, bridge: BridgeView): Page {
 	const base = `/servers/${serverId}/minecraft/bridges/${bridge.id}`;
 	return html`<li>
 		<h2>${bridge.serverName}</h2>
+		<p>${serverStateText(bridge.state)}</p>
 		<p>Chat in ${channelText(bridge.chat)}, alerts in ${channelText(bridge.alerts)}.</p>
 		<p>
 			${

@@ -430,6 +430,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			chat: channel(bridge.chat_channel_id),
 			alerts: channel(bridge.alerts_channel_id),
 			announced: bridge.announced_channel_id === bridge.chat_channel_id,
+			state: hub.stateOf(bridge.id),
 		}));
 		const roleId = getMinecraftGuildSettings(server.id)?.allowed_role_id ?? null;
 		const roles = guildIn(server.id)?.roles.cache;
