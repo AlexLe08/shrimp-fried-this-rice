@@ -313,6 +313,51 @@ describe('HelperHub', () => {
 			expect(hub.stateOf(BRIDGE)).toBeNull();
 		});
 
+		describe('when the outage began (decision 0016)', () => {
+			const DOWN = { up: false, players: [] };
+
+			it('is the first down report since the last up, across down reports and a reconnect', () => {
+				const hub = new HelperHub();
+				const first = hub.connect(BRIDGE);
+				hub.reportState(BRIDGE, first, UP, Date.now());
+				expect(hub.downSince(BRIDGE)).toBeNull();
+				const wentDown = Date.now();
+				hub.reportState(BRIDGE, first, DOWN, Date.now());
+				vi.advanceTimersByTime(1000);
+				hub.reportState(BRIDGE, first, DOWN, Date.now());
+
+				const again = hub.connect(BRIDGE);
+				expect(hub.downSince(BRIDGE)).toBeNull();
+				hub.reportState(BRIDGE, again, { up: null, players: [] }, Date.now());
+				expect(hub.downSince(BRIDGE)).toBeNull();
+				hub.reportState(BRIDGE, again, DOWN, Date.now());
+				expect(hub.downSince(BRIDGE)).toBe(wentDown);
+			});
+
+			it('starts again after an up report', () => {
+				const hub = new HelperHub();
+				const session = hub.connect(BRIDGE);
+				hub.reportState(BRIDGE, session, DOWN, Date.now());
+				vi.advanceTimersByTime(1000);
+				hub.reportState(BRIDGE, session, UP, Date.now());
+				vi.advanceTimersByTime(1000);
+				hub.reportState(BRIDGE, session, DOWN, Date.now());
+
+				expect(hub.downSince(BRIDGE)).toBe(Date.now());
+			});
+
+			it('is null once the session lapses, and forgotten when the bridge ends', () => {
+				const hub = new HelperHub();
+				hub.reportState(BRIDGE, hub.connect(BRIDGE), DOWN, Date.now());
+				vi.advanceTimersByTime(LEASE_MS + 1);
+				expect(hub.downSince(BRIDGE)).toBeNull();
+
+				hub.end(BRIDGE);
+				hub.reportState(BRIDGE, hub.connect(BRIDGE), DOWN, Date.now());
+				expect(hub.downSince(BRIDGE)).toBe(Date.now());
+			});
+		});
+
 		it('keeps each bridge’s state to itself', () => {
 			const hub = new HelperHub();
 			const session = hub.connect(BRIDGE);

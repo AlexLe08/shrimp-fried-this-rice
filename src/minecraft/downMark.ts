@@ -1,5 +1,6 @@
-import { RESTJSONErrorCodes, type Message } from 'discord.js';
+import { RESTJSONErrorCodes, escapeMarkdown, type Message } from 'discord.js';
 import { describeDiscordFailure, isRefusedByDiscord } from '../core/discord.ts';
+import { ANNOUNCEMENT_RETRY_MS, postWithWebhook } from './announcement.ts';
 import type { HelperHub } from './helperHub.ts';
 import type { BotPermission } from './pairing.ts';
 import type { MinecraftBridge } from './storage.ts';
@@ -8,6 +9,8 @@ import type { MinecraftBridge } from './storage.ts';
 // helper has reported the server down gets a ⛔, as the helper drops chat
 // then. Only what the bot knows won't arrive is marked: an unknown state
 // (no report yet, or no live session, as just after a deploy) never is.
+// Decision 0016: the first ⛔ of an outage also gets one post saying what
+// it means.
 
 export const DOWN_MARK = '⛔';
 
@@ -45,10 +48,15 @@ export function markIfDown(message: Message, bridges: MinecraftBridge[], hub: He
 	if (bridges.some(isRefused)) return;
 	const retrying = bridges.filter((bridge) => refusedUntil.has(keyOf(bridge)));
 	for (const bridge of retrying) refusedUntil.set(keyOf(bridge), Infinity);
-	void react(message, bridges, retrying);
+	void react(message, bridges, retrying, hub);
 }
 
-async function react(message: Message, bridges: MinecraftBridge[], retrying: MinecraftBridge[]): Promise<void> {
+async function react(
+	message: Message,
+	bridges: MinecraftBridge[],
+	retrying: MinecraftBridge[],
+	hub: HelperHub,
+): Promise<void> {
 	let refused = false;
 	try {
 		await message.react(DOWN_MARK);
@@ -65,13 +73,64 @@ async function react(message: Message, bridges: MinecraftBridge[], retrying: Min
 		console.error(
 			`Minecraft bridge ${ids(bridges)}: couldn't react ${DOWN_MARK} in its chat channel: ${describeDiscordFailure(error)}`,
 		);
+		return;
 	} finally {
 		// Anything but another refusal says nothing against the permission.
 		if (!refused) for (const bridge of retrying) refusedUntil.delete(keyOf(bridge));
 	}
+	// Only after a ⛔ Discord took: a bridge refused it isn't told its chat gets one.
+	for (const bridge of bridges) void explain(bridge, hub);
 }
 
-/** Test-only: forgets the bridges that stopped being marked. Not used in application code. */
+export function downMarkText(serverName: string): string {
+	return (
+		`${DOWN_MARK} **${escapeMarkdown(serverName)}** is down, so messages posted here won't reach the game until it's back. ` +
+		`Until then, the bot reacts ${DOWN_MARK} to each one.`
+	);
+}
+
+// The outage each bridge's post was for (HelperHub's downSince), set before
+// posting so two marks at once post once. Memory only: a restart may explain
+// an outage again, once.
+const explained = new Map<string, number>();
+// After a failed post, as for the announcement: a webhook refusing every post
+// would otherwise be asked again at each mark, and refused requests count
+// toward Discord's invalid-request limit.
+const explainRetryAt = new Map<string, number>();
+// A webhook Discord says is gone won't come back; regenerating makes a new one.
+const goneWebhooks = new Set<string>();
+
+async function explain(bridge: MinecraftBridge, hub: HelperHub): Promise<void> {
+	const since = hub.downSince(bridge.id);
+	if (since === null || explained.get(bridge.id) === since) return;
+	if (goneWebhooks.has(bridge.chat_webhook_id) || (explainRetryAt.get(bridge.id) ?? 0) > Date.now()) return;
+	explained.set(bridge.id, since);
+	try {
+		await postWithWebhook({
+			webhook: { id: bridge.chat_webhook_id, token: bridge.chat_webhook_token },
+			username: bridge.server_name,
+			content: downMarkText(bridge.server_name),
+		});
+	} catch (error) {
+		explained.delete(bridge.id);
+		if ((error as { code?: unknown } | null)?.code === RESTJSONErrorCodes.UnknownWebhook) {
+			goneWebhooks.add(bridge.chat_webhook_id);
+			console.error(
+				`Minecraft bridge ${bridge.id}: its chat webhook is gone, so the ${DOWN_MARK} isn't explained there.`,
+			);
+			return;
+		}
+		explainRetryAt.set(bridge.id, Date.now() + ANNOUNCEMENT_RETRY_MS);
+		console.error(
+			`Minecraft bridge ${bridge.id}: explaining the ${DOWN_MARK} failed (${describeDiscordFailure(error)}); trying again at a mark in ${ANNOUNCEMENT_RETRY_MS / 60_000} minutes or more.`,
+		);
+	}
+}
+
+/** Test-only: forgets the bridges that stopped being marked, and the outages explained. Not used in application code. */
 export function __resetDownMarksForTests(): void {
 	refusedUntil.clear();
+	explained.clear();
+	explainRetryAt.clear();
+	goneWebhooks.clear();
 }
