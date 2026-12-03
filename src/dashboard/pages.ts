@@ -774,9 +774,10 @@ export function bridgeSettingsPage(server: { id: string; name: string }, view: B
 			${
 				view.missingToMark.length > 0
 					? html`<p role="alert">
-							The bot needs ${view.missingToMark.map((name) => PERMISSION_NAMES[name]).join(' and ')} in this server's
-							chat channel to react ⛔ to messages posted there while the server is down, as they won't reach the game.
-							Allow ${view.missingToMark.length === 1 ? 'it' : 'them'} for the bot in the channel's permissions.
+							The bot needs ${view.missingToMark.map((name) => PERMISSION_NAMES[name]).join(' and ')} in its chat
+							channel to react ⛔ to messages posted there while the Minecraft server is down, as they won't reach the
+							game. Allow ${view.missingToMark.length === 1 ? 'it' : 'them'} for the bot in the channel's permissions.
+							If the bot was already refused there, the ⛔ comes back after its next restart.
 						</p>`
 					: ''
 			}

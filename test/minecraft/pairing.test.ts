@@ -429,6 +429,15 @@ describe('regenerateBridge', () => {
 		expect(result.undeletedWebhooks).toEqual([]);
 	});
 
+	it('regenerates without Add Reactions in the chat channel, which a bridge paired before pairing asked for it may lack (it revokes a leaked config)', async () => {
+		const { bridge } = await paired();
+		const noReactions = (id: string, permission: bigint) =>
+			id !== BOT || permission !== PermissionFlagsBits.AddReactions;
+		guild = fakeGuild([fakeChannel('chat', { allows: noReactions }), alerts]);
+
+		expect(await regenerate(bridge.id)).toMatchObject({ ok: true, undeletedWebhooks: [] });
+	});
+
 	it('tells the alerts channel through the old alerts webhook before deleting it, as the helper no longer can', async () => {
 		const { bridge } = await paired();
 		await regenerate(bridge.id);

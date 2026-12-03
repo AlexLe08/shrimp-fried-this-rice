@@ -1181,14 +1181,16 @@ Later item), not a follow-up.
   decision 0015). `minecraft/downMark.ts`, called by the relay, reacts ⛔
   to a message when every bridge it goes to has reported its server
   down (one still up means it reaches that game), and passes it on as
-  before. Unknown marks nothing. Pairing and regenerating ask for Add
-  Reactions in the chat channel; a bridge's settings page names Add
+  before. Unknown marks nothing. Pairing asks for Add Reactions in the chat
+  channel, but regenerating doesn't, so a bridge paired before can
+  still revoke a leaked config (from review); a bridge's settings page names Add
   Reactions or Read Message History when the bot's cached permissions
   there lack them, for bridges paired before. Missing Permissions or
   Missing Access is logged once and stops marking that bridge until its
   chat channel changes or the bot restarts (Discord's invalid-request
-  limit); Unknown Message and a blocked reaction are ignored. Not tried
-  against a real server or the live bot.
+  limit), and the settings page says granting it brings the ⛔ back after
+  the next restart; Unknown Message and a blocked reaction are ignored.
+  Not tried against a real server or the live bot.
 
 ## Next up
 
