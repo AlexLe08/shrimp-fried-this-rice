@@ -187,14 +187,26 @@ describe('dailyBackupCheck', () => {
 		expect(dailies()).toContain('daily-2026-11-23T12-01-00.000Z.db');
 	});
 
+	// Days of history saved up front rather than made by polling through them:
+	// ~13,000 polls, each reading the folder, outran the 5 s timeout under
+	// the full suite's load. The first test covers the polls' daily cadence.
 	it(`keeps the newest ${KEEP_DAILY}`, async () => {
+		for (let day = KEEP_DAILY + 1; day >= 1; day--) {
+			saveSnapshot(db, backups, 'daily', new Date(Date.now() - day * DAY_MS));
+		}
 		startScheduler([dailyBackupCheck(db, backups)]);
 
-		await vi.advanceTimersByTimeAsync(POLL_MS + (KEEP_DAILY + 2) * DAY_MS);
+		await vi.advanceTimersByTimeAsync(POLL_MS);
 
-		const kept = dailies();
-		expect(kept).toHaveLength(KEEP_DAILY);
-		expect(kept.at(-1)).toBe('daily-2026-12-02T12-01-00.000Z.db');
+		expect(dailies()).toEqual([
+			'daily-2026-11-17T12-00-00.000Z.db',
+			'daily-2026-11-18T12-00-00.000Z.db',
+			'daily-2026-11-19T12-00-00.000Z.db',
+			'daily-2026-11-20T12-00-00.000Z.db',
+			'daily-2026-11-21T12-00-00.000Z.db',
+			'daily-2026-11-22T12-00-00.000Z.db',
+			'daily-2026-11-23T12-01-00.000Z.db',
+		]);
 	});
 
 	it('logs a failure and tries again an hour later, not every poll', async () => {
