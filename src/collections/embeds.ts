@@ -92,17 +92,17 @@ function leftOutNote(leftOut: number, category: string | undefined): string {
  * left out.
  */
 function fill(
-	embed: EmbedBuilder,
+	title: string,
 	layouts: { sections: Section[]; note?: string }[],
 	{ description, category, total }: { description: string[]; category: string | undefined; total: number },
 ): EmbedBuilder {
-	const title = embed.data.title?.length ?? 0;
+	const embed = titledEmbed(title);
 	const describe = (note?: string) =>
 		fitTo([...description, ...(note ? [note] : [])].join('\n'), EMBED_LIMITS.description);
 
 	for (const layout of layouts) {
 		const text = describe(layout.note);
-		const packed = pack(layout.sections, EMBED_LIMITS.total - title - text.length);
+		const packed = pack(layout.sections, EMBED_LIMITS.total - title.length - text.length);
 		if (packed.leftOut === 0) return embed.setDescription(text).setFields(packed.fields);
 	}
 
@@ -110,16 +110,20 @@ function fill(
 	const text = describe(last.note);
 	// Room for the footer with the largest count it could show.
 	const reserve = leftOutNote(total, category).length;
-	const packed = pack(last.sections, EMBED_LIMITS.total - title - text.length - reserve);
+	const packed = pack(last.sections, EMBED_LIMITS.total - title.length - text.length - reserve);
 	return embed
 		.setDescription(text)
 		.setFields(packed.fields)
 		.setFooter({ text: leftOutNote(packed.leftOut, category) });
 }
 
-function titled(parts: string[], category: string | undefined): EmbedBuilder {
+function titleOf(parts: string[], category: string | undefined): string {
 	const title = [...parts, ...(category === undefined ? [] : [category])].map((part) => escapeMarkdown(part));
-	return new EmbedBuilder().setColor(COLOR).setTitle(fitTo(title.join(' · '), EMBED_LIMITS.title));
+	return fitTo(title.join(' · '), EMBED_LIMITS.title);
+}
+
+function titledEmbed(title: string): EmbedBuilder {
+	return new EmbedBuilder().setColor(COLOR).setTitle(title);
 }
 
 const NO_ITEMS = 'No items yet: a moderator adds them with `/collectionadmin item add`.';
@@ -143,7 +147,7 @@ export interface ProgressView {
  * around; when even that doesn't fit, it's cut short.
  */
 export function buildProgressEmbed(view: ProgressView): EmbedBuilder {
-	const embed = titled([view.memberName, view.collectionName], view.category);
+	const title = titleOf([view.memberName, view.collectionName], view.category);
 	const has = (item: CollectionItem) => view.obtained.has(item.id);
 	const description = [`**${view.items.filter(has).length} / ${view.items.length}** obtained`];
 	if (!view.joined) {
@@ -151,7 +155,7 @@ export function buildProgressEmbed(view: ProgressView): EmbedBuilder {
 			`${escapeMarkdown(view.memberName)} hasn't joined this collection, so everything shows as missing.`,
 		);
 	}
-	if (view.items.length === 0) return embed.setDescription([...description, NO_ITEMS].join('\n'));
+	if (view.items.length === 0) return titledEmbed(title).setDescription([...description, NO_ITEMS].join('\n'));
 
 	const groups = byCategory(view.items).map((group) => {
 		const obtained = group.items.filter(has).length;
@@ -185,7 +189,7 @@ export function buildProgressEmbed(view: ProgressView): EmbedBuilder {
 	});
 
 	return fill(
-		embed,
+		title,
 		[
 			{ sections: full },
 			{
@@ -209,8 +213,8 @@ export interface CatalogView {
 
 /** A collection's items by category. */
 export function buildCatalogEmbed(view: CatalogView): EmbedBuilder {
-	const embed = titled([view.collectionName], view.category);
-	if (view.items.length === 0) return embed.setDescription(NO_ITEMS);
+	const title = titleOf([view.collectionName], view.category);
+	if (view.items.length === 0) return titledEmbed(title).setDescription(NO_ITEMS);
 
 	const groups = byCategory(view.items);
 	const items = `${view.items.length} item${view.items.length === 1 ? '' : 's'}`;
@@ -221,5 +225,5 @@ export function buildCatalogEmbed(view: CatalogView): EmbedBuilder {
 		heading: `${escapeMarkdown(group.category)} · ${group.items.length}`,
 		lines: group.items.map((item) => ({ text: escapeMarkdown(item.name), items: 1 })),
 	}));
-	return fill(embed, [{ sections }], { description, category: view.category, total: view.items.length });
+	return fill(title, [{ sections }], { description, category: view.category, total: view.items.length });
 }
