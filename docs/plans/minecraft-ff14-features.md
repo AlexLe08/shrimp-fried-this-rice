@@ -567,7 +567,7 @@ The member half is skipped (the owner's call, 2026-12-04): members tick their ow
 - **B2. Feature storage module** (`src/collections/storage.ts`) with the migration, its tests (delete cascade in a transaction, caps, `__resetForTests`), and `src/collections/lookup.ts`, shared by B3, B4 and the dashboard, so those two can be built side by side. (B1, autocomplete, shipped in #22.)
 - **B3. `/collection`**: add, remove, view, join, leave, needs and list, and the embed builder, with tests. Based on B2.
 - **B4. `/collectionadmin`**: create, rename, delete, item add, edit, remove and import, entry add and remove, member remove, and deleting a server's collections when the bot leaves it (as `src/minecraft/events/guildDelete.ts` does), with tests. Based on B2, beside B3.
-- **B5. `/collectionadmin export`**, after B4.
+- **B5. `/collectionadmin export`**, after B4. Names come from the bot's member cache (no Server Members intent, and a call per member would queue behind the reminders), so the CSV also carries each member's ID; cells a spreadsheet would run as a formula start with `'`.
 - **B6. The dashboard's collections page** (the owner's call, 2026-12-04, in place of `/collection edit`'s multi-select menus): `/servers/:guildId/collections`, `requires('member')`, showing the members × items grid and letting the signed-in member tick their own items, each change checked against Discord afresh (decision 0012). Plan it in detail when B5 is done.
 - Each of B3 to B6 updates the README's Commands, Features and Project Structure in its own PR. The README retitle (the bot is no longer only posture and hydration) goes in E1, the first PR with a non-reminder feature, with `CASESTUDY.md`'s Overview sentence to match.
 

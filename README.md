@@ -218,6 +218,7 @@ Key production-specific details, for future reference:
 | `/collectionadmin create <name>` | Creates a collection in this server (up to 10), such as FF14 Mounts. |
 | `/collectionadmin rename <collection> <name>` | Renames a collection. |
 | `/collectionadmin delete <collection>` | Deletes a collection with its items and everyone's entries, after asking with Delete and Cancel buttons. |
+| `/collectionadmin export [collection]` | Sends the collection as a CSV file, the spreadsheet view: a row per member (longest-standing first) with their name, ID and count, then a column per item in the collection's order, `x` where they have it. Names are as the bot last saw the members (empty for one it hasn't seen since it restarted; the reply says how many), and a cell a spreadsheet would run as a formula (starting `=`, `+`, `-` or `@`) starts with `'`. UTF-8 with a byte order mark, so Excel shows accents. |
 | `/collectionadmin item add <collection> <name> [category]` | Adds an item (up to 500 a collection). `category` offers the collection's categories and takes a new one typed in; left out, it's Other. A category typed in another case joins the existing one. |
 | `/collectionadmin item edit <item> [name] [category]` | Renames an item or moves it to another category, keeping everyone's entries. |
 | `/collectionadmin item remove <item>` | Removes an item and everyone's entry for it, after asking. |
@@ -283,6 +284,7 @@ src/
     embeds.ts             # the /collection view and list embeds, kept within Discord's embed limits however many items
     csv.ts                # a small CSV parser (quoted fields, CRLF or LF, a byte order mark), each row with its line
     catalog.ts            # a catalog import's items from CSV (name,category), naming the rows left out, then added through storage.ts
+    exportCsv.ts          # a collection as CSV for /collectionadmin export: a row per member, a column per item, formulas made text
     commands/
       collectionadmin.ts  # /collectionadmin: its subcommand list (in groups item, entry and member), autocomplete, and routing to a subcommand
     admin/                # one file per /collectionadmin subcommand (create, rename, item add, ...): its options and its handler
@@ -408,6 +410,7 @@ test/
     embeds.test.ts                  # the view and list embeds, and Discord's limits with 500 items, long names and many categories
     csv.test.ts                     # quoted fields, doubled quotes, CRLF, LF and CR, the byte order mark, blank lines, line numbers, lenient cases
     catalog.test.ts                 # header rows, optional categories, rows left out by line, and the import's counts
+    exportCsv.test.ts               # the export's rows and columns in order, quoting read back by the parser, formulas made text, file names
     commands/
       collectionadmin.test.ts       # every /collectionadmin subcommand and error, the confirmations, the import's download (stubbed fetch), autocomplete
     admin/
