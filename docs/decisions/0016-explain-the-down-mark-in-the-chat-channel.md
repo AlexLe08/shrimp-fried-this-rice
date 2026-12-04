@@ -1,6 +1,6 @@
 # 0016: The bot explains the ⛔ once per outage in the chat channel, and tries again 10 minutes after a refused one
 
-Status: Proposed · 2026-12-03
+Status: Proposed · 2026-12-03; superseded in part by [0017](0017-bridge-managers-configure-the-down-mark.md) (the time between two posts is each bridge's setting)
 
 ## Context
 

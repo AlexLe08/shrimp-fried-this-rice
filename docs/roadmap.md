@@ -1206,8 +1206,17 @@ Later item), not a follow-up.
   since the last up, kept across a reconnect. Not posted for a ⛔ Discord
   refused; at most one per bridge every 10 minutes, for a server in a
   crash loop (from review); a gone webhook stops it until regenerating,
-  any other failure waits 10 minutes, like the announcement. Not tried against a real
-  server or the live bot.
+  any other failure waits 10 minutes, like the announcement. Not tried
+  against a real server or the live bot.
+- **Each bridge's down mark, chosen in the dashboard** (2026-12-03,
+  decision 0017, the owner's call). A "While the server is down" section
+  on a bridge's settings page: the reaction on or off and its emoji (one
+  standard emoji), the post on or off, and the fewest minutes between
+  two posts (10 by default, 1 to 1440). Defaults are what the bot did, so
+  a paired bridge is unchanged (a migration, four columns). With
+  reactions off, the post comes at the first message of an outage. The
+  10 minutes after a refusal stay fixed, as they guard the whole bot. Not
+  tried against a real server or the live bot.
 
 ## Next up
 
