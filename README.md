@@ -110,7 +110,7 @@ Slash commands are registered **globally** (via `deploycommands`), so they're av
 
 ## Testing
 
-Tests are written with [Vitest](https://vitest.dev) and cover the entire codebase — persistence (`core/database.ts`, `reminders/storage.ts`, `ffxiv/recruit/storage.ts` and `minecraft/storage.ts`), the scheduler with its due-reminder checks and the recruit follow-up check, the status embed builder, every event handler, and every command file.
+Tests are written with [Vitest](https://vitest.dev) and cover the entire codebase — persistence (`core/database.ts`, `reminders/storage.ts`, `ffxiv/recruit/storage.ts`, `minecraft/storage.ts` and `collections/storage.ts`), the scheduler with its due-reminder checks and the recruit follow-up check, the status embed builder, every event handler, and every command file.
 
 ```bash
 npm test              # run once and exit
@@ -223,6 +223,7 @@ src/
     scheduler.ts          # polling loop — runs a list of named checks every 60 s, one at a time each, and waits for them on shutdown
     eventListener.ts      # wraps each event handler so a rejection is logged, not an unhandled crash
     customEmoji.ts        # finds custom emoji in a reminder's text that the bot can't use where it sends
+    confirm.ts            # asks before something that can't be undone: an ephemeral reply with Confirm and Cancel, a minute to answer
     discord.ts            # shared Discord helpers: ephemeral replies, timestamps, fitting text under Discord's limits, refused requests, failures described without their URL, members gone, autocomplete ranking
     types/
       command.ts          # shared Command interface
@@ -252,6 +253,9 @@ src/
         helpers.ts        # finding an open entry by name, shared options, and why follow-ups are held back
       storage.ts          # the trial members' queries, row types and limits (settings, entries, due follow-ups)
       followUps.ts        # the scheduler's follow-up check — posts each due follow-up once, pausing a server whose posts fail
+  collections/            # the collection tracker: each server's collections of items, and which members have each
+    storage.ts            # collections, items, members and entries: queries, row types and limits (10 collections a server, 500 items each)
+    lookup.ts             # an option's value (an id from autocomplete, or a typed name) to its collection or item, and autocomplete choices
   dashboard/              # the web dashboard (decisions 0008 and 0009)
     app.ts                # the Hono app and its routes: /health, the home page, Discord login and log-out, the server list, a server's reminders page, and its Minecraft page, the form adding one and each one's settings, regenerate and remove pages, and a member's own My Minecraft accounts page with its picture choices, and the bundled pictures for its previews; who may reach each (ROUTE_ACCESS), the session and server guards, each server route's own right check (`requires`), CSRF and security headers
     access.ts             # what a user may do in each server: Manage Server, or its Minecraft bridges (owner or allowed role), asked of Discord
@@ -331,6 +335,7 @@ test/
     scheduler.test.ts               # the polling loop with fake checks: every poll, a throwing check, the overlap guard, stopping
     eventListener.test.ts           # rejected and throwing handlers are logged
     customEmoji.test.ts             # which custom emoji are warned about, per server, channel permission and DM
+    confirm.test.ts                 # Confirm, Cancel, no answer within a minute, only the caller's click, other failures let through
     discord.test.ts                 # the shared Discord helpers in core/discord.ts
     events/
       ready.test.ts
@@ -359,6 +364,9 @@ test/
       followUps.test.ts             # the follow-up check run by the scheduler, using fake timers
       subcommands/
         registered.test.ts          # every file in src/ffxiv/recruit/subcommands/ is registered by /recruit
+  collections/
+    storage.test.ts                 # collections, items, members and entries: limits, names in any case, servers kept apart, deletes taking their rows
+    lookup.test.ts                  # ids and typed names to collections and items, the only collection by default, autocomplete choices
   dashboard/
     app.test.ts                     # the routes through app.request: login's state check, cookies, sessions, CSRF on log-out, escaping, the rate limits
     auth.test.ts                    # login's .env settings, and the OAuth2 calls to a fake Discord (exchange, user, revoke, failures, 429)

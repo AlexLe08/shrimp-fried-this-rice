@@ -1,0 +1,468 @@
+import { db } from '../core/database.ts';
+
+// Row shapes, written by hand: query results are cast to these unchecked,
+// so a column change updates its interface in the same commit.
+export interface Collection {
+	id: number;
+	guild_id: string;
+	name: string;
+	name_key: string;
+	created_at: number;
+}
+
+export interface CollectionItem {
+	id: number;
+	collection_id: number;
+	name: string;
+	name_key: string;
+	category: string;
+	sort_order: number;
+}
+
+/** An item with the collection it belongs to, for lookups across a server. */
+export interface GuildItem extends CollectionItem {
+	collection_name: string;
+}
+
+export interface CollectionMember {
+	collection_id: number;
+	user_id: string;
+	joined_at: number;
+}
+
+export interface CollectionEntry {
+	item_id: number;
+	user_id: string;
+	obtained_at: number;
+	updated_by: string;
+}
+
+export const MAX_COLLECTIONS_PER_GUILD = 10;
+export const MAX_ITEMS_PER_COLLECTION = 500;
+export const MAX_COLLECTION_NAME_LENGTH = 50;
+// An autocomplete choice shows "item (collection)" in 100 characters.
+export const MAX_ITEM_NAME_LENGTH = 80;
+export const MAX_CATEGORY_LENGTH = 50;
+export const DEFAULT_CATEGORY = 'Other';
+
+export type Result<T, E extends string> = { ok: true; value: T } | { ok: false; error: E };
+
+// Spaces inside a name are collapsed too: a CSV cell or a phone keyboard
+// easily doubles one, and "Kirin  " and "Kirin" are the same item.
+export function cleanName(name: string): string {
+	return name.trim().replace(/\s+/g, ' ');
+}
+
+export function nameKey(name: string): string {
+	return cleanName(name).toLowerCase();
+}
+
+// Checked here rather than only by Discord's max_length: the dashboard and
+// a CSV import write too, and a name of spaces only passes min_length.
+function validName(name: string, max: number): boolean {
+	const clean = cleanName(name);
+	return clean.length > 0 && clean.length <= max;
+}
+
+// An empty category is allowed: it means Other.
+function validCategory(category: string): boolean {
+	return cleanName(category).length <= MAX_CATEGORY_LENGTH;
+}
+
+// --- Collections ---
+export function getCollections(guildId: string): Collection[] {
+	return db.prepare('SELECT * FROM collections WHERE guild_id = ? ORDER BY name_key').all(guildId) as Collection[];
+}
+
+// Scoped to the server: an id from autocomplete or a web form is only what
+// the caller sent, and must not reach another server's collection.
+export function getCollection(guildId: string, id: number): Collection | undefined {
+	return db.prepare('SELECT * FROM collections WHERE guild_id = ? AND id = ?').get(guildId, id) as
+		Collection | undefined;
+}
+
+export function getCollectionByName(guildId: string, name: string): Collection | undefined {
+	return db.prepare('SELECT * FROM collections WHERE guild_id = ? AND name_key = ?').get(guildId, nameKey(name)) as
+		Collection | undefined;
+}
+
+export function createCollection(
+	guildId: string,
+	name: string,
+	now: number,
+): Result<Collection, 'invalid' | 'duplicate' | 'limit'> {
+	return db.transaction((): Result<Collection, 'invalid' | 'duplicate' | 'limit'> => {
+		if (!validName(name, MAX_COLLECTION_NAME_LENGTH)) return { ok: false, error: 'invalid' };
+		if (getCollectionByName(guildId, name)) return { ok: false, error: 'duplicate' };
+		if (getCollections(guildId).length >= MAX_COLLECTIONS_PER_GUILD) return { ok: false, error: 'limit' };
+		const clean = cleanName(name);
+		const { lastInsertRowid } = db
+			.prepare('INSERT INTO collections (guild_id, name, name_key, created_at) VALUES (?, ?, ?, ?)')
+			.run(guildId, clean, nameKey(clean), now);
+		return { ok: true, value: getCollection(guildId, Number(lastInsertRowid))! };
+	})();
+}
+
+export function renameCollection(
+	guildId: string,
+	id: number,
+	name: string,
+): Result<Collection, 'invalid' | 'duplicate' | 'not_found'> {
+	return db.transaction((): Result<Collection, 'invalid' | 'duplicate' | 'not_found'> => {
+		if (!getCollection(guildId, id)) return { ok: false, error: 'not_found' };
+		if (!validName(name, MAX_COLLECTION_NAME_LENGTH)) return { ok: false, error: 'invalid' };
+		const clash = getCollectionByName(guildId, name);
+		if (clash && clash.id !== id) return { ok: false, error: 'duplicate' };
+		const clean = cleanName(name);
+		db.prepare('UPDATE collections SET name = ?, name_key = ? WHERE id = ?').run(clean, nameKey(clean), id);
+		return { ok: true, value: getCollection(guildId, id)! };
+	})();
+}
+
+/** Deletes a collection with its items, members and entries. False if it wasn't there. */
+export function deleteCollection(guildId: string, id: number): boolean {
+	return db.transaction(() => {
+		if (!getCollection(guildId, id)) return false;
+		db.prepare(
+			'DELETE FROM collection_entries WHERE item_id IN (SELECT id FROM collection_items WHERE collection_id = ?)',
+		).run(id);
+		db.prepare('DELETE FROM collection_items WHERE collection_id = ?').run(id);
+		db.prepare('DELETE FROM collection_members WHERE collection_id = ?').run(id);
+		db.prepare('DELETE FROM collections WHERE id = ?').run(id);
+		return true;
+	})();
+}
+
+/** Deletes every collection in the server, for when the bot leaves it. */
+export function deleteGuildCollections(guildId: string): void {
+	db.transaction(() => {
+		for (const collection of getCollections(guildId)) deleteCollection(guildId, collection.id);
+	})();
+}
+
+// --- Items ---
+// Categories in the order their first item was added (the order of the
+// spreadsheet they were imported from), then items in the order added.
+const ITEM_ORDER = `MIN(sort_order) OVER (PARTITION BY category), sort_order`;
+
+export function getItems(collectionId: number): CollectionItem[] {
+	return db
+		.prepare(`SELECT * FROM collection_items WHERE collection_id = ? ORDER BY ${ITEM_ORDER}`)
+		.all(collectionId) as CollectionItem[];
+}
+
+export function getItemCount(collectionId: number): number {
+	const row = db
+		.prepare('SELECT COUNT(*) AS count FROM collection_items WHERE collection_id = ?')
+		.get(collectionId) as {
+		count: number;
+	};
+	return row.count;
+}
+
+/** A collection's categories, in the items' order. */
+export function getCategories(collectionId: number): string[] {
+	const rows = db
+		.prepare(
+			`SELECT category FROM collection_items WHERE collection_id = ?
+			 GROUP BY category ORDER BY MIN(sort_order)`,
+		)
+		.all(collectionId) as { category: string }[];
+	return rows.map((row) => row.category);
+}
+
+const GUILD_ITEM = `SELECT i.*, c.name AS collection_name
+	FROM collection_items i JOIN collections c ON c.id = i.collection_id`;
+
+/** Every item in the server, by collection then in order. */
+export function getGuildItems(guildId: string): GuildItem[] {
+	return db
+		.prepare(
+			`${GUILD_ITEM} WHERE c.guild_id = ?
+			 ORDER BY c.name_key, MIN(i.sort_order) OVER (PARTITION BY i.collection_id, i.category), i.sort_order`,
+		)
+		.all(guildId) as GuildItem[];
+}
+
+export function getItem(guildId: string, itemId: number): GuildItem | undefined {
+	return db.prepare(`${GUILD_ITEM} WHERE c.guild_id = ? AND i.id = ?`).get(guildId, itemId) as GuildItem | undefined;
+}
+
+/** The server's items with this name: one per collection at most. */
+export function getItemsByName(guildId: string, name: string): GuildItem[] {
+	return db
+		.prepare(`${GUILD_ITEM} WHERE c.guild_id = ? AND i.name_key = ? ORDER BY c.name_key`)
+		.all(guildId, nameKey(name)) as GuildItem[];
+}
+
+// "dawntrail trials" joins an existing "Dawntrail Trials" rather than
+// starting a second category that differs only in case. Compared in JS, as
+// SQLite's lower() folds only A to Z ("Été" would stay apart from "été").
+// `exceptItem` is the item being edited: its own category doesn't count, so
+// renaming the only item's "hunts" to "Hunts" takes.
+function categoryIn(collectionId: number, category: string, exceptItem?: number): string {
+	const clean = cleanName(category) || DEFAULT_CATEGORY;
+	const rows = db
+		.prepare('SELECT DISTINCT category FROM collection_items WHERE collection_id = ? AND id != ?')
+		.all(collectionId, exceptItem ?? -1) as { category: string }[];
+	return rows.find((row) => nameKey(row.category) === nameKey(clean))?.category ?? clean;
+}
+
+function insertItem(collectionId: number, name: string, category: string): number {
+	const { next } = db
+		.prepare('SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM collection_items WHERE collection_id = ?')
+		.get(collectionId) as { next: number };
+	const clean = cleanName(name);
+	const { lastInsertRowid } = db
+		.prepare(
+			'INSERT INTO collection_items (collection_id, name, name_key, category, sort_order) VALUES (?, ?, ?, ?, ?)',
+		)
+		.run(collectionId, clean, nameKey(clean), categoryIn(collectionId, category), next);
+	return Number(lastInsertRowid);
+}
+
+function itemNamed(collectionId: number, name: string): CollectionItem | undefined {
+	return db
+		.prepare('SELECT * FROM collection_items WHERE collection_id = ? AND name_key = ?')
+		.get(collectionId, nameKey(name)) as CollectionItem | undefined;
+}
+
+export function addItem(
+	guildId: string,
+	collectionId: number,
+	item: { name: string; category: string },
+): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate' | 'limit'> {
+	return db.transaction((): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate' | 'limit'> => {
+		if (!getCollection(guildId, collectionId)) return { ok: false, error: 'not_found' };
+		if (!validName(item.name, MAX_ITEM_NAME_LENGTH) || !validCategory(item.category)) {
+			return { ok: false, error: 'invalid' };
+		}
+		if (itemNamed(collectionId, item.name)) return { ok: false, error: 'duplicate' };
+		if (getItemCount(collectionId) >= MAX_ITEMS_PER_COLLECTION) return { ok: false, error: 'limit' };
+		return { ok: true, value: getItem(guildId, insertItem(collectionId, item.name, item.category))! };
+	})();
+}
+
+export interface ImportResult {
+	added: number;
+	/** Already in the collection, or repeated in the import. */
+	duplicates: number;
+	/** Left out because the collection was full. */
+	overLimit: number;
+	/** Left out for an empty or too long name, or too long a category. */
+	invalid: number;
+}
+
+/**
+ * Adds the items not already there, in the order given, until the
+ * collection is full; all or nothing. Undefined if the collection isn't in
+ * the server. A caller wanting to name the rows left out as invalid checks
+ * them itself first.
+ */
+export function importItems(
+	guildId: string,
+	collectionId: number,
+	items: { name: string; category: string }[],
+): ImportResult | undefined {
+	return db.transaction((): ImportResult | undefined => {
+		if (!getCollection(guildId, collectionId)) return undefined;
+		const result: ImportResult = { added: 0, duplicates: 0, overLimit: 0, invalid: 0 };
+		let count = getItemCount(collectionId);
+		for (const item of items) {
+			if (!validName(item.name, MAX_ITEM_NAME_LENGTH) || !validCategory(item.category)) {
+				result.invalid++;
+			} else if (itemNamed(collectionId, item.name)) {
+				result.duplicates++;
+			} else if (count >= MAX_ITEMS_PER_COLLECTION) {
+				result.overLimit++;
+			} else {
+				insertItem(collectionId, item.name, item.category);
+				count++;
+				result.added++;
+			}
+		}
+		return result;
+	})();
+}
+
+/** Renames an item or moves it to another category, keeping everyone's entries. */
+export function updateItem(
+	guildId: string,
+	itemId: number,
+	updates: { name?: string; category?: string },
+): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate'> {
+	return db.transaction((): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate'> => {
+		const existing = getItem(guildId, itemId);
+		if (!existing) return { ok: false, error: 'not_found' };
+		if (
+			(updates.name !== undefined && !validName(updates.name, MAX_ITEM_NAME_LENGTH)) ||
+			(updates.category !== undefined && !validCategory(updates.category))
+		) {
+			return { ok: false, error: 'invalid' };
+		}
+		const name = updates.name === undefined ? existing.name : cleanName(updates.name);
+		const clash = itemNamed(existing.collection_id, name);
+		if (clash && clash.id !== itemId) return { ok: false, error: 'duplicate' };
+		const category =
+			updates.category === undefined ? existing.category : categoryIn(existing.collection_id, updates.category, itemId);
+		db.prepare('UPDATE collection_items SET name = ?, name_key = ?, category = ? WHERE id = ?').run(
+			name,
+			nameKey(name),
+			category,
+			itemId,
+		);
+		return { ok: true, value: getItem(guildId, itemId)! };
+	})();
+}
+
+/** Deletes an item and everyone's entry for it. False if it wasn't there. */
+export function deleteItem(guildId: string, itemId: number): boolean {
+	return db.transaction(() => {
+		if (!getItem(guildId, itemId)) return false;
+		db.prepare('DELETE FROM collection_entries WHERE item_id = ?').run(itemId);
+		db.prepare('DELETE FROM collection_items WHERE id = ?').run(itemId);
+		return true;
+	})();
+}
+
+// --- Members ---
+// Writes take the server's id and check, in their own transaction, that the
+// collection or item is still there: a member's change can come after a
+// confirmation or a Discord check, and a moderator may have deleted it
+// meanwhile. Written then, the row would outlive what it belongs to, as the
+// deletes find rows through their collection and items.
+function insertMember(collectionId: number, userId: string, now: number): boolean {
+	return (
+		db
+			.prepare('INSERT OR IGNORE INTO collection_members (collection_id, user_id, joined_at) VALUES (?, ?, ?)')
+			.run(collectionId, userId, now).changes > 0
+	);
+}
+
+/**
+ * True if the member wasn't in the collection before, false if they were,
+ * undefined if the collection isn't in the server.
+ */
+export function joinCollection(
+	guildId: string,
+	collectionId: number,
+	userId: string,
+	now: number,
+): boolean | undefined {
+	return db.transaction(() => {
+		if (!getCollection(guildId, collectionId)) return undefined;
+		return insertMember(collectionId, userId, now);
+	})();
+}
+
+/**
+ * Takes the member out with all their entries: true if they were in it,
+ * false if not, undefined if the collection isn't in the server.
+ */
+export function leaveCollection(guildId: string, collectionId: number, userId: string): boolean | undefined {
+	return db.transaction(() => {
+		if (!getCollection(guildId, collectionId)) return undefined;
+		const entries = db
+			.prepare(
+				`DELETE FROM collection_entries WHERE user_id = ?
+				 AND item_id IN (SELECT id FROM collection_items WHERE collection_id = ?)`,
+			)
+			.run(userId, collectionId).changes;
+		const member = db
+			.prepare('DELETE FROM collection_members WHERE collection_id = ? AND user_id = ?')
+			.run(collectionId, userId).changes;
+		return entries + member > 0;
+	})();
+}
+
+export function isCollectionMember(collectionId: number, userId: string): boolean {
+	return (
+		db.prepare('SELECT 1 FROM collection_members WHERE collection_id = ? AND user_id = ?').get(collectionId, userId) !==
+		undefined
+	);
+}
+
+/** The collection's members, longest-standing first. */
+export function getMembers(collectionId: number): CollectionMember[] {
+	return db
+		.prepare('SELECT * FROM collection_members WHERE collection_id = ? ORDER BY joined_at, user_id')
+		.all(collectionId) as CollectionMember[];
+}
+
+// --- Entries ---
+/**
+ * Records that the member has the item, joining them to its collection.
+ * `updatedBy` is whoever made the change: a moderator, editing someone
+ * else's. True if it changed, false if they already had it, undefined if
+ * the item isn't in the server.
+ */
+export function markObtained(
+	guildId: string,
+	itemId: number,
+	userId: string,
+	updatedBy: string,
+	now: number,
+): boolean | undefined {
+	return db.transaction(() => {
+		const item = getItem(guildId, itemId);
+		if (!item) return undefined;
+		insertMember(item.collection_id, userId, now);
+		return (
+			db
+				.prepare(
+					'INSERT OR IGNORE INTO collection_entries (item_id, user_id, obtained_at, updated_by) VALUES (?, ?, ?, ?)',
+				)
+				.run(itemId, userId, now, updatedBy).changes > 0
+		);
+	})();
+}
+
+/**
+ * Records that the member doesn't have the item, joining them to its
+ * collection: they are taking part. True if it changed, false if they
+ * didn't have it, undefined if the item isn't in the server.
+ */
+export function markMissing(guildId: string, itemId: number, userId: string, now: number): boolean | undefined {
+	return db.transaction(() => {
+		const item = getItem(guildId, itemId);
+		if (!item) return undefined;
+		insertMember(item.collection_id, userId, now);
+		return (
+			db.prepare('DELETE FROM collection_entries WHERE item_id = ? AND user_id = ?').run(itemId, userId).changes > 0
+		);
+	})();
+}
+
+/** The ids of the items in the collection the member has. */
+export function getObtainedItemIds(collectionId: number, userId: string): Set<number> {
+	const rows = db
+		.prepare(
+			`SELECT e.item_id FROM collection_entries e JOIN collection_items i ON i.id = e.item_id
+			 WHERE i.collection_id = ? AND e.user_id = ?`,
+		)
+		.all(collectionId, userId) as { item_id: number }[];
+	return new Set(rows.map((row) => row.item_id));
+}
+
+/** The members of the item's collection who don't have it, longest-standing first. */
+export function getMembersMissing(item: Pick<CollectionItem, 'id' | 'collection_id'>): string[] {
+	const rows = db
+		.prepare(
+			`SELECT m.user_id FROM collection_members m
+			 WHERE m.collection_id = ?
+			 AND NOT EXISTS (SELECT 1 FROM collection_entries e WHERE e.item_id = ? AND e.user_id = m.user_id)
+			 ORDER BY m.joined_at, m.user_id`,
+		)
+		.all(item.collection_id, item.id) as { user_id: string }[];
+	return rows.map((row) => row.user_id);
+}
+
+/** Every entry in the collection: for the export and the dashboard's grid. */
+export function getCollectionEntries(collectionId: number): CollectionEntry[] {
+	return db
+		.prepare(
+			`SELECT e.* FROM collection_entries e JOIN collection_items i ON i.id = e.item_id
+			 WHERE i.collection_id = ? ORDER BY e.user_id, e.item_id`,
+		)
+		.all(collectionId) as CollectionEntry[];
+}

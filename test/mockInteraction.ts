@@ -7,6 +7,9 @@ export interface MockOptionsConfig {
 	booleans?: Record<string, boolean | null>;
 	channels?: Record<string, unknown>;
 	roles?: Record<string, unknown>;
+	users?: Record<string, unknown>;
+	attachments?: Record<string, unknown>;
+	subcommandGroup?: string | null;
 	subcommand?: string;
 }
 
@@ -57,6 +60,9 @@ export function createMockInteraction(config: MockInteractionConfig = {}) {
 			getBoolean: vi.fn((name: string) => options.booleans?.[name] ?? null),
 			getChannel: vi.fn((name: string) => options.channels?.[name] ?? null),
 			getRole: vi.fn((name: string) => options.roles?.[name] ?? null),
+			getUser: vi.fn((name: string) => options.users?.[name] ?? null),
+			getAttachment: vi.fn((name: string) => options.attachments?.[name] ?? null),
+			getSubcommandGroup: vi.fn(() => options.subcommandGroup ?? null),
 			getSubcommand: vi.fn(() => options.subcommand ?? ''),
 			getFocused: vi.fn((full?: boolean) =>
 				full ? { name: config.focusedName ?? '', value: config.focused ?? '' } : (config.focused ?? ''),
@@ -74,4 +80,24 @@ export function createMockInteraction(config: MockInteractionConfig = {}) {
 export function replyContent(interaction: ReturnType<typeof createMockInteraction>): string {
 	const [[reply]] = interaction.reply.mock.calls as [[{ content: string }]];
 	return reply.content;
+}
+
+/**
+ * A click on a button of the reply `confirmFirst` (src/core/confirm.ts)
+ * sent: give it to `answerWith` to have that reply resolve with it.
+ */
+export function createMockButtonClick(customId: 'confirm' | 'cancel', userId = 'mock-user-id') {
+	return { customId, user: { id: userId }, update: vi.fn().mockResolvedValue(undefined) };
+}
+
+/**
+ * Makes the interaction's reply resolve to a response whose
+ * awaitMessageComponent resolves with `click`, or rejects with `click`
+ * when it's an Error (a timeout).
+ */
+export function answerWith(interaction: ReturnType<typeof createMockInteraction>, click: unknown) {
+	const awaitMessageComponent =
+		click instanceof Error ? vi.fn().mockRejectedValue(click) : vi.fn().mockResolvedValue(click);
+	interaction.reply.mockResolvedValue({ awaitMessageComponent });
+	return awaitMessageComponent;
 }

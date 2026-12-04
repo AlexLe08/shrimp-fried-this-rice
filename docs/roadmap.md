@@ -1233,6 +1233,18 @@ Later item), not a follow-up.
   here can't reach … until a problem on its side is fixed"), and the dashboard's Minecraft
   page says so. Needs each host to update `mcbridge`; an older one marks
   nothing, as before. Not tried against a real server or the live bot.
+- **Collection tracker storage** (2026-12-04, B2 of
+  [Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
+  Migration 7 adds the collection tables, and `src/collections/` (its
+  own area, the owner's call: nothing in it is specific to FF14) holds
+  their storage module and the lookups `/collection`, `/collectionadmin`
+  and the dashboard share: an option's id or typed name to a collection
+  or item, always within the server, and the autocomplete choices. From
+  reviewing the track with the owner (2026-12-04): no member import from
+  the spreadsheet, a dashboard collections page in place of the
+  multi-select editor, and `category` on `view` and `list`, `item edit`,
+  `leave` and `member remove` added. No command yet, so nothing users
+  see.
 
 ## Next up
 
@@ -1294,8 +1306,11 @@ them ahead of items 5 and 6.
    two-way chat has nothing left in Next up.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
-   Per-server collections (FF14 mounts first), imported once from the
-   group's spreadsheet.
+   Per-server collections (FF14 mounts first), the catalog imported
+   once from the group's spreadsheet; members tick their own items.
+   B2, storage, is done (Done above); next B3 (`/collection`) and B4
+   (`/collectionadmin`) side by side, then B5 (export) and B6 (the
+   dashboard's collections page).
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding

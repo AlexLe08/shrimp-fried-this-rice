@@ -11,8 +11,9 @@ let dbPath: string;
 
 // user_version once every migration has run: 0 added snoozed_until, 1 embed,
 // 2 the /recruit tables, 3 dashboard_sessions, 4 the Minecraft bridge tables,
-// 5 minecraft_bridges.hidden_posts, 6 the bridges' down-mark settings.
-const LATEST_VERSION = 7;
+// 5 minecraft_bridges.hidden_posts, 6 the bridges' down-mark settings, 7 the
+// collection tables.
+const LATEST_VERSION = 8;
 
 function createPreMigrationDatabase(): void {
 	const db = new Database(dbPath);
@@ -296,6 +297,10 @@ describe('schema migrations', () => {
 		fresh.closeDatabase();
 		const db = new Database(dbPath);
 		db.exec(`
+			DROP TABLE collections;
+			DROP TABLE collection_items;
+			DROP TABLE collection_members;
+			DROP TABLE collection_entries;
 			ALTER TABLE minecraft_bridges DROP COLUMN hidden_posts;
 			ALTER TABLE minecraft_bridges DROP COLUMN down_reactions;
 			ALTER TABLE minecraft_bridges DROP COLUMN down_notice;
@@ -320,6 +325,10 @@ describe('schema migrations', () => {
 		fresh.closeDatabase();
 		const db = new Database(dbPath);
 		db.exec(`
+			DROP TABLE collections;
+			DROP TABLE collection_items;
+			DROP TABLE collection_members;
+			DROP TABLE collection_entries;
 			ALTER TABLE minecraft_bridges DROP COLUMN down_reactions;
 			ALTER TABLE minecraft_bridges DROP COLUMN down_notice;
 			ALTER TABLE minecraft_bridges DROP COLUMN down_notice_gap_minutes;
@@ -339,6 +348,32 @@ describe('schema migrations', () => {
 			down_notice_gap_minutes: 10,
 			down_emoji: '⛔',
 		});
+		storage.closeDatabase();
+		expect(inspect().version).toBe(LATEST_VERSION);
+	});
+
+	it('takes a database at version 7 to the latest, adding the collection tables and keeping its bridges', async () => {
+		const fresh = await openStorage();
+		fresh.closeDatabase();
+		const db = new Database(dbPath);
+		db.exec(`
+			DROP TABLE collections;
+			DROP TABLE collection_items;
+			DROP TABLE collection_members;
+			DROP TABLE collection_entries;
+			INSERT INTO minecraft_bridges (id, guild_id, chat_channel_id, chat_webhook_id, chat_webhook_token,
+				alerts_channel_id, alerts_webhook_id, alerts_webhook_token, request_key, response_key, server_name, created_at)
+				VALUES ('b1', 'g1', 'c1', 'w1', 't1', 'c2', 'w2', 't2', zeroblob(32), zeroblob(32), 'Survival', 1);
+		`);
+		db.pragma('user_version = 7');
+		db.close();
+
+		const storage = await openStorage();
+		const minecraft = await import('../../../src/minecraft/storage.ts');
+		const collections = await import('../../../src/collections/storage.ts');
+		expect(minecraft.getBridge('b1')).toMatchObject({ server_name: 'Survival' });
+		const created = collections.createCollection('g1', 'FF14 Mounts', 1);
+		expect(created.ok).toBe(true);
 		storage.closeDatabase();
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});

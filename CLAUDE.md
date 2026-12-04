@@ -87,8 +87,9 @@ the workflow, indexed in its `README.md`.
   Row interfaces mirror the columns by hand; change both in the same
   commit.
 - `src/` is grouped by area: `core/` (bot plumbing and Discord helpers
-  any area may use), `reminders/` and `ffxiv/` (later `minecraft/`),
-  each holding its own commands, events, embeds and `storage.ts`.
+  any area may use), `reminders/`, `ffxiv/`, `minecraft/` and
+  `collections/` (generic: nothing in it is specific to a game), each
+  holding its own commands, events, embeds and `storage.ts`.
   `dashboard/` holds the web dashboard, served on `127.0.0.1` behind
   `cloudflared` (decisions 0008 and 0009). Every route it serves is
   listed in `ROUTE_ACCESS` (`src/dashboard/app.ts`) as public, signed-in,
