@@ -101,6 +101,10 @@ For ease of troubleshooting among owners and myself, the last thing we want to a
   back to report the same outage down doesn't explain it a third time.
 - Regenerating a bridge ends its helper's session; the absence counts
   from then, so it's explained though one was before.
+- A crash without a crash report leaves the helper thinking the server
+  is up, so it shows as RCON not answering: marked after 2 minutes, with
+  the RCON line, which says nothing of the server being up for that
+  reason (from review).
 - The post can't say why the helper is away or what RCON's fault is; the
   alerts channel and the helper's log still say the latter to the
   server's owner.

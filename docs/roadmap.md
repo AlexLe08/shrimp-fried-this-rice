@@ -1229,8 +1229,8 @@ Later item), not a follow-up.
   decision 0018's second half). The helper's state report says whether
   chat from Discord reaches the game: false at once after a fault turned
   two-way chat off, and after RCON's 2-minute unreachable alert until it
-  connects. The bot marks chat then, with its own line ("is up, but …
-  until a problem on its side is fixed"), and the dashboard's Minecraft
+  connects. The bot marks chat then, with its own line ("Messages posted
+  here can't reach … until a problem on its side is fixed"), and the dashboard's Minecraft
   page says so. Needs each host to update `mcbridge`; an older one marks
   nothing, as before. Not tried against a real server or the live bot.
 
