@@ -1,12 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Collection, MessageType, RESTJSONErrorCodes, type Message } from 'discord.js';
 import { __resetForTests } from '../../src/core/database.ts';
-import { DOWN_MARK, REFUSED_RETRY_MS, __resetDownMarksForTests } from '../../src/minecraft/downMark.ts';
+import { ANNOUNCEMENT_RETRY_MS, postWithWebhook } from '../../src/minecraft/announcement.ts';
+import { DOWN_MARK, REFUSED_RETRY_MS, __resetDownMarksForTests, downMarkText } from '../../src/minecraft/downMark.ts';
 import { HelperHub, LEASE_MS } from '../../src/minecraft/helperHub.ts';
 import { relayMessage } from '../../src/minecraft/relay.ts';
 import { markBridgeAnnounced, replaceBridgeConnection, type MinecraftBridge } from '../../src/minecraft/storage.ts';
 import { discordError } from '../mocks.ts';
 import { testBridge } from './testBridge.ts';
+
+// Every ⛔ Discord takes may post the explanation (decision 0016) through
+// the bridge's webhook, which mustn't reach Discord from a test.
+vi.mock('../../src/minecraft/announcement.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('../../src/minecraft/announcement.ts')>()),
+	postWithWebhook: vi.fn(),
+}));
+const posted = vi.mocked(postWithWebhook);
 
 let time = 1_000_000;
 let hub: HelperHub;
@@ -15,6 +24,7 @@ beforeEach(() => {
 	__resetForTests();
 	__resetDownMarksForTests();
 	hub = new HelperHub(() => time);
+	posted.mockReset().mockResolvedValue('posted-id');
 });
 
 afterEach(() => {
@@ -288,5 +298,164 @@ describe('marking chat sent while the server is down (decision 0015)', () => {
 		expect(error.mock.calls[0]?.[0]).toContain('30010');
 		expect(error.mock.calls[0]?.[0]).not.toContain('discord.com');
 		expect(next.react).toHaveBeenCalledOnce();
+	});
+});
+
+describe('explaining the ⛔ once per outage (decision 0016)', () => {
+	async function marked(channelId = 'chat') {
+		const sent = message({ channelId });
+		relayMessage(sent.sent, hub);
+		await settled();
+		return sent;
+	}
+
+	it("posts once at the outage's first ⛔, through the bridge's chat webhook under its name", async () => {
+		const bridge = bridgeIn();
+		reported(bridge, false);
+
+		await marked();
+		await marked();
+
+		expect(posted).toHaveBeenCalledExactlyOnceWith({
+			webhook: { id: bridge.chat_webhook_id, token: bridge.chat_webhook_token },
+			username: 'Survival',
+			content: downMarkText('Survival'),
+		});
+	});
+
+	it('says the server is down, that chat waits for it, and what the ⛔ means, its name escaped', () => {
+		expect(downMarkText('Survival')).toBe(
+			"⛔ **Survival** is down, so messages posted here won't reach it until it's back. Until then, they get a ⛔.",
+		);
+		expect(downMarkText('*Sky_block*')).toContain('**\\*Sky\\_block\\***');
+	});
+
+	it('posts nothing while nothing is marked: up, unknown, or a ⛔ Discord refused', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const up = bridgeIn('chat-up');
+		reported(up, true);
+		await marked('chat-up');
+		bridgeIn('chat-unknown');
+		await marked('chat-unknown');
+		reported(bridgeIn(), false);
+		const refused = message();
+		refused.react.mockRejectedValue(discordError(RESTJSONErrorCodes.MissingPermissions, 403));
+		relayMessage(refused.sent, hub);
+		await settled();
+
+		expect(posted).not.toHaveBeenCalled();
+	});
+
+	it('posts again for a new outage, but not when the helper reconnects during one', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const bridge = bridgeIn();
+		reported(bridge, false);
+		await marked();
+
+		time += 1000;
+		reported(bridge, null);
+		reported(bridge, false);
+		await marked();
+		expect(posted).toHaveBeenCalledOnce();
+
+		vi.advanceTimersByTime(ANNOUNCEMENT_RETRY_MS);
+		time += 1000;
+		reported(bridge, true);
+		reported(bridge, false);
+		await marked();
+		expect(posted).toHaveBeenCalledTimes(2);
+	});
+
+	it('posts no more than once per ANNOUNCEMENT_RETRY_MS, however often a crash loop starts an outage', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const bridge = bridgeIn();
+		reported(bridge, false);
+		await marked();
+		for (let crash = 0; crash < 5; crash++) {
+			vi.advanceTimersByTime(60_000);
+			time += 60_000;
+			reported(bridge, true);
+			reported(bridge, false);
+			await marked();
+		}
+		expect(posted).toHaveBeenCalledOnce();
+
+		vi.advanceTimersByTime(ANNOUNCEMENT_RETRY_MS);
+		await marked();
+		expect(posted).toHaveBeenCalledTimes(2);
+	});
+
+	it('posts once for two marks at once, the first post still on its way', async () => {
+		posted.mockReturnValue(new Promise(() => {}));
+		reported(bridgeIn(), false);
+		const both = [message(), message()];
+
+		for (const { sent } of both) relayMessage(sent, hub);
+		await settled();
+
+		for (const { react } of both) expect(react).toHaveBeenCalledOnce();
+		expect(posted).toHaveBeenCalledOnce();
+	});
+
+	it('posts once for each bridge sharing the channel, under its own name', async () => {
+		const survival = bridgeIn();
+		const creative = testBridge({ serverName: 'Creative', chat: { channelId: 'chat', webhookId: 'wh-2' } });
+		markBridgeAnnounced(creative.id, 'chat');
+		reported(survival, false);
+		reported(creative, false);
+
+		await marked();
+
+		expect(posted.mock.calls.map(([post]) => post.username).sort()).toEqual(['Creative', 'Survival']);
+	});
+
+	it('tries a failed post again only at a mark ANNOUNCEMENT_RETRY_MS later, logged without the token', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const bridge = bridgeIn();
+		reported(bridge, false);
+		posted.mockRejectedValueOnce(
+			Object.assign(new Error('Forbidden'), {
+				status: 403,
+				code: 50013,
+				url: `https://discord.com/api/webhooks/1/${bridge.chat_webhook_token}`,
+			}),
+		);
+		await marked();
+
+		vi.advanceTimersByTime(ANNOUNCEMENT_RETRY_MS - 1);
+		await marked();
+		expect(posted).toHaveBeenCalledOnce();
+		vi.advanceTimersByTime(1);
+		await marked();
+
+		expect(posted).toHaveBeenCalledTimes(2);
+		expect(error).toHaveBeenCalledOnce();
+		expect(error.mock.calls[0]?.[0]).toContain('explaining the ⛔ failed (403 50013 Forbidden)');
+		expect(error.mock.calls[0]?.[0]).not.toContain(bridge.chat_webhook_token);
+	});
+
+	it('stops posting through a webhook Discord says is gone (until regenerating replaces it)', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const bridge = bridgeIn();
+		reported(bridge, false);
+		posted.mockRejectedValueOnce(
+			Object.assign(new Error('Unknown Webhook'), { status: 404, code: RESTJSONErrorCodes.UnknownWebhook }),
+		);
+		await marked();
+		time += 1000;
+		reported(bridge, true);
+		reported(bridge, false);
+		await marked();
+
+		expect(posted).toHaveBeenCalledOnce();
+		expect(error).toHaveBeenCalledOnce();
+
+		replaceBridgeConnection(bridge.id, { chat: { channelId: 'chat', webhookId: 'wh-new', token: 'tok-new' } });
+		time += 1000;
+		reported(bridge, true);
+		reported(bridge, false);
+		await marked();
+		expect(posted).toHaveBeenCalledTimes(2);
 	});
 });

@@ -39,6 +39,12 @@ interface BridgeState {
 	queue: { message: unknown; expiresAt: number }[];
 	/** The Minecraft server's state as its helper last reported it, since its session began (decision 0015). */
 	server: ReportedState | null;
+	/**
+	 * When the helper first reported the server down since it last reported
+	 * it up: kept across sessions, so a helper reconnecting mid-outage doesn't
+	 * start a new one (decision 0016 explains the ⛔ once per outage).
+	 */
+	downSince: number | null;
 }
 
 /** A server's state, when the bot took it, and when the helper sealed it (to drop a report that arrives late). */
@@ -91,6 +97,8 @@ export class HelperHub {
 		if (!this.#isLive(state)) return 'session-ended';
 		if (state.server && sentAt < state.server.sentAt) return 'older';
 		state.server = { ...server, at: this.#now(), sentAt };
+		if (server.up === false) state.downSince ??= this.#now();
+		else if (server.up === true) state.downSince = null;
 		return 'kept';
 	}
 
@@ -102,6 +110,14 @@ export class HelperHub {
 	stateOf(bridgeId: string): ReportedState | null {
 		const state = this.#bridges.get(bridgeId);
 		return state && this.#isLive(state) ? state.server : null;
+	}
+
+	/**
+	 * When the server's current outage began, as its helper reported it, or
+	 * null unless it's reported down now (so never while the state is unknown).
+	 */
+	downSince(bridgeId: string): number | null {
+		return this.stateOf(bridgeId)?.up === false ? (this.#bridges.get(bridgeId)?.downSince ?? null) : null;
 	}
 
 	/**
@@ -203,7 +219,7 @@ export class HelperHub {
 	#state(bridgeId: string): BridgeState {
 		let state = this.#bridges.get(bridgeId);
 		if (!state) {
-			state = { session: null, leaseEndsAt: 0, held: null, queue: [], server: null };
+			state = { session: null, leaseEndsAt: 0, held: null, queue: [], server: null, downSince: null };
 			this.#bridges.set(bridgeId, state);
 		}
 		return state;

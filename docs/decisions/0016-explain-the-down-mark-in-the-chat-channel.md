@@ -1,6 +1,6 @@
 # 0016: The bot explains the ⛔ once per outage in the chat channel, and tries again 10 minutes after a refused one
 
-Status: Proposed · 2026-12-03
+Status: Accepted · 2026-12-03
 
 ## Context
 
@@ -62,7 +62,7 @@ restarts.
 
 **Why:**
 
-TODO(Alex)
+It is important that a message is sent directly to explain this behavior in the event of any new server members interacting in the channel. By sending the reaction first and then the message it immediately explains the behavior then and there without needing to scroll up.
 
 ## Consequences
 
@@ -71,13 +71,17 @@ TODO(Alex)
   minutes. When this record is accepted, 0015's status line and the
   index say so.
 - One message in the chat channel per outage, and only when someone
-  posts while the server is down. A bot restart forgets which outages
+  posts while the server is down; at most one per bridge every 10
+  minutes, so a server in a crash loop, which starts an outage at each
+  crash, isn't explained at each (from review). A bot restart forgets which outages
   were explained, so one may be explained again once.
 - The post goes through the bridge's own webhook, with its token: no
   new permission, and it shows under the server's name. A webhook
   Discord says is gone (10015) isn't posted to until regenerating
   replaces it, as for the announcement; any other failure is logged
-  without the token and tried at the next mark.
+  without the token and tried again at a mark at least 10 minutes later,
+  as the announcement waits, so a webhook refusing every post isn't
+  asked at each mark.
 - A clean stop with the stop post on says it twice: the stop post's
   second line, then the bot's post if someone writes. Accepted: the
   bot's also says what the ⛔ means, and the helper's line stays for
