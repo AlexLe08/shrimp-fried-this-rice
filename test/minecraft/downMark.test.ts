@@ -554,4 +554,37 @@ describe("each bridge's own down mark (decision 0017)", () => {
 		// In the bridges' order, which for ones paired at once is their random ids'.
 		expect(react.mock.calls.map(([emoji]) => emoji).sort()).toEqual(['⛔', '🚫']);
 	});
+
+	it("reacts ⛔ instead of an emoji Discord says it doesn't know, logged once, and still explains with ⛔", async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		configured({ emoji: '🫨' });
+		const first = message();
+		first.react.mockImplementation(async (emoji) => {
+			if (emoji === '🫨') throw discordError(RESTJSONErrorCodes.UnknownEmoji, 400);
+			return {};
+		});
+		relayMessage(first.sent, hub);
+		await settled();
+		const second = await marked();
+
+		expect(first.react.mock.calls).toEqual([['🫨'], ['⛔']]);
+		expect(second.react).toHaveBeenCalledExactlyOnceWith('⛔');
+		expect(warn).toHaveBeenCalledOnce();
+		expect(posted.mock.calls[0]?.[0].content).toBe(downMarkText('Survival', '⛔'));
+	});
+
+	it('takes a gap shortened since the last post at once', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const bridge = configured({ noticeGapMinutes: 1440 });
+		await marked();
+		updateBridgeSettings(bridge.id, { down: { ...DEFAULTS, noticeGapMinutes: 5 } });
+
+		vi.advanceTimersByTime(5 * 60_000);
+		time += 1000;
+		reported(bridge, true);
+		reported(bridge, false);
+		await marked();
+
+		expect(posted).toHaveBeenCalledTimes(2);
+	});
 });

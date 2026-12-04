@@ -723,8 +723,12 @@ export type PictureProblem = PictureField | 'limit';
 
 export interface BridgeSettingsView {
 	bridge: { id: string; serverName: string };
-	/** What the bot lacks in the chat channel to react ⛔ while the server is down (decision 0015). */
+	/** What the bot lacks in the chat channel to react while the server is down (decision 0015). */
 	missingToMark: BotPermission[];
+	/** The saved reaction, for the page to name. */
+	markEmoji: string;
+	/** Discord refused the saved reaction as unknown, so ⛔ stands in (decision 0017). */
+	markEmojiUnknown: boolean;
 	values: SettingsValues;
 	refused?: SettingsField[];
 	/** The pictures set for players, by name. */
@@ -782,12 +786,20 @@ export function bridgeSettingsPage(server: { id: string; name: string }, view: B
 					: ''
 			}
 			${
+				view.markEmojiUnknown
+					? html`<p role="alert">
+							Discord doesn't know ${view.markEmoji} as an emoji, so the bot reacts ⛔ instead. Pick another one below.
+						</p>`
+					: ''
+			}
+			${
 				view.missingToMark.length > 0
 					? html`<p role="alert">
 							The bot needs ${view.missingToMark.map((name) => PERMISSION_NAMES[name]).join(' and ')} in its chat
-							channel to react ⛔ to messages posted there while the Minecraft server is down, as they won't reach the
-							game. Allow ${view.missingToMark.length === 1 ? 'it' : 'them'} for the bot in the channel's permissions.
-							If the bot was already refused there, the ⛔ comes back within 10 minutes.
+							channel to react ${view.markEmoji} to messages posted there while the Minecraft server is down, as they
+							won't reach the game. Allow ${view.missingToMark.length === 1 ? 'it' : 'them'} for the bot in the
+							channel's permissions. If the bot was already refused there, the ${view.markEmoji} comes back within 10
+							minutes.
 						</p>`
 					: ''
 			}
@@ -850,7 +862,7 @@ export function bridgeSettingsPage(server: { id: string; name: string }, view: B
 					<p>
 						<label
 							>With this emoji
-							<input name="downEmoji" required maxlength="32" value="${values.down.emoji}" />
+							<input name="downEmoji" maxlength="32" value="${values.down.emoji}" />
 						</label>
 					</p>
 					<p>

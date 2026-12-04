@@ -60,10 +60,10 @@ TODO(Alex)
 
 ## Consequences
 
-- This supersedes in part 0016: its 10 minutes between two posts become
-  the bridge's own setting. Its 10 minutes after a refused reaction or a
-  failed post stay fixed. When this record is accepted, 0016's status
-  line and the index say so.
+- This supersedes in part 0015, whose ⛔ was on for every bridge, and
+  0016, whose 10 minutes between two posts become the bridge's own
+  setting. 0016's 10 minutes after a refused reaction or a failed post
+  stay fixed. 0015's and 0016's status lines, and the index, say so.
 - Four columns on `minecraft_bridges`, added by a migration with these
   defaults, so a bridge already paired keeps what it did.
 - A bridge with reactions off needs no Add Reactions, and its settings
@@ -73,5 +73,11 @@ TODO(Alex)
   theirs, one request each.
 - A gap of 1 minute lets a server in a crash loop be explained once a
   minute while members post: the managers' choice for their own channel.
-- An emoji Discord refuses as unknown, if one passes the check, fails
-  like any other reaction: logged, the chat still passed on.
+- An emoji that passes the check but that Discord refuses as unknown
+  (10014: its list can lag Unicode's) is remembered until the bot
+  restarts: ⛔ stands in for it, it's logged once, and the bridge's
+  settings page asks for another (from review). Without that, every
+  message during an outage would be refused it, and no outage explained.
+- The emoji isn't needed while the bridge doesn't react; an empty one
+  saves ⛔. A shortened gap applies at once: the bot keeps when it last
+  posted, not when it may next.

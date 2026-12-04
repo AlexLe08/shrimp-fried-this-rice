@@ -56,7 +56,7 @@ import { bridgeSettings, checkPictureChange, checkSettingsChange, hiddenPostsOf 
 import type { BridgePairing } from '../minecraft/dashboardPairing.ts';
 import { HelperHub, LEASE_MS, POLL_HOLD_MS } from '../minecraft/helperHub.ts';
 import { registerHelperRoutes } from '../minecraft/helperRoutes.ts';
-import { MARK_PERMISSIONS } from '../minecraft/downMark.ts';
+import { MARK_PERMISSIONS, isUnknownEmoji } from '../minecraft/downMark.ts';
 import { BOT_PERMISSIONS, type BotPermission } from '../minecraft/pairing.ts';
 import { queueLinkChanged } from '../minecraft/linkedPictures.ts';
 import { POST_KINDS } from '../minecraft/bridge/settings.ts';
@@ -588,6 +588,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	): BridgeSettingsView => ({
 		bridge: bridgeRef(bridge),
 		missingToMark: missingToMark(bridge),
+		markEmoji: bridge.down_emoji,
+		markEmojiUnknown: bridge.down_reactions === 1 && isUnknownEmoji(bridge.down_emoji),
 		values: form.values ?? {
 			serverName: bridge.server_name,
 			prefix: bridge.prefix,
@@ -634,7 +636,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	app.post(
 		'/servers/:guildId/minecraft/bridges/:bridgeId',
 		requires('bridges'),
-		// Four short fields and the post switches; a name of 80 characters percent-encoded is under 1 KiB.
+		// Four short fields, the post switches and the down section (an emoji is at most about 130 bytes
+		// percent-encoded); a name of 80 characters percent-encoded is under 1 KiB.
 		formLimit(4 * 1024),
 		async (c) => {
 			const server = c.get('server');

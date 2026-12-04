@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PermissionFlagsBits } from 'discord.js';
+import { PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
+import { __resetDownMarksForTests, markIfDown } from '../../src/minecraft/downMark.ts';
+import { discordError } from '../mocks.ts';
 import { ROUTE_ACCESS, createApp } from '../../src/dashboard/app.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
@@ -1156,7 +1158,8 @@ describe("a Minecraft server's settings", () => {
 			expect(text).toContain('<input type="hidden" name="down" value="1" />');
 			expect(text).toMatch(/name="downReactions" checked \/>/);
 			expect(text).toMatch(/name="downNotice" checked \/>/);
-			expect(text).toContain('name="downEmoji" required maxlength="32" value="⛔"');
+			// Not required: a bridge that doesn't react needs none.
+			expect(text).toContain('name="downEmoji" maxlength="32" value="⛔"');
 			expect(text).toMatch(/name="downNoticeGapMinutes"[\s\S]*?value="10"/);
 		});
 
@@ -1206,6 +1209,43 @@ describe("a Minecraft server's settings", () => {
 			expect(text).toContain('value="&lt;b&gt;x&lt;/b&gt;"');
 			expect(text).not.toMatch(/name="downNotice" checked/);
 			expect(getBridge(bridge.id)).toMatchObject({ server_name: 'Survival', down_notice_gap_minutes: 10 });
+		});
+
+		it('names the emoji chosen in the missing-permission notice', async () => {
+			const bridge = pairedBridge();
+			updateBridgeSettings(bridge.id, { down: { reactions: true, notice: true, noticeGapMinutes: 10, emoji: '🚫' } });
+			const app = createApp({
+				auth,
+				client: fakeClient([
+					fakeGuild('g1', 'Shrimp Hall', members, { c1: 'mc-chat' }, { ownerId: 'u1', botCan: { c1: [] } }),
+				]),
+				now: () => NOW,
+				helpers: hub,
+			});
+
+			const text = await (await app.request(settingsPath(bridge.id), { headers: signedIn() })).text();
+
+			expect(text).toMatch(/to react 🚫 to messages[\s\S]*the 🚫 comes back/);
+			expect(text).not.toContain('Discord doesn&#39;t know');
+		});
+
+		it('says when Discord refused the emoji chosen as unknown, so ⛔ stands in', async () => {
+			__resetDownMarksForTests();
+			const bridge = pairedBridge();
+			updateBridgeSettings(bridge.id, { down: { reactions: true, notice: false, noticeGapMinutes: 10, emoji: '🫨' } });
+			hub.reportState(bridge.id, hub.connect(bridge.id), { up: false, players: [] }, NOW);
+			const react = vi.fn(async (emoji: string) => {
+				if (emoji === '🫨') throw discordError(RESTJSONErrorCodes.UnknownEmoji, 400);
+				return {};
+			});
+			vi.spyOn(console, 'warn').mockImplementation(() => {});
+			markIfDown({ channelId: 'c1', react } as never, [getBridge(bridge.id)!], hub);
+			await vi.waitFor(() => expect(react).toHaveBeenCalledTimes(2));
+
+			const text = await (await settingsApp().request(settingsPath(bridge.id), { headers: signedIn() })).text();
+			__resetDownMarksForTests();
+
+			expect(text).toContain("Discord doesn't know 🫨 as an emoji, so the bot reacts ⛔ instead.");
 		});
 
 		it('asks for no permission to react while reactions are off', async () => {

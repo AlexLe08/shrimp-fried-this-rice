@@ -2,6 +2,7 @@ import { serverNameProblem } from './bridge/config.ts';
 import { isPostKind, isSettingsPicture, type PostKind } from './bridge/settings.ts';
 import { isPlayerName } from './bridge/shapes.ts';
 import { isColour, isPrefix } from './bridge/toMinecraft.ts';
+import { DOWN_MARK } from './downMark.ts';
 import {
 	MAX_DOWN_NOTICE_GAP_MINUTES,
 	MIN_DOWN_NOTICE_GAP_MINUTES,
@@ -110,7 +111,8 @@ export function checkSettingsChange(form: {
 	if (form.down) {
 		const gapText = form.down.noticeGapMinutes.trim();
 		const gap = Number(gapText);
-		const emoji = form.down.emoji.trim();
+		// Not needed while the bridge doesn't react; an empty one is the default then.
+		const emoji = form.down.emoji.trim() || (form.down.reactions ? '' : DOWN_MARK);
 		if (!/^\d+$/.test(gapText) || gap < MIN_DOWN_NOTICE_GAP_MINUTES || gap > MAX_DOWN_NOTICE_GAP_MINUTES) {
 			refused.push('downNoticeGapMinutes');
 		}

@@ -65,6 +65,17 @@ describe('checkSettingsChange', () => {
 			});
 		});
 
+		it("takes no emoji while the bridge doesn't react, saving the default", () => {
+			expect(checkSettingsChange({ ...valid, down: { ...down, reactions: false, emoji: ' ' } })).toMatchObject({
+				ok: true,
+				change: { down: { reactions: false, emoji: '⛔' } },
+			});
+			expect(checkSettingsChange({ ...valid, down: { ...down, emoji: '' } })).toEqual({
+				ok: false,
+				refused: ['downEmoji'],
+			});
+		});
+
 		it('leaves them out when the form had none (a page from before them)', () => {
 			const checked = checkSettingsChange(valid);
 			expect(checked.ok && 'down' in checked.change).toBe(false);

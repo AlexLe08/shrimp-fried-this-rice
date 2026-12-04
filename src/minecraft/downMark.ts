@@ -66,7 +66,20 @@ async function react(
 	let refused = false;
 	try {
 		// One each, in order, when bridges sharing the channel chose different ones.
-		for (const emoji of new Set(bridges.map((bridge) => bridge.down_emoji))) await message.react(emoji);
+		for (const emoji of new Set(bridges.map(emojiOf))) {
+			try {
+				await message.react(emoji);
+			} catch (error) {
+				if (!isRefusedByDiscord(error) || error.code !== RESTJSONErrorCodes.UnknownEmoji || emoji === DOWN_MARK) {
+					throw error;
+				}
+				unknownEmoji.add(emoji);
+				console.warn(
+					`Minecraft bridge ${ids(bridges)}: Discord doesn't know the emoji ${emoji}; reacting ${DOWN_MARK} instead until the bot restarts. Its settings page asks for another.`,
+				);
+				await message.react(DOWN_MARK);
+			}
+		}
 	} catch (error) {
 		if (isRefusedByDiscord(error) && EXPECTED.has(error.code)) return;
 		if (isRefusedByDiscord(error) && STOPS_MARKING.has(error.code)) {
@@ -89,6 +102,23 @@ async function react(
 	for (const bridge of bridges) void explain(bridge, hub);
 }
 
+// An emoji that passed the settings' check (Unicode's RGI set) but that
+// Discord refused as unknown (10014): its emoji list can lag Unicode's, and
+// the check can't know. Without this, every message during an outage would
+// be refused it and no outage explained; ⛔ stands in, and the settings page
+// says to pick another. Memory only: tried again once after a restart.
+const unknownEmoji = new Set<string>();
+
+/** The reaction a bridge gets: its own, unless Discord refused that one as unknown. */
+export function emojiOf(bridge: MinecraftBridge): string {
+	return unknownEmoji.has(bridge.down_emoji) ? DOWN_MARK : bridge.down_emoji;
+}
+
+/** Whether Discord refused this emoji as unknown since the bot started. */
+export function isUnknownEmoji(emoji: string): boolean {
+	return unknownEmoji.has(emoji);
+}
+
 /** The explanation; `emoji` is the bridge's reaction, or null when it doesn't react. */
 export function downMarkText(serverName: string, emoji: string | null): string {
 	const down = `**${escapeMarkdown(serverName)}** is down, so messages posted here won't reach it until it's back.`;
@@ -102,10 +132,13 @@ const explained = new Map<string, number>();
 // After a failed post, as the announcement waits: a webhook refusing every
 // post would otherwise be asked at each mark, and refused requests count
 // toward Discord's invalid-request limit, for the bot as a whole, so it isn't
-// the managers' to set. After a success, the bridge's own gap (decision
-// 0017): a server in a crash loop starts an outage each time and would be
-// explained each time while members chat.
-const nextExplainAt = new Map<string, number>();
+// the managers' to set.
+const retryExplainAt = new Map<string, number>();
+// After a success, the bridge's own gap (decision 0017): a server in a crash
+// loop starts an outage each time and would be explained each time while
+// members chat. When it was, not when it may be again, so a gap shortened
+// since applies at once.
+const lastExplainedAt = new Map<string, number>();
 // A webhook Discord says is gone won't come back; regenerating makes a new one.
 const goneWebhooks = new Set<string>();
 
@@ -113,15 +146,17 @@ async function explain(bridge: MinecraftBridge, hub: HelperHub): Promise<void> {
 	if (bridge.down_notice === 0) return;
 	const since = hub.downSince(bridge.id);
 	if (since === null || explained.get(bridge.id) === since) return;
-	if (goneWebhooks.has(bridge.chat_webhook_id) || (nextExplainAt.get(bridge.id) ?? 0) > Date.now()) return;
+	if (goneWebhooks.has(bridge.chat_webhook_id) || (retryExplainAt.get(bridge.id) ?? 0) > Date.now()) return;
+	const last = lastExplainedAt.get(bridge.id);
+	if (last !== undefined && Date.now() < last + bridge.down_notice_gap_minutes * 60_000) return;
 	explained.set(bridge.id, since);
 	try {
 		await postWithWebhook({
 			webhook: { id: bridge.chat_webhook_id, token: bridge.chat_webhook_token },
 			username: bridge.server_name,
-			content: downMarkText(bridge.server_name, bridge.down_reactions === 1 ? bridge.down_emoji : null),
+			content: downMarkText(bridge.server_name, bridge.down_reactions === 1 ? emojiOf(bridge) : null),
 		});
-		nextExplainAt.set(bridge.id, Date.now() + bridge.down_notice_gap_minutes * 60_000);
+		lastExplainedAt.set(bridge.id, Date.now());
 	} catch (error) {
 		// Only this outage's: a later one's post may have set its own meanwhile.
 		if (explained.get(bridge.id) === since) explained.delete(bridge.id);
@@ -132,7 +167,7 @@ async function explain(bridge: MinecraftBridge, hub: HelperHub): Promise<void> {
 			);
 			return;
 		}
-		nextExplainAt.set(bridge.id, Date.now() + ANNOUNCEMENT_RETRY_MS);
+		retryExplainAt.set(bridge.id, Date.now() + ANNOUNCEMENT_RETRY_MS);
 		console.error(
 			`Minecraft bridge ${bridge.id}: saying the server is down failed (${describeDiscordFailure(error)}); trying again at a mark in ${ANNOUNCEMENT_RETRY_MS / 60_000} minutes or more.`,
 		);
@@ -143,6 +178,8 @@ async function explain(bridge: MinecraftBridge, hub: HelperHub): Promise<void> {
 export function __resetDownMarksForTests(): void {
 	refusedUntil.clear();
 	explained.clear();
-	nextExplainAt.clear();
+	retryExplainAt.clear();
+	lastExplainedAt.clear();
 	goneWebhooks.clear();
+	unknownEmoji.clear();
 }
