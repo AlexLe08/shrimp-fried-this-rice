@@ -65,7 +65,7 @@ one, which the bridge's time between two posts still spaces out.
 
 **Why:**
 
-TODO(Alex)
+For ease of troubleshooting among owners and myself, the last thing we want to allow is silent fails without informing it somewhere.
 
 ## Consequences
 
