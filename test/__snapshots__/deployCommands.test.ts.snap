@@ -6,6 +6,139 @@ exports[`deploy-commands > registers the same command definitions 1`] = `
     "contexts": [
       0,
     ],
+    "description": "Track which items of a collection you have, and who still needs what.",
+    "name": "collection",
+    "options": [
+      {
+        "description": "Mark an item as obtained.",
+        "name": "add",
+        "options": [
+          {
+            "autocomplete": true,
+            "description": "The item you got",
+            "max_length": 100,
+            "name": "item",
+            "required": true,
+            "type": 3,
+          },
+        ],
+        "type": 1,
+      },
+      {
+        "description": "Unmark an item you don't have.",
+        "name": "remove",
+        "options": [
+          {
+            "autocomplete": true,
+            "description": "The item to unmark",
+            "max_length": 100,
+            "name": "item",
+            "required": true,
+            "type": 3,
+          },
+        ],
+        "type": 1,
+      },
+      {
+        "description": "Show what a member has and still needs in a collection (yours by default).",
+        "name": "view",
+        "options": [
+          {
+            "autocomplete": true,
+            "description": "Which collection (needed only if the server has several)",
+            "name": "collection",
+            "required": false,
+            "type": 3,
+          },
+          {
+            "description": "Whose collection (default: yours)",
+            "name": "member",
+            "required": false,
+            "type": 6,
+          },
+          {
+            "autocomplete": true,
+            "description": "Show only this category",
+            "max_length": 50,
+            "name": "category",
+            "required": false,
+            "type": 3,
+          },
+        ],
+        "type": 1,
+      },
+      {
+        "description": "Show a collection's items by category.",
+        "name": "list",
+        "options": [
+          {
+            "autocomplete": true,
+            "description": "Which collection (needed only if the server has several)",
+            "name": "collection",
+            "required": false,
+            "type": 3,
+          },
+          {
+            "autocomplete": true,
+            "description": "Show only this category",
+            "max_length": 50,
+            "name": "category",
+            "required": false,
+            "type": 3,
+          },
+        ],
+        "type": 1,
+      },
+      {
+        "description": "List the members who still need an item, for planning runs.",
+        "name": "needs",
+        "options": [
+          {
+            "autocomplete": true,
+            "description": "The item",
+            "max_length": 100,
+            "name": "item",
+            "required": true,
+            "type": 3,
+          },
+        ],
+        "type": 1,
+      },
+      {
+        "description": "Join a collection with nothing obtained, so you're listed as needing its items.",
+        "name": "join",
+        "options": [
+          {
+            "autocomplete": true,
+            "description": "Which collection (needed only if the server has several)",
+            "name": "collection",
+            "required": false,
+            "type": 3,
+          },
+        ],
+        "type": 1,
+      },
+      {
+        "description": "Leave a collection, deleting what you marked in it.",
+        "name": "leave",
+        "options": [
+          {
+            "autocomplete": true,
+            "description": "Which collection (needed only if the server has several)",
+            "name": "collection",
+            "required": false,
+            "type": 3,
+          },
+        ],
+        "type": 1,
+      },
+    ],
+    "type": 1,
+  },
+  {
+    "contexts": [
+      0,
+    ],
     "description": "Link your Minecraft name and choose the picture shown with your chat in Discord.",
     "name": "minecraft",
     "options": [
