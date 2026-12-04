@@ -106,6 +106,8 @@ const game = config.bot
 			propertiesPath: serverPropertiesPathOf(config),
 			...(config.rcon ? { rconOverride: config.rcon } : {}),
 			alert: (_reason, message) => postAlert(message),
+			// The bridge is made below, before the server's log is read.
+			onReachChange: () => bridge.onReachChange(),
 		})
 	: null;
 const botClient =

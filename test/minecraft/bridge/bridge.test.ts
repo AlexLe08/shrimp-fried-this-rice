@@ -671,6 +671,31 @@ describe('createBridge', () => {
 			]);
 		});
 
+		it('adds whether chat reaches the game when the game relay can tell, and reports again when it changes (decision 0018)', () => {
+			const onState = vi.fn();
+			let reaches: boolean | null = null;
+			const game = {
+				serverUp: vi.fn(async () => {}),
+				serverDown: vi.fn(),
+				isOn: vi.fn(() => true),
+				reachesGame: vi.fn(() => reaches),
+			};
+			const { bridge } = setup({ onState, game });
+			bridge.onBacklog(line('Done (4.2s)! For help, type "help"'));
+			expect(onState.mock.lastCall).toEqual([{ up: true, players: [] }]);
+
+			reaches = false;
+			bridge.onReachChange();
+			bridge.onReachChange();
+			reaches = true;
+			bridge.onReachChange();
+
+			expect(onState.mock.calls.slice(1)).toEqual([
+				[{ up: true, players: [], chat: false }],
+				[{ up: true, players: [], chat: true }],
+			]);
+		});
+
 		it('says unknown when the existing log has no start or stop', () => {
 			const onState = vi.fn();
 			setup({ onState }).bridge.onBacklog(line('System chat: Steve joined the game'));

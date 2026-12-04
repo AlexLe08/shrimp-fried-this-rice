@@ -229,6 +229,8 @@ export interface RconOptions {
 	 * the log. Called again only after it has connected in between.
 	 */
 	onUnreachable?(): void;
+	/** Called on each connection, so whoever heard onUnreachable hears it's back (decision 0018). */
+	onConnected?(): void;
 	unreachableAfterMs?: number;
 	/** Defaults to 5 s. */
 	timeoutMs?: number;
@@ -321,6 +323,7 @@ export function createRcon(options: RconOptions): Rcon {
 				reportedUnreachable = false;
 				log(`RCON connected to ${options.host}:${options.port}`);
 				wake(opened);
+				options.onConnected?.();
 			},
 			(error: unknown) => {
 				if (current !== generation) return;

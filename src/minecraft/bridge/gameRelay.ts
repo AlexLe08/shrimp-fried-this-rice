@@ -46,6 +46,8 @@ export interface GameRelayOptions {
 	rconOverride?: RconOverride;
 	/** A problem the server's owner must fix, posted as an alert; once per reason per run of the helper. */
 	alert: (reason: RelayOffReason, message: string) => void;
+	/** reachesGame's answer may have changed, for the helper's report to the bot (decision 0018). */
+	onReachChange?: () => void;
 	log?: (message: string) => void;
 	readFile?: (path: string) => Promise<Uint8Array>;
 	createRcon?: typeof createRcon;
@@ -73,6 +75,13 @@ export interface GameRelay {
 	 */
 	isOn(): boolean;
 	/**
+	 * Whether chat from Discord reaches the game now (decision 0018): false
+	 * once a fault turned two-way chat off, or once RCON has gone unanswered
+	 * long enough to alert, until it connects again; null while the server is
+	 * down or its settings are still being read.
+	 */
+	reachesGame(): boolean | null;
+	/**
 	 * `online-mode` as read at the server's last start; null before a read
 	 * succeeds, or after one fails. Linking reads null as offline: unclear is
 	 * never proof.
@@ -90,6 +99,12 @@ export function createGameRelay(options: GameRelayOptions): GameRelay {
 
 	let up = false;
 	let on = false;
+	// Whether this start's settings have been read and acted on: until then
+	// chat isn't on, but that says nothing about whether it will be.
+	let settled = false;
+	// The unreachable alert's 2 minutes have passed since RCON last connected.
+	let unreachable = false;
+	let lastReach: boolean | null = null;
 	// Final: nothing reaches RCON once the helper is stopping.
 	let closed = false;
 	let onlineMode: boolean | null = null;
@@ -104,8 +119,22 @@ export function createGameRelay(options: GameRelayOptions): GameRelay {
 
 	function off(reason: RelayOffReason, message: string): void {
 		on = false;
+		settled = true;
 		log(`two-way chat is off: ${message}`);
 		alertOnce(reason, message);
+		reachMayHaveChanged();
+	}
+
+	function reachesGame(): boolean | null {
+		if (!up || !settled) return null;
+		return on && !unreachable;
+	}
+
+	function reachMayHaveChanged(): void {
+		const now = reachesGame();
+		if (now === lastReach) return;
+		lastReach = now;
+		options.onReachChange?.();
 	}
 
 	function alertOnce(reason: RelayOffReason, message: string): void {
@@ -164,8 +193,11 @@ export function createGameRelay(options: GameRelayOptions): GameRelay {
 			const run = ++generation;
 			up = true;
 			on = false;
+			settled = false;
+			unreachable = false;
 			rcon?.stop();
 			rcon = null;
+			reachMayHaveChanged();
 
 			let bytes: Uint8Array;
 			try {
@@ -224,10 +256,18 @@ export function createGameRelay(options: GameRelayOptions): GameRelay {
 					const message = `RCON hasn't answered on ${host}:${port} for 2 minutes, so messages from Discord aren't reaching the game. If the server is down (a crash logs no stop), that's all it is. If it's running: in Docker, publish the port on 127.0.0.1 and set "rcon" in mcbridge.json to it; with server-ip set, put that address in "rcon". mcbridge keeps trying.`;
 					log(message);
 					alertOnce('unreachable', message);
+					unreachable = true;
+					reachMayHaveChanged();
+				},
+				onConnected: () => {
+					unreachable = false;
+					reachMayHaveChanged();
 				},
 			});
 			rcon = connection;
 			on = true;
+			settled = true;
+			reachMayHaveChanged();
 			connection.start();
 			log('two-way chat is on: messages from Discord go into the game');
 		},
@@ -235,10 +275,13 @@ export function createGameRelay(options: GameRelayOptions): GameRelay {
 		serverDown() {
 			generation++;
 			up = false;
+			settled = false;
+			unreachable = false;
 			rcon?.stop();
 			rcon = null;
 			// Not queued for the next start (the owner's call): the stop message says so.
 			queue = [];
+			reachMayHaveChanged();
 		},
 
 		relay(chat, style = DEFAULT_STYLE) {
@@ -279,6 +322,7 @@ export function createGameRelay(options: GameRelayOptions): GameRelay {
 		},
 
 		isOn: () => on,
+		reachesGame,
 		onlineMode: () => onlineMode,
 
 		close() {

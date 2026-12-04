@@ -389,3 +389,70 @@ describe('the game relay', () => {
 		expect(relay.isOn()).toBe(false);
 	});
 });
+
+describe('whether chat reaches the game, for the bot (decision 0018)', () => {
+	it('is unknown until the server is up and its settings read, then true, and unknown again once it stops', async () => {
+		const onReachChange = vi.fn();
+		const { relay } = setup(PROPERTIES, { onReachChange });
+		expect(relay.reachesGame()).toBeNull();
+
+		const starting = relay.serverUp();
+		expect(relay.reachesGame()).toBeNull();
+		await starting;
+		expect(relay.reachesGame()).toBe(true);
+
+		relay.serverDown();
+		expect(relay.reachesGame()).toBeNull();
+		expect(onReachChange).toHaveBeenCalledTimes(2);
+	});
+
+	it.each([
+		['RCON off', 'enable-rcon=false\nrcon.password=x\n'],
+		['a weak password', 'enable-rcon=true\nrcon.password=password\n'],
+		['an unreadable server.properties', Object.assign(new Error('nope'), { code: 'EACCES' })],
+	] as const)('is false at once for %s, and says so', async (_, properties) => {
+		const onReachChange = vi.fn();
+		const { relay } = setup(properties, { onReachChange });
+
+		await relay.serverUp();
+
+		expect(relay.reachesGame()).toBe(false);
+		expect(onReachChange).toHaveBeenCalledOnce();
+	});
+
+	it('is false once the server refuses the password', async () => {
+		const onReachChange = vi.fn();
+		const { relay, rcons } = setup(PROPERTIES, { onReachChange });
+		await relay.serverUp();
+
+		rcons[0]!.options.onLoginRefused!();
+
+		expect(relay.reachesGame()).toBe(false);
+		expect(onReachChange).toHaveBeenCalledTimes(2);
+	});
+
+	it('is false once RCON has gone unanswered long enough to alert, and true again once it connects', async () => {
+		const onReachChange = vi.fn();
+		const { relay, rcons } = setup(PROPERTIES, { onReachChange });
+		await relay.serverUp();
+		rcons[0]!.options.onConnected!();
+		expect(onReachChange).toHaveBeenCalledOnce();
+
+		rcons[0]!.options.onUnreachable!();
+		expect(relay.reachesGame()).toBe(false);
+		rcons[0]!.options.onConnected!();
+		expect(relay.reachesGame()).toBe(true);
+		expect(onReachChange).toHaveBeenCalledTimes(3);
+	});
+
+	it('starts each run of the server over: true at a start after a refused one', async () => {
+		const { relay, rcons } = setup();
+		await relay.serverUp();
+		rcons[0]!.options.onUnreachable!();
+		relay.serverDown();
+
+		await relay.serverUp();
+
+		expect(relay.reachesGame()).toBe(true);
+	});
+});

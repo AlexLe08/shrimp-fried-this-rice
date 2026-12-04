@@ -479,6 +479,27 @@ describe('createRcon', () => {
 		expect(gaps).toEqual([1000, 2000, 4000, 8000]);
 	});
 
+	it('calls onConnected at each connection, not at a refused attempt (decision 0018)', async () => {
+		vi.useFakeTimers();
+		let reachable = false;
+		const connect = vi.fn<typeof connectRcon>(() =>
+			reachable ? Promise.resolve(fakeConnection()) : Promise.reject(new RconError('closed', 'ECONNREFUSED')),
+		);
+		const onConnected = vi.fn();
+		const rcon = createRcon({ host: 'h', port: 1, password: PASSWORD, log: () => {}, connect, onConnected });
+		clients.push(rcon);
+		rcon.start();
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(onConnected).not.toHaveBeenCalled();
+
+		reachable = true;
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(onConnected).toHaveBeenCalledOnce();
+		connect.mock.calls.at(-1)![0].onClose!(new RconError('closed', 'dropped'));
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(onConnected).toHaveBeenCalledTimes(2);
+	});
+
 	it('reports once when RCON stays unreachable for 2 minutes, and again only after it connected in between', async () => {
 		vi.useFakeTimers();
 		let reachable = false;
