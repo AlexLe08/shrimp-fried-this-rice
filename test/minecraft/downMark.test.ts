@@ -3,7 +3,7 @@ import { Collection, MessageType, RESTJSONErrorCodes, type Message } from 'disco
 import { __resetForTests } from '../../src/core/database.ts';
 import { ANNOUNCEMENT_RETRY_MS, postWithWebhook } from '../../src/minecraft/announcement.ts';
 import { DOWN_MARK, REFUSED_RETRY_MS, __resetDownMarksForTests, downMarkText } from '../../src/minecraft/downMark.ts';
-import { HelperHub, LEASE_MS } from '../../src/minecraft/helperHub.ts';
+import { AWAY_AFTER_START_MS, HelperHub, LEASE_MS } from '../../src/minecraft/helperHub.ts';
 import { relayMessage } from '../../src/minecraft/relay.ts';
 import {
 	markBridgeAnnounced,
@@ -586,5 +586,117 @@ describe("each bridge's own down mark (decision 0017)", () => {
 		await marked();
 
 		expect(posted).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe('marking chat while the helper is away (decision 0018)', () => {
+	async function marked() {
+		const sent = message();
+		relayMessage(sent.sent, hub);
+		await settled();
+		return sent;
+	}
+
+	it("reacts and explains once while a bridge's helper hasn't connected since the bot started 2 minutes ago, and still passes chat on", async () => {
+		const bridge = bridgeIn();
+		const deliver = vi.spyOn(hub, 'deliver');
+		time += AWAY_AFTER_START_MS;
+
+		const first = await marked();
+		const second = await marked();
+
+		expect(first.react).toHaveBeenCalledExactlyOnceWith(DOWN_MARK);
+		expect(second.react).toHaveBeenCalledExactlyOnceWith(DOWN_MARK);
+		expect(deliver).toHaveBeenCalledTimes(2);
+		expect(posted).toHaveBeenCalledExactlyOnceWith({
+			webhook: { id: bridge.chat_webhook_id, token: bridge.chat_webhook_token },
+			username: 'Survival',
+			content: downMarkText('Survival', '⛔', 'away'),
+		});
+	});
+
+	it("marks nothing in the bot's first 2 minutes, while helpers reconnect after a deploy", async () => {
+		bridgeIn();
+		time += AWAY_AFTER_START_MS - 1;
+
+		const sent = await marked();
+
+		expect(sent.react).not.toHaveBeenCalled();
+		expect(posted).not.toHaveBeenCalled();
+	});
+
+	it("marks nothing while the helper's session is live, its state still unknown", async () => {
+		const bridge = bridgeIn();
+		time += AWAY_AFTER_START_MS;
+		hub.connect(bridge.id);
+
+		const sent = await marked();
+
+		expect(sent.react).not.toHaveBeenCalled();
+	});
+
+	it('marks once the session lapses, even with the server last reported up', async () => {
+		const bridge = bridgeIn();
+		time += AWAY_AFTER_START_MS;
+		reported(bridge, true);
+		time += LEASE_MS + 1;
+
+		const sent = await marked();
+
+		expect(sent.react).toHaveBeenCalledExactlyOnceWith(DOWN_MARK);
+		expect(posted.mock.calls[0]?.[0].content).toBe(downMarkText('Survival', '⛔', 'away'));
+	});
+
+	it('marks a message in a shared channel only when no bridge takes it in: one away and one down, not one away and one up', async () => {
+		const away = testBridge({ chat: { channelId: 'chat', webhookId: 'wh-away' } });
+		const other = testBridge({ chat: { channelId: 'chat', webhookId: 'wh-other' } });
+		markBridgeAnnounced(away.id, 'chat');
+		markBridgeAnnounced(other.id, 'chat');
+		time += AWAY_AFTER_START_MS;
+		reported(other, true);
+		const reachesOne = await marked();
+		expect(reachesOne.react).not.toHaveBeenCalled();
+
+		reported(other, false);
+		const reachesNone = await marked();
+
+		expect(reachesNone.react).toHaveBeenCalledOnce();
+		// Each bridge's own reason; the two posts aren't ordered.
+		expect(new Map(posted.mock.calls.map(([post]) => [post.webhook.id, post.content]))).toEqual(
+			new Map([
+				[away.chat_webhook_id, downMarkText('Survival', '⛔', 'away')],
+				[other.chat_webhook_id, downMarkText('Survival', '⛔')],
+			]),
+		);
+	});
+
+	it("explains a helper away after a down server as a new outage, once the bridge's gap allows", async () => {
+		// The gap runs on Date.now, the hub on `time`.
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const bridge = bridgeIn();
+		time += AWAY_AFTER_START_MS;
+		reported(bridge, false);
+		await marked();
+		time += LEASE_MS + 1;
+		await marked();
+		expect(posted).toHaveBeenCalledOnce();
+
+		vi.advanceTimersByTime(bridge.down_notice_gap_minutes * 60_000);
+		await marked();
+		await marked();
+
+		expect(posted.mock.calls.map(([post]) => post.content)).toEqual([
+			downMarkText('Survival', '⛔'),
+			downMarkText('Survival', '⛔', 'away'),
+		]);
+	});
+
+	it("says the server isn't connected to Discord and that chat waits for it, without guessing why", () => {
+		expect(downMarkText('Survival', '⛔', 'away')).toBe(
+			"⛔ **Survival** isn't connected to Discord, so messages posted here won't reach it until it's back. Until then, they get a ⛔.",
+		);
+		expect(downMarkText('Survival', null, 'away')).toBe(
+			"**Survival** isn't connected to Discord, so messages posted here won't reach it until it's back.",
+		);
 	});
 });

@@ -77,8 +77,9 @@ function relayingBridge(lastRelayed: string | null) {
 function fakeHub() {
 	const deliver = vi.fn<HelperHub['deliver']>(() => true);
 	// Unknown, as after a restart: nothing is marked ⛔ (downMark.test.ts).
-	const stateOf = vi.fn<HelperHub['stateOf']>(() => null);
-	const hub = { deliver, stateOf, closed: false };
+	const downSince = vi.fn<HelperHub['downSince']>(() => null);
+	const awaySince = vi.fn<HelperHub['awaySince']>(() => null);
+	const hub = { deliver, downSince, awaySince, closed: false };
 	return { hub: hub as unknown as HelperHub & { closed: boolean }, deliver };
 }
 
