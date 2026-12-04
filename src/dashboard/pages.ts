@@ -7,7 +7,13 @@ import { POST_KINDS, type PostKind } from '../minecraft/bridge/settings.ts';
 import type { ChannelChoice } from '../minecraft/dashboardPairing.ts';
 import type { BotPermission, HelperConfig, PairingRefusal } from '../minecraft/pairing.ts';
 import type { ServerState } from '../minecraft/serverState.ts';
-import type { DefaultPicture, LinkPicture, PlayerPicture } from '../minecraft/storage.ts';
+import {
+	MAX_DOWN_NOTICE_GAP_MINUTES,
+	MIN_DOWN_NOTICE_GAP_MINUTES,
+	type DefaultPicture,
+	type LinkPicture,
+	type PlayerPicture,
+} from '../minecraft/storage.ts';
 import type { ServerRights } from './access.ts';
 
 type Page = HtmlEscapedString | Promise<HtmlEscapedString>;
@@ -669,6 +675,8 @@ export interface SettingsValues {
 	/** '' leaves it to the helper's config. */
 	defaultPicture: string;
 	hiddenPosts: readonly PostKind[];
+	/** What the bot does with chat posted while the server is down (decision 0017), as the form has it. */
+	down: { reactions: boolean; notice: boolean; noticeGapMinutes: string; emoji: string };
 }
 
 const POST_LABELS: Record<PostKind, string> = {
@@ -690,6 +698,8 @@ const REFUSED_TEXT: Record<SettingsField, string> = {
 	colour:
 		'The colour must be a hex colour, like #5865F2, or one of Minecraft’s colour names, like gold or dark_aqua (with an underscore).',
 	defaultPicture: 'Pick a picture from the list.',
+	downNoticeGapMinutes: `The time between two "server is down" posts must be a whole number of minutes, from ${MIN_DOWN_NOTICE_GAP_MINUTES} to ${MAX_DOWN_NOTICE_GAP_MINUTES} (a day).`,
+	downEmoji: "The reaction must be one standard emoji, like ⛔ or 🚫 (not a server's own emoji).",
 };
 
 const PICTURE_CHOICES = [
@@ -713,8 +723,12 @@ export type PictureProblem = PictureField | 'limit';
 
 export interface BridgeSettingsView {
 	bridge: { id: string; serverName: string };
-	/** What the bot lacks in the chat channel to react ⛔ while the server is down (decision 0015). */
+	/** What the bot lacks in the chat channel to react while the server is down (decision 0015). */
 	missingToMark: BotPermission[];
+	/** The saved reaction, for the page to name. */
+	markEmoji: string;
+	/** Discord refused the saved reaction as unknown, so ⛔ stands in (decision 0017). */
+	markEmojiUnknown: boolean;
 	values: SettingsValues;
 	refused?: SettingsField[];
 	/** The pictures set for players, by name. */
@@ -772,12 +786,20 @@ export function bridgeSettingsPage(server: { id: string; name: string }, view: B
 					: ''
 			}
 			${
+				view.markEmojiUnknown
+					? html`<p role="alert">
+							Discord doesn't know ${view.markEmoji} as an emoji, so the bot reacts ⛔ instead. Pick another one below.
+						</p>`
+					: ''
+			}
+			${
 				view.missingToMark.length > 0
 					? html`<p role="alert">
 							The bot needs ${view.missingToMark.map((name) => PERMISSION_NAMES[name]).join(' and ')} in its chat
-							channel to react ⛔ to messages posted there while the Minecraft server is down, as they won't reach the
-							game. Allow ${view.missingToMark.length === 1 ? 'it' : 'them'} for the bot in the channel's permissions.
-							If the bot was already refused there, the ⛔ comes back within 10 minutes.
+							channel to react ${view.markEmoji} to messages posted there while the Minecraft server is down, as they
+							won't reach the game. Allow ${view.missingToMark.length === 1 ? 'it' : 'them'} for the bot in the
+							channel's permissions. If the bot was already refused there, the ${view.markEmoji} comes back within 10
+							minutes.
 						</p>`
 					: ''
 			}
@@ -827,6 +849,42 @@ export function bridgeSettingsPage(server: { id: string; name: string }, view: B
 								>
 							</p>`,
 					)}
+				</fieldset>
+				<fieldset>
+					<legend>While the server is down (messages posted in its chat channel don't reach the game)</legend>
+					<input type="hidden" name="down" value="1" />
+					<p>
+						<label
+							><input type="checkbox" name="downReactions" ${values.down.reactions ? 'checked' : ''} /> React to each
+							message posted there</label
+						>
+					</p>
+					<p>
+						<label
+							>With this emoji
+							<input name="downEmoji" maxlength="32" value="${values.down.emoji}" />
+						</label>
+					</p>
+					<p>
+						<label
+							><input type="checkbox" name="downNotice" ${values.down.notice ? 'checked' : ''} /> Say in the channel
+							that the server is down, at the first message posted there while it is</label
+						>
+					</p>
+					<p>
+						<label
+							>At most once every
+							<input
+								type="number"
+								name="downNoticeGapMinutes"
+								required
+								min="${MIN_DOWN_NOTICE_GAP_MINUTES}"
+								max="${MAX_DOWN_NOTICE_GAP_MINUTES}"
+								value="${values.down.noticeGapMinutes}"
+							/>
+							minutes, however often the server goes down</label
+						>
+					</p>
 				</fieldset>
 				<p><button type="submit">Save</button></p>
 			</form>

@@ -2,7 +2,16 @@ import { serverNameProblem } from './bridge/config.ts';
 import { isPostKind, isSettingsPicture, type PostKind } from './bridge/settings.ts';
 import { isPlayerName } from './bridge/shapes.ts';
 import { isColour, isPrefix } from './bridge/toMinecraft.ts';
-import { getPlayerPictures, type DefaultPicture, type MinecraftBridge, type PlayerPicture } from './storage.ts';
+import { DOWN_MARK } from './downMark.ts';
+import {
+	MAX_DOWN_NOTICE_GAP_MINUTES,
+	MIN_DOWN_NOTICE_GAP_MINUTES,
+	getPlayerPictures,
+	type DefaultPicture,
+	type DownMarkSettings,
+	type MinecraftBridge,
+	type PlayerPicture,
+} from './storage.ts';
 
 // What the helper is told of its bridge's settings (the plan's A8, "Bot to
 // helper"): with each connect, so a restart of either end refreshes them,
@@ -50,9 +59,25 @@ export interface SettingsChange {
 	defaultPicture: DefaultPicture | null;
 	/** Undefined keeps what's saved: a form from before the switches existed. */
 	hiddenPosts?: PostKind[];
+	/** What the bot does with chat posted while the server is down; undefined keeps what's saved, as above. */
+	down?: DownMarkSettings;
 }
 
-export type SettingsField = Exclude<keyof SettingsChange, 'hiddenPosts'>;
+export type SettingsField =
+	Exclude<keyof SettingsChange, 'hiddenPosts' | 'down'> | 'downNoticeGapMinutes' | 'downEmoji';
+
+/** The down mark's settings as the form sends them. */
+export interface DownMarkForm {
+	reactions: boolean;
+	notice: boolean;
+	noticeGapMinutes: string;
+	emoji: string;
+}
+
+// One emoji as Unicode recommends it for general use (RGI): what Discord
+// takes as a standard emoji reaction. A server's own emoji isn't offered,
+// as the bot may not be able to use it, and losing it would stop the mark.
+const ONE_EMOJI = /^\p{RGI_Emoji}$/v;
 
 const DEFAULT_PICTURES: ReadonlySet<string> = new Set(['generated', 'skin', 'none'] satisfies DefaultPicture[]);
 
@@ -69,6 +94,7 @@ export function checkSettingsChange(form: {
 	defaultPicture: string;
 	/** The switches can't be refused: each is on or off. */
 	hiddenPosts?: PostKind[];
+	down?: DownMarkForm;
 }): { ok: true; change: SettingsChange } | { ok: false; refused: SettingsField[] } {
 	const serverName = form.serverName.trim();
 	const prefix = form.prefix.trim();
@@ -81,6 +107,18 @@ export function checkSettingsChange(form: {
 	if (!isPrefix(prefix)) refused.push('prefix');
 	if (!isColour(colour)) refused.push('colour');
 	if (picture !== '' && !DEFAULT_PICTURES.has(picture)) refused.push('defaultPicture');
+	let down: DownMarkSettings | undefined;
+	if (form.down) {
+		const gapText = form.down.noticeGapMinutes.trim();
+		const gap = Number(gapText);
+		// Not needed while the bridge doesn't react; an empty one is the default then.
+		const emoji = form.down.emoji.trim() || (form.down.reactions ? '' : DOWN_MARK);
+		if (!/^\d+$/.test(gapText) || gap < MIN_DOWN_NOTICE_GAP_MINUTES || gap > MAX_DOWN_NOTICE_GAP_MINUTES) {
+			refused.push('downNoticeGapMinutes');
+		}
+		if (!ONE_EMOJI.test(emoji)) refused.push('downEmoji');
+		down = { reactions: form.down.reactions, notice: form.down.notice, noticeGapMinutes: gap, emoji };
+	}
 	if (refused.length > 0) return { ok: false, refused };
 	return {
 		ok: true,
@@ -90,6 +128,7 @@ export function checkSettingsChange(form: {
 			colour,
 			defaultPicture: picture === '' ? null : (picture as DefaultPicture),
 			...(form.hiddenPosts ? { hiddenPosts: form.hiddenPosts } : {}),
+			...(down ? { down } : {}),
 		},
 	};
 }
