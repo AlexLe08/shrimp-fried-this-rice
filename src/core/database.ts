@@ -209,6 +209,44 @@ const MIGRATIONS = [
 	ALTER TABLE minecraft_bridges ADD COLUMN down_notice INTEGER NOT NULL DEFAULT 1;
 	ALTER TABLE minecraft_bridges ADD COLUMN down_notice_gap_minutes INTEGER NOT NULL DEFAULT 10;
 	ALTER TABLE minecraft_bridges ADD COLUMN down_emoji TEXT NOT NULL DEFAULT '⛔';`,
+	// The collection tracker (src/collections/storage.ts). name_key is the
+	// name trimmed and lowercased, so "kirin" finds "Kirin". A row in
+	// collection_entries means the member has the item; no row, that they
+	// don't. collection_members lists who takes part, so someone who has
+	// nothing yet still shows in who needs an item. No foreign keys, as for
+	// the Minecraft tables: storage.ts deletes a collection's or an item's
+	// rows together. Times are epoch ms.
+	`CREATE TABLE collections (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		guild_id TEXT NOT NULL,
+		name TEXT NOT NULL,
+		name_key TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		UNIQUE (guild_id, name_key)
+	);
+	CREATE TABLE collection_items (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		collection_id INTEGER NOT NULL,
+		name TEXT NOT NULL,
+		name_key TEXT NOT NULL,
+		category TEXT NOT NULL,
+		sort_order INTEGER NOT NULL,
+		UNIQUE (collection_id, name_key)
+	);
+	CREATE TABLE collection_members (
+		collection_id INTEGER NOT NULL,
+		user_id TEXT NOT NULL,
+		joined_at INTEGER NOT NULL,
+		PRIMARY KEY (collection_id, user_id)
+	);
+	CREATE TABLE collection_entries (
+		item_id INTEGER NOT NULL,
+		user_id TEXT NOT NULL,
+		obtained_at INTEGER NOT NULL,
+		updated_by TEXT NOT NULL,
+		PRIMARY KEY (item_id, user_id)
+	);
+	CREATE INDEX collection_entries_user ON collection_entries (user_id);`,
 ];
 
 const schemaVersion = db.pragma('user_version', { simple: true }) as number;
@@ -245,5 +283,9 @@ export function __resetForTests(): void {
 	DELETE FROM minecraft_bridges;
 	DELETE FROM minecraft_bridge_pictures;
 	DELETE FROM minecraft_links;
+	DELETE FROM collections;
+	DELETE FROM collection_items;
+	DELETE FROM collection_members;
+	DELETE FROM collection_entries;
 	`);
 }
