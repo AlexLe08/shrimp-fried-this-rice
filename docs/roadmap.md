@@ -1191,6 +1191,13 @@ Later item), not a follow-up.
   limit), and the settings page says granting it brings the ⛔ back after
   the next restart; Unknown Message and a blocked reaction are ignored.
   Not tried against a real server or the live bot.
+- **A refused ⛔ tried again after 10 minutes** (2026-12-03, decision
+  0016, the owner's call). A bridge whose reaction was refused with
+  Missing Permissions or Missing Access is skipped for 10 minutes
+  (`REFUSED_RETRY_MS`), not until a restart, so granting Add Reactions
+  brings the ⛔ back without a deploy; the settings page says so. Decision
+  0016 also has the bot explain the ⛔ once per outage in the chat
+  channel, which follows in its own PR.
 
 ## Next up
 
@@ -1246,11 +1253,12 @@ them ahead of items 5 and 6.
    (decision 0015): the bot's route and store, and the helper's
    reports, the state on the dashboard's Minecraft page, and the ⛔ on
    chat sent while the server is down, are done (Done above). Next, raised
-   by the owner on 2026-12-03 and to be decided first: saying in the chat
-   channel, before the first ⛔, that two-way chat is off and what the ⛔
-   means. Today only a clean stop says so (the stop post's second line,
-   and not when that post is switched off); a crash, RCON failing, or the
-   helper not connected say nothing in the chat channel.
+   by the owner on 2026-12-03 (decision 0016, option B): the bot saying
+   in the chat channel, at the first ⛔ of an outage, that the server is
+   down and what the ⛔ means. Today only a clean stop says so (the stop
+   post's second line, and not when that post is switched off); a crash,
+   RCON failing, or the helper not connected say nothing in the chat
+   channel.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the

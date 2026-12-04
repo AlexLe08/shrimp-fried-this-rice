@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Collection, MessageType, RESTJSONErrorCodes, type Message } from 'discord.js';
 import { __resetForTests } from '../../src/core/database.ts';
-import { DOWN_MARK, __resetDownMarksForTests } from '../../src/minecraft/downMark.ts';
+import { DOWN_MARK, REFUSED_RETRY_MS, __resetDownMarksForTests } from '../../src/minecraft/downMark.ts';
 import { HelperHub, LEASE_MS } from '../../src/minecraft/helperHub.ts';
 import { relayMessage } from '../../src/minecraft/relay.ts';
 import { markBridgeAnnounced, replaceBridgeConnection, type MinecraftBridge } from '../../src/minecraft/storage.ts';
@@ -18,6 +18,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
 
@@ -133,7 +134,7 @@ describe('marking chat sent while the server is down (decision 0015)', () => {
 		for (const { react } of messages) expect(react).not.toHaveBeenCalled();
 	});
 
-	it('stops marking a bridge after Missing Permissions, logged once, until its chat channel changes', async () => {
+	it('stops marking a bridge after Missing Permissions, logged once, until its chat channel changes (or the retry)', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const bridge = bridgeIn();
 		reported(bridge, false);
@@ -159,6 +160,77 @@ describe('marking chat sent while the server is down (decision 0015)', () => {
 		await settled();
 
 		expect(moved.react).toHaveBeenCalledExactlyOnceWith(DOWN_MARK);
+	});
+
+	it('tries a refused bridge again after REFUSED_RETRY_MS, not before (decision 0016)', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		reported(bridgeIn(), false);
+		const refused = message();
+		refused.react.mockRejectedValue(discordError(RESTJSONErrorCodes.MissingPermissions, 403));
+		relayMessage(refused.sent, hub);
+		await settled();
+
+		vi.advanceTimersByTime(REFUSED_RETRY_MS - 1);
+		const tooSoon = message();
+		relayMessage(tooSoon.sent, hub);
+		await settled();
+		vi.advanceTimersByTime(1);
+		const granted = message();
+		relayMessage(granted.sent, hub);
+		await settled();
+
+		expect(tooSoon.react).not.toHaveBeenCalled();
+		expect(granted.react).toHaveBeenCalledExactlyOnceWith(DOWN_MARK);
+		expect(warn).toHaveBeenCalledOnce();
+		expect(warn.mock.calls[0]?.[0]).toContain('Not marking chat there for 10 minutes');
+	});
+
+	it('retries with one message, the rest waiting for its answer, and waits another REFUSED_RETRY_MS when refused again', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		reported(bridgeIn(), false);
+		const missing = () => discordError(RESTJSONErrorCodes.MissingPermissions, 403);
+		const first = message();
+		first.react.mockRejectedValue(missing());
+		relayMessage(first.sent, hub);
+		await settled();
+
+		vi.advanceTimersByTime(REFUSED_RETRY_MS);
+		const burst = [message(), message(), message()];
+		for (const { react } of burst) react.mockRejectedValue(missing());
+		for (const { sent } of burst) relayMessage(sent, hub);
+		await settled();
+
+		expect(burst.map(({ react }) => react.mock.calls.length)).toEqual([1, 0, 0]);
+		expect(warn).toHaveBeenCalledTimes(2);
+
+		vi.advanceTimersByTime(REFUSED_RETRY_MS - 1);
+		const tooSoon = message();
+		relayMessage(tooSoon.sent, hub);
+		await settled();
+		expect(tooSoon.react).not.toHaveBeenCalled();
+	});
+
+	it('marks every message again once a retry is taken', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		reported(bridgeIn(), false);
+		const first = message();
+		first.react.mockRejectedValue(discordError(RESTJSONErrorCodes.MissingPermissions, 403));
+		relayMessage(first.sent, hub);
+		await settled();
+
+		vi.advanceTimersByTime(REFUSED_RETRY_MS);
+		const retry = message();
+		relayMessage(retry.sent, hub);
+		await settled();
+		const after = [message(), message()];
+		for (const { sent } of after) relayMessage(sent, hub);
+		await settled();
+
+		expect(retry.react).toHaveBeenCalledOnce();
+		for (const { react } of after) expect(react).toHaveBeenCalledExactlyOnceWith(DOWN_MARK);
 	});
 
 	it('stops marking after Missing Access too, but goes on marking other bridges', async () => {
