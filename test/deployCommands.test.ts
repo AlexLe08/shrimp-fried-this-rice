@@ -67,6 +67,7 @@ describe('deploy-commands', () => {
 		// Sorted so the order the loader reads files in can't change the snapshot.
 		const definitions = sent.sort((a, b) => a.name.localeCompare(b.name));
 		expect(definitions.map((command) => command.name)).toEqual([
+			'collection',
 			'collectionadmin',
 			'minecraft',
 			'recruit',

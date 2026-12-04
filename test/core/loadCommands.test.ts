@@ -35,6 +35,7 @@ describe('findAreaModules', () => {
 
 	it('finds every command module in an area commands folder', () => {
 		expect(relativeToSrc(findAreaModules('commands'))).toEqual([
+			'collections/commands/collection.ts',
 			'collections/commands/collectionadmin.ts',
 			'ffxiv/commands/recruit.ts',
 			'minecraft/commands/minecraft.ts',
@@ -49,6 +50,7 @@ describe('loadCommands', () => {
 		const commands = await loadCommands();
 
 		expect(commands.map((command) => command.data.name)).toEqual([
+			'collection',
 			'collectionadmin',
 			'recruit',
 			'minecraft',

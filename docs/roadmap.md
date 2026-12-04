@@ -1245,6 +1245,19 @@ Later item), not a follow-up.
   multi-select editor, and `category` on `view` and `list`, `item edit`,
   `leave` and `member remove` added. No command yet, so nothing users
   see.
+- **`/collection`** (2026-12-04, B3 of
+  [Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
+  Members mark their own items (`add`, `remove`), `join` and `leave` a
+  collection (leaving asks first, with `confirmFirst`), and `view`
+  anyone's progress, `list` a collection and see who `needs` an item,
+  named without a ping. `item`, `collection` and `category` are
+  autocompleted, `add` offering only what the member lacks and `remove`
+  what they have. `src/collections/embeds.ts` keeps `view` and `list`
+  within Discord's embed limits: a long category split across fields,
+  obtained items counted rather than named when everything doesn't fit,
+  and past that cut with "…and N more", tested with 500 items of
+  80-character names. Not tried on a live server: how the embeds look in
+  Discord, and the Leave buttons, are untested there.
 - **`/collectionadmin`** (2026-12-04, B4 of
   [Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
   The moderators' command, Manage Server by default: create, rename
@@ -1320,8 +1333,8 @@ them ahead of items 5 and 6.
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), the catalog imported
    once from the group's spreadsheet; members tick their own items.
-   B2, storage, is done (Done above); next B3 (`/collection`) and B4
-   (`/collectionadmin`) side by side, then B5 (export) and B6 (the
+   B2 (storage), B3 (`/collection`) and B4 (`/collectionadmin`) are
+   done (Done above); next B5 (`/collectionadmin export`), then B6 (the
    dashboard's collections page).
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
