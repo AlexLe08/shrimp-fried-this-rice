@@ -853,7 +853,7 @@ export function bridgeSettingsPage(server: { id: string; name: string }, view: B
 				<fieldset>
 					<legend>
 						While messages posted in its chat channel can't reach the game (the server is down, or its helper hasn't
-						been connected to the bot for a minute)
+						been connected to the bot for a minute or more)
 					</legend>
 					<input type="hidden" name="down" value="1" />
 					<p>

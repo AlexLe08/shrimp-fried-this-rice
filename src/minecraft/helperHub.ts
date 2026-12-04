@@ -213,7 +213,10 @@ export class HelperHub {
 	end(bridgeId: string): void {
 		const state = this.#bridges.get(bridgeId);
 		if (!state) return;
-		this.#bridges.delete(bridgeId);
+		// A fresh state, not none: the helper is away from now (decision
+		// 0018), not since the bot started, or this absence could pass for one
+		// already explained.
+		this.#bridges.set(bridgeId, { ...this.#emptyState(), leaseEndsAt: this.#now() });
 		state.session = null;
 		state.queue = [];
 		state.held?.answer({ kind: 'session-ended' });
@@ -241,10 +244,14 @@ export class HelperHub {
 	#state(bridgeId: string): BridgeState {
 		let state = this.#bridges.get(bridgeId);
 		if (!state) {
-			state = { session: null, leaseEndsAt: 0, held: null, queue: [], server: null, downSince: null };
+			state = this.#emptyState();
 			this.#bridges.set(bridgeId, state);
 		}
 		return state;
+	}
+
+	#emptyState(): BridgeState {
+		return { session: null, leaseEndsAt: 0, held: null, queue: [], server: null, downSince: null };
 	}
 
 	// A poll held open keeps the lease, however long ago the last one ended.

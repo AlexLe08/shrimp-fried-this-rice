@@ -143,11 +143,12 @@ export function downMarkText(serverName: string, emoji: string | null, reason: C
 	return emoji === null ? cut : `${emoji} ${cut} Until then, they get a ${emoji}.`;
 }
 
-// The outage each bridge's post was for (its reason and when it began), set
+// The outage each bridge's post was for, per reason (when it began), set
 // before posting so two marks at once post once. A new reason is a new
-// outage, which the bridge's gap still spaces out. Memory only: a restart may
-// explain an outage again, once.
-const explained = new Map<string, string>();
+// outage, which the bridge's gap still spaces out; a reason coming back with
+// the same start, as a down server whose helper was away a while, isn't.
+// Memory only: a restart may explain an outage again, once.
+const explained = new Map<string, number>();
 // After a failed post, as the announcement waits: a webhook refusing every
 // post would otherwise be asked at each mark, and refused requests count
 // toward Discord's invalid-request limit, for the bot as a whole, so it isn't
@@ -165,12 +166,13 @@ async function explain(bridge: MinecraftBridge, hub: HelperHub): Promise<void> {
 	if (bridge.down_notice === 0) return;
 	const cut = cutOff(bridge, hub);
 	if (cut === null) return;
-	const since = `${cut.reason}:${cut.since}`;
-	if (explained.get(bridge.id) === since) return;
+	const key = `${bridge.id}:${cut.reason}`;
+	const since = cut.since;
+	if (explained.get(key) === since) return;
 	if (goneWebhooks.has(bridge.chat_webhook_id) || (retryExplainAt.get(bridge.id) ?? 0) > Date.now()) return;
 	const last = lastExplainedAt.get(bridge.id);
 	if (last !== undefined && Date.now() < last + bridge.down_notice_gap_minutes * 60_000) return;
-	explained.set(bridge.id, since);
+	explained.set(key, since);
 	try {
 		await postWithWebhook({
 			webhook: { id: bridge.chat_webhook_id, token: bridge.chat_webhook_token },
@@ -180,7 +182,7 @@ async function explain(bridge: MinecraftBridge, hub: HelperHub): Promise<void> {
 		lastExplainedAt.set(bridge.id, Date.now());
 	} catch (error) {
 		// Only this outage's: a later one's post may have set its own meanwhile.
-		if (explained.get(bridge.id) === since) explained.delete(bridge.id);
+		if (explained.get(key) === since) explained.delete(key);
 		if ((error as { code?: unknown } | null)?.code === RESTJSONErrorCodes.UnknownWebhook) {
 			goneWebhooks.add(bridge.chat_webhook_id);
 			console.error(

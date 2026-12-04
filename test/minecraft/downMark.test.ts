@@ -691,6 +691,44 @@ describe('marking chat while the helper is away (decision 0018)', () => {
 		]);
 	});
 
+	it('explains an absence after regenerating, though one since the bot started was explained already', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const bridge = bridgeIn();
+		time += AWAY_AFTER_START_MS;
+		await marked();
+		reported(bridge, true);
+		time += 24 * 60 * 60_000;
+		vi.advanceTimersByTime(24 * 60 * 60_000);
+		hub.end(bridge.id);
+
+		await marked();
+
+		expect(posted.mock.calls.map(([post]) => post.content)).toEqual([
+			downMarkText('Survival', '⛔', 'away'),
+			downMarkText('Survival', '⛔', 'away'),
+		]);
+	});
+
+	it('explains a down server once though its helper was away a while in it', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const bridge = bridgeIn();
+		time += AWAY_AFTER_START_MS;
+		reported(bridge, false);
+		await marked();
+		time += LEASE_MS + 1;
+		vi.advanceTimersByTime(bridge.down_notice_gap_minutes * 60_000);
+		await marked();
+		reported(bridge, false);
+		vi.advanceTimersByTime(bridge.down_notice_gap_minutes * 60_000);
+
+		await marked();
+
+		expect(posted.mock.calls.map(([post]) => post.content)).toEqual([
+			downMarkText('Survival', '⛔'),
+			downMarkText('Survival', '⛔', 'away'),
+		]);
+	});
+
 	it("says the server isn't connected to Discord and that chat waits for it, without guessing why", () => {
 		expect(downMarkText('Survival', '⛔', 'away')).toBe(
 			"⛔ **Survival** isn't connected to Discord, so messages posted here won't reach it until it's back. Until then, they get a ⛔.",

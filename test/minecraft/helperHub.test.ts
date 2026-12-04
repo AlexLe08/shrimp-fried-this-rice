@@ -421,14 +421,16 @@ describe('HelperHub', () => {
 			expect(hub.awaySince(BRIDGE)).toBeNull();
 		});
 
-		it('is away since the bot started for a bridge ended, as regenerated, until its helper connects', () => {
+		it('is away since its end for a bridge ended, as regenerated, not since the bot started', () => {
 			const hub = new HelperHub();
-			const startedAt = Date.now();
 			vi.advanceTimersByTime(AWAY_AFTER_START_MS);
 			hub.connect(BRIDGE);
+			vi.advanceTimersByTime(1000);
 			hub.end(BRIDGE);
 
-			expect(hub.awaySince(BRIDGE)).toBe(startedAt);
+			expect(hub.awaySince(BRIDGE)).toBe(Date.now());
+			hub.connect(BRIDGE);
+			expect(hub.awaySince(BRIDGE)).toBeNull();
 		});
 	});
 
