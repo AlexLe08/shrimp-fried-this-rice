@@ -79,7 +79,8 @@ function fakeHub() {
 	// Unknown, as after a restart: nothing is marked ⛔ (downMark.test.ts).
 	const downSince = vi.fn<HelperHub['downSince']>(() => null);
 	const awaySince = vi.fn<HelperHub['awaySince']>(() => null);
-	const hub = { deliver, downSince, awaySince, closed: false };
+	const chatOffSince = vi.fn<HelperHub['chatOffSince']>(() => null);
+	const hub = { deliver, downSince, chatOffSince, awaySince, closed: false };
 	return { hub: hub as unknown as HelperHub & { closed: boolean }, deliver };
 }
 

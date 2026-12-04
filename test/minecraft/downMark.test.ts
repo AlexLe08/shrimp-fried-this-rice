@@ -738,3 +738,73 @@ describe('marking chat while the helper is away (decision 0018)', () => {
 		);
 	});
 });
+
+describe('marking chat while RCON fails with the server up (decision 0018)', () => {
+	function reportedChat(bridge: MinecraftBridge, chat: boolean | undefined, up: boolean = true) {
+		const state = chat === undefined ? { up, players: [] } : { up, players: [], chat };
+		expect(hub.reportState(bridge.id, hub.connect(bridge.id), state, time)).toBe('kept');
+	}
+
+	async function marked(channelId = 'chat') {
+		const sent = message({ channelId });
+		relayMessage(sent.sent, hub);
+		await settled();
+		return sent;
+	}
+
+	it('reacts and explains once, with its own line, while the helper reports chat not reaching the game', async () => {
+		const bridge = bridgeIn();
+		reportedChat(bridge, false);
+
+		const first = await marked();
+		await marked();
+
+		expect(first.react).toHaveBeenCalledExactlyOnceWith(DOWN_MARK);
+		expect(posted).toHaveBeenCalledExactlyOnceWith({
+			webhook: { id: bridge.chat_webhook_id, token: bridge.chat_webhook_token },
+			username: 'Survival',
+			content: downMarkText('Survival', '⛔', 'rcon'),
+		});
+	});
+
+	it.each([
+		['chat reaches the game', true],
+		['an older helper says nothing of it', undefined],
+	] as const)('marks nothing while %s', async (_, chat) => {
+		reportedChat(bridgeIn(), chat);
+
+		const sent = await marked();
+
+		expect(sent.react).not.toHaveBeenCalled();
+	});
+
+	it('marks nothing in a shared channel while another bridge takes the message in', async () => {
+		reportedChat(bridgeIn(), false);
+		reportedChat(bridgeIn(), true);
+
+		const sent = await marked();
+
+		expect(sent.react).not.toHaveBeenCalled();
+	});
+
+	it('explains a server going down after RCON failed as a new outage, once the gap allows', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const bridge = bridgeIn();
+		reportedChat(bridge, false);
+		await marked();
+		reportedChat(bridge, undefined, false);
+		vi.advanceTimersByTime(bridge.down_notice_gap_minutes * 60_000);
+		await marked();
+
+		expect(posted.mock.calls.map(([post]) => post.content)).toEqual([
+			downMarkText('Survival', '⛔', 'rcon'),
+			downMarkText('Survival', '⛔'),
+		]);
+	});
+
+	it("says the server is up but chat won't reach it until a problem is fixed, without the problem's details", () => {
+		expect(downMarkText('Survival', '⛔', 'rcon')).toBe(
+			"⛔ **Survival** is up, but messages posted here won't reach it until a problem on its side is fixed. Until then, they get a ⛔.",
+		);
+	});
+});

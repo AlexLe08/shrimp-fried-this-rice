@@ -29,7 +29,8 @@ function fakeHub(accepts = true) {
 	// Every server's state unknown, so nothing is marked ⛔ (downMark.test.ts).
 	const downSince = vi.fn<HelperHub['downSince']>(() => null);
 	const awaySince = vi.fn<HelperHub['awaySince']>(() => null);
-	return { hub: { deliver, downSince, awaySince } as unknown as HelperHub, deliver };
+	const chatOffSince = vi.fn<HelperHub['chatOffSince']>(() => null);
+	return { hub: { deliver, downSince, chatOffSince, awaySince } as unknown as HelperHub, deliver };
 }
 
 type FakeMessage = Record<string, unknown>;

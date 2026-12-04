@@ -51,6 +51,12 @@ interface BridgeState {
 	 * start a new one (decision 0016 explains the ⛔ once per outage).
 	 */
 	downSince: number | null;
+	/**
+	 * When the helper first reported chat not reaching the game with the
+	 * server up, since it last reported chat reaching it or the server down;
+	 * kept across sessions like downSince (decision 0018).
+	 */
+	chatOffSince: number | null;
 }
 
 /** A server's state, when the bot took it, and when the helper sealed it (to drop a report that arrives late). */
@@ -107,6 +113,8 @@ export class HelperHub {
 		state.server = { ...server, at: this.#now(), sentAt };
 		if (server.up === false) state.downSince ??= this.#now();
 		else if (server.up === true) state.downSince = null;
+		if (server.up === true && server.chat === false) state.chatOffSince ??= this.#now();
+		else if (server.up === false || server.chat === true) state.chatOffSince = null;
 		return 'kept';
 	}
 
@@ -126,6 +134,15 @@ export class HelperHub {
 	 */
 	downSince(bridgeId: string): number | null {
 		return this.stateOf(bridgeId)?.up === false ? (this.#bridges.get(bridgeId)?.downSince ?? null) : null;
+	}
+
+	/**
+	 * Since when chat hasn't reached the game though the server is up, as its
+	 * helper reported it (decision 0018), or null unless it's reported so now.
+	 */
+	chatOffSince(bridgeId: string): number | null {
+		const server = this.stateOf(bridgeId);
+		return server?.up === true && server.chat === false ? (this.#bridges.get(bridgeId)?.chatOffSince ?? null) : null;
 	}
 
 	/**
@@ -251,7 +268,7 @@ export class HelperHub {
 	}
 
 	#emptyState(): BridgeState {
-		return { session: null, leaseEndsAt: 0, held: null, queue: [], server: null, downSince: null };
+		return { session: null, leaseEndsAt: 0, held: null, queue: [], server: null, downSince: null, chatOffSince: null };
 	}
 
 	// A poll held open keeps the lease, however long ago the last one ended.
