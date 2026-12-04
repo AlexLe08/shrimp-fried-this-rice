@@ -62,6 +62,8 @@ export interface BridgeOptions {
 		serverDown(): void;
 		/** Whether chat from Discord was reaching the game, for the stop message's second line. */
 		isOn(): boolean;
+		/** Whether chat from Discord reaches the game now, for the bot (decision 0018); null if it can't tell. */
+		reachesGame?(): boolean | null;
 	};
 	/**
 	 * The kinds of post turned off in the dashboard, read at each post so a
@@ -102,6 +104,8 @@ export interface Bridge {
 	flush(): void;
 	/** The bot says these names' links changed: their linked pictures are asked for again. */
 	onLinkChanged(names: string[]): void;
+	/** Whether chat from Discord reaches the game may have changed: the bot is told, if it has (decision 0018). */
+	onReachChange(): void;
 }
 
 export function createBridge(options: BridgeOptions): Bridge {
@@ -152,7 +156,9 @@ export function createBridge(options: BridgeOptions): Bridge {
 	// a leave of the same player cancel out.
 	function reportState(): void {
 		if (!options.onState) return;
-		const state: ServerState = { up: serverUp, players: [...online.values()] };
+		// Left out while unknown, as an older helper sends it.
+		const chat = options.game?.reachesGame?.() ?? null;
+		const state: ServerState = { up: serverUp, players: [...online.values()], ...(chat === null ? {} : { chat }) };
 		const key = JSON.stringify(state);
 		if (key === lastReported) return;
 		lastReported = key;
@@ -204,6 +210,11 @@ export function createBridge(options: BridgeOptions): Bridge {
 		const classified = classify(entry, { ignore: config.ignore });
 		if (!classified) return;
 		track(classified);
+		// The game relay first: its answer to reachesGame is from the last run
+		// until it hears of this one, and the report below carries it (decision
+		// 0018). The stop post reads isOn, which serverDown keeps.
+		if (classified.type === 'started') gameUp();
+		else if (classified.type === 'stopping') options.game?.serverDown();
 		if (STATE_EVENTS.has(classified.type)) reportState();
 		if (classified.type === 'uuid') {
 			// Live lines only, not the startup scan's: the backlog holds players
@@ -243,10 +254,8 @@ export function createBridge(options: BridgeOptions): Bridge {
 			return;
 		}
 		const kind = POST_KIND_OF[event.type];
-		// Turned off, it isn't posted, but start and stop still move RCON.
+		// Turned off, it isn't posted; start and stop moved RCON above anyway.
 		if (kind === undefined || !options.hiddenPosts?.().has(kind)) postToChat(event);
-		if (event.type === 'started') gameUp();
-		else if (event.type === 'stopping') options.game?.serverDown();
 	}
 
 	function postToChat(event: Exclude<BridgeEvent, { type: 'link' } | { type: 'alert' } | { type: 'uuid' }>): void {
@@ -352,5 +361,6 @@ export function createBridge(options: BridgeOptions): Bridge {
 				options.pictures?.changed(name, offlineMode ? undefined : uuids.get(name.toLowerCase()));
 			}
 		}),
+		onReachChange: guarded('reporting whether chat reaches the game', reportState),
 	};
 }

@@ -13,7 +13,8 @@ import type { MinecraftBridge } from './storage.ts';
 // it means. Decision 0017: each bridge's managers choose whether it reacts,
 // with which emoji, and whether and how often it posts. Decision 0018: chat
 // is marked the same way while the bridge's helper is away, as the bot
-// holds it 30 s for the helper, then drops it.
+// holds it 30 s for the helper, then drops it, and while the helper reports
+// that RCON fails with the server up, as it drops it then.
 
 /** The reaction a bridge gets unless its managers choose another (the column's default). */
 export const DOWN_MARK = '⛔';
@@ -41,13 +42,15 @@ const STOPS_MARKING = new Set<unknown>([RESTJSONErrorCodes.MissingPermissions, R
 // Deleted before the reaction landed, or its author blocked the bot: nothing to fix.
 const EXPECTED = new Set<unknown>([RESTJSONErrorCodes.UnknownMessage, RESTJSONErrorCodes.ReactionWasBlocked]);
 
-/** Why chat doesn't reach a bridge's game: its server is down, or its helper is away (decision 0018). */
-export type CutReason = 'down' | 'away';
+/** Why chat doesn't reach a bridge's game: its server is down, RCON fails with it up, or its helper is away (decision 0018). */
+export type CutReason = 'down' | 'rcon' | 'away';
 
 /** Since when, and why, chat posted for the bridge won't reach its game; null when it may. */
 export function cutOff(bridge: MinecraftBridge, hub: HelperHub): { reason: CutReason; since: number } | null {
 	const downSince = hub.downSince(bridge.id);
 	if (downSince !== null) return { reason: 'down', since: downSince };
+	const chatOffSince = hub.chatOffSince(bridge.id);
+	if (chatOffSince !== null) return { reason: 'rcon', since: chatOffSince };
 	const awaySince = hub.awaySince(bridge.id);
 	return awaySince === null ? null : { reason: 'away', since: awaySince };
 }
@@ -135,11 +138,14 @@ export function isUnknownEmoji(emoji: string): boolean {
 /** The explanation; `emoji` is the bridge's reaction, or null when it doesn't react. */
 export function downMarkText(serverName: string, emoji: string | null, reason: CutReason = 'down'): string {
 	const server = `**${escapeMarkdown(serverName)}**`;
-	// Members aren't told why the helper is away: the bot can't know.
-	const cut =
-		reason === 'down'
-			? `${server} is down, so messages posted here won't reach it until it's back.`
-			: `${server} isn't connected to Discord, so messages posted here won't reach it until it's back.`;
+	// Members aren't told why the helper is away, which the bot can't know, nor
+	// what RCON's fault is: that's for the server's owner, in the alerts channel.
+	const cut = {
+		down: `${server} is down, so messages posted here won't reach it until it's back.`,
+		// Not "is up": a crash without a report looks like RCON not answering.
+		rcon: `Messages posted here can't reach ${server} until a problem on its side is fixed.`,
+		away: `${server} isn't connected to Discord, so messages posted here won't reach it until it's back.`,
+	}[reason];
 	return emoji === null ? cut : `${emoji} ${cut} Until then, they get a ${emoji}.`;
 }
 

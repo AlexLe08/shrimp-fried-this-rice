@@ -1225,6 +1225,14 @@ Later item), not a follow-up.
   and a new reason is a new outage. Works with every helper version.
   The settings page's section now covers both. Not tried against a real
   server or the live bot.
+- **Chat marked while RCON fails with the server up** (2026-12-04,
+  decision 0018's second half). The helper's state report says whether
+  chat from Discord reaches the game: false at once after a fault turned
+  two-way chat off, and after RCON's 2-minute unreachable alert until it
+  connects. The bot marks chat then, with its own line ("Messages posted
+  here can't reach … until a problem on its side is fixed"), and the dashboard's Minecraft
+  page says so. Needs each host to update `mcbridge`; an older one marks
+  nothing, as before. Not tried against a real server or the live bot.
 
 ## Next up
 
@@ -1281,11 +1289,9 @@ them ahead of items 5 and 6.
    reports, the state on the dashboard's Minecraft page, the ⛔ on chat
    sent while the server is down, and its explanation once per outage
    (decision 0016), are done (Done above). Decision 0018 marks chat in
-   the two cases 0016's Consequences left silent: the helper away is
-   done (Done above); next, the helper reporting that chat can't go in
-   while RCON fails with the server up (a fault at its start or a
-   refused password at once, RCON not answering after 2 minutes), and
-   the bot marking it, with its own line in the post.
+   the two cases 0016's Consequences left silent, the helper away and
+   RCON failing with the server up: both done (Done above). Track A's
+   two-way chat has nothing left in Next up.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the

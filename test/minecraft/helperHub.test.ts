@@ -359,6 +359,50 @@ describe('HelperHub', () => {
 			});
 		});
 
+		describe('since when chat has not reached the game with the server up (decision 0018)', () => {
+			const OFF = { up: true, players: [], chat: false };
+
+			it('is the first such report since chat last reached it, across reports and a reconnect', () => {
+				const hub = new HelperHub();
+				const first = hub.connect(BRIDGE);
+				hub.reportState(BRIDGE, first, { ...UP, chat: true }, Date.now());
+				expect(hub.chatOffSince(BRIDGE)).toBeNull();
+				const wentOff = Date.now();
+				hub.reportState(BRIDGE, first, OFF, Date.now());
+				vi.advanceTimersByTime(1000);
+				hub.reportState(BRIDGE, first, { ...OFF, players: ['Alex'] }, Date.now());
+
+				const again = hub.connect(BRIDGE);
+				expect(hub.chatOffSince(BRIDGE)).toBeNull();
+				hub.reportState(BRIDGE, again, OFF, Date.now());
+				expect(hub.chatOffSince(BRIDGE)).toBe(wentOff);
+			});
+
+			it('ends at any report but chat not reaching the game with the server up', () => {
+				const hub = new HelperHub();
+				const session = hub.connect(BRIDGE);
+				hub.reportState(BRIDGE, session, OFF, Date.now());
+				vi.advanceTimersByTime(1000);
+				hub.reportState(BRIDGE, session, { ...UP, chat: true }, Date.now());
+				expect(hub.chatOffSince(BRIDGE)).toBeNull();
+
+				hub.reportState(BRIDGE, session, OFF, Date.now());
+				vi.advanceTimersByTime(1000);
+				hub.reportState(BRIDGE, session, { up: false, players: [] }, Date.now());
+				expect(hub.chatOffSince(BRIDGE)).toBeNull();
+				hub.reportState(BRIDGE, session, OFF, Date.now());
+				expect(hub.chatOffSince(BRIDGE)).toBe(Date.now());
+
+				// A report without it (an older helper, or a new run of the server
+				// not yet settled) ends the outage: the next false is a new one.
+				hub.reportState(BRIDGE, session, UP, Date.now());
+				expect(hub.chatOffSince(BRIDGE)).toBeNull();
+				vi.advanceTimersByTime(1000);
+				hub.reportState(BRIDGE, session, OFF, Date.now());
+				expect(hub.chatOffSince(BRIDGE)).toBe(Date.now());
+			});
+		});
+
 		it('keeps each bridge’s state to itself', () => {
 			const hub = new HelperHub();
 			const session = hub.connect(BRIDGE);
