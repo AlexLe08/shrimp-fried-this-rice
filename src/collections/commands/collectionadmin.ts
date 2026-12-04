@@ -11,6 +11,7 @@ import { GROUPS, type AdminSubcommand } from '../admin/helpers.ts';
 import create from '../admin/create.ts';
 import rename from '../admin/rename.ts';
 import deleteCollection from '../admin/delete.ts';
+import exportCollection from '../admin/export.ts';
 import itemAdd from '../admin/itemAdd.ts';
 import itemEdit from '../admin/itemEdit.ts';
 import itemRemove from '../admin/itemRemove.ts';
@@ -25,6 +26,7 @@ const SUBCOMMANDS: AdminSubcommand[] = [
 	create,
 	rename,
 	deleteCollection,
+	exportCollection,
 	itemAdd,
 	itemEdit,
 	itemRemove,

@@ -199,6 +199,21 @@ exports[`deploy-commands > registers the same command definitions 1`] = `
         "type": 1,
       },
       {
+        "description": "Download a collection as a spreadsheet (CSV): one row per member, one column per item.",
+        "name": "export",
+        "options": [
+          {
+            "autocomplete": true,
+            "description": "The collection (needed only if there's more than one)",
+            "max_length": 100,
+            "name": "collection",
+            "required": false,
+            "type": 3,
+          },
+        ],
+        "type": 1,
+      },
+      {
         "description": "Change a collection's items.",
         "name": "item",
         "options": [

@@ -15,6 +15,7 @@ import {
 	getObtainedItemIds,
 	importItems,
 	isCollectionMember,
+	joinCollection,
 	leaveCollection,
 	markObtained,
 	MAX_COLLECTIONS_PER_GUILD,
@@ -111,6 +112,7 @@ describe('/collectionadmin', () => {
 			'create',
 			'rename',
 			'delete',
+			'export',
 			['item', ['add', 'edit', 'remove', 'import']],
 			['entry', ['add', 'remove']],
 			['member', ['remove']],
@@ -769,5 +771,84 @@ describe('/collectionadmin', () => {
 		it('offers nothing for an option it has no choices for', async () => {
 			expect(await choices('name', 'x', 'create')).toEqual([]);
 		});
+	});
+});
+
+describe('/collectionadmin export', () => {
+	function exportAs(members: Record<string, string>, options: Options = {}) {
+		return createMockInteraction({
+			inCachedGuild: true,
+			guild: {
+				id: 'g1',
+				members: { cache: new Map(Object.entries(members).map(([id, displayName]) => [id, { displayName }])) },
+			},
+			user: { id: MOD, username: 'mod' },
+			options: { subcommandGroup: null, subcommand: 'export', ...options },
+		});
+	}
+
+	function sent(interaction: ReturnType<typeof createMockInteraction>) {
+		const [[options]] = interaction.reply.mock.calls as [
+			[{ content: string; files: { attachment: Buffer; name: string }[]; flags: number; allowedMentions: unknown }],
+		];
+		const [file] = options.files;
+		return { ...options, file: file!, text: file!.attachment.toString('utf8') };
+	}
+
+	it('sends the collection as a CSV file, ephemerally, with a byte order mark and its name as the file name', async () => {
+		const mounts = collection();
+		const kirin = item(mounts, 'Kirin');
+		item(mounts, 'Ixion', 'Hunts');
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+		const interaction = exportAs({ u1: 'Alex' });
+
+		await collectionAdminCommand.execute(interaction as never);
+
+		const reply = sent(interaction);
+		expect(reply.flags).toBe(MessageFlags.Ephemeral);
+		expect(reply.allowedMentions).toEqual({ parse: [] });
+		expect(reply.file.name).toBe('ff14-mounts.csv');
+		expect(reply.text).toBe('\uFEFFMember,Member ID,Obtained,Kirin,Ixion\r\nAlex,u1,1,x,\r\n');
+		expect(reply.content).toBe('**FF14 Mounts**, 1 member.');
+	});
+
+	it('leaves the name of a member the bot hasn’t seen empty, and says how many', async () => {
+		const mounts = collection();
+		item(mounts, 'Kirin');
+		joinCollection('g1', mounts.id, 'u1', 1);
+		joinCollection('g1', mounts.id, 'u2', 2);
+		joinCollection('g1', mounts.id, 'u3', 3);
+		const interaction = exportAs({ u1: 'Alex' });
+
+		await collectionAdminCommand.execute(interaction as never);
+
+		const reply = sent(interaction);
+		expect(reply.text.split('\r\n').slice(1, 4)).toEqual(['Alex,u1,0,', ',u2,0,', ',u3,0,']);
+		expect(reply.content).toBe(
+			"**FF14 Mounts**, 3 members. 2 aren't known to the bot right now (not seen since it restarted, or no longer in the server), so have only an ID.",
+		);
+	});
+
+	it('says so when one member has only an ID', async () => {
+		const mounts = collection();
+		markObtained('g1', item(mounts, 'Kirin').id, 'u9', 'u9', 1);
+		const interaction = exportAs({});
+		await collectionAdminCommand.execute(interaction as never);
+		expect(sent(interaction).content).toBe(
+			"**FF14 Mounts**, 1 member. 1 isn't known to the bot right now (not seen since it restarted, or no longer in the server), so has only an ID.",
+		);
+	});
+
+	it('picks the collection by the option, and answers when none is found', async () => {
+		collection();
+		const minions = collection('Minions');
+		item(minions, 'Wind-up');
+		const picked = exportAs({}, { strings: { collection: String(minions.id) } });
+		await collectionAdminCommand.execute(picked as never);
+		expect(sent(picked).file.name).toBe('minions.csv');
+
+		const unpicked = exportAs({});
+		await collectionAdminCommand.execute(unpicked as never);
+		expect(replyContent(unpicked)).toContain('several collections');
 	});
 });

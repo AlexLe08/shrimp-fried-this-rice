@@ -1270,6 +1270,15 @@ Later item), not a follow-up.
   leaves it. Not tried in Discord: the command, its autocomplete and
   buttons were tested with fakes, and the import's download only against
   a stubbed `fetch`, not Discord's CDN.
+- **`/collectionadmin export`** (2026-12-04, B5 of
+  [Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
+  A collection as a CSV file, the spreadsheet view the group kept: a row
+  per member with their name, ID and count, a column per item, `x` where
+  they have it. Names come from the bot's member cache, as on the
+  dashboard's links page, so a member it hasn't seen since a restart, or
+  who left the server, has only an ID. Cells a spreadsheet would run as a formula start with `'`.
+  Not tried in Discord: how the file opens in Excel and Google Sheets is
+  untested.
 
 ## Next up
 
@@ -1333,9 +1342,9 @@ them ahead of items 5 and 6.
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), the catalog imported
    once from the group's spreadsheet; members tick their own items.
-   B2 (storage), B3 (`/collection`) and B4 (`/collectionadmin`) are
-   done (Done above); next B5 (`/collectionadmin export`), then B6 (the
-   dashboard's collections page).
+   B2 to B5 (storage, `/collection`, `/collectionadmin` and its export)
+   are done (Done above); next B6, the dashboard's collections page,
+   planned in detail first.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding
