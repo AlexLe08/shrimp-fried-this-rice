@@ -223,6 +223,7 @@ src/
     scheduler.ts          # polling loop — runs a list of named checks every 60 s, one at a time each, and waits for them on shutdown
     eventListener.ts      # wraps each event handler so a rejection is logged, not an unhandled crash
     customEmoji.ts        # finds custom emoji in a reminder's text that the bot can't use where it sends
+    confirm.ts            # asks before something that can't be undone: an ephemeral reply with Confirm and Cancel, a minute to answer
     discord.ts            # shared Discord helpers: ephemeral replies, timestamps, fitting text under Discord's limits, refused requests, failures described without their URL, members gone, autocomplete ranking
     types/
       command.ts          # shared Command interface
@@ -334,6 +335,7 @@ test/
     scheduler.test.ts               # the polling loop with fake checks: every poll, a throwing check, the overlap guard, stopping
     eventListener.test.ts           # rejected and throwing handlers are logged
     customEmoji.test.ts             # which custom emoji are warned about, per server, channel permission and DM
+    confirm.test.ts                 # Confirm, Cancel, no answer within a minute, only the caller's click, other failures let through
     discord.test.ts                 # the shared Discord helpers in core/discord.ts
     events/
       ready.test.ts
