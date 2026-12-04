@@ -110,7 +110,18 @@ describe('choices', () => {
 		item(mounts, 'Kirin', 'Dawntrail Trials');
 		item(mounts, 'Ixion', 'Hunts');
 		item(collection('Minions'), 'Wind-up', 'Dungeons');
-		expect(categoryChoices(mounts.id, 'tr')).toEqual([{ name: 'Dawntrail Trials', value: 'Dawntrail Trials' }]);
-		expect(categoryChoices(mounts.id, '').map((c) => c.name)).toEqual(['Dawntrail Trials', 'Hunts']);
+		expect(categoryChoices('g1', String(mounts.id), 'tr')).toEqual([
+			{ name: 'Dawntrail Trials', value: 'Dawntrail Trials' },
+		]);
+		expect(categoryChoices('g1', 'mounts', '').map((c) => c.name)).toEqual(['Dawntrail Trials', 'Hunts']);
+		expect(categoryChoices('g1', null, '')).toEqual([]);
+	});
+
+	it("offers the only collection's categories with none given, and none of another server's", () => {
+		const theirs = collection('Theirs', 'g2');
+		item(theirs, 'Secret', 'Their category');
+		expect(categoryChoices('g1', String(theirs.id), '')).toEqual([]);
+		item(collection('Mounts'), 'Kirin', 'Trials');
+		expect(categoryChoices('g1', null, '')).toEqual([{ name: 'Trials', value: 'Trials' }]);
 	});
 });

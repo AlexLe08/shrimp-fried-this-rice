@@ -21,7 +21,10 @@ export type CollectionLookup =
 	{ ok: true; collection: Collection } | { ok: false; error: 'none' | 'pick' | 'not_found' };
 
 // Ids are sent as digits only; anything else is a name, even a name such
-// as "Ivalice 2" that contains digits.
+// as "Ivalice 2" that contains digits. A name of digits alone ("2024") is
+// tried as an id first, and only then as a name: picking it from the
+// choices always sends its id, so only typing it by hand can land on
+// another collection or item whose id it happens to be.
 function asId(value: string): number | undefined {
 	return /^\d{1,15}$/.test(value) ? Number(value) : undefined;
 }
@@ -82,7 +85,7 @@ export function collectionChoices(guildId: string, typed: string): Choice[] {
  */
 export function itemChoices(guildId: string, typed: string, keep: (item: GuildItem) => boolean = () => true): Choice[] {
 	const items = getGuildItems(guildId).filter(keep);
-	const several = new Set(items.map((item) => item.collection_id)).size > 1 || getCollections(guildId).length > 1;
+	const several = getCollections(guildId).length > 1;
 	return rankChoices(items, typed, (item) => item.name_key).map((item) => ({
 		name: fitTo(several ? `${item.name} (${item.collection_name})` : item.name, MAX_CHOICE_NAME),
 		value: String(item.id),
@@ -90,13 +93,18 @@ export function itemChoices(guildId: string, typed: string, keep: (item: GuildIt
 }
 
 /**
- * A collection's categories matching what was typed. A category is offered
- * by name, as a new one can also be typed in; MAX_CATEGORY_LENGTH keeps it
- * within a choice's 100 characters.
+ * The categories, matching what was typed, of the collection in the
+ * command's `collection` option (its value as sent, or null for the
+ * server's only one); none when it isn't one of the server's. A category is
+ * offered by name, as a new one can also be typed in.
  */
-export function categoryChoices(collectionId: number, typed: string): Choice[] {
-	return rankChoices(getCategories(collectionId), typed, nameKey).map((category) => ({
-		name: category,
-		value: category,
+export function categoryChoices(guildId: string, collectionValue: string | null, typed: string): Choice[] {
+	const lookup = resolveCollection(guildId, collectionValue);
+	if (!lookup.ok) return [];
+	// Storage keeps categories within MAX_CATEGORY_LENGTH, under a choice's
+	// 100 characters; fitted anyway, as one too long fails the whole answer.
+	return rankChoices(getCategories(lookup.collection.id), typed, nameKey).map((category) => ({
+		name: fitTo(category, MAX_CHOICE_NAME),
+		value: fitTo(category, MAX_CHOICE_NAME),
 	}));
 }

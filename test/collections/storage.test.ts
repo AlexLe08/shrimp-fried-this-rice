@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
+	MAX_CATEGORY_LENGTH,
 	MAX_COLLECTIONS_PER_GUILD,
+	MAX_COLLECTION_NAME_LENGTH,
 	MAX_ITEMS_PER_COLLECTION,
+	MAX_ITEM_NAME_LENGTH,
 	addItem,
 	cleanName,
 	createCollection,
@@ -111,8 +114,8 @@ describe('collections', () => {
 		const minions = collection('Minions');
 		const kirin = item(mounts, 'Kirin');
 		const wind = item(minions, 'Wind-up Tonberry');
-		markObtained(kirin, 'u1', 'u1', 1);
-		markObtained(wind, 'u1', 'u1', 1);
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+		markObtained('g1', wind.id, 'u1', 'u1', 1);
 
 		expect(deleteCollection('g2', mounts.id)).toBe(false);
 		expect(deleteCollection('g1', mounts.id)).toBe(true);
@@ -129,10 +132,10 @@ describe('collections', () => {
 describe('deleteGuildCollections', () => {
 	it('deletes every collection in the server with its rows, and nothing of another server', () => {
 		const mounts = collection();
-		markObtained(item(mounts, 'Kirin'), 'u1', 'u1', 1);
+		markObtained('g1', item(mounts, 'Kirin').id, 'u1', 'u1', 1);
 		collection('Minions');
 		const theirs = collection('Theirs', 'g2');
-		markObtained(item(theirs, 'Kirin'), 'u1', 'u1', 1);
+		markObtained('g2', item(theirs, 'Kirin').id, 'u1', 'u1', 1);
 
 		deleteGuildCollections('g1');
 
@@ -141,6 +144,41 @@ describe('deleteGuildCollections', () => {
 		expect(rowCount('collection_items')).toBe(1);
 		expect(rowCount('collection_members')).toBe(1);
 		expect(rowCount('collection_entries')).toBe(1);
+	});
+});
+
+describe('invalid names', () => {
+	it('refuses a name of spaces only or too long, and a category too long', () => {
+		expect(createCollection('g1', '   ', 1)).toEqual({ ok: false, error: 'invalid' });
+		expect(createCollection('g1', 'x'.repeat(MAX_COLLECTION_NAME_LENGTH + 1), 1)).toEqual({
+			ok: false,
+			error: 'invalid',
+		});
+		const c = collection();
+		expect(renameCollection('g1', c.id, ' ')).toEqual({ ok: false, error: 'invalid' });
+		expect(addItem('g1', c.id, { name: ' ', category: 'x' })).toEqual({ ok: false, error: 'invalid' });
+		expect(addItem('g1', c.id, { name: 'x'.repeat(MAX_ITEM_NAME_LENGTH + 1), category: 'x' })).toEqual({
+			ok: false,
+			error: 'invalid',
+		});
+		expect(addItem('g1', c.id, { name: 'Kirin', category: 'x'.repeat(MAX_CATEGORY_LENGTH + 1) })).toEqual({
+			ok: false,
+			error: 'invalid',
+		});
+		const kirin = item(c, 'Kirin');
+		expect(updateItem('g1', kirin.id, { name: '' })).toEqual({ ok: false, error: 'invalid' });
+		expect(updateItem('g1', kirin.id, { category: 'x'.repeat(MAX_CATEGORY_LENGTH + 1) })).toEqual({
+			ok: false,
+			error: 'invalid',
+		});
+		expect(getItems(c.id).map((i) => [i.name, i.category])).toEqual([['Kirin', 'Trials']]);
+	});
+
+	it('accepts names at the limits', () => {
+		const c = collection('x'.repeat(MAX_COLLECTION_NAME_LENGTH));
+		expect(
+			addItem('g1', c.id, { name: 'y'.repeat(MAX_ITEM_NAME_LENGTH), category: 'z'.repeat(MAX_CATEGORY_LENGTH) }).ok,
+		).toBe(true);
 	});
 });
 
@@ -173,6 +211,20 @@ describe('items', () => {
 		item(c, 'Kirin', 'Dawntrail Trials');
 		expect(item(c, 'Ixion', '  ').category).toBe('Other');
 		expect(item(c, 'Phoenix', 'dawntrail  TRIALS').category).toBe('Dawntrail Trials');
+	});
+
+	it('joins a category in another case beyond A to Z', () => {
+		const c = collection();
+		item(c, 'Kirin', 'Été');
+		expect(item(c, 'Ixion', 'été').category).toBe('Été');
+		expect(getCategories(c.id)).toEqual(['Été']);
+	});
+
+	it("lets an item's edit change its own category's case", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin', 'hunts');
+		const edited = updateItem('g1', kirin.id, { category: 'Hunts' });
+		expect(edited.ok && edited.value.category).toBe('Hunts');
 	});
 
 	it('orders categories by their first item, then items as added', () => {
@@ -212,7 +264,7 @@ describe('items', () => {
 		const c = collection();
 		const kirin = item(c, 'Kirin', 'Trials');
 		item(c, 'Ixion', 'Hunts');
-		markObtained(kirin, 'u1', 'u1', 1);
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
 
 		expect(updateItem('g1', kirin.id, { name: 'ixion' })).toEqual({ ok: false, error: 'duplicate' });
 		const moved = updateItem('g1', kirin.id, { name: 'Kirin (Gold)', category: 'hunts' });
@@ -230,9 +282,9 @@ describe('items', () => {
 		const c = collection();
 		const kirin = item(c, 'Kirin');
 		const ixion = item(c, 'Ixion');
-		markObtained(kirin, 'u1', 'u1', 1);
-		markObtained(kirin, 'u2', 'u2', 1);
-		markObtained(ixion, 'u1', 'u1', 1);
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+		markObtained('g1', kirin.id, 'u2', 'u2', 1);
+		markObtained('g1', ixion.id, 'u1', 'u1', 1);
 
 		expect(deleteItem('g2', kirin.id)).toBe(false);
 		expect(deleteItem('g1', kirin.id)).toBe(true);
@@ -248,12 +300,13 @@ describe('importItems', () => {
 		const c = collection();
 		item(c, 'Kirin');
 		const result = importItems('g1', c.id, [
+			{ name: '  ', category: 'Trials' },
 			{ name: 'kirin', category: 'Trials' },
 			{ name: 'Ixion', category: 'Hunts' },
 			{ name: 'IXION', category: 'Hunts' },
 			{ name: 'Phoenix', category: '' },
 		]);
-		expect(result).toEqual({ added: 2, duplicates: 2, overLimit: 0 });
+		expect(result).toEqual({ added: 2, duplicates: 2, overLimit: 0, invalid: 1 });
 		expect(getItems(c.id).map((i) => [i.name, i.category])).toEqual([
 			['Kirin', 'Trials'],
 			['Ixion', 'Hunts'],
@@ -274,7 +327,7 @@ describe('importItems', () => {
 				{ name: 'Too many', category: 'All' },
 				{ name: 'Item 0', category: 'All' },
 			]),
-		).toEqual({ added: 1, duplicates: 1, overLimit: 1 });
+		).toEqual({ added: 1, duplicates: 1, overLimit: 1, invalid: 0 });
 	});
 
 	it("imports nothing into another server's collection", () => {
@@ -287,8 +340,8 @@ describe('importItems', () => {
 describe('members and entries', () => {
 	it('joins once, keeping the first join time', () => {
 		const c = collection();
-		expect(joinCollection(c.id, 'u1', 5)).toBe(true);
-		expect(joinCollection(c.id, 'u1', 9)).toBe(false);
+		expect(joinCollection('g1', c.id, 'u1', 5)).toBe(true);
+		expect(joinCollection('g1', c.id, 'u1', 9)).toBe(false);
 		expect(isCollectionMember(c.id, 'u1')).toBe(true);
 		expect(getMembers(c.id)).toEqual([{ collection_id: c.id, user_id: 'u1', joined_at: 5 }]);
 	});
@@ -296,8 +349,8 @@ describe('members and entries', () => {
 	it('marks an item obtained once, joining the member, and records who changed it', () => {
 		const c = collection();
 		const kirin = item(c, 'Kirin');
-		expect(markObtained(kirin, 'u1', 'mod1', 7)).toBe(true);
-		expect(markObtained(kirin, 'u1', 'u1', 8)).toBe(false);
+		expect(markObtained('g1', kirin.id, 'u1', 'mod1', 7)).toBe(true);
+		expect(markObtained('g1', kirin.id, 'u1', 'u1', 8)).toBe(false);
 		expect(isCollectionMember(c.id, 'u1')).toBe(true);
 		expect(getCollectionEntries(c.id)).toEqual([
 			{ item_id: kirin.id, user_id: 'u1', obtained_at: 7, updated_by: 'mod1' },
@@ -307,20 +360,20 @@ describe('members and entries', () => {
 	it('marks an item missing, still joining a member who never had it', () => {
 		const c = collection();
 		const kirin = item(c, 'Kirin');
-		expect(markMissing(kirin, 'u2', 3)).toBe(false);
+		expect(markMissing('g1', kirin.id, 'u2', 3)).toBe(false);
 		expect(isCollectionMember(c.id, 'u2')).toBe(true);
-		markObtained(kirin, 'u1', 'u1', 1);
-		expect(markMissing(kirin, 'u1', 4)).toBe(true);
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+		expect(markMissing('g1', kirin.id, 'u1', 4)).toBe(true);
 		expect(getObtainedItemIds(c.id, 'u1')).toEqual(new Set());
 	});
 
 	it('lists the members missing an item, longest-standing first', () => {
 		const c = collection();
 		const kirin = item(c, 'Kirin');
-		joinCollection(c.id, 'late', 30);
-		joinCollection(c.id, 'early', 10);
-		markObtained(kirin, 'has', 'has', 20);
-		joinCollection(collection('Other').id, 'elsewhere', 1);
+		joinCollection('g1', c.id, 'late', 30);
+		joinCollection('g1', c.id, 'early', 10);
+		markObtained('g1', kirin.id, 'has', 'has', 20);
+		joinCollection('g1', collection('Other').id, 'elsewhere', 1);
 		expect(getMembersMissing(kirin)).toEqual(['early', 'late']);
 	});
 
@@ -330,9 +383,28 @@ describe('members and entries', () => {
 		const kirin = item(mounts, 'Kirin');
 		item(mounts, 'Ixion');
 		const wind = item(minions, 'Wind-up');
-		markObtained(kirin, 'u1', 'u1', 1);
-		markObtained(wind, 'u1', 'u1', 1);
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+		markObtained('g1', wind.id, 'u1', 'u1', 1);
 		expect(getObtainedItemIds(mounts.id, 'u1')).toEqual(new Set([kirin.id]));
+	});
+
+	it("writes nothing for an item or collection that's gone or in another server", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		const ixion = item(c, 'Ixion');
+		deleteItem('g1', kirin.id);
+		expect(markObtained('g1', kirin.id, 'u1', 'u1', 1)).toBeUndefined();
+		expect(markMissing('g1', kirin.id, 'u1', 1)).toBeUndefined();
+		expect(markObtained('g2', ixion.id, 'u1', 'u1', 1)).toBeUndefined();
+		expect(joinCollection('g2', c.id, 'u1', 1)).toBeUndefined();
+		expect(leaveCollection('g2', c.id, 'u1')).toBeUndefined();
+		expect(rowCount('collection_members')).toBe(0);
+
+		deleteCollection('g1', c.id);
+		expect(markObtained('g1', ixion.id, 'u1', 'u1', 1)).toBeUndefined();
+		expect(joinCollection('g1', c.id, 'u1', 1)).toBeUndefined();
+		expect(rowCount('collection_members')).toBe(0);
+		expect(rowCount('collection_entries')).toBe(0);
 	});
 
 	it('leaving takes the member and their entries out of that collection only', () => {
@@ -340,22 +412,22 @@ describe('members and entries', () => {
 		const minions = collection('Minions');
 		const kirin = item(mounts, 'Kirin');
 		const wind = item(minions, 'Wind-up');
-		markObtained(kirin, 'u1', 'u1', 1);
-		markObtained(kirin, 'u2', 'u2', 1);
-		markObtained(wind, 'u1', 'u1', 1);
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+		markObtained('g1', kirin.id, 'u2', 'u2', 1);
+		markObtained('g1', wind.id, 'u1', 'u1', 1);
 
-		expect(leaveCollection(mounts.id, 'u1')).toBe(true);
+		expect(leaveCollection('g1', mounts.id, 'u1')).toBe(true);
 		expect(isCollectionMember(mounts.id, 'u1')).toBe(false);
 		expect(getCollectionEntries(mounts.id).map((e) => e.user_id)).toEqual(['u2']);
 		expect(getObtainedItemIds(minions.id, 'u1')).toEqual(new Set([wind.id]));
-		expect(leaveCollection(mounts.id, 'u1')).toBe(false);
+		expect(leaveCollection('g1', mounts.id, 'u1')).toBe(false);
 	});
 });
 
 describe('__resetForTests', () => {
 	it('clears the collection tables', () => {
 		const c = collection();
-		markObtained(item(c, 'Kirin'), 'u1', 'u1', 1);
+		markObtained('g1', item(c, 'Kirin').id, 'u1', 'u1', 1);
 		__resetForTests();
 		for (const table of ['collections', 'collection_items', 'collection_members', 'collection_entries']) {
 			expect(rowCount(table)).toBe(0);
