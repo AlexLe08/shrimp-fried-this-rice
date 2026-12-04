@@ -207,8 +207,8 @@ Key production-specific details, for future reference:
 | `/recruit snooze <name> <days>` | Moves the follow-up to `days` from now, to ask again later. |
 | `/recruit remove <name>` | Deletes an entry added by mistake. |
 | `/recruit config [channel] [role] [no_ping] [days]` | Sets the channel follow-ups are posted in, the role pinged (`no_ping:True` stops pinging), and the default days for new entries; options left out keep their value. With no options, shows the settings. Resumes paused follow-ups. |
-| `/collection add <item>` | Marks an item as obtained, joining you to its collection, and says how many of it you have (15 / 32). `item` is autocompleted with the items you don't have, from every collection in the server. Any member; guild-only; ephemeral. |
-| `/collection remove <item>` | Unmarks an item; autocompleted with the items you have. Ephemeral. |
+| `/collection add <item>` | Marks an item as obtained, joining you to its collection, and says how many of its items you have (15 / 32). `item` is autocompleted with the items you don't have, from every collection in the server. Any member; guild-only; ephemeral. |
+| `/collection remove <item>` | Unmarks an item, joining you to its collection as `add` does; autocompleted with the items you have. Ephemeral. |
 | `/collection view [collection] [member] [category]` | Shows a member's obtained and missing items by category, with a count (yours by default; anyone may view anyone). A collection too big for one message shows missing items in full and obtained ones as counts, and past that is cut short with "…and N more", pointing to `category`. `collection` is needed only when the server has several. Public, pinging nobody. |
 | `/collection list [collection] [category]` | Shows a collection's items by category. Public. |
 | `/collection needs <item>` | Lists the members of the item's collection who still need it, longest-standing first, as mentions that don't ping. Public. |

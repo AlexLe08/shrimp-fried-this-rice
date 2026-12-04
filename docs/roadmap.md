@@ -1321,8 +1321,8 @@ them ahead of items 5 and 6.
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), the catalog imported
    once from the group's spreadsheet; members tick their own items.
-   B2, storage, is done (Done above); next B3 (`/collection`) and B4
-   (`/collectionadmin`) side by side, then B5 (export) and B6 (the
+   B2 (storage) and B3 (`/collection`) are done (Done above); next B4
+   (`/collectionadmin`, built beside B3), then B5 (export) and B6 (the
    dashboard's collections page).
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
