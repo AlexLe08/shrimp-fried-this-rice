@@ -25,7 +25,7 @@ const BY_NAME = new Map(SUBCOMMANDS.map((subcommand) => [subcommand.name, subcom
  * `remove` those they have, otherwise all. Their items are read once per
  * collection, as the server's items span several.
  */
-export function itemFilter(subcommand: string, userId: string): ((item: GuildItem) => boolean) | undefined {
+function itemFilter(subcommand: string, userId: string): ((item: GuildItem) => boolean) | undefined {
 	if (subcommand !== 'add' && subcommand !== 'remove') return undefined;
 	const obtained = new Map<number, Set<number>>();
 	const has = (item: GuildItem) => {

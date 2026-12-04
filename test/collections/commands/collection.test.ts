@@ -295,6 +295,12 @@ describe('/collection view', () => {
 			'No collection named **Cards** in this server. Pick one from the list as you type.',
 		);
 	});
+	it('keeps the reply to a long unknown collection name within a message', async () => {
+		collection();
+		const text = await runText('view', { strings: { collection: '_'.repeat(100) } });
+		expect(text.length).toBeLessThanOrEqual(2000);
+		expect(text).toContain('No collection named **\\_\\_');
+	});
 });
 
 describe('/collection list', () => {

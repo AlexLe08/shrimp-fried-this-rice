@@ -189,6 +189,23 @@ describe('buildCatalogEmbed', () => {
 		]);
 	});
 
+	it('shows headings, lists and masked links in names as typed', () => {
+		const embed = buildCatalogEmbed({
+			collectionName: '# Mounts',
+			items: [
+				item(1, '# Raid', '- Shop'),
+				item(2, '- Foo', '- Shop'),
+				item(3, '1. Foo', '- Shop'),
+				item(4, '[x](https://e.com)', '- Shop'),
+			],
+		}).toJSON();
+
+		expect(embed.title).toBe('\\# Mounts');
+		expect(embed.fields).toEqual([
+			{ name: '\\- Shop · 4', value: '\\# Raid\n\\- Foo\n1\\. Foo\n\\[x](https://e.com)' },
+		]);
+	});
+
 	it('counts one item in one category', () => {
 		const embed = buildCatalogEmbed({ collectionName: 'Mounts', items: [item(1, 'Kirin')] }).toJSON();
 		expect(embed.description).toBe('1 item in 1 category');

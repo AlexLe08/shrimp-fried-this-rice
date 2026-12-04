@@ -15,6 +15,12 @@ export const EMBED_LIMITS = {
 } as const;
 
 const COLOR = 0x5865f2;
+
+// Names are shown as typed: on a line of its own, "# Raid", "- Foo" or
+// "1. Foo" would otherwise render as a heading or list, and "[x](url)" as a link.
+function escapeName(name: string): string {
+	return escapeMarkdown(name, { heading: true, bulletedList: true, numberedList: true, maskedLink: true });
+}
 const OBTAINED = '✅';
 const MISSING = '❌';
 
@@ -118,7 +124,7 @@ function fill(
 }
 
 function titleOf(parts: string[], category: string | undefined): string {
-	const title = [...parts, ...(category === undefined ? [] : [category])].map((part) => escapeMarkdown(part));
+	const title = [...parts, ...(category === undefined ? [] : [category])].map((part) => escapeName(part));
 	return fitTo(title.join(' · '), EMBED_LIMITS.title);
 }
 
@@ -151,21 +157,19 @@ export function buildProgressEmbed(view: ProgressView): EmbedBuilder {
 	const has = (item: CollectionItem) => view.obtained.has(item.id);
 	const description = [`**${view.items.filter(has).length} / ${view.items.length}** obtained`];
 	if (!view.joined) {
-		description.push(
-			`${escapeMarkdown(view.memberName)} hasn't joined this collection, so everything shows as missing.`,
-		);
+		description.push(`${escapeName(view.memberName)} hasn't joined this collection, so everything shows as missing.`);
 	}
 	if (view.items.length === 0) return titledEmbed(title).setDescription([...description, NO_ITEMS].join('\n'));
 
 	const groups = byCategory(view.items).map((group) => {
 		const obtained = group.items.filter(has).length;
-		return { ...group, obtained, heading: `${escapeMarkdown(group.category)} · ${obtained} / ${group.items.length}` };
+		return { ...group, obtained, heading: `${escapeName(group.category)} · ${obtained} / ${group.items.length}` };
 	});
 	const full: Section[] = groups.map((group) => ({
-		category: escapeMarkdown(group.category),
+		category: escapeName(group.category),
 		heading: group.heading,
 		lines: group.items.map((item) => ({
-			text: `${has(item) ? OBTAINED : MISSING} ${escapeMarkdown(item.name)}`,
+			text: `${has(item) ? OBTAINED : MISSING} ${escapeName(item.name)}`,
 			items: 1,
 		})),
 	}));
@@ -184,8 +188,8 @@ export function buildProgressEmbed(view: ProgressView): EmbedBuilder {
 					];
 		const missing = group.items
 			.filter((item) => !has(item))
-			.map((item) => ({ text: `${MISSING} ${escapeMarkdown(item.name)}`, items: 1 }));
-		return { category: escapeMarkdown(group.category), heading: group.heading, lines: [...counted, ...missing] };
+			.map((item) => ({ text: `${MISSING} ${escapeName(item.name)}`, items: 1 }));
+		return { category: escapeName(group.category), heading: group.heading, lines: [...counted, ...missing] };
 	});
 
 	return fill(
@@ -221,9 +225,9 @@ export function buildCatalogEmbed(view: CatalogView): EmbedBuilder {
 	const categories = groups.length === 1 ? '1 category' : `${groups.length} categories`;
 	const description = [view.category === undefined ? `${items} in ${categories}` : items];
 	const sections: Section[] = groups.map((group) => ({
-		category: escapeMarkdown(group.category),
-		heading: `${escapeMarkdown(group.category)} · ${group.items.length}`,
-		lines: group.items.map((item) => ({ text: escapeMarkdown(item.name), items: 1 })),
+		category: escapeName(group.category),
+		heading: `${escapeName(group.category)} · ${group.items.length}`,
+		lines: group.items.map((item) => ({ text: escapeName(item.name), items: 1 })),
 	}));
 	return fill(title, [{ sections }], { description, category: view.category, total: view.items.length });
 }

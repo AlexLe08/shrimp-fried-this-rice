@@ -46,6 +46,7 @@ exports[`deploy-commands > registers the same command definitions 1`] = `
           {
             "autocomplete": true,
             "description": "Which collection (needed only if the server has several)",
+            "max_length": 100,
             "name": "collection",
             "required": false,
             "type": 3,
@@ -74,6 +75,7 @@ exports[`deploy-commands > registers the same command definitions 1`] = `
           {
             "autocomplete": true,
             "description": "Which collection (needed only if the server has several)",
+            "max_length": 100,
             "name": "collection",
             "required": false,
             "type": 3,
@@ -111,6 +113,7 @@ exports[`deploy-commands > registers the same command definitions 1`] = `
           {
             "autocomplete": true,
             "description": "Which collection (needed only if the server has several)",
+            "max_length": 100,
             "name": "collection",
             "required": false,
             "type": 3,
@@ -125,6 +128,7 @@ exports[`deploy-commands > registers the same command definitions 1`] = `
           {
             "autocomplete": true,
             "description": "Which collection (needed only if the server has several)",
+            "max_length": 100,
             "name": "collection",
             "required": false,
             "type": 3,

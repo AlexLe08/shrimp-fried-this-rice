@@ -4,7 +4,7 @@ import {
 	type SlashCommandStringOption,
 	type SlashCommandSubcommandBuilder,
 } from 'discord.js';
-import { DISCORD_MESSAGE_LIMIT, fitLines, replyEphemeral } from '../../core/discord.ts';
+import { DISCORD_MESSAGE_LIMIT, fitLines, fitTo, replyEphemeral } from '../../core/discord.ts';
 import { resolveCollection, resolveItem } from '../lookup.ts';
 import {
 	getCategories,
@@ -42,6 +42,7 @@ export function collectionOption(option: SlashCommandStringOption): SlashCommand
 	return option
 		.setName('collection')
 		.setDescription('Which collection (needed only if the server has several)')
+		.setMaxLength(100)
 		.setAutocomplete(true);
 }
 
@@ -77,7 +78,7 @@ export async function findCollection(interaction: GuildCommandInteraction): Prom
 	const reply = {
 		none: 'This server has no collections yet. A moderator creates one with `/collectionadmin create`.',
 		pick: 'This server has several collections: choose one with the `collection` option.',
-		not_found: `No collection named ${shownName(value ?? '')} in this server. Pick one from the list as you type.`,
+		not_found: `No collection named ${shownName(fitTo(value ?? '', 100))} in this server. Pick one from the list as you type.`,
 	}[lookup.error];
 	await replyEphemeral(interaction, reply);
 	return null;
