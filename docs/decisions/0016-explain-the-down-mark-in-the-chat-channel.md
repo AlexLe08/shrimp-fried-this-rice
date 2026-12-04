@@ -1,6 +1,6 @@
 # 0016: The bot explains the ⛔ once per outage in the chat channel, and tries again 10 minutes after a refused one
 
-Status: Proposed · 2026-12-03; superseded in part by [0017](0017-bridge-managers-configure-the-down-mark.md) (the time between two posts is each bridge's setting)
+Status: Accepted · 2026-12-03; superseded in part by [0017](0017-bridge-managers-configure-the-down-mark.md) (the time between two posts is each bridge's setting)
 
 ## Context
 
@@ -62,7 +62,7 @@ restarts.
 
 **Why:**
 
-TODO(Alex)
+It is important that a message is sent directly to explain this behavior in the event of any new server members interacting in the channel. By sending the reaction first and then the message it immediately explains the behavior then and there without needing to scroll up.
 
 ## Consequences
 

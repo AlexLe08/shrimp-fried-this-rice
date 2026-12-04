@@ -1,6 +1,6 @@
 # 0017: A bridge's managers choose its down mark: the reaction, its emoji, the post, and how often
 
-Status: Proposed · 2026-12-03
+Status: Accepted · 2026-12-03
 
 ## Context
 
@@ -56,7 +56,7 @@ behaves as before.
 
 **Why:**
 
-TODO(Alex)
+Customizable options where possible allow server owners freedom to decide. The options that are fixed were decided to stay fixed as they have much further outreach to affect other servers as well, or may easily allow a server owner and possibly members to abuse them in unintended ways that could affect the bot's own standing. Options may be revisited at a later time if there is some demand for certain parameters to be customizable.
 
 ## Consequences
 
