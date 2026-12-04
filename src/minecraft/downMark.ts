@@ -11,7 +11,9 @@ import type { MinecraftBridge } from './storage.ts';
 // (no report yet, or no live session, as just after a deploy) never is.
 // Decision 0016: the first ⛔ of an outage also gets one post saying what
 // it means. Decision 0017: each bridge's managers choose whether it reacts,
-// with which emoji, and whether and how often it posts.
+// with which emoji, and whether and how often it posts. Decision 0018: chat
+// is marked the same way while the bridge's helper is away, as the bot
+// holds it 30 s for the helper, then drops it.
 
 /** The reaction a bridge gets unless its managers choose another (the column's default). */
 export const DOWN_MARK = '⛔';
@@ -39,15 +41,26 @@ const STOPS_MARKING = new Set<unknown>([RESTJSONErrorCodes.MissingPermissions, R
 // Deleted before the reaction landed, or its author blocked the bot: nothing to fix.
 const EXPECTED = new Set<unknown>([RESTJSONErrorCodes.UnknownMessage, RESTJSONErrorCodes.ReactionWasBlocked]);
 
+/** Why chat doesn't reach a bridge's game: its server is down, or its helper is away (decision 0018). */
+export type CutReason = 'down' | 'away';
+
+/** Since when, and why, chat posted for the bridge won't reach its game; null when it may. */
+export function cutOff(bridge: MinecraftBridge, hub: HelperHub): { reason: CutReason; since: number } | null {
+	const downSince = hub.downSince(bridge.id);
+	if (downSince !== null) return { reason: 'down', since: downSince };
+	const awaySince = hub.awaySince(bridge.id);
+	return awaySince === null ? null : { reason: 'away', since: awaySince };
+}
+
 /**
- * Marks `message` when every bridge it goes to has reported its server down
- * (with one still up, it reaches that game): a reaction from each bridge that
- * reacts, and the outage's explanation. Not waited on, so the relay never
- * waits on Discord.
+ * Marks `message` when no bridge it goes to will take it into its game
+ * (with one that will, it reaches that game): a reaction from each bridge
+ * that reacts, and the outage's explanation. Not waited on, so the relay
+ * never waits on Discord.
  */
 export function markIfDown(message: Message, bridges: MinecraftBridge[], hub: HelperHub): void {
 	if (bridges.length === 0) return;
-	if (!bridges.every((bridge) => hub.stateOf(bridge.id)?.up === false)) return;
+	if (!bridges.every((bridge) => cutOff(bridge, hub) !== null)) return;
 	// With no reaction to wait for, the message itself starts the explanation.
 	for (const bridge of bridges) if (bridge.down_reactions === 0) void explain(bridge, hub);
 	const reacting = bridges.filter((bridge) => bridge.down_reactions === 1);
@@ -120,14 +133,21 @@ export function isUnknownEmoji(emoji: string): boolean {
 }
 
 /** The explanation; `emoji` is the bridge's reaction, or null when it doesn't react. */
-export function downMarkText(serverName: string, emoji: string | null): string {
-	const down = `**${escapeMarkdown(serverName)}** is down, so messages posted here won't reach it until it's back.`;
-	return emoji === null ? down : `${emoji} ${down} Until then, they get a ${emoji}.`;
+export function downMarkText(serverName: string, emoji: string | null, reason: CutReason = 'down'): string {
+	const server = `**${escapeMarkdown(serverName)}**`;
+	// Members aren't told why the helper is away: the bot can't know.
+	const cut =
+		reason === 'down'
+			? `${server} is down, so messages posted here won't reach it until it's back.`
+			: `${server} isn't connected to Discord, so messages posted here won't reach it until it's back.`;
+	return emoji === null ? cut : `${emoji} ${cut} Until then, they get a ${emoji}.`;
 }
 
-// The outage each bridge's post was for (HelperHub's downSince), set before
-// posting so two marks at once post once. Memory only: a restart may explain
-// an outage again, once.
+// The outage each bridge's post was for, per reason (when it began), set
+// before posting so two marks at once post once. A new reason is a new
+// outage, which the bridge's gap still spaces out; a reason coming back with
+// the same start, as a down server whose helper was away a while, isn't.
+// Memory only: a restart may explain an outage again, once.
 const explained = new Map<string, number>();
 // After a failed post, as the announcement waits: a webhook refusing every
 // post would otherwise be asked at each mark, and refused requests count
@@ -144,22 +164,25 @@ const goneWebhooks = new Set<string>();
 
 async function explain(bridge: MinecraftBridge, hub: HelperHub): Promise<void> {
 	if (bridge.down_notice === 0) return;
-	const since = hub.downSince(bridge.id);
-	if (since === null || explained.get(bridge.id) === since) return;
+	const cut = cutOff(bridge, hub);
+	if (cut === null) return;
+	const key = `${bridge.id}:${cut.reason}`;
+	const since = cut.since;
+	if (explained.get(key) === since) return;
 	if (goneWebhooks.has(bridge.chat_webhook_id) || (retryExplainAt.get(bridge.id) ?? 0) > Date.now()) return;
 	const last = lastExplainedAt.get(bridge.id);
 	if (last !== undefined && Date.now() < last + bridge.down_notice_gap_minutes * 60_000) return;
-	explained.set(bridge.id, since);
+	explained.set(key, since);
 	try {
 		await postWithWebhook({
 			webhook: { id: bridge.chat_webhook_id, token: bridge.chat_webhook_token },
 			username: bridge.server_name,
-			content: downMarkText(bridge.server_name, bridge.down_reactions === 1 ? emojiOf(bridge) : null),
+			content: downMarkText(bridge.server_name, bridge.down_reactions === 1 ? emojiOf(bridge) : null, cut.reason),
 		});
 		lastExplainedAt.set(bridge.id, Date.now());
 	} catch (error) {
 		// Only this outage's: a later one's post may have set its own meanwhile.
-		if (explained.get(bridge.id) === since) explained.delete(bridge.id);
+		if (explained.get(key) === since) explained.delete(key);
 		if ((error as { code?: unknown } | null)?.code === RESTJSONErrorCodes.UnknownWebhook) {
 			goneWebhooks.add(bridge.chat_webhook_id);
 			console.error(

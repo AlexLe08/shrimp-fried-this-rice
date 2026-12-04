@@ -19,6 +19,12 @@ export const MESSAGE_HOLD_MS = 30_000;
 export const MAX_HELD_MESSAGES = 200;
 // Keeps one answer's sealed body small; the rest go with the next poll.
 export const MAX_MESSAGES_PER_POLL = 50;
+/**
+ * How long after the bot starts a bridge with no live session counts as its
+ * helper being away (decision 0018): helpers reconnect after a deploy within
+ * their longest wait between tries, 60 s, so a deploy marks nothing.
+ */
+export const AWAY_AFTER_START_MS = 2 * 60_000;
 
 export type PollResult =
 	| { kind: 'messages'; messages: unknown[] }
@@ -55,11 +61,13 @@ export interface ReportedState extends ServerState {
 
 export class HelperHub {
 	readonly #now: () => number;
+	readonly #startedAt: number;
 	readonly #bridges = new Map<string, BridgeState>();
 	#closed = false;
 
 	constructor(now: () => number = Date.now) {
 		this.#now = now;
+		this.#startedAt = now();
 	}
 
 	/**
@@ -118,6 +126,20 @@ export class HelperHub {
 	 */
 	downSince(bridgeId: string): number | null {
 		return this.stateOf(bridgeId)?.up === false ? (this.#bridges.get(bridgeId)?.downSince ?? null) : null;
+	}
+
+	/**
+	 * Since when the bridge's helper has been away (decision 0018): its session
+	 * lapsed, or none since the bot started, whichever came later. Null while a
+	 * session is live, and for AWAY_AFTER_START_MS after the bot starts, when
+	 * the bot can't tell an absent helper from one still reconnecting.
+	 */
+	awaySince(bridgeId: string): number | null {
+		const state = this.#bridges.get(bridgeId);
+		if (state && this.#isLive(state)) return null;
+		if (this.#now() < this.#startedAt + AWAY_AFTER_START_MS) return null;
+		// leaseEndsAt is when the last session lapsed, or 0 if there was none.
+		return Math.max(this.#startedAt, state?.leaseEndsAt ?? 0);
 	}
 
 	/**
@@ -191,7 +213,10 @@ export class HelperHub {
 	end(bridgeId: string): void {
 		const state = this.#bridges.get(bridgeId);
 		if (!state) return;
-		this.#bridges.delete(bridgeId);
+		// A fresh state, not none: the helper is away from now (decision
+		// 0018), not since the bot started, or this absence could pass for one
+		// already explained.
+		this.#bridges.set(bridgeId, { ...this.#emptyState(), leaseEndsAt: this.#now() });
 		state.session = null;
 		state.queue = [];
 		state.held?.answer({ kind: 'session-ended' });
@@ -219,10 +244,14 @@ export class HelperHub {
 	#state(bridgeId: string): BridgeState {
 		let state = this.#bridges.get(bridgeId);
 		if (!state) {
-			state = { session: null, leaseEndsAt: 0, held: null, queue: [], server: null, downSince: null };
+			state = this.#emptyState();
 			this.#bridges.set(bridgeId, state);
 		}
 		return state;
+	}
+
+	#emptyState(): BridgeState {
+		return { session: null, leaseEndsAt: 0, held: null, queue: [], server: null, downSince: null };
 	}
 
 	// A poll held open keeps the lease, however long ago the last one ended.

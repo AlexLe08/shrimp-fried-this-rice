@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+	AWAY_AFTER_START_MS,
 	HelperHub,
 	LEASE_MS,
 	MAX_HELD_MESSAGES,
@@ -364,6 +365,72 @@ describe('HelperHub', () => {
 			hub.connect('bridge-2');
 			hub.reportState(BRIDGE, session, UP, Date.now());
 			expect(hub.stateOf('bridge-2')).toBeNull();
+		});
+	});
+
+	describe('a helper away (decision 0018)', () => {
+		it('is not away for AWAY_AFTER_START_MS after the bot starts, then away since the start', () => {
+			const hub = new HelperHub();
+			const startedAt = Date.now();
+			vi.advanceTimersByTime(AWAY_AFTER_START_MS - 1);
+			expect(hub.awaySince(BRIDGE)).toBeNull();
+
+			vi.advanceTimersByTime(1);
+			expect(hub.awaySince(BRIDGE)).toBe(startedAt);
+		});
+
+		it('is away since the session lapsed, LEASE_MS after its last poll ended', async () => {
+			const hub = new HelperHub();
+			vi.advanceTimersByTime(AWAY_AFTER_START_MS);
+			const session = hub.connect(BRIDGE);
+			hub.deliver(BRIDGE, 'hello');
+			await hub.poll(BRIDGE, session);
+			const lapsesAt = Date.now() + LEASE_MS;
+
+			vi.advanceTimersByTime(LEASE_MS);
+			expect(hub.awaySince(BRIDGE)).toBeNull();
+			vi.advanceTimersByTime(1);
+			expect(hub.awaySince(BRIDGE)).toBe(lapsesAt);
+		});
+
+		it('takes a lapse inside the first AWAY_AFTER_START_MS as away only once that window ends', async () => {
+			const hub = new HelperHub();
+			const startedAt = Date.now();
+			hub.deliver(BRIDGE, 'hello');
+			await hub.poll(BRIDGE, hub.connect(BRIDGE));
+			vi.advanceTimersByTime(LEASE_MS + 1);
+			expect(hub.awaySince(BRIDGE)).toBeNull();
+
+			vi.advanceTimersByTime(AWAY_AFTER_START_MS);
+			expect(hub.awaySince(BRIDGE)).toBe(startedAt + LEASE_MS);
+		});
+
+		it('is not away while a poll is held open, however long, nor once the helper connects again', async () => {
+			const hub = new HelperHub();
+			vi.advanceTimersByTime(AWAY_AFTER_START_MS);
+			const session = hub.connect(BRIDGE);
+			const poll = hub.poll(BRIDGE, session);
+			vi.advanceTimersByTime(POLL_HOLD_MS - 1);
+			expect(hub.awaySince(BRIDGE)).toBeNull();
+			vi.advanceTimersByTime(1);
+			await poll;
+
+			vi.advanceTimersByTime(LEASE_MS + 1);
+			expect(hub.awaySince(BRIDGE)).not.toBeNull();
+			hub.connect(BRIDGE);
+			expect(hub.awaySince(BRIDGE)).toBeNull();
+		});
+
+		it('is away since its end for a bridge ended, as regenerated, not since the bot started', () => {
+			const hub = new HelperHub();
+			vi.advanceTimersByTime(AWAY_AFTER_START_MS);
+			hub.connect(BRIDGE);
+			vi.advanceTimersByTime(1000);
+			hub.end(BRIDGE);
+
+			expect(hub.awaySince(BRIDGE)).toBe(Date.now());
+			hub.connect(BRIDGE);
+			expect(hub.awaySince(BRIDGE)).toBeNull();
 		});
 	});
 

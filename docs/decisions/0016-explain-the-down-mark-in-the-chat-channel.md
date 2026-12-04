@@ -1,6 +1,6 @@
 # 0016: The bot explains the ⛔ once per outage in the chat channel, and tries again 10 minutes after a refused one
 
-Status: Accepted · 2026-12-03; superseded in part by [0017](0017-bridge-managers-configure-the-down-mark.md) (the time between two posts is each bridge's setting)
+Status: Accepted · 2026-12-03; superseded in part by [0017](0017-bridge-managers-configure-the-down-mark.md) (the time between two posts is each bridge's setting) and by [0018](0018-mark-chat-while-rcon-fails-or-the-helper-is-away.md) (chat is marked and explained too while RCON fails with the server up, or while the helper is away)
 
 ## Context
 
