@@ -82,16 +82,25 @@ TODO(Alex)
   today.
 - A bridge whose helper is gone for good (its host shut down, or never
   set up again after regenerating) marks every message posted there, and
-  posts at most once per gap. Its managers can turn the marks off, or
-  remove the bridge.
-- A helper away for under a minute (restarted, or its connection
-  dropped) isn't marked: its session hasn't lapsed. Chat posted then is
-  held 30 s, as before.
+  posts once, then once more after each restart of the bot. Its managers
+  can turn the marks off, or remove the bridge.
+- The mark is right to within the 30 s hold, both ways. A helper away
+  for under a minute (restarted, or its connection dropped) isn't
+  marked, as its session hasn't lapsed: chat posted then is held 30 s,
+  as before, and lost unmarked if the helper isn't back by then. A
+  message marked just before the helper comes back is still held, and
+  reaches the game if it reconnects within 30 s. Not holding chat for a
+  bridge whose helper is away would make the mark exact, at the cost of
+  those messages.
 - A bot restart starts the 2 minutes again, so a helper already away
   before the deploy is marked again only after them. Chat posted in
   them is lost unmarked, as before this record.
 - A server down whose helper then goes away is two outages: the second
-  is posted once the bridge's gap has passed since the first.
+  is posted once the bridge's gap has passed since the first. The bot
+  keeps the last outage explained for each reason, so the helper coming
+  back to report the same outage down doesn't explain it a third time.
+- Regenerating a bridge ends its helper's session; the absence counts
+  from then, so it's explained though one was before.
 - The post can't say why the helper is away or what RCON's fault is; the
   alerts channel and the helper's log still say the latter to the
   server's owner.
