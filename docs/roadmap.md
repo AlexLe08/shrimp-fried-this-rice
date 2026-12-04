@@ -1217,6 +1217,14 @@ Later item), not a follow-up.
   reactions off, the post comes at the first message of an outage. The
   10 minutes after a refusal stay fixed, as they guard the whole bot. Not
   tried against a real server or the live bot.
+- **Chat marked while the helper is away** (2026-12-03, decision 0018,
+  the owner's picks). The same reaction and post, with each bridge's
+  settings, while a bridge's helper has no live session, once the bot
+  has been up 2 minutes (`AWAY_AFTER_START_MS`), so a deploy marks
+  nothing. The post has its own line ("isn't connected to Discord"),
+  and a new reason is a new outage. Works with every helper version.
+  The settings page's section now covers both. Not tried against a real
+  server or the live bot.
 
 ## Next up
 
@@ -1272,9 +1280,12 @@ them ahead of items 5 and 6.
    (decision 0015): the bot's route and store, and the helper's
    reports, the state on the dashboard's Minecraft page, the ⛔ on chat
    sent while the server is down, and its explanation once per outage
-   (decision 0016), are done (Done above). Still saying nothing in the
-   chat channel: RCON failing with the server up, and the helper not
-   connected (0016's Consequences).
+   (decision 0016), are done (Done above). Decision 0018 marks chat in
+   the two cases 0016's Consequences left silent: the helper away is
+   done (Done above); next, the helper reporting that chat can't go in
+   while RCON fails with the server up (a fault at its start or a
+   refused password at once, RCON not answering after 2 minutes), and
+   the bot marking it, with its own line in the post.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the

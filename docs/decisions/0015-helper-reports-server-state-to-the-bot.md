@@ -1,6 +1,6 @@
 # 0015: The helper reports its server's state to the bot, which shows it and marks chat sent while the server is down
 
-Status: Accepted · 2026-12-02; superseded in part by [0016](0016-explain-the-down-mark-in-the-chat-channel.md) (the ⛔ explained once per outage in the chat channel; a refused bridge tried again after 10 minutes) and by [0017](0017-bridge-managers-configure-the-down-mark.md) (each bridge's managers choose whether it reacts, and with which emoji)
+Status: Accepted · 2026-12-02; superseded in part by [0016](0016-explain-the-down-mark-in-the-chat-channel.md) (the ⛔ explained once per outage in the chat channel; a refused bridge tried again after 10 minutes), by [0017](0017-bridge-managers-configure-the-down-mark.md) (each bridge's managers choose whether it reacts, and with which emoji) and by [0018](0018-mark-chat-while-rcon-fails-or-the-helper-is-away.md) (chat is marked too while RCON fails with the server up, or while the helper is away)
 
 ## Context
 
