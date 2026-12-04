@@ -328,6 +328,7 @@ const PERMISSION_NAMES: Record<BotPermission, string> = {
 	ViewChannel: 'View Channel',
 	ManageWebhooks: 'Manage Webhooks',
 	ReadMessageHistory: 'Read Message History',
+	AddReactions: 'Add Reactions',
 };
 
 function problemText(problem: AddBridgeProblem, channelName: (id: string) => string | null): Page | string {
@@ -423,8 +424,9 @@ export function addBridgePage(server: { id: string; name: string }, view: AddBri
 								>
 							</p>
 							<p>
-								The bot needs View Channel and Manage Webhooks in both, and Read Message History in the chat channel. It
-								makes a webhook in each.
+								The bot needs View Channel and Manage Webhooks in both, and Read Message History and Add Reactions in
+								the chat channel. It makes a webhook in each, and reacts ⛔ to messages posted in the chat channel while
+								the server is down.
 							</p>
 							<p><button type="submit">Pair</button></p>
 						</form>`
@@ -711,6 +713,8 @@ export type PictureProblem = PictureField | 'limit';
 
 export interface BridgeSettingsView {
 	bridge: { id: string; serverName: string };
+	/** What the bot lacks in the chat channel to react ⛔ while the server is down (decision 0015). */
+	missingToMark: BotPermission[];
 	values: SettingsValues;
 	refused?: SettingsField[];
 	/** The pictures set for players, by name. */
@@ -765,6 +769,16 @@ export function bridgeSettingsPage(server: { id: string; name: string }, view: B
 								${refused.map((field) => html`<li>${REFUSED_TEXT[field]}</li>`)}
 							</ul>
 						</div>`
+					: ''
+			}
+			${
+				view.missingToMark.length > 0
+					? html`<p role="alert">
+							The bot needs ${view.missingToMark.map((name) => PERMISSION_NAMES[name]).join(' and ')} in its chat
+							channel to react ⛔ to messages posted there while the Minecraft server is down, as they won't reach the
+							game. Allow ${view.missingToMark.length === 1 ? 'it' : 'them'} for the bot in the channel's permissions.
+							If the bot was already refused there, the ⛔ comes back after its next restart.
+						</p>`
 					: ''
 			}
 			<p>

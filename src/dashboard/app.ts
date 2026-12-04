@@ -56,6 +56,8 @@ import { bridgeSettings, checkPictureChange, checkSettingsChange, hiddenPostsOf 
 import type { BridgePairing } from '../minecraft/dashboardPairing.ts';
 import { HelperHub, LEASE_MS, POLL_HOLD_MS } from '../minecraft/helperHub.ts';
 import { registerHelperRoutes } from '../minecraft/helperRoutes.ts';
+import { MARK_PERMISSIONS } from '../minecraft/downMark.ts';
+import { BOT_PERMISSIONS, type BotPermission } from '../minecraft/pairing.ts';
 import { queueLinkChanged } from '../minecraft/linkedPictures.ts';
 import { POST_KINDS } from '../minecraft/bridge/settings.ts';
 import { isPlayerName } from '../minecraft/bridge/shapes.ts';
@@ -564,11 +566,21 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	const regenerateForm = (guildId: string, userId: string, bridgeId: string) =>
 		`regenerate:${guildId}:${userId}:${bridgeId}`;
 
+	// Bridges paired before pairing asked for Add Reactions may lack it
+	// (decision 0015). Read from the cache; empty when it can't tell.
+	const missingToMark = (bridge: MinecraftBridge): BotPermission[] => {
+		const guild = guildIn(bridge.guild_id);
+		const me = guild?.members.me;
+		const ours = me ? guild.channels.cache.get(bridge.chat_channel_id)?.permissionsFor?.(me) : null;
+		return ours ? MARK_PERMISSIONS.filter((name) => !ours.has(BOT_PERMISSIONS[name])) : [];
+	};
+
 	const settingsView = (
 		bridge: MinecraftBridge,
 		form: Pick<BridgeSettingsView, 'refused' | 'pictureForm'> & { values?: SettingsValues } = {},
 	): BridgeSettingsView => ({
 		bridge: bridgeRef(bridge),
+		missingToMark: missingToMark(bridge),
 		values: form.values ?? {
 			serverName: bridge.server_name,
 			prefix: bridge.prefix,

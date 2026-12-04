@@ -1177,6 +1177,20 @@ Later item), not a follow-up.
   when the server went up or down. Only the bridge managers see it, as
   the page is theirs (0013). Not tried against a real server or the live
   dashboard.
+- **⛔ on chat sent while the server is down** (2026-12-03, last part of
+  decision 0015). `minecraft/downMark.ts`, called by the relay, reacts ⛔
+  to a message when every bridge it goes to has reported its server
+  down (one still up means it reaches that game), and passes it on as
+  before. Unknown marks nothing. Pairing asks for Add Reactions in the chat
+  channel, but regenerating doesn't, so a bridge paired before can
+  still revoke a leaked config (from review); a bridge's settings page names Add
+  Reactions or Read Message History when the bot's cached permissions
+  there lack them, for bridges paired before. Missing Permissions or
+  Missing Access is logged once and stops marking that bridge until its
+  chat channel changes or the bot restarts (Discord's invalid-request
+  limit), and the settings page says granting it brings the ⛔ back after
+  the next restart; Unknown Message and a blocked reaction are ignored.
+  Not tried against a real server or the live bot.
 
 ## Next up
 
@@ -1230,10 +1244,13 @@ them ahead of items 5 and 6.
    and a switch per kind of post in a bridge's dashboard settings (Done
    above); then the helper reporting its server's state to the bot
    (decision 0015): the bot's route and store, and the helper's
-   reports, and the state on the dashboard's Minecraft page, are done
-   (Done above); next the bot reacting ⛔ to a message posted in the chat
-   channel while the server is reported down, with Add Reactions in
-   pairing.
+   reports, the state on the dashboard's Minecraft page, and the ⛔ on
+   chat sent while the server is down, are done (Done above). Next, raised
+   by the owner on 2026-12-03 and to be decided first: saying in the chat
+   channel, before the first ⛔, that two-way chat is off and what the ⛔
+   means. Today only a clean stop says so (the stop post's second line,
+   and not when that post is switched off); a crash, RCON failing, or the
+   helper not connected say nothing in the chat channel.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), imported once from the
