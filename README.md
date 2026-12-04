@@ -213,7 +213,7 @@ Key production-specific details, for future reference:
 | `/collectionadmin item add <collection> <name> [category]` | Adds an item (up to 500 a collection). `category` offers the collection's categories and takes a new one typed in; left out, it's Other. A category typed in another case joins the existing one. |
 | `/collectionadmin item edit <item> [name] [category]` | Renames an item or moves it to another category, keeping everyone's entries. |
 | `/collectionadmin item remove <item>` | Removes an item and everyone's entry for it, after asking. |
-| `/collectionadmin item import <collection> <file>` | Adds many items from a CSV file (`.csv` or `.txt`, UTF-8, up to 256 KiB): one `name,category` per row, the category optional, a `name,category` header row skipped. Items already there are left as they are; the reply counts what was added, already there, over the limit, and the rows left out, by line. |
+| `/collectionadmin item import <collection> <file>` | Adds many items from a CSV file (`.csv` or `.txt`, UTF-8, up to 256 KiB): one `name,category` per row, the category optional, a `name` or `name,category` header row skipped. Items already there are left as they are; the reply counts what was added, already there, over the limit, and the rows left out, by line. |
 | `/collectionadmin entry add <member> <item>` / `entry remove <member> <item>` | Marks an item obtained, or not, for another member, recording the moderator who changed it. Not for bots. |
 | `/collectionadmin member remove <member> [collection]` | Takes a member out of a collection with their entries, after asking: for someone who left the server, which the bot isn't told about. |
 
