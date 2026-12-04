@@ -68,6 +68,7 @@ describe('deploy-commands', () => {
 		const definitions = sent.sort((a, b) => a.name.localeCompare(b.name));
 		expect(definitions.map((command) => command.name)).toEqual([
 			'collection',
+			'collectionadmin',
 			'minecraft',
 			'recruit',
 			'reminder',

@@ -458,7 +458,7 @@ Vocabulary used below: a **collection** (for example "FF14 Mounts") holds **item
 
 Autocomplete support is already on `main` (#22). `Command.autocomplete`, the routing in `src/core/events/interactionCreate.ts` ahead of the cooldown with a failure logged, and `getFocused`/`respond` in `test/mockInteraction.ts` all exist, and `/reminder`'s label autocomplete (`test/reminders/commands/reminderAutocomplete.test.ts`) is the pattern to follow.
 
-Still needed, each in the PR that first uses it: `test/mockInteraction.ts` gains `getRole` (E1, `/recruit config`), a focused-option *name* (B3, for commands with more than one autocomplete option), `getSubcommandGroup` (B4, the `item` and `entry` groups) and `getAttachment` (B4, import).
+`test/mockInteraction.ts` has what the track needs: `getRole` came with E1 (`/recruit config`), and a focused-option *name* (for commands with more than one autocomplete option), `getSubcommandGroup` (B4's `item`, `entry` and `member` groups) and `getAttachment` (B4's import) with B2.
 
 ### Schema
 

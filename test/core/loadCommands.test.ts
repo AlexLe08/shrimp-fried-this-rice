@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { Events } from 'discord.js';
+import type { Event } from '../../src/core/types/event.ts';
 import { findAreaModules, loadCommands } from '../../src/core/loadCommands.ts';
 
 const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
@@ -13,6 +15,7 @@ describe('findAreaModules', () => {
 	// index.ts has no test of its own, so this is what pins the events it listens to.
 	it('finds every event module in an area events folder', () => {
 		expect(relativeToSrc(findAreaModules('events'))).toEqual([
+			'collections/events/guildDelete.ts',
 			'core/events/interactionCreate.ts',
 			'core/events/ready.ts',
 			'minecraft/events/guildDelete.ts',
@@ -21,9 +24,19 @@ describe('findAreaModules', () => {
 		]);
 	});
 
+	// index.ts adds a listener per file, so an event two areas handle runs
+	// both handlers: each must be found, not one in place of the other.
+	it('finds an event handled in two areas once per area', async () => {
+		const names = await Promise.all(
+			findAreaModules('events').map(async (fileUrl) => ((await import(fileUrl)) as { default: Event }).default.name),
+		);
+		expect(names.filter((name) => name === Events.GuildDelete)).toHaveLength(2);
+	});
+
 	it('finds every command module in an area commands folder', () => {
 		expect(relativeToSrc(findAreaModules('commands'))).toEqual([
 			'collections/commands/collection.ts',
+			'collections/commands/collectionadmin.ts',
 			'ffxiv/commands/recruit.ts',
 			'minecraft/commands/minecraft.ts',
 			'reminders/commands/reminder.ts',
@@ -38,6 +51,7 @@ describe('loadCommands', () => {
 
 		expect(commands.map((command) => command.data.name)).toEqual([
 			'collection',
+			'collectionadmin',
 			'recruit',
 			'minecraft',
 			'reminder',

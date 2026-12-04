@@ -41,6 +41,7 @@ Deliberate choices from before the [decision records](docs/decisions/):
 - A follow-up is posted once, so there's no interval to retry it after. When its channel is gone or Discord refuses the post (missing permissions), that server's follow-ups are paused rather than retried each minute or dropped: they stay pending, `/recruit list` and `/recruit config` say why, and `/recruit config channel:` resumes them once the bot can post there.
 - A server's due follow-ups go out together, one post per minute's poll with a single ping, holding as many as fit in a message; the rest follow in the next minute's post. A backlog (follow-ups that came due while paused, or before `/recruit config`) would otherwise ping the role once per entry.
 - A follow-up's only ping is the configured role: the note is free text, and the moderator who added the entry is named, not pinged. `/recruit config` takes only a role the moderator could ping themselves (one that allows anyone to mention it, or with their own Mention Everyone), and never `@everyone`, so `/recruit` can't be used to ping a role its user can't. Like `/reminder create`, it warns but saves when the bot lacks permissions in the channel, or can't ping the role itself (the post then goes out without the ping).
+- `/collectionadmin item import` checks the file's name and the size Discord gives before downloading it, as Discord's content type is optional; then it downloads within 10 s, checks the size again, and refuses a file that isn't UTF-8 (Excel's plain "CSV" is saved in the computer's own encoding, which would garble accented names) rather than guessing. The import is all or nothing, and rows that would be refused (an empty or too long name or category, or a third column, most likely a name with an unquoted comma) are named by line rather than failing the file.
 
 ## ⚠️ Important: never run local dev against the production bot token
 
@@ -214,6 +215,17 @@ Key production-specific details, for future reference:
 | `/collection needs <item>` | Lists the members of the item's collection who still need it, longest-standing first, as mentions that don't ping. Public. |
 | `/collection join [collection]` | Joins a collection with nothing obtained, so `needs` lists you. Ephemeral. |
 | `/collection leave [collection]` | Takes you out of a collection with everything you marked in it, after a Leave or Cancel question. Ephemeral. |
+| `/collectionadmin create <name>` | Creates a collection in this server (up to 10), such as FF14 Mounts. |
+| `/collectionadmin rename <collection> <name>` | Renames a collection. |
+| `/collectionadmin delete <collection>` | Deletes a collection with its items and everyone's entries, after asking with Delete and Cancel buttons. |
+| `/collectionadmin item add <collection> <name> [category]` | Adds an item (up to 500 a collection). `category` offers the collection's categories and takes a new one typed in; left out, it's Other. A category typed in another case joins the existing one. |
+| `/collectionadmin item edit <item> [name] [category]` | Renames an item or moves it to another category, keeping everyone's entries. |
+| `/collectionadmin item remove <item>` | Removes an item and everyone's entry for it, after asking. |
+| `/collectionadmin item import <collection> <file>` | Adds many items from a CSV file (`.csv` or `.txt`, UTF-8, up to 256 KiB): one `name,category` per row, the category optional, a `name` or `name,category` header row skipped. Items already there are left as they are; the reply counts what was added, already there, over the limit, and the rows left out, by line. |
+| `/collectionadmin entry add <member> <item>` / `entry remove <member> <item>` | Marks an item obtained, or not, for another member, recording the moderator who changed it. Not for bots. |
+| `/collectionadmin member remove <member> [collection]` | Takes a member out of a collection with their entries, after asking: for someone who left the server, which the bot isn't told about. |
+
+`/collectionadmin` needs **Manage Server** by default; a server can grant it to a moderator role in Server Settings → Integrations. It works only in a server, and every reply is ephemeral. Wherever it asks for an `item`, Discord lists the server's items (with their collection's name when there are several collections), and a `collection` is listed the same way; an item or collection can also be typed by name. A `[collection]` left out means the server's only one.
 
 ## Project Structure
 
@@ -269,6 +281,14 @@ src/
     storage.ts            # collections, items, members and entries: queries, row types and limits (10 collections a server, 500 items each)
     lookup.ts             # an option's value (an id from autocomplete, or a typed name) to its collection or item, and autocomplete choices
     embeds.ts             # the /collection view and list embeds, kept within Discord's embed limits however many items
+    csv.ts                # a small CSV parser (quoted fields, CRLF or LF, a byte order mark), each row with its line
+    catalog.ts            # a catalog import's items from CSV (name,category), naming the rows left out, then added through storage.ts
+    commands/
+      collectionadmin.ts  # /collectionadmin: its subcommand list (in groups item, entry and member), autocomplete, and routing to a subcommand
+    admin/                # one file per /collectionadmin subcommand (create, rename, item add, ...): its options and its handler
+      helpers.ts          # finding a collection, item or member from the options, shared options, ephemeral replies that ping no one
+    events/
+      guildDelete.ts      # deletes the server's collections when the bot leaves it (not on an outage)
   dashboard/              # the web dashboard (decisions 0008 and 0009)
     app.ts                # the Hono app and its routes: /health, the home page, Discord login and log-out, the server list, a server's reminders page, and its Minecraft page, the form adding one and each one's settings, regenerate and remove pages, and a member's own My Minecraft accounts page with its picture choices, and the bundled pictures for its previews; who may reach each (ROUTE_ACCESS), the session and server guards, each server route's own right check (`requires`), CSRF and security headers
     access.ts             # what a user may do in each server: Manage Server, or its Minecraft bridges (owner or allowed role), asked of Discord
@@ -386,6 +406,14 @@ test/
     storage.test.ts                 # collections, items, members and entries: limits, names in any case, servers kept apart, deletes taking their rows
     lookup.test.ts                  # ids and typed names to collections and items, the only collection by default, autocomplete choices
     embeds.test.ts                  # the view and list embeds, and Discord's limits with 500 items, long names and many categories
+    csv.test.ts                     # quoted fields, doubled quotes, CRLF, LF and CR, the byte order mark, blank lines, line numbers, lenient cases
+    catalog.test.ts                 # header rows, optional categories, rows left out by line, and the import's counts
+    commands/
+      collectionadmin.test.ts       # every /collectionadmin subcommand and error, the confirmations, the import's download (stubbed fetch), autocomplete
+    admin/
+      registered.test.ts            # every file in src/collections/admin/ is registered by /collectionadmin, in its group
+    events/
+      guildDelete.test.ts           # the server's collections deleted, and no other server's
   dashboard/
     app.test.ts                     # the routes through app.request: login's state check, cookies, sessions, CSRF on log-out, escaping, the rate limits
     auth.test.ts                    # login's .env settings, and the OAuth2 calls to a fake Discord (exchange, user, revoke, failures, 429)

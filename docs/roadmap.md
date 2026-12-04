@@ -1258,6 +1258,18 @@ Later item), not a follow-up.
   and past that cut with "…and N more", tested with 500 items of
   80-character names. Not tried on a live server: how the embeds look in
   Discord, and the Leave buttons, are untested there.
+- **`/collectionadmin`** (2026-12-04, B4 of
+  [Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
+  The moderators' command, Manage Server by default: create, rename
+  and delete collections; `item add`, `edit`, `remove` and `import` (a
+  CSV of `name,category`, up to 256 KiB, read by its own small parser,
+  the rows left out named by line); `entry add` and `remove` for another
+  member, recording the moderator; and `member remove` for someone who
+  left the server. Deleting a collection or an item, and taking a member
+  out, ask first with buttons. A server's collections go when the bot
+  leaves it. Not tried in Discord: the command, its autocomplete and
+  buttons were tested with fakes, and the import's download only against
+  a stubbed `fetch`, not Discord's CDN.
 
 ## Next up
 
@@ -1321,8 +1333,8 @@ them ahead of items 5 and 6.
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), the catalog imported
    once from the group's spreadsheet; members tick their own items.
-   B2 (storage) and B3 (`/collection`) are done (Done above); next B4
-   (`/collectionadmin`, built beside B3), then B5 (export) and B6 (the
+   B2 (storage), B3 (`/collection`) and B4 (`/collectionadmin`) are
+   done (Done above); next B5 (`/collectionadmin export`), then B6 (the
    dashboard's collections page).
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),

@@ -143,6 +143,248 @@ exports[`deploy-commands > registers the same command definitions 1`] = `
     "contexts": [
       0,
     ],
+    "default_member_permissions": "32",
+    "description": "Manage this server's collections, their items and members' entries.",
+    "name": "collectionadmin",
+    "options": [
+      {
+        "description": "Create a collection, such as FF14 Mounts.",
+        "name": "create",
+        "options": [
+          {
+            "description": "The collection's name",
+            "max_length": 50,
+            "name": "name",
+            "required": true,
+            "type": 3,
+          },
+        ],
+        "type": 1,
+      },
+      {
+        "description": "Rename a collection.",
+        "name": "rename",
+        "options": [
+          {
+            "autocomplete": true,
+            "description": "The collection",
+            "max_length": 100,
+            "name": "collection",
+            "required": true,
+            "type": 3,
+          },
+          {
+            "description": "Its new name",
+            "max_length": 50,
+            "name": "name",
+            "required": true,
+            "type": 3,
+          },
+        ],
+        "type": 1,
+      },
+      {
+        "description": "Delete a collection with its items and everyone's entries.",
+        "name": "delete",
+        "options": [
+          {
+            "autocomplete": true,
+            "description": "The collection",
+            "max_length": 100,
+            "name": "collection",
+            "required": true,
+            "type": 3,
+          },
+        ],
+        "type": 1,
+      },
+      {
+        "description": "Change a collection's items.",
+        "name": "item",
+        "options": [
+          {
+            "description": "Add an item to a collection.",
+            "name": "add",
+            "options": [
+              {
+                "autocomplete": true,
+                "description": "The collection",
+                "max_length": 100,
+                "name": "collection",
+                "required": true,
+                "type": 3,
+              },
+              {
+                "description": "The item's name",
+                "max_length": 80,
+                "name": "name",
+                "required": true,
+                "type": 3,
+              },
+              {
+                "autocomplete": true,
+                "description": "Its category: pick one or type a new one (default: Other)",
+                "max_length": 50,
+                "name": "category",
+                "required": false,
+                "type": 3,
+              },
+            ],
+            "type": 1,
+          },
+          {
+            "description": "Rename an item or move it to another category, keeping everyone's entries.",
+            "name": "edit",
+            "options": [
+              {
+                "autocomplete": true,
+                "description": "The item",
+                "max_length": 100,
+                "name": "item",
+                "required": true,
+                "type": 3,
+              },
+              {
+                "description": "Its new name",
+                "max_length": 80,
+                "name": "name",
+                "required": false,
+                "type": 3,
+              },
+              {
+                "autocomplete": true,
+                "description": "Its new category: pick one or type a new one",
+                "max_length": 50,
+                "name": "category",
+                "required": false,
+                "type": 3,
+              },
+            ],
+            "type": 1,
+          },
+          {
+            "description": "Remove an item and everyone's entry for it.",
+            "name": "remove",
+            "options": [
+              {
+                "autocomplete": true,
+                "description": "The item",
+                "max_length": 100,
+                "name": "item",
+                "required": true,
+                "type": 3,
+              },
+            ],
+            "type": 1,
+          },
+          {
+            "description": "Add many items at once from a CSV file: one per row, as name,category.",
+            "name": "import",
+            "options": [
+              {
+                "autocomplete": true,
+                "description": "The collection",
+                "max_length": 100,
+                "name": "collection",
+                "required": true,
+                "type": 3,
+              },
+              {
+                "description": "A CSV file: one item per row, as name,category",
+                "name": "file",
+                "required": true,
+                "type": 11,
+              },
+            ],
+            "type": 1,
+          },
+        ],
+        "type": 2,
+      },
+      {
+        "description": "Change a member's entries.",
+        "name": "entry",
+        "options": [
+          {
+            "description": "Mark an item as obtained for a member, recording you as who changed it.",
+            "name": "add",
+            "options": [
+              {
+                "description": "The member who has it",
+                "name": "member",
+                "required": true,
+                "type": 6,
+              },
+              {
+                "autocomplete": true,
+                "description": "The item",
+                "max_length": 100,
+                "name": "item",
+                "required": true,
+                "type": 3,
+              },
+            ],
+            "type": 1,
+          },
+          {
+            "description": "Mark an item as not obtained for a member: undoes a mistaken entry.",
+            "name": "remove",
+            "options": [
+              {
+                "description": "The member who doesn't have it",
+                "name": "member",
+                "required": true,
+                "type": 6,
+              },
+              {
+                "autocomplete": true,
+                "description": "The item",
+                "max_length": 100,
+                "name": "item",
+                "required": true,
+                "type": 3,
+              },
+            ],
+            "type": 1,
+          },
+        ],
+        "type": 2,
+      },
+      {
+        "description": "Change a collection's members.",
+        "name": "member",
+        "options": [
+          {
+            "description": "Take a member out of a collection with their entries, such as someone who left the server.",
+            "name": "remove",
+            "options": [
+              {
+                "description": "The member to take out",
+                "name": "member",
+                "required": true,
+                "type": 6,
+              },
+              {
+                "autocomplete": true,
+                "description": "The collection (needed only if there's more than one)",
+                "max_length": 100,
+                "name": "collection",
+                "required": false,
+                "type": 3,
+              },
+            ],
+            "type": 1,
+          },
+        ],
+        "type": 2,
+      },
+    ],
+    "type": 1,
+  },
+  {
+    "contexts": [
+      0,
+    ],
     "description": "Link your Minecraft name and choose the picture shown with your chat in Discord.",
     "name": "minecraft",
     "options": [
