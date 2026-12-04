@@ -23,6 +23,7 @@ import {
 	type GuildItem,
 } from '../../../src/collections/storage.ts';
 import { __resetForTests } from '../../../src/core/database.ts';
+import { DISCORD_MESSAGE_LIMIT, MAX_CHOICE_NAME } from '../../../src/core/discord.ts';
 import {
 	answerWith,
 	createMockButtonClick,
@@ -129,9 +130,20 @@ describe('/collectionadmin', () => {
 		);
 	});
 
-	it('does nothing for a route it has no handler for', async () => {
+	it('answers a route it has no handler for', async () => {
 		const interaction = await run('item unknown');
-		expect(interaction.reply).not.toHaveBeenCalled();
+		expect(replyContent(interaction)).toBe('Unknown subcommand.');
+		expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({ flags: MessageFlags.Ephemeral }));
+	});
+
+	it('limits every collection option to an autocomplete value', () => {
+		type Option = { name: string; max_length?: number; options?: Option[] };
+		const all = (options: Option[]): Option[] => options.flatMap((o) => [o, ...all(o.options ?? [])]);
+		const collections = all(collectionAdminCommand.data.toJSON().options as Option[]).filter(
+			(o) => o.name === 'collection',
+		);
+		expect(collections.length).toBeGreaterThan(0);
+		expect(collections.every((o) => o.max_length === MAX_CHOICE_NAME)).toBe(true);
 	});
 
 	describe('create', () => {
@@ -180,6 +192,16 @@ describe('/collectionadmin', () => {
 			expect(await reply('rename', { strings: { collection: ' *Minions* ', name: 'x' } })).toBe(
 				'This server has no collection named **\\*Minions\\***. Pick one from the list as you type.',
 			);
+		});
+
+		it('keeps a long name typed, not found, within a reply', async () => {
+			collection();
+			const escaped = await reply('rename', { strings: { collection: '*'.repeat(100), name: 'x' } });
+			expect(escaped).toContain('no collection named');
+			expect(escaped.length).toBeLessThanOrEqual(DISCORD_MESSAGE_LIMIT);
+			const long = await reply('rename', { strings: { collection: 'a'.repeat(5000), name: 'x' } });
+			expect(long).toContain(`**${'a'.repeat(MAX_CHOICE_NAME - 1)}…**`);
+			expect(long.length).toBeLessThanOrEqual(DISCORD_MESSAGE_LIMIT);
 		});
 
 		it("doesn't reach another server's collection by id", async () => {
@@ -415,7 +437,7 @@ describe('/collectionadmin', () => {
 
 		it('downloads the file after deferring, ephemerally, and adds its items', async () => {
 			const c = collection();
-			const fetchMock = stubDownload('﻿Name,Category\r\nKirin,Trials\r\nChocobo,\r\n');
+			const fetchMock = stubDownload('\uFEFFName,Category\r\nKirin,Trials\r\nChocobo,\r\n');
 
 			const { interaction, content } = await runImport(c);
 

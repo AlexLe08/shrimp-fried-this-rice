@@ -26,7 +26,7 @@ describe('parseCsv', () => {
 
 	it('returns no rows for an empty file', () => {
 		expect(parseCsv('')).toEqual([]);
-		expect(parseCsv('﻿')).toEqual([]);
+		expect(parseCsv('\uFEFF')).toEqual([]);
 		expect(parseCsv('\n\r\n')).toEqual([]);
 	});
 
@@ -51,8 +51,8 @@ describe('parseCsv', () => {
 	});
 
 	it('drops a byte order mark at the start only', () => {
-		expect(cells('﻿name,category')).toEqual([['name', 'category']]);
-		expect(cells('a﻿')).toEqual([['a﻿']]);
+		expect(cells('\uFEFFname,category')).toEqual([['name', 'category']]);
+		expect(cells('a\uFEFF')).toEqual([['a\uFEFF']]);
 	});
 
 	it('reads commas, line breaks and doubled quotes inside quotes', () => {

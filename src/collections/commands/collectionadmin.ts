@@ -91,6 +91,12 @@ export default {
 			return;
 		}
 		const key = routeKey(interaction.options.getSubcommandGroup(), interaction.options.getSubcommand());
-		await BY_ROUTE.get(key)?.execute(interaction);
+		const subcommand = BY_ROUTE.get(key);
+		// Answered rather than left to show "The application did not respond".
+		if (!subcommand) {
+			await replyEphemeral(interaction, 'Unknown subcommand.');
+			return;
+		}
+		await subcommand.execute(interaction);
 	},
 };

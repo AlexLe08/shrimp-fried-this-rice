@@ -18,7 +18,7 @@ export interface CsvRow {
  * refused.
  */
 export function parseCsv(text: string): CsvRow[] {
-	const input = text.startsWith('﻿') ? text.slice(1) : text;
+	const input = text.startsWith('\uFEFF') ? text.slice(1) : text;
 	const rows: CsvRow[] = [];
 	let line = 1;
 	let rowLine = 1;

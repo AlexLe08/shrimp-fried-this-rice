@@ -9,7 +9,7 @@ import {
 	type SlashCommandUserOption,
 	type User,
 } from 'discord.js';
-import { MAX_CHOICE_NAME } from '../../core/discord.ts';
+import { MAX_CHOICE_NAME, fitTo } from '../../core/discord.ts';
 import { resolveCollection, resolveItem } from '../lookup.ts';
 import { MAX_CATEGORY_LENGTH, type Collection, type GuildItem } from '../storage.ts';
 
@@ -51,12 +51,15 @@ export async function answerClick(click: ButtonInteraction, content: string): Pr
 	await click.update({ content, components: [], allowedMentions: { parse: [] } });
 }
 
+// Like `item`, an id picked from the list or a name typed by hand; Discord
+// would otherwise take 6000 characters, and a reply echoes what was typed.
 export function collectionOption({ required }: { required: boolean }) {
 	return (option: SlashCommandStringOption): SlashCommandStringOption =>
 		option
 			.setName('collection')
 			.setDescription(required ? 'The collection' : "The collection (needed only if there's more than one)")
 			.setRequired(required)
+			.setMaxLength(MAX_CHOICE_NAME)
 			.setAutocomplete(true);
 }
 
@@ -99,10 +102,13 @@ export async function findCollection(interaction: GuildCommandInteraction): Prom
 	const value = interaction.options.getString('collection');
 	const lookup = resolveCollection(interaction.guildId, value);
 	if (lookup.ok) return lookup.collection;
+	// Fitted too, so the reply stays under Discord's 2000 characters even if
+	// the option's limit is ever raised or a command registered before it sends.
+	const typed = fitTo(value?.trim() ?? '', MAX_CHOICE_NAME);
 	const reasons = {
 		none: 'This server has no collections yet. Create one with `/collectionadmin create`.',
 		pick: 'This server has several collections: pick one in the `collection` option.',
-		not_found: `This server has no collection named ${shown(value?.trim() ?? '')}. Pick one from the list as you type.`,
+		not_found: `This server has no collection named ${shown(typed)}. Pick one from the list as you type.`,
 	};
 	await answer(interaction, reasons[lookup.error]);
 	return null;
