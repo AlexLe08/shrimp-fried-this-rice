@@ -45,7 +45,7 @@ Added on 2026-11-20, when the plan was brought onto `main`:
 Ask for each before the step that needs it.
 
 1. **A real `logs/latest.log` sample** from the vanilla server covering: a full startup, a chat line, a join and leave, the harmless "floating" warnings, and (if one exists) a real error. These become test fixtures. Needed for A2. *Received 2026-11-21*: a startup with a join, chat and leave, and a stop through RCON, from a vanilla 26.3 server in a Docker container (now `test/minecraft/bridge/fixtures/`, player names replaced). No real error or "floating" warning yet; add one as a fixture when it turns up.
-2. **The existing mount spreadsheet's layout** (or a CSV export): what the rows and columns are, and how members are named in it (character name, nickname, Discord name). Needed for B5. Do not commit member data to the repo.
+2. **The existing mount spreadsheet's layout** (or a CSV export): what the rows and columns are, and how members are named in it (character name, nickname, Discord name). Needed for B5. Do not commit member data to the repo. *No longer needed* (2026-12-04): the owner chose to import only the catalog, and members tick their own items.
 3. **Discord webhook URL(s)** for the Minecraft channel(s), created by the owner in Server Settings → Integrations → Webhooks. These are secrets: they live only in the helper's config file, which A5 adds to `.gitignore` (`mcbridge*.json`), like `.env`.
 4. **For Lodestone news**: which region's Lodestone to follow (NA, EU, FR, DE, JP), which channel gets the posts, and which data center the group plays on (used to filter maintenance events). All are set at runtime with commands. The bot also needs the **Create Events** permission added to its role in the server.
 5. **For membership follow-ups**: the **Server Members Intent** switched on in the Discord Developer Portal for both the production and the dev application (Bot tab). This must be done **before** the code that requests it is merged; see Track E. Channels, roles and day counts are set at runtime with commands.
@@ -443,6 +443,15 @@ Settled by the owner (2026-11-22): an unlinked player gets their per-player pict
 
 Two generic commands: `/collection`, for members, and `/collectionadmin`, for mods. A server can hold several named collections, created by mods at runtime. "FF14 Mounts" is simply the first one a mod creates; nothing in the code is specific to FF14 or to mounts.
 
+The owner's calls on reviewing this track (2026-12-04):
+
+- The code is its own area, **`src/collections/`**, not `src/ffxiv/collections/`, as nothing in it is specific to FF14.
+- **No member import** from the spreadsheet: only the catalog (`name,category`) is imported, and members tick their own items.
+- The **dashboard** gets a collections page (the members × items grid, and members ticking their own items) in place of B6's multi-select menus, which hold 25 options each and get clumsy past about 100 items.
+- Added to the commands: an optional **`category`** on `view` and `list`, **`/collectionadmin item edit`**, and **`/collection leave`** with **`/collectionadmin member remove`**. `/collection needs` stays.
+
+Discord's limits this track relies on, checked 2026-12-04 against docs.discord.com (application-commands, receiving-and-responding, and message's embed limits): a command may hold subcommand groups and subcommands side by side, one level deep, at most 25 per level; an autocomplete answer has at most 25 choices, each name and string value 1 to 100 characters, within the 3 s every interaction's first answer has; an attachment option's object carries `url`, `size` and `filename`, with `content_type` optional, so the import checks the size and parses the file itself; an embed has at most 25 fields, 256 characters a field name, 1024 a value, and 6000 characters across a message's embeds.
+
 Vocabulary used below: a **collection** (for example "FF14 Mounts") holds **items** (for example "Kirin"), grouped by **category** (for example "Extreme Trials"). An **entry** records that a member has an item.
 
 ### Framework changes needed first
@@ -454,6 +463,8 @@ Still needed, each in the PR that first uses it: `test/mockInteraction.ts` gains
 ### Schema
 
 One new migration appended to `MIGRATIONS` in `src/core/database.ts` (decisions 0002 and 0004), not new `CREATE TABLE IF NOT EXISTS` statements. The tables are new, so the change is additive and needs no reset. Follow the existing conventions: snake_case columns, and a hand-written interface per table, changed in the same commit as its columns.
+
+As built in B2 (migration 7), with three changes from the sketch below: `collections.created_at` and `collection_members.joined_at` (so who needs an item is listed longest-standing first), no default on `category` or `sort_order` (storage always sets them: `Other` for an empty category, and the next number), and an index on `collection_entries (user_id)` for leaving a collection.
 
 ```sql
 CREATE TABLE collections (
@@ -493,8 +504,10 @@ CREATE TABLE collection_entries (
 - `collection_members` exists so a member with nothing obtained still appears in "who needs this". A member is added on their first change or by `/collection join`.
 - Deleting a collection must delete its items, members and entries; deleting an item must delete its entries. Do it with deletes inside one transaction, tested. The alternative, `ON DELETE CASCADE`, needs `PRAGMA foreign_keys = ON` on every connection. That pragma can't be set inside a transaction (where migrations run), and it changes the behaviour of the whole connection for one feature.
 - Cap collections per server and items per collection (for example 10 and 500), in the collections' own storage module, as `MAX_REMINDERS_PER_GUILD` is in `src/reminders/storage.ts`.
+- Every storage function that takes an id from a member also takes the server's id, and finds nothing in another server: an autocomplete value or a web form's field is only what was sent.
+- A category typed in another case joins the existing one (`dawntrail trials` → `Dawntrail Trials`). Categories are listed in the order of their first item, so an import keeps the spreadsheet's order.
 
-Where the code goes: a feature storage module, `src/ffxiv/collections/storage.ts`, which imports the handle from `src/core/database.ts` (decision record 0004). `__resetForTests()` in `src/core/database.ts` clears the new tables.
+Where the code goes: a feature storage module, `src/collections/storage.ts`, which imports the handle from `src/core/database.ts` (decision record 0004). `__resetForTests()` in `src/core/database.ts` clears the new tables. `src/collections/lookup.ts` turns an option's value into a collection or item (below) and builds the autocomplete choices, for both commands and the dashboard.
 
 ### Commands
 
@@ -506,10 +519,11 @@ Both are guild-only (`setContexts(InteractionContextType.Guild)`).
 |---|---|
 | `/collection add item` | Marks an item as obtained for you. Autocomplete lists items you don't have. |
 | `/collection remove item` | Unmarks it. Autocomplete lists items you have. |
-| `/collection view [collection] [member]` | Embed of obtained and missing items grouped by category, with a count such as 14 / 32. Anyone may view anyone. |
+| `/collection view [collection] [member] [category]` | Embed of obtained and missing items grouped by category, with a count such as 14 / 32. Anyone may view anyone. |
 | `/collection needs item` | Lists members who still need that item. Not in the original request; included because it is what the spreadsheet is used for when planning farm runs. Drop it if unwanted. |
 | `/collection join [collection]` | Adds you to a collection with nothing obtained. |
-| `/collection list [collection]` | Shows a collection's items by category. |
+| `/collection leave [collection]` | Takes you out of a collection, with your entries in it. Confirm first. |
+| `/collection list [collection] [category]` | Shows a collection's items by category. |
 
 `/collectionadmin` sets `setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)`. The owner can grant it to a mod role in Server Settings → Integrations, which needs no code. Its replies are ephemeral, except an export's attachment, which goes only to the caller anyway.
 
@@ -519,22 +533,25 @@ Both are guild-only (`setContexts(InteractionContextType.Guild)`).
 | `/collectionadmin rename collection name` | Renames a collection. |
 | `/collectionadmin delete collection` | Deletes a collection and all of its data. Confirm before deleting. |
 | `/collectionadmin item add collection name category` | Adds an item to a collection. |
+| `/collectionadmin item edit item [name] [category]` | Renames an item or moves it to another category, keeping everyone's entries. |
 | `/collectionadmin item remove item` | Removes an item and everyone's entry for it. Confirm before deleting. |
 | `/collectionadmin item import collection file` | Bulk-adds items from a CSV attachment (`name,category`). This is the "expandable" path. |
 | `/collectionadmin entry add member item` / `entry remove member item` | Changes another member's entry. Records the mod in `updated_by`. |
+| `/collectionadmin member remove member [collection]` | Takes a member out of a collection with their entries, for someone who left the server: without the Server Members intent the bot isn't told. |
 | `/collectionadmin export [collection]` | Replies with a CSV attachment: one row per member, one column per item. |
 
 Keeping the generic commands pleasant to use:
 
 - **`item` autocomplete searches every collection in the server.** Its value is the item's ID, and its label adds the collection name only when the server has more than one collection (`Kirin (FF14 Mounts)`). So `add`, `remove` and `needs` never need a separate `collection` argument.
 - **`[collection]` is optional wherever it appears in brackets.** With one collection in the server it defaults to that one. With several and none given, reply asking the caller to pick.
-- `collection` is also an autocomplete option, since collections are created at runtime.
+- `collection` is also an autocomplete option, since collections are created at runtime. So is `category`, offering the collection's categories while still taking a new one typed in.
+- A member can type a name and send it without picking a choice, so `execute` takes either an id or an exact name (`resolveItem`, `resolveCollection` in `lookup.ts`). A name held by items in several collections asks the member to pick one from the list.
 - Autocomplete is not a security boundary. `execute` must re-validate that the item ID belongs to the caller's server, and that the target on `/collection` is the caller.
 
 ### Display
 
 - Put the embed builder in its own module as a pure function, like `src/reminders/statusEmbed.ts`.
-- Discord limits: 1024 characters per field value, 25 fields, 6000 characters per embed. Split a long category across several fields. If the whole list does not fit, show missing items in full and obtained items as counts per category.
+- Discord limits: 1024 characters per field value, 25 fields, 6000 characters per embed. Split a long category across several fields. If the whole list does not fit, show missing items in full and obtained items as counts per category; if it still does not fit (500 items can't), cut it with "…and N more" and point to the `category` option.
 - Any reply that names another member sets `allowedMentions: { parse: [] }` so nobody is pinged.
 
 ### Importing the existing spreadsheet
@@ -543,18 +560,15 @@ The database is on the VM, so the import is a Discord command taking a CSV attac
 
 The catalog half is settled: `/collectionadmin create name:FF14 Mounts`, then `/collectionadmin item import` with `name,category`.
 
-The member half depends on input 2 above. The open problem is mapping whatever the sheet calls each person to a Discord user ID. Two workable routes; choose after seeing the sheet:
-
-- The owner adds a Discord user ID column to the export, and a `/collectionadmin` import subcommand reads it.
-- Skip member import; members tick their own items with the bulk editor (B6).
+The member half is skipped (the owner's call, 2026-12-04): members tick their own items, with the commands or on the dashboard's collections page (B6).
 
 ### Steps
 
-- **B2. Feature storage module** (`src/ffxiv/collections/storage.ts`) with the migration, its tests (delete cascade in a transaction, caps, `__resetForTests`). (B1, autocomplete, shipped in #22.)
-- **B3. `/collection`**: add, remove, view, join, needs and list, the item and collection autocompletes, and the embed builder, with tests.
-- **B4. `/collectionadmin`**: create, rename, delete, item add, remove and import, entry add and remove, with tests.
-- **B5. `/collectionadmin export`** and the member import chosen above.
-- **B6. Optional: `/collection edit`**, a bulk editor using multi-select menus (25 options per menu, 5 menus per message, so one message per group of categories). Handle the component interactions with a collector inside the command, so `interactionCreate.ts` needs no further routing.
+- **B2. Feature storage module** (`src/collections/storage.ts`) with the migration, its tests (delete cascade in a transaction, caps, `__resetForTests`), and `src/collections/lookup.ts`, shared by B3, B4 and the dashboard, so those two can be built side by side. (B1, autocomplete, shipped in #22.)
+- **B3. `/collection`**: add, remove, view, join, leave, needs and list, and the embed builder, with tests. Based on B2.
+- **B4. `/collectionadmin`**: create, rename, delete, item add, edit, remove and import, entry add and remove, member remove, and deleting a server's collections when the bot leaves it (as `src/minecraft/events/guildDelete.ts` does), with tests. Based on B2, beside B3.
+- **B5. `/collectionadmin export`**, after B4.
+- **B6. The dashboard's collections page** (the owner's call, 2026-12-04, in place of `/collection edit`'s multi-select menus): `/servers/:guildId/collections`, `requires('member')`, showing the members × items grid and letting the signed-in member tick their own items, each change checked against Discord afresh (decision 0012). Plan it in detail when B5 is done.
 - Each of B3 to B6 updates the README's Commands, Features and Project Structure in its own PR. The README retitle (the bot is no longer only posture and hydration) goes in E1, the first PR with a non-reminder feature, with `CASESTUDY.md`'s Overview sentence to match.
 
 ### B-later: external data sources (optional, per collection)
@@ -992,13 +1006,12 @@ Small PRs, each green on its own. These go ahead of the roadmap's earlier Next u
 5. D0 + D1 (the dashboard's foundation: hostname and HTTPS, Discord login, a read-only reminders page). The owner moved it, and the rest of A8, ahead of Track B on 2026-11-22.
 6. A8d to A8i (two-way chat, linking and pictures, through the bot and the dashboard)
 7. B2 (collection storage)
-8. B3 (`/collection`)
-9. B4 (`/collectionadmin`)
-10. B5 (import and export)
-11. C0 + C1 + C2 (Lodestone news posting, with the Track C record)
-12. C3 (automatic maintenance events)
-13. C4 (manual events for other announcements)
-14. C5 (auto mode)
-15. E2 (role check-in), after the Server Members Intent is switched on
-16. B6, E3, and anything from the "later" lists
-17. Track D's D2 onwards (editing in the dashboard)
+8. B3 (`/collection`) and B4 (`/collectionadmin`), each based on B2, side by side
+9. B5 (export), then B6 (the dashboard's collections page)
+10. C0 + C1 + C2 (Lodestone news posting, with the Track C record)
+11. C3 (automatic maintenance events)
+12. C4 (manual events for other announcements)
+13. C5 (auto mode)
+14. E2 (role check-in), after the Server Members Intent is switched on
+15. E3, and anything from the "later" lists
+16. Track D's D2 onwards (editing in the dashboard)
