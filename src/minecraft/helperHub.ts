@@ -53,8 +53,9 @@ interface BridgeState {
 	downSince: number | null;
 	/**
 	 * When the helper first reported chat not reaching the game with the
-	 * server up, since it last reported chat reaching it or the server down;
-	 * kept across sessions like downSince (decision 0018).
+	 * server up, since it last reported anything else: kept across sessions
+	 * like downSince (decision 0018), but a new run of the server, which
+	 * starts unknown, is a new outage.
 	 */
 	chatOffSince: number | null;
 }
@@ -114,7 +115,7 @@ export class HelperHub {
 		if (server.up === false) state.downSince ??= this.#now();
 		else if (server.up === true) state.downSince = null;
 		if (server.up === true && server.chat === false) state.chatOffSince ??= this.#now();
-		else if (server.up === false || server.chat === true) state.chatOffSince = null;
+		else state.chatOffSince = null;
 		return 'kept';
 	}
 

@@ -802,9 +802,9 @@ describe('marking chat while RCON fails with the server up (decision 0018)', () 
 		]);
 	});
 
-	it("says the server is up but chat won't reach it until a problem is fixed, without the problem's details", () => {
+	it("says chat can't reach the server until a problem is fixed, without the problem's details or claiming it's up", () => {
 		expect(downMarkText('Survival', '⛔', 'rcon')).toBe(
-			"⛔ **Survival** is up, but messages posted here won't reach it until a problem on its side is fixed. Until then, they get a ⛔.",
+			"⛔ Messages posted here can't reach **Survival** until a problem on its side is fixed. Until then, they get a ⛔.",
 		);
 	});
 });

@@ -142,7 +142,8 @@ export function downMarkText(serverName: string, emoji: string | null, reason: C
 	// what RCON's fault is: that's for the server's owner, in the alerts channel.
 	const cut = {
 		down: `${server} is down, so messages posted here won't reach it until it's back.`,
-		rcon: `${server} is up, but messages posted here won't reach it until a problem on its side is fixed.`,
+		// Not "is up": a crash without a report looks like RCON not answering.
+		rcon: `Messages posted here can't reach ${server} until a problem on its side is fixed.`,
 		away: `${server} isn't connected to Discord, so messages posted here won't reach it until it's back.`,
 	}[reason];
 	return emoji === null ? cut : `${emoji} ${cut} Until then, they get a ${emoji}.`;

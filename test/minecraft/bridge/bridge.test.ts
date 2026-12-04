@@ -696,6 +696,24 @@ describe('createBridge', () => {
 			]);
 		});
 
+		it("tells the game relay of a start before reporting it, so last run's answer isn't sent (decision 0018)", () => {
+			const onState = vi.fn();
+			let reaches: boolean | null = false;
+			const game = {
+				serverUp: vi.fn(async () => void (reaches = null)),
+				serverDown: vi.fn(() => void (reaches = null)),
+				isOn: vi.fn(() => true),
+				reachesGame: vi.fn(() => reaches),
+			};
+			const { bridge } = setup({ onState, game });
+			bridge.onCrashReport('crash-2026-12-04.txt', 'Description: Ticking entity\n');
+
+			bridge.onLines([line('Done (4.2s)! For help, type "help"')]);
+			bridge.flush();
+
+			expect(onState.mock.lastCall).toEqual([{ up: true, players: [] }]);
+		});
+
 		it('says unknown when the existing log has no start or stop', () => {
 			const onState = vi.fn();
 			setup({ onState }).bridge.onBacklog(line('System chat: Steve joined the game'));

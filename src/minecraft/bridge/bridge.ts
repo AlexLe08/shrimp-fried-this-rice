@@ -210,6 +210,11 @@ export function createBridge(options: BridgeOptions): Bridge {
 		const classified = classify(entry, { ignore: config.ignore });
 		if (!classified) return;
 		track(classified);
+		// The game relay first: its answer to reachesGame is from the last run
+		// until it hears of this one, and the report below carries it (decision
+		// 0018). The stop post reads isOn, which serverDown keeps.
+		if (classified.type === 'started') gameUp();
+		else if (classified.type === 'stopping') options.game?.serverDown();
 		if (STATE_EVENTS.has(classified.type)) reportState();
 		if (classified.type === 'uuid') {
 			// Live lines only, not the startup scan's: the backlog holds players
@@ -249,10 +254,8 @@ export function createBridge(options: BridgeOptions): Bridge {
 			return;
 		}
 		const kind = POST_KIND_OF[event.type];
-		// Turned off, it isn't posted, but start and stop still move RCON.
+		// Turned off, it isn't posted; start and stop moved RCON above anyway.
 		if (kind === undefined || !options.hiddenPosts?.().has(kind)) postToChat(event);
-		if (event.type === 'started') gameUp();
-		else if (event.type === 'stopping') options.game?.serverDown();
 	}
 
 	function postToChat(event: Exclude<BridgeEvent, { type: 'link' } | { type: 'alert' } | { type: 'uuid' }>): void {

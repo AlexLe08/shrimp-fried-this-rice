@@ -438,7 +438,8 @@ export function addBridgePage(server: { id: string; name: string }, view: AddBri
 							<p>
 								The bot needs View Channel and Manage Webhooks in both, and Read Message History and Add Reactions in
 								the chat channel. It makes a webhook in each, and reacts ⛔ to messages posted in the chat channel while
-								they can't reach the game: the server is down, or its helper isn't connected.
+								they can't reach the game: the server is down, its helper can't put them in, or its helper isn't
+								connected.
 							</p>
 							<p><button type="submit">Pair</button></p>
 						</form>`
@@ -803,9 +804,9 @@ export function bridgeSettingsPage(server: { id: string; name: string }, view: B
 					? html`<p role="alert">
 							The bot needs ${view.missingToMark.map((name) => PERMISSION_NAMES[name]).join(' and ')} in its chat
 							channel to react ${view.markEmoji} to messages posted there while they can't reach the game (the server is
-							down, or its helper isn't connected). Allow ${view.missingToMark.length === 1 ? 'it' : 'them'} for the bot
-							in the channel's permissions. If the bot was already refused there, the ${view.markEmoji} comes back
-							within 10 minutes.
+							down, its helper can't put them in, or its helper isn't connected). Allow
+							${view.missingToMark.length === 1 ? 'it' : 'them'} for the bot in the channel's permissions. If the bot
+							was already refused there, the ${view.markEmoji} comes back within 10 minutes.
 						</p>`
 					: ''
 			}
@@ -858,8 +859,8 @@ export function bridgeSettingsPage(server: { id: string; name: string }, view: B
 				</fieldset>
 				<fieldset>
 					<legend>
-						While messages posted in its chat channel can't reach the game (the server is down, or its helper hasn't
-						been connected to the bot for a minute or more)
+						While messages posted in its chat channel can't reach the game (the server is down, its helper can't put
+						them in through RCON, or its helper hasn't been connected to the bot for a minute or more)
 					</legend>
 					<input type="hidden" name="down" value="1" />
 					<p>
@@ -877,7 +878,7 @@ export function bridgeSettingsPage(server: { id: string; name: string }, view: B
 					<p>
 						<label
 							><input type="checkbox" name="downNotice" ${values.down.notice ? 'checked' : ''} /> Say in the channel
-							that the server is down or isn't connected, at the first message posted there while it is</label
+							that they can't reach the game, and why, at the first message posted there while it is</label
 						>
 					</p>
 					<p>

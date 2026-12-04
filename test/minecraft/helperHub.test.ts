@@ -378,7 +378,7 @@ describe('HelperHub', () => {
 				expect(hub.chatOffSince(BRIDGE)).toBe(wentOff);
 			});
 
-			it('ends when chat reaches the game or the server goes down, and is null without a report saying so', () => {
+			it('ends at any report but chat not reaching the game with the server up', () => {
 				const hub = new HelperHub();
 				const session = hub.connect(BRIDGE);
 				hub.reportState(BRIDGE, session, OFF, Date.now());
@@ -393,9 +393,13 @@ describe('HelperHub', () => {
 				hub.reportState(BRIDGE, session, OFF, Date.now());
 				expect(hub.chatOffSince(BRIDGE)).toBe(Date.now());
 
-				// An older helper's report says nothing either way.
+				// A report without it (an older helper, or a new run of the server
+				// not yet settled) ends the outage: the next false is a new one.
 				hub.reportState(BRIDGE, session, UP, Date.now());
 				expect(hub.chatOffSince(BRIDGE)).toBeNull();
+				vi.advanceTimersByTime(1000);
+				hub.reportState(BRIDGE, session, OFF, Date.now());
+				expect(hub.chatOffSince(BRIDGE)).toBe(Date.now());
 			});
 		});
 
