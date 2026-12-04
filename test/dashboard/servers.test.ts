@@ -369,6 +369,16 @@ describe("a server's Minecraft servers", () => {
 			expect(text).toMatch(/<h2>Skyblock<\/h2>\s*<p>The server is up, with 1 player on: Notch\.<\/p>/);
 		});
 
+		it("says when messages from Discord aren't reaching a server that's up (decision 0018)", async () => {
+			const hub = new HelperHub(() => NOW);
+			const id = bridge('Survival').id;
+			expect(hub.reportState(id, hub.connect(id), { up: true, players: ['Alex'], chat: false }, NOW)).toBe('kept');
+
+			expect(await withHub(hub)).toContain(
+				'<p>The server is up, with 1 player on: Alex. Messages from Discord aren&#39;t reaching the game: its alerts channel says why.</p>',
+			);
+		});
+
 		it("says it's unknown again once the helper's session lapses", async () => {
 			let time = NOW;
 			const hub = new HelperHub(() => time);

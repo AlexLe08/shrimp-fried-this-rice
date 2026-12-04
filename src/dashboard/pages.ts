@@ -218,8 +218,14 @@ function serverStateText(state: ServerState | null): string {
 	}
 	if (state.up === null) return "Its helper is connected but hasn't seen the server start or stop yet.";
 	if (!state.up) return 'The server is down.';
-	if (state.players.length === 0) return 'The server is up, with nobody on.';
-	return `The server is up, with ${plural(state.players.length, 'player')} on: ${state.players.join(', ')}.`;
+	const on =
+		state.players.length === 0
+			? 'The server is up, with nobody on.'
+			: `The server is up, with ${plural(state.players.length, 'player')} on: ${state.players.join(', ')}.`;
+	// Its owner has the details, in the alerts channel (decision 0018).
+	return state.chat === false
+		? `${on} Messages from Discord aren't reaching the game: its alerts channel says why.`
+		: on;
 }
 
 function bridgeItem(serverId: string, bridge: BridgeView): Page {
