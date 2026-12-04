@@ -1245,6 +1245,18 @@ Later item), not a follow-up.
   multi-select editor, and `category` on `view` and `list`, `item edit`,
   `leave` and `member remove` added. No command yet, so nothing users
   see.
+- **`/collectionadmin`** (2026-12-04, B4 of
+  [Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
+  The moderators' command, Manage Server by default: create, rename
+  and delete collections; `item add`, `edit`, `remove` and `import` (a
+  CSV of `name,category`, up to 256 KiB, read by its own small parser,
+  the rows left out named by line); `entry add` and `remove` for another
+  member, recording the moderator; and `member remove` for someone who
+  left the server. Deleting a collection or an item, and taking a member
+  out, ask first with buttons. A server's collections go when the bot
+  leaves it. Not tried in Discord: the command, its autocomplete and
+  buttons were tested with fakes, and the import's download only against
+  a stubbed `fetch`, not Discord's CDN.
 
 ## Next up
 
