@@ -72,6 +72,9 @@ describe('collectionCsv', () => {
 		const [header, row] = parseCsv(collectionCsv(c, () => '=HYPERLINK("x")')).map((r) => r.cells);
 		expect(header?.slice(3)).toEqual(["'=SUM(A1)", "'+1", "'-Foo", "'@cmd", 'Safe']);
 		expect(row?.[0]).toBe('\'=HYPERLINK("x")');
+		// A tab or CR can't start an item's name, which storage trims, but can a member's.
+		const [, tabbed] = parseCsv(collectionCsv(c, () => '\tTabbed')).map((r) => r.cells);
+		expect(tabbed?.[0]).toBe("'\tTabbed");
 	});
 });
 

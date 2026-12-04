@@ -1275,8 +1275,8 @@ Later item), not a follow-up.
   A collection as a CSV file, the spreadsheet view the group kept: a row
   per member with their name, ID and count, a column per item, `x` where
   they have it. Names come from the bot's member cache, as on the
-  dashboard's links page, so a member it hasn't seen since a restart has
-  only an ID. Cells a spreadsheet would run as a formula start with `'`.
+  dashboard's links page, so a member it hasn't seen since a restart, or
+  who left the server, has only an ID. Cells a spreadsheet would run as a formula start with `'`.
   Not tried in Discord: how the file opens in Excel and Google Sheets is
   untested.
 

@@ -825,7 +825,7 @@ describe('/collectionadmin export', () => {
 		const reply = sent(interaction);
 		expect(reply.text.split('\r\n').slice(1, 4)).toEqual(['Alex,u1,0,', ',u2,0,', ',u3,0,']);
 		expect(reply.content).toBe(
-			"**FF14 Mounts**, 3 members. 2 haven't been seen by the bot since it last restarted, so have only an ID.",
+			"**FF14 Mounts**, 3 members. 2 aren't known to the bot right now (not seen since it restarted, or no longer in the server), so have only an ID.",
 		);
 	});
 
@@ -835,7 +835,7 @@ describe('/collectionadmin export', () => {
 		const interaction = exportAs({});
 		await collectionAdminCommand.execute(interaction as never);
 		expect(sent(interaction).content).toBe(
-			"**FF14 Mounts**, 1 member. 1 hasn't been seen by the bot since it last restarted, so has only an ID.",
+			"**FF14 Mounts**, 1 member. 1 isn't known to the bot right now (not seen since it restarted, or no longer in the server), so has only an ID.",
 		);
 	});
 
