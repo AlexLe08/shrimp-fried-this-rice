@@ -36,6 +36,14 @@ export interface MinecraftBridge {
 	created_at: number;
 	/** The kinds of post turned off, comma-separated (bridgeSettings.ts reads them); '' posts everything. */
 	hidden_posts: string;
+	/** 1: react to chat posted while the server is down (decision 0015). */
+	down_reactions: 0 | 1;
+	/** 1: say once per outage, in the chat channel, that the server is down (decision 0016). */
+	down_notice: 0 | 1;
+	/** The fewest minutes between two of those posts on the bridge. */
+	down_notice_gap_minutes: number;
+	/** The reaction: one standard emoji (decision 0017). */
+	down_emoji: string;
 }
 
 export interface MinecraftBridgePicture {
@@ -66,6 +74,27 @@ export interface BridgeWebhook {
 export interface BridgeKeys {
 	request: Buffer;
 	response: Buffer;
+}
+
+/** What a bridge does with chat posted while its server is down, as its managers set it (decision 0017). */
+export interface DownMarkSettings {
+	reactions: boolean;
+	notice: boolean;
+	noticeGapMinutes: number;
+	emoji: string;
+}
+
+/** The fewest and most minutes a manager may set between two "server is down" posts. */
+export const MIN_DOWN_NOTICE_GAP_MINUTES = 1;
+export const MAX_DOWN_NOTICE_GAP_MINUTES = 24 * 60;
+
+export function downMarkSettingsOf(bridge: MinecraftBridge): DownMarkSettings {
+	return {
+		reactions: bridge.down_reactions === 1,
+		notice: bridge.down_notice === 1,
+		noticeGapMinutes: bridge.down_notice_gap_minutes,
+		emoji: bridge.down_emoji,
+	};
 }
 
 /** Bridges a server may have: each takes two of a channel's 15 webhooks and the server's 1000. */
@@ -170,18 +199,24 @@ export function updateBridgeSettings(
 		colour?: string;
 		defaultPicture?: DefaultPicture | null;
 		hiddenPosts?: readonly PostKind[];
+		down?: DownMarkSettings;
 	},
 ): MinecraftBridge | undefined {
 	const existing = getBridge(id);
 	if (!existing) return undefined;
 	db.prepare(
-		'UPDATE minecraft_bridges SET server_name = ?, prefix = ?, colour = ?, default_picture = ?, hidden_posts = ? WHERE id = ?',
+		`UPDATE minecraft_bridges SET server_name = ?, prefix = ?, colour = ?, default_picture = ?, hidden_posts = ?,
+			down_reactions = ?, down_notice = ?, down_notice_gap_minutes = ?, down_emoji = ? WHERE id = ?`,
 	).run(
 		updates.serverName ?? existing.server_name,
 		updates.prefix ?? existing.prefix,
 		updates.colour ?? existing.colour,
 		updates.defaultPicture === undefined ? existing.default_picture : updates.defaultPicture,
 		updates.hiddenPosts?.join(',') ?? existing.hidden_posts,
+		updates.down ? Number(updates.down.reactions) : existing.down_reactions,
+		updates.down ? Number(updates.down.notice) : existing.down_notice,
+		updates.down?.noticeGapMinutes ?? existing.down_notice_gap_minutes,
+		updates.down?.emoji ?? existing.down_emoji,
 		id,
 	);
 	return getBridge(id);

@@ -33,6 +33,44 @@ describe('checkSettingsChange', () => {
 		expect(checkSettingsChange({ ...valid, ...change })).toEqual({ ok: false, refused: [field] });
 	});
 
+	describe('the down mark (decision 0017)', () => {
+		const down = { reactions: true, notice: false, noticeGapMinutes: ' 30 ', emoji: ' 🚫 ' };
+
+		it('takes the switches, a whole number of minutes and one standard emoji, trimmed', () => {
+			expect(checkSettingsChange({ ...valid, down })).toMatchObject({
+				ok: true,
+				change: { down: { reactions: true, notice: false, noticeGapMinutes: 30, emoji: '🚫' } },
+			});
+		});
+
+		it.each(['1', '1440', '10'])('takes a gap of %s minutes', (noticeGapMinutes) => {
+			expect(checkSettingsChange({ ...valid, down: { ...down, noticeGapMinutes } })).toMatchObject({ ok: true });
+		});
+
+		it.each(['0', '1441', '2.5', '-5', '', 'ten', '1e3'])('refuses a gap of "%s"', (noticeGapMinutes) => {
+			expect(checkSettingsChange({ ...valid, down: { ...down, noticeGapMinutes } })).toEqual({
+				ok: false,
+				refused: ['downNoticeGapMinutes'],
+			});
+		});
+
+		it.each(['⛔', '🇨🇦', '👍🏽', '👨‍👩‍👧', '1️⃣'])('takes %s as the emoji', (emoji) => {
+			expect(checkSettingsChange({ ...valid, down: { ...down, emoji } })).toMatchObject({ ok: true });
+		});
+
+		it.each(['', 'no', '⛔⛔', '<:shrimp:123456789012345678>', ':no_entry:'])('refuses "%s" as the emoji', (emoji) => {
+			expect(checkSettingsChange({ ...valid, down: { ...down, emoji } })).toEqual({
+				ok: false,
+				refused: ['downEmoji'],
+			});
+		});
+
+		it('leaves them out when the form had none (a page from before them)', () => {
+			const checked = checkSettingsChange(valid);
+			expect(checked.ok && 'down' in checked.change).toBe(false);
+		});
+	});
+
 	// The helper drops any field it would refuse, so what the dashboard saves
 	// must pass its check.
 	it('saves only what the helper accepts', () => {

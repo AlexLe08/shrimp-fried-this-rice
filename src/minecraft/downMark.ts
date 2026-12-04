@@ -10,8 +10,10 @@ import type { MinecraftBridge } from './storage.ts';
 // then. Only what the bot knows won't arrive is marked: an unknown state
 // (no report yet, or no live session, as just after a deploy) never is.
 // Decision 0016: the first ⛔ of an outage also gets one post saying what
-// it means.
+// it means. Decision 0017: each bridge's managers choose whether it reacts,
+// with which emoji, and whether and how often it posts.
 
+/** The reaction a bridge gets unless its managers choose another (the column's default). */
 export const DOWN_MARK = '⛔';
 
 /** What reacting needs in the chat channel: Add Reactions for an emoji nobody has used on the message yet. */
@@ -38,17 +40,21 @@ const STOPS_MARKING = new Set<unknown>([RESTJSONErrorCodes.MissingPermissions, R
 const EXPECTED = new Set<unknown>([RESTJSONErrorCodes.UnknownMessage, RESTJSONErrorCodes.ReactionWasBlocked]);
 
 /**
- * Reacts ⛔ to `message` when every bridge it goes to has reported its server
- * down: with one still up, it reaches that game. Not waited on, so the relay
- * never waits on Discord.
+ * Marks `message` when every bridge it goes to has reported its server down
+ * (with one still up, it reaches that game): a reaction from each bridge that
+ * reacts, and the outage's explanation. Not waited on, so the relay never
+ * waits on Discord.
  */
 export function markIfDown(message: Message, bridges: MinecraftBridge[], hub: HelperHub): void {
 	if (bridges.length === 0) return;
 	if (!bridges.every((bridge) => hub.stateOf(bridge.id)?.up === false)) return;
-	if (bridges.some(isRefused)) return;
-	const retrying = bridges.filter((bridge) => refusedUntil.has(keyOf(bridge)));
+	// With no reaction to wait for, the message itself starts the explanation.
+	for (const bridge of bridges) if (bridge.down_reactions === 0) void explain(bridge, hub);
+	const reacting = bridges.filter((bridge) => bridge.down_reactions === 1);
+	if (reacting.length === 0 || reacting.some(isRefused)) return;
+	const retrying = reacting.filter((bridge) => refusedUntil.has(keyOf(bridge)));
 	for (const bridge of retrying) refusedUntil.set(keyOf(bridge), Infinity);
-	void react(message, bridges, retrying, hub);
+	void react(message, reacting, retrying, hub);
 }
 
 async function react(
@@ -59,50 +65,52 @@ async function react(
 ): Promise<void> {
 	let refused = false;
 	try {
-		await message.react(DOWN_MARK);
+		// One each, in order, when bridges sharing the channel chose different ones.
+		for (const emoji of new Set(bridges.map((bridge) => bridge.down_emoji))) await message.react(emoji);
 	} catch (error) {
 		if (isRefusedByDiscord(error) && EXPECTED.has(error.code)) return;
 		if (isRefusedByDiscord(error) && STOPS_MARKING.has(error.code)) {
 			refused = true;
 			for (const bridge of bridges) refusedUntil.set(keyOf(bridge), Date.now() + REFUSED_RETRY_MS);
 			console.warn(
-				`Minecraft bridge ${ids(bridges)}: can't react ${DOWN_MARK} in its chat channel ${message.channelId} (${describeDiscordFailure(error)}); it needs Add Reactions and Read Message History there. Not marking chat there for ${REFUSED_RETRY_MS / 60_000} minutes.`,
+				`Minecraft bridge ${ids(bridges)}: can't react in its chat channel ${message.channelId} (${describeDiscordFailure(error)}); it needs Add Reactions and Read Message History there. Not marking chat there for ${REFUSED_RETRY_MS / 60_000} minutes.`,
 			);
 			return;
 		}
 		console.error(
-			`Minecraft bridge ${ids(bridges)}: couldn't react ${DOWN_MARK} in its chat channel: ${describeDiscordFailure(error)}`,
+			`Minecraft bridge ${ids(bridges)}: couldn't react in its chat channel: ${describeDiscordFailure(error)}`,
 		);
 		return;
 	} finally {
 		// Anything but another refusal says nothing against the permission.
 		if (!refused) for (const bridge of retrying) refusedUntil.delete(keyOf(bridge));
 	}
-	// Only after a ⛔ Discord took: a bridge refused it isn't told its chat gets one.
+	// Only after a reaction Discord took: a bridge refused it isn't told its chat gets one.
 	for (const bridge of bridges) void explain(bridge, hub);
 }
 
-export function downMarkText(serverName: string): string {
-	return (
-		`${DOWN_MARK} **${escapeMarkdown(serverName)}** is down, so messages posted here won't reach it until it's back. ` +
-		`Until then, they get a ${DOWN_MARK}.`
-	);
+/** The explanation; `emoji` is the bridge's reaction, or null when it doesn't react. */
+export function downMarkText(serverName: string, emoji: string | null): string {
+	const down = `**${escapeMarkdown(serverName)}** is down, so messages posted here won't reach it until it's back.`;
+	return emoji === null ? down : `${emoji} ${down} Until then, they get a ${emoji}.`;
 }
 
 // The outage each bridge's post was for (HelperHub's downSince), set before
 // posting so two marks at once post once. Memory only: a restart may explain
 // an outage again, once.
 const explained = new Map<string, number>();
-// After any post, as the announcement waits after a failed one. After a
-// failure, a webhook refusing every post would otherwise be asked at each
-// mark, and refused requests count toward Discord's invalid-request limit;
-// after a success, a server in a crash loop starts an outage each time and
-// would be explained each time while members chat (from review).
+// After a failed post, as the announcement waits: a webhook refusing every
+// post would otherwise be asked at each mark, and refused requests count
+// toward Discord's invalid-request limit, for the bot as a whole, so it isn't
+// the managers' to set. After a success, the bridge's own gap (decision
+// 0017): a server in a crash loop starts an outage each time and would be
+// explained each time while members chat.
 const nextExplainAt = new Map<string, number>();
 // A webhook Discord says is gone won't come back; regenerating makes a new one.
 const goneWebhooks = new Set<string>();
 
 async function explain(bridge: MinecraftBridge, hub: HelperHub): Promise<void> {
+	if (bridge.down_notice === 0) return;
 	const since = hub.downSince(bridge.id);
 	if (since === null || explained.get(bridge.id) === since) return;
 	if (goneWebhooks.has(bridge.chat_webhook_id) || (nextExplainAt.get(bridge.id) ?? 0) > Date.now()) return;
@@ -111,22 +119,22 @@ async function explain(bridge: MinecraftBridge, hub: HelperHub): Promise<void> {
 		await postWithWebhook({
 			webhook: { id: bridge.chat_webhook_id, token: bridge.chat_webhook_token },
 			username: bridge.server_name,
-			content: downMarkText(bridge.server_name),
+			content: downMarkText(bridge.server_name, bridge.down_reactions === 1 ? bridge.down_emoji : null),
 		});
-		nextExplainAt.set(bridge.id, Date.now() + ANNOUNCEMENT_RETRY_MS);
+		nextExplainAt.set(bridge.id, Date.now() + bridge.down_notice_gap_minutes * 60_000);
 	} catch (error) {
 		// Only this outage's: a later one's post may have set its own meanwhile.
 		if (explained.get(bridge.id) === since) explained.delete(bridge.id);
 		if ((error as { code?: unknown } | null)?.code === RESTJSONErrorCodes.UnknownWebhook) {
 			goneWebhooks.add(bridge.chat_webhook_id);
 			console.error(
-				`Minecraft bridge ${bridge.id}: its chat webhook is gone, so the ${DOWN_MARK} isn't explained there.`,
+				`Minecraft bridge ${bridge.id}: its chat webhook is gone, so the server being down isn't explained there.`,
 			);
 			return;
 		}
 		nextExplainAt.set(bridge.id, Date.now() + ANNOUNCEMENT_RETRY_MS);
 		console.error(
-			`Minecraft bridge ${bridge.id}: explaining the ${DOWN_MARK} failed (${describeDiscordFailure(error)}); trying again at a mark in ${ANNOUNCEMENT_RETRY_MS / 60_000} minutes or more.`,
+			`Minecraft bridge ${bridge.id}: saying the server is down failed (${describeDiscordFailure(error)}); trying again at a mark in ${ANNOUNCEMENT_RETRY_MS / 60_000} minutes or more.`,
 		);
 	}
 }

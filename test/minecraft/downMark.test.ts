@@ -5,7 +5,13 @@ import { ANNOUNCEMENT_RETRY_MS, postWithWebhook } from '../../src/minecraft/anno
 import { DOWN_MARK, REFUSED_RETRY_MS, __resetDownMarksForTests, downMarkText } from '../../src/minecraft/downMark.ts';
 import { HelperHub, LEASE_MS } from '../../src/minecraft/helperHub.ts';
 import { relayMessage } from '../../src/minecraft/relay.ts';
-import { markBridgeAnnounced, replaceBridgeConnection, type MinecraftBridge } from '../../src/minecraft/storage.ts';
+import {
+	markBridgeAnnounced,
+	replaceBridgeConnection,
+	updateBridgeSettings,
+	type DownMarkSettings,
+	type MinecraftBridge,
+} from '../../src/minecraft/storage.ts';
 import { discordError } from '../mocks.ts';
 import { testBridge } from './testBridge.ts';
 
@@ -319,15 +325,15 @@ describe('explaining the ⛔ once per outage (decision 0016)', () => {
 		expect(posted).toHaveBeenCalledExactlyOnceWith({
 			webhook: { id: bridge.chat_webhook_id, token: bridge.chat_webhook_token },
 			username: 'Survival',
-			content: downMarkText('Survival'),
+			content: downMarkText('Survival', '⛔'),
 		});
 	});
 
 	it('says the server is down, that chat waits for it, and what the ⛔ means, its name escaped', () => {
-		expect(downMarkText('Survival')).toBe(
+		expect(downMarkText('Survival', '⛔')).toBe(
 			"⛔ **Survival** is down, so messages posted here won't reach it until it's back. Until then, they get a ⛔.",
 		);
-		expect(downMarkText('*Sky_block*')).toContain('**\\*Sky\\_block\\***');
+		expect(downMarkText('*Sky_block*', '⛔')).toContain('**\\*Sky\\_block\\***');
 	});
 
 	it('posts nothing while nothing is marked: up, unknown, or a ⛔ Discord refused', async () => {
@@ -431,7 +437,7 @@ describe('explaining the ⛔ once per outage (decision 0016)', () => {
 
 		expect(posted).toHaveBeenCalledTimes(2);
 		expect(error).toHaveBeenCalledOnce();
-		expect(error.mock.calls[0]?.[0]).toContain('explaining the ⛔ failed (403 50013 Forbidden)');
+		expect(error.mock.calls[0]?.[0]).toContain('saying the server is down failed (403 50013 Forbidden)');
 		expect(error.mock.calls[0]?.[0]).not.toContain(bridge.chat_webhook_token);
 	});
 
@@ -457,5 +463,95 @@ describe('explaining the ⛔ once per outage (decision 0016)', () => {
 		reported(bridge, false);
 		await marked();
 		expect(posted).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe("each bridge's own down mark (decision 0017)", () => {
+	const DEFAULTS: DownMarkSettings = { reactions: true, notice: true, noticeGapMinutes: 10, emoji: '⛔' };
+	function configured(down: Partial<DownMarkSettings>, chatChannelId = 'chat') {
+		const bridge = bridgeIn(chatChannelId);
+		updateBridgeSettings(bridge.id, { down: { ...DEFAULTS, ...down } });
+		reported(bridge, false);
+		return bridge;
+	}
+	async function marked(channelId = 'chat') {
+		const sent = message({ channelId });
+		relayMessage(sent.sent, hub);
+		await settled();
+		return sent;
+	}
+
+	it('reacts with the emoji chosen, and names it in the post', async () => {
+		configured({ emoji: '🚫' });
+
+		const { react } = await marked();
+
+		expect(react).toHaveBeenCalledExactlyOnceWith('🚫');
+		expect(posted.mock.calls[0]?.[0].content).toBe(downMarkText('Survival', '🚫'));
+		expect(downMarkText('Survival', '🚫')).toContain('Until then, they get a 🚫.');
+	});
+
+	it('with reactions off, reacts to nothing and posts at the first message, without the reaction sentence', async () => {
+		configured({ reactions: false });
+
+		const first = await marked();
+		const second = await marked();
+
+		expect(first.react).not.toHaveBeenCalled();
+		expect(second.react).not.toHaveBeenCalled();
+		expect(posted).toHaveBeenCalledOnce();
+		expect(posted.mock.calls[0]?.[0].content).toBe(
+			"**Survival** is down, so messages posted here won't reach it until it's back.",
+		);
+	});
+
+	it('with the post off, reacts but posts nothing', async () => {
+		configured({ notice: false });
+
+		const { react } = await marked();
+
+		expect(react).toHaveBeenCalledExactlyOnceWith('⛔');
+		expect(posted).not.toHaveBeenCalled();
+	});
+
+	it('with both off, does nothing at all', async () => {
+		configured({ reactions: false, notice: false });
+
+		const { react } = await marked();
+
+		expect(react).not.toHaveBeenCalled();
+		expect(posted).not.toHaveBeenCalled();
+	});
+
+	it('waits the gap chosen between two posts', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const bridge = configured({ noticeGapMinutes: 3 });
+		await marked();
+		const nextOutage = () => {
+			time += 1000;
+			reported(bridge, true);
+			reported(bridge, false);
+		};
+
+		vi.advanceTimersByTime(3 * 60_000 - 1);
+		nextOutage();
+		await marked();
+		expect(posted).toHaveBeenCalledOnce();
+		vi.advanceTimersByTime(1);
+		nextOutage();
+		await marked();
+		expect(posted).toHaveBeenCalledTimes(2);
+	});
+
+	it('reacts once with each emoji the bridges sharing the channel chose, skipping those that react not', async () => {
+		configured({ emoji: '🚫' });
+		configured({ emoji: '⛔' });
+		configured({ emoji: '⛔' });
+		configured({ reactions: false, emoji: '🛑' });
+
+		const { react } = await marked();
+
+		// In the bridges' order, which for ones paired at once is their random ids'.
+		expect(react.mock.calls.map(([emoji]) => emoji).sort()).toEqual(['⛔', '🚫']);
 	});
 });

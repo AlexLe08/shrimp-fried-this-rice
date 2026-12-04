@@ -202,6 +202,13 @@ const MIGRATIONS = [
 	// posts everything. Hidden rather than shown, so a kind added later is
 	// posted until someone turns it off.
 	`ALTER TABLE minecraft_bridges ADD COLUMN hidden_posts TEXT NOT NULL DEFAULT '';`,
+	// What the bot does with chat posted while the server is down (decisions
+	// 0015 to 0017), set by the bridge's managers: the defaults are what it did
+	// before they could.
+	`ALTER TABLE minecraft_bridges ADD COLUMN down_reactions INTEGER NOT NULL DEFAULT 1;
+	ALTER TABLE minecraft_bridges ADD COLUMN down_notice INTEGER NOT NULL DEFAULT 1;
+	ALTER TABLE minecraft_bridges ADD COLUMN down_notice_gap_minutes INTEGER NOT NULL DEFAULT 10;
+	ALTER TABLE minecraft_bridges ADD COLUMN down_emoji TEXT NOT NULL DEFAULT '⛔';`,
 ];
 
 const schemaVersion = db.pragma('user_version', { simple: true }) as number;

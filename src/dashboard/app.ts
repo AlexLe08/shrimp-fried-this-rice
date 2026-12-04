@@ -72,6 +72,7 @@ import {
 	getBridgeLinks,
 	getGuildBridges,
 	getMemberLinks,
+	downMarkSettingsOf,
 	getMinecraftGuildSettings,
 	getPlayerPictures,
 	setAllowedRole,
@@ -569,10 +570,16 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// Bridges paired before pairing asked for Add Reactions may lack it
 	// (decision 0015). Read from the cache; empty when it can't tell.
 	const missingToMark = (bridge: MinecraftBridge): BotPermission[] => {
+		if (bridge.down_reactions === 0) return [];
 		const guild = guildIn(bridge.guild_id);
 		const me = guild?.members.me;
 		const ours = me ? guild.channels.cache.get(bridge.chat_channel_id)?.permissionsFor?.(me) : null;
 		return ours ? MARK_PERMISSIONS.filter((name) => !ours.has(BOT_PERMISSIONS[name])) : [];
+	};
+
+	const downFormOf = (bridge: MinecraftBridge): SettingsValues['down'] => {
+		const down = downMarkSettingsOf(bridge);
+		return { ...down, noticeGapMinutes: String(down.noticeGapMinutes) };
 	};
 
 	const settingsView = (
@@ -587,6 +594,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			colour: bridge.colour,
 			defaultPicture: bridge.default_picture ?? '',
 			hiddenPosts: hiddenPostsOf(bridge),
+			down: downFormOf(bridge),
 		},
 		...(form.refused ? { refused: form.refused } : {}),
 		pictures: getPlayerPictures(bridge.id).map(({ name, picture }) => ({ name, picture })),
@@ -641,15 +649,33 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			// (a page loaded before the switches existed) nothing is turned off.
 			const hiddenPosts =
 				field('posts') === '1' ? POST_KINDS.filter((kind) => field(`post-${kind}`) === '') : undefined;
+			// The same marker for the down section, so an older page's form keeps it as saved.
+			const down =
+				field('down') === '1'
+					? {
+							reactions: field('downReactions') !== '',
+							notice: field('downNotice') !== '',
+							noticeGapMinutes: field('downNoticeGapMinutes'),
+							emoji: field('downEmoji'),
+						}
+					: undefined;
 			const values = {
 				serverName: field('serverName'),
 				prefix: field('prefix'),
 				colour: field('colour'),
 				defaultPicture: field('defaultPicture'),
 			};
-			const checked = checkSettingsChange({ ...values, ...(hiddenPosts ? { hiddenPosts } : {}) });
+			const checked = checkSettingsChange({
+				...values,
+				...(hiddenPosts ? { hiddenPosts } : {}),
+				...(down ? { down } : {}),
+			});
 			if (!checked.ok) {
-				const shown = { ...values, hiddenPosts: hiddenPosts ?? hiddenPostsOf(bridge) };
+				const shown = {
+					...values,
+					hiddenPosts: hiddenPosts ?? hiddenPostsOf(bridge),
+					down: down ?? downFormOf(bridge),
+				};
 				return c.html(
 					bridgeSettingsPage(server, settingsView(bridge, { values: shown, refused: checked.refused })),
 					400,

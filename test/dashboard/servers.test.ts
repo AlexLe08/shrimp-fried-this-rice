@@ -1127,7 +1127,7 @@ describe("a Minecraft server's settings", () => {
 		expect(text).toContain('<input type="hidden" name="posts" value="1" />');
 		expect(text).toMatch(/name="post-joins" checked \/>\s*Players joining/);
 		expect(text).toMatch(/name="post-deaths" {2}\/>\s*Players&#39; deaths/);
-		expect(text.match(/type="checkbox"/g)).toHaveLength(8);
+		expect(text.match(/type="checkbox" name="post-/g)).toHaveLength(8);
 	});
 
 	it('turns off the kinds left unticked, and tells a connected helper', async () => {
@@ -1144,6 +1144,85 @@ describe("a Minecraft server's settings", () => {
 		expect(getBridge(bridge.id)?.hidden_posts).toBe('deaths,named-deaths,advancements,me');
 		expect(await poll).toMatchObject({
 			messages: [{ kind: 'settings', hiddenPosts: ['deaths', 'named-deaths', 'advancements', 'me'] }],
+		});
+	});
+
+	describe('while the server is down (decision 0017)', () => {
+		it("shows the bridge's down mark in the form, the defaults for a new one", async () => {
+			const bridge = pairedBridge();
+
+			const text = await (await settingsApp().request(settingsPath(bridge.id), { headers: signedIn() })).text();
+
+			expect(text).toContain('<input type="hidden" name="down" value="1" />');
+			expect(text).toMatch(/name="downReactions" checked \/>/);
+			expect(text).toMatch(/name="downNotice" checked \/>/);
+			expect(text).toContain('name="downEmoji" required maxlength="32" value="⛔"');
+			expect(text).toMatch(/name="downNoticeGapMinutes"[\s\S]*?value="10"/);
+		});
+
+		it('saves the switches left unticked as off, with the emoji and gap sent', async () => {
+			const bridge = pairedBridge();
+
+			const response = await settingsApp().request(
+				settingsPath(bridge.id),
+				save({ ...filled, down: '1', downNotice: 'on', downNoticeGapMinutes: '45', downEmoji: '🚫' }),
+			);
+
+			expect(response.status).toBe(303);
+			expect(getBridge(bridge.id)).toMatchObject({
+				down_reactions: 0,
+				down_notice: 1,
+				down_notice_gap_minutes: 45,
+				down_emoji: '🚫',
+			});
+		});
+
+		it('keeps the down mark as saved when a form from before it is saved', async () => {
+			const bridge = pairedBridge();
+			updateBridgeSettings(bridge.id, { down: { reactions: false, notice: false, noticeGapMinutes: 60, emoji: '🛑' } });
+
+			await settingsApp().request(settingsPath(bridge.id), save());
+
+			expect(getBridge(bridge.id)).toMatchObject({
+				down_reactions: 0,
+				down_notice: 0,
+				down_notice_gap_minutes: 60,
+				down_emoji: '🛑',
+			});
+		});
+
+		it('saves nothing and says why for a gap or emoji it refuses, keeping what was sent', async () => {
+			const bridge = pairedBridge();
+
+			const response = await settingsApp().request(
+				settingsPath(bridge.id),
+				save({ ...filled, down: '1', downReactions: 'on', downNoticeGapMinutes: '0', downEmoji: '<b>x</b>' }),
+			);
+			const text = await response.text();
+
+			expect(response.status).toBe(400);
+			expect(text).toContain('whole number of minutes, from 1 to 1440');
+			expect(text).toContain('one standard emoji');
+			expect(text).toContain('value="&lt;b&gt;x&lt;/b&gt;"');
+			expect(text).not.toMatch(/name="downNotice" checked/);
+			expect(getBridge(bridge.id)).toMatchObject({ server_name: 'Survival', down_notice_gap_minutes: 10 });
+		});
+
+		it('asks for no permission to react while reactions are off', async () => {
+			const bridge = pairedBridge();
+			updateBridgeSettings(bridge.id, { down: { reactions: false, notice: true, noticeGapMinutes: 10, emoji: '⛔' } });
+			const app = createApp({
+				auth,
+				client: fakeClient([
+					fakeGuild('g1', 'Shrimp Hall', members, { c1: 'mc-chat' }, { ownerId: 'u1', botCan: { c1: [] } }),
+				]),
+				now: () => NOW,
+				helpers: hub,
+			});
+
+			const text = await (await app.request(settingsPath(bridge.id), { headers: signedIn() })).text();
+
+			expect(text).not.toContain('The bot needs');
 		});
 	});
 
