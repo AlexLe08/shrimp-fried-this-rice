@@ -26,6 +26,7 @@ import {
 	setPlayerPicture,
 	updateBridgeSettings,
 } from '../../src/minecraft/storage.ts';
+import { addItem, createCollection } from '../../src/collections/storage.ts';
 import { fakeClient, fakeGuild, type FakeGuildPeople } from './fakeGuilds.ts';
 import { fakePairing } from './fakePairing.ts';
 import type { BridgePairing, PairAnswer } from '../../src/minecraft/dashboardPairing.ts';
@@ -1915,7 +1916,13 @@ describe('route access', () => {
 	it('registers nothing for every method but the middleware', () => {
 		const everyMethod = new Set(app.routes.filter((r) => r.method === 'ALL').map((r) => r.path));
 
-		expect([...everyMethod].sort()).toEqual(['/*', '/servers', '/servers/:guildId/*']);
+		expect([...everyMethod].sort()).toEqual([
+			'/*',
+			'/api/*',
+			'/api/servers/:guildId/*',
+			'/servers',
+			'/servers/:guildId/*',
+		]);
 	});
 
 	// Cloudflare answers /app and /app/* from the Worker before the tunnel
@@ -2016,6 +2023,104 @@ describe('route access', () => {
 			expect(other.status).toBe(404);
 		},
 	);
+
+	// /app's data (decision 0019): the same guards, answering in JSON.
+	describe('api routes', () => {
+		const apiRoutes = declared.filter(([, access]) => access === 'api-member').map(([route]) => route);
+		const writes = apiRoutes.filter((route) => !route.startsWith('GET '));
+		const apiPath = (route: string, collectionId: number | string = 1) =>
+			withGuild(route).path.replace(':collectionId', String(collectionId));
+		const json = (method: string, headers: Record<string, string> = {}, body = '{"obtained":[1],"missing":[]}') =>
+			method === 'GET'
+				? { method, headers }
+				: { method, headers: { ...headers, 'content-type': 'application/json' }, body };
+
+		it('keeps every api route under /api/servers/:guildId/, where the guard runs', () => {
+			expect(apiRoutes.length).toBeGreaterThan(0);
+			for (const route of apiRoutes) expect(route.split(' ')[1]).toMatch(/^\/api\/servers\/:guildId\//);
+		});
+
+		it.each(apiRoutes)(
+			'answers %s with 401 signed out and 404 to a manager of another server, in JSON',
+			async (route) => {
+				const method = route.split(' ')[0]!;
+				const path = apiPath(route);
+				const sameOrigin = { origin: auth.origin };
+
+				const signedOut = await app.request(path, json(method, sameOrigin));
+				const other = await app.request(path, json(method, { ...sameOrigin, ...signedIn('u1') }));
+
+				expect(signedOut.status).toBe(401);
+				expect(await signedOut.json()).toEqual({ error: 'signed-out' });
+				expect(other.status).toBe(404);
+				expect(await other.json()).toEqual({ error: 'not-found' });
+			},
+		);
+
+		it.each(writes)(
+			'refuses %s from another origin, or with none, even to a member, before anything else',
+			async (route) => {
+				const method = route.split(' ')[0]!;
+				const path = apiPath(route);
+				const member = signedIn('u2');
+
+				const foreign = await app.request(path, json(method, { ...member, origin: 'https://evil.example' }));
+				const sibling = await app.request(
+					path,
+					json(method, { ...member, origin: 'https://other.dash.example', 'sec-fetch-site': 'same-site' }),
+				);
+				const none = await app.request(path, json(method, member));
+
+				for (const response of [foreign, sibling, none]) {
+					expect(response.status).toBe(403);
+					expect(await response.json()).toEqual({ error: 'forbidden' });
+				}
+			},
+		);
+
+		it.each(writes)(
+			"lets %s through from the dashboard's own origin, or Sec-Fetch-Site: same-origin",
+			async (route) => {
+				const method = route.split(' ')[0]!;
+				const collection = createCollection('g1', 'Mounts', NOW);
+				if (!collection.ok) throw new Error(collection.error);
+				const kirin = addItem('g1', collection.value.id, { name: 'Kirin', category: 'Trials' });
+				if (!kirin.ok) throw new Error(kirin.error);
+				const path = apiPath(route, collection.value.id);
+				const body = JSON.stringify({ obtained: [kirin.value.id], missing: [] });
+
+				const byOrigin = await app.request(path, json(method, { ...signedIn('u2'), origin: auth.origin }, body));
+				const byFetchSite = await app.request(
+					path,
+					json(method, { ...signedIn('u2'), 'sec-fetch-site': 'same-origin' }, body),
+				);
+
+				expect(byOrigin.status).toBe(200);
+				expect(byFetchSite.status).toBe(200);
+			},
+		);
+
+		it.each(apiRoutes)('answers %s to any member, one with no right included', async (route) => {
+			const plainApp = createApp({
+				auth,
+				client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { 'u-none': false })]),
+				now: () => NOW,
+			});
+			const method = route.split(' ')[0]!;
+			const collection = createCollection('g1', 'Mounts', NOW);
+			if (!collection.ok) throw new Error(collection.error);
+			const kirin = addItem('g1', collection.value.id, { name: 'Kirin', category: 'Trials' });
+			if (!kirin.ok) throw new Error(kirin.error);
+			const body = JSON.stringify({ obtained: [kirin.value.id], missing: [] });
+
+			const response = await plainApp.request(
+				apiPath(route, collection.value.id),
+				json(method, { ...signedIn('u-none'), origin: auth.origin }, body),
+			);
+
+			expect(response.status).toBe(200);
+		});
+	});
 
 	// Decision 0013: requireServer lets in either right, so each route must
 	// check its own. u-server has Manage Server only, u-bridges the allowed

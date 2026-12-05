@@ -433,7 +433,9 @@ describe('applyEntryChanges', () => {
 		markObtained('g1', ixion.id, 'u1', 'mod1', 1);
 
 		expect(applyEntryChanges('g1', c.id, 'u1', [kirin.id], [ixion.id], 7)).toEqual({ changed: 2, skipped: 0 });
-		expect(getCollectionEntries(c.id)).toEqual([{ item_id: kirin.id, user_id: 'u1', obtained_at: 7, updated_by: 'u1' }]);
+		expect(getCollectionEntries(c.id)).toEqual([
+			{ item_id: kirin.id, user_id: 'u1', obtained_at: 7, updated_by: 'u1' },
+		]);
 		expect(getMembers(c.id)).toEqual([{ collection_id: c.id, user_id: 'u1', joined_at: 1 }]);
 	});
 
