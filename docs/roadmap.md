@@ -1305,11 +1305,20 @@ Later item), not a follow-up.
   applied in one transaction by `applyEntryChanges` after a fresh check
   with Discord, each item checked against the collection, naming only
   what changed so a stale page undoes nothing. Members carry no user ID;
-  usernames go to the server's owner only, until B6e's setting. Names
-  come from the bot's member cache, so right after a restart most read
-  "Unknown member" (the owner's call, 2026-12-05: asking Discord by ID
-  is its own PR). Not tried on the live dashboard yet: nothing calls
-  these routes until B6f's page.
+  usernames go to the server's owner only, until B6e's setting. Not
+  tried on the live dashboard yet: nothing calls these routes until
+  B6f's page.
+- **Members' names asked of Discord** (2026-12-05, after B6c of
+  [Track B](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page)).
+  The collections page's names, by ID over the gateway, which a probe
+  on the dev bot showed needs no Server Members intent, so only members
+  who left read "Unknown member" after a restart. Sized for a server of
+  up to 3000 members: 100 ids a request, at most 20 requests a minute
+  across servers (Discord disconnects a bot past 120 gateway events a
+  minute), answers kept 10 minutes, a page waiting at most 3 s, the
+  bot's cache past the budget (`core/memberNames.ts`). Not tried: an
+  ordinary member (the probe named owners and the bot), more than 100
+  ids at once, and the live dashboard.
 
 ## Next up
 
@@ -1381,9 +1390,11 @@ them ahead of items 5 and 6.
    members' usernames for whom the owner chooses (decisions 0019 to 0021,
    accepted). A series, B6a to B6f: B6a, the plan and records, B6b,
    the site's setup (tried live), and B6c, the page's data, are done
-   (Done above). Next, names after a restart: a probe on the dev bot
-   of asking Discord for members by ID, then its own PR (the owner's
-   call, 2026-12-05); then B6d, live updates.
+   (Done above), with members' names asked of Discord (Done above).
+   Next, B6d, live updates. The owner will likely add the bot to a
+   server of theirs with up to 3000 members (2026-12-05), so B6f's
+   grid, a column per member, is revisited with them before it's built
+   (the plan's B6f).
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding
@@ -1406,6 +1417,11 @@ them ahead of items 5 and 6.
    is pre-release.
 
 ## Later (candidates, unordered)
+
+- A bridge's links page names members from the bot's cache alone
+  ("not seen since the bot last restarted"); `core/memberNames.ts`
+  could name them as the collections page does (noticed 2026-12-05,
+  with the larger server in mind).
 
 New tooling waits for a real bug or real friction (CLAUDE.md), and a
 runtime dependency is the owner's decision.
