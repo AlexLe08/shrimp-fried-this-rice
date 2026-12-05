@@ -8,8 +8,9 @@ The dashboard's collections page (B6) shows any member of the server
 every member's progress on a collection, as `/collection view` already
 shows anyone's progress to anyone in Discord. The owner's calls of
 2026-12-04: members appear by their name in the server (their server
-nickname, or failing that their Discord name), as `/collection view` and
-B5's export name them; one the bot doesn't know right now (it hasn't
+nickname, or failing that their Discord name), as B5's export names
+them (`/collection view` shows the Discord name, not the server
+nickname); one the bot doesn't know right now (it hasn't
 seen them since it restarted, or they've left: without the Server
 Members intent it isn't told) appears as "Unknown member"; and Discord
 user IDs aren't shown to everyone.
@@ -59,8 +60,10 @@ else.
   dashboard only: anyone in the server can still copy a member's ID in
   Discord with Developer Mode, so it keeps the page tidy and gives the
   owner the say, rather than keeping a secret.
-- Several "Unknown member"s are numbered in the order they joined the
-  collection, so a member without the right can still tell them apart
+- Several "Unknown member"s are numbered by their place among all the
+  collection's members, in the order they joined, so a number doesn't
+  shift when another of them becomes known again, and a member without
+  the right can still tell them apart
   on the page; one with it sees their IDs.
 - No extra Discord call: the fetch that answers the guard (0012) carries
   the member's roles and permissions, and the server's owner comes from

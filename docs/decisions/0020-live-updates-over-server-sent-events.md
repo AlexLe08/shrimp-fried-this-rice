@@ -57,7 +57,15 @@ a page alike, and each open stream that shows it is told.
   gets the same filtering over the stream as from its data route. A
   stream re-checks the viewer's rights (the 30 s answer of
   [0012](0012-dashboard-checks-server-access-itself.md)) as it sends,
-  and at least every minute, and ends when they're gone.
+  and at least every minute. It ends when they're gone, or when its
+  session does (log-out or expiry), checked the same way, so a page
+  left open on a shared machine stops showing anything once its user
+  has logged out.
+- Each re-check past the cached answer's 30 s is a member fetch on the
+  REST queue the reminders share, so one change to a collection with N
+  open streams can start N fetches at once. At the few servers the bot
+  is in, that's a handful; if it grows, streams re-check on a timer of
+  their own instead of on each event.
 - The bot writes a comment line every 25 s, so the stream is never
   silent for Cloudflare's 125 s. If the first deploy shows Cloudflare
   cutting streams anyway, the bot ends each one after about 100 s and
@@ -76,8 +84,12 @@ a page alike, and each open stream that shows it is told.
 - Writes stay thin and synchronous: the notifier only tells streams,
   which read the database again for what to send. Nothing is queued per
   stream, so a slow browser can't build up memory in the bot.
-- A page changing many values at once (ticking items) sends them in
-  batches, not a request each, because of the per-account limit.
+- The per-account limit (30 requests a minute) counts every request: a
+  stream's opening, each reconnect and the reload after it, and every
+  change sent. So a page changing many values (ticking items) sends
+  them in batches, at most one every 5 s (12 a minute), leaving room
+  for reconnects and a second tab. If that proves tight, the `/api/`
+  writes get an allowance of their own.
 - The page shows when its stream is down ("reconnecting"), so a member
   can tell a quiet page from a stale one.
 - Tried after the first deploy that streams, as there's no development

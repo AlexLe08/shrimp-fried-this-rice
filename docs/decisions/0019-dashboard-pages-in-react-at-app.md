@@ -20,8 +20,9 @@ Content-Security-Policy (`src/dashboard/app.ts`). Node runs `src/` by
 type stripping, with "no build in the run or deploy path" (CLAUDE.md),
 so no JSX. 0009 named Hono's JSX with a loader as the step up if
 templates grew unwieldy. The `deploy` job (`.github/workflows/ci.yml`)
-runs on the VM, after the owner's approval: `git reset --hard
-origin/main`, `npm ci`, restart, register commands, wait for the login.
+runs after the owner's approval, on a GitHub runner that works on the
+VM over SSH: `git reset --hard origin/main`, `npm ci`, restart,
+register commands, wait for the login.
 
 The owner's calls on 2026-12-04, in reviewing B6's plan:
 
@@ -114,10 +115,12 @@ landing page until it moves to React, in a record of its own.
   request as "the bot isn't reachable" and tolerates fields it doesn't
   know, and API changes are additive where they can be.
 - The owner sets up the Cloudflare side by hand, once, as with the
-  tunnel: the Workers free plan (checked to ask for no payment method,
-  as CLAUDE.md allows nothing that needs one), the route, and an API
-  token limited to editing Workers, kept with the account's id as
-  secrets in GitHub's `production` environment.
+  tunnel: the Workers free plan (which the owner checks asks for no
+  payment method, as CLAUDE.md allows nothing that needs one), the
+  route, and an API token limited to editing Workers, kept with the
+  account's id as secrets in GitHub's `production` environment.
+  Wrangler publishes from the GitHub runner, so nothing for the site
+  reaches the VM.
 - One origin keeps 0009's protections as they are: the `__Host-`
   session cookie (`Path=/`) reaches `/api/` from `/app` unchanged, with
   no CORS. Hono's CSRF middleware checks only form-like content types,
@@ -127,7 +130,9 @@ landing page until it moves to React, in a record of its own.
   `'self'` for scripts, styles and connections, and nothing inline.
   Today's pages keep theirs.
 - Access stays in the bot: every `/api/` route is in `ROUTE_ACCESS` and
-  goes through the same server guard as `/servers/:guildId`. The files
+  goes through the same checks as the server guard on
+  `/servers/:guildId`, answering in JSON (a status, not a redirect or
+  an HTML page), which `fetch` and `EventSource` can act on. The files
   under `/app` carry no data, and anyone may load them.
 - With the bot down, `/app` still loads from Cloudflare and says so,
   with the docs the app holds; its data, the bare address and today's
