@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
 	MAX_CATEGORY_LENGTH,
 	MAX_COLLECTIONS_PER_GUILD,
@@ -8,6 +8,7 @@ import {
 	addItem,
 	applyEntryChanges,
 	cleanName,
+	collectionTopic,
 	createCollection,
 	deleteCollection,
 	deleteGuildCollections,
@@ -38,6 +39,7 @@ import {
 	type GuildItem,
 } from '../../src/collections/storage.ts';
 import { __resetForTests, db } from '../../src/core/database.ts';
+import { onChange } from '../../src/core/liveUpdates.ts';
 
 beforeEach(() => {
 	__resetForTests();
@@ -508,6 +510,89 @@ describe('applyEntryChanges', () => {
 		expect(applyEntryChanges('g1', c.id, 'u1', [kirin.id], [], 1)).toBeUndefined();
 		expect(rowCount('collection_members')).toBe(0);
 		expect(rowCount('collection_entries')).toBe(0);
+	});
+});
+
+describe("telling a collection's open pages", () => {
+	const stops: (() => void)[] = [];
+	afterEach(() => {
+		for (const stop of stops.splice(0)) stop();
+	});
+	// How many times each collection's pages were told while `write` ran.
+	function toldDuring(ids: number[], write: () => unknown): number[] {
+		const counts = ids.map(() => 0);
+		ids.forEach((id, index) => stops.push(onChange(collectionTopic(id), () => counts[index]!++)));
+		write();
+		return counts;
+	}
+
+	it('tells after each write that changes what the page shows', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		const writes: [string, () => unknown][] = [
+			['rename', () => renameCollection('g1', c.id, 'Mounts')],
+			['add an item', () => addItem('g1', c.id, { name: 'Fox', category: 'Hunts' })],
+			['import', () => importItems('g1', c.id, [{ name: 'Ixion', category: 'Trials' }])],
+			['edit an item', () => updateItem('g1', kirin.id, { name: 'Kirin (Shinryu)' })],
+			['join', () => joinCollection('g1', c.id, 'u1', 1)],
+			['tick', () => markObtained('g1', kirin.id, 'u1', 'u1', 1)],
+			['untick', () => markMissing('g1', kirin.id, 'u1', 1)],
+			['tick from the page', () => applyEntryChanges('g1', c.id, 'u1', [kirin.id], [], 1)],
+			['leave', () => leaveCollection('g1', c.id, 'u1')],
+			['delete an item', () => deleteItem('g1', kirin.id)],
+			['delete the collection', () => deleteCollection('g1', c.id)],
+		];
+		for (const [name, write] of writes) expect([name, toldDuring([c.id], write)]).toEqual([name, [1]]);
+	});
+
+	it('tells every collection in the server when the bot leaves it, and no other', () => {
+		const mounts = collection();
+		const minions = collection('Minions');
+		const theirs = collection('Theirs', 'g2');
+
+		expect(toldDuring([mounts.id, minions.id, theirs.id], () => deleteGuildCollections('g1'))).toEqual([1, 1, 0]);
+	});
+
+	it("tells a member's first tick, which joins them, though it changes no entry", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+
+		expect(toldDuring([c.id], () => markMissing('g1', kirin.id, 'u1', 1))).toEqual([1]);
+	});
+
+	it("doesn't tell a write that changed nothing, or found nothing to change", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		const fox = item(c, 'Fox');
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+		const writes: [string, () => unknown][] = [
+			['tick again', () => markObtained('g1', kirin.id, 'u1', 'u1', 2)],
+			['untick what they lack', () => markMissing('g1', fox.id, 'u1', 2)],
+			['a batch changing nothing', () => applyEntryChanges('g1', c.id, 'u1', [kirin.id], [], 2)],
+			['a batch of foreign ids', () => applyEntryChanges('g1', c.id, 'u2', [999], [], 2)],
+			['join again', () => joinCollection('g1', c.id, 'u1', 2)],
+			['leave when not in it', () => leaveCollection('g1', c.id, 'u2')],
+			['import only duplicates', () => importItems('g1', c.id, [{ name: 'Kirin', category: 'Trials' }])],
+			['a duplicate item', () => addItem('g1', c.id, { name: 'kirin', category: 'Trials' })],
+			['from another server', () => renameCollection('g2', c.id, 'Mine')],
+			['an item from another server', () => deleteItem('g2', kirin.id)],
+			[
+				'an edit to the same name and category',
+				() => updateItem('g1', kirin.id, { name: 'Kirin', category: 'trials' }),
+			],
+		];
+		for (const [name, write] of writes) expect([name, toldDuring([c.id], write)]).toEqual([name, [0]]);
+	});
+
+	it('tells only after the write is in the database', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		let seen: number[] = [];
+		stops.push(onChange(collectionTopic(c.id), () => (seen = [...getObtainedItemIds(c.id, 'u1')])));
+
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+
+		expect(seen).toEqual([kirin.id]);
 	});
 });
 
