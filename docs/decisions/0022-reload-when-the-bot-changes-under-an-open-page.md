@@ -42,7 +42,14 @@ by which the deploy restarts it. It doesn't compare the bot's version with
 the commit the site was built from. A version the bot doesn't report
 (`/health` without `Bot-Version`) never triggers it.
 
-**Why:** TODO(Alex)
+**Why:**
+
+Prompt members to reload a page older than the bot it talks to in order to reduce the number of members running an outdated page against a newer bot, without a reload loop when only one part is deployed.
+
+Most apps compare the frontend's own build, because their usual problem is old JavaScript still running after a new site is published. Here, the site and the bot deploy separately, so the risk is old page code meeting a newer API.
+An extra reload after a deploy that didn't change the API is cheap, but an API version someone forgets to bump fails silently.
+
+A future revisit may involve compatibility checks on every request if an open page breaks after a deploy despite the prompt, or the API can't stay additive.
 
 ## Consequences
 
