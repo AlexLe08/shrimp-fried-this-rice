@@ -433,6 +433,49 @@ export function markMissing(guildId: string, itemId: number, userId: string, now
 	})();
 }
 
+export interface EntryChanges {
+	/** Entries added or removed; an item already as asked isn't counted. */
+	changed: number;
+	/** Ids not in this collection: deleted since the page loaded, or never its own. */
+	skipped: number;
+}
+
+/**
+ * A batch of the member's own ticks from the dashboard, in one transaction:
+ * only the items named change, so a change made meanwhile elsewhere (a
+ * command, another tab) to an item the batch doesn't name stays. Each id is
+ * checked against this collection, as the page's ids are only what it sent.
+ * The member joins, as `markObtained` joins them, unless every id was
+ * skipped. An id in both lists ends missing. Undefined if the collection
+ * isn't in the server.
+ */
+export function applyEntryChanges(
+	guildId: string,
+	collectionId: number,
+	userId: string,
+	obtained: readonly number[],
+	missing: readonly number[],
+	now: number,
+): EntryChanges | undefined {
+	return db.transaction((): EntryChanges | undefined => {
+		if (!getCollection(guildId, collectionId)) return undefined;
+		const inCollection = db.prepare('SELECT 1 FROM collection_items WHERE collection_id = ? AND id = ?');
+		const add = db.prepare(
+			'INSERT OR IGNORE INTO collection_entries (item_id, user_id, obtained_at, updated_by) VALUES (?, ?, ?, ?)',
+		);
+		const remove = db.prepare('DELETE FROM collection_entries WHERE item_id = ? AND user_id = ?');
+		const result: EntryChanges = { changed: 0, skipped: 0 };
+		const apply = (itemId: number, write: () => number) => {
+			if (inCollection.get(collectionId, itemId) === undefined) result.skipped++;
+			else result.changed += write();
+		};
+		for (const itemId of obtained) apply(itemId, () => add.run(itemId, userId, now, userId).changes);
+		for (const itemId of missing) apply(itemId, () => remove.run(itemId, userId).changes);
+		if (result.skipped < obtained.length + missing.length) insertMember(collectionId, userId, now);
+		return result;
+	})();
+}
+
 /** The ids of the items in the collection the member has. */
 export function getObtainedItemIds(collectionId: number, userId: string): Set<number> {
 	const rows = db
