@@ -11,7 +11,7 @@ export const CHECK_EVERY_MS = 30_000;
  * saw: the bot was redeployed while the page was open, so the page may be
  * older than the API it talks to. Compared with the first version seen, not
  * the commit the site was built from, as a merge may publish the site
- * without restarting the bot, or the reverse (decision 0019).
+ * without restarting the bot, or the reverse (decision 0022).
  */
 export function useBotStatus(fetchFn: typeof fetch = fetch): BotStatus {
 	const [status, setStatus] = useState<BotStatus>('checking');
