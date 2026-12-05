@@ -568,8 +568,56 @@ The member half is skipped (the owner's call, 2026-12-04): members tick their ow
 - **B3. `/collection`**: add, remove, view, join, leave, needs and list, and the embed builder, with tests. Based on B2.
 - **B4. `/collectionadmin`**: create, rename, delete, item add, edit, remove and import, entry add and remove, member remove, and deleting a server's collections when the bot leaves it (as `src/minecraft/events/guildDelete.ts` does), with tests. Based on B2, beside B3.
 - **B5. `/collectionadmin export`**, after B4. Names come from the bot's member cache (no Server Members intent, and a call per member would queue behind the reminders), so the CSV also carries each member's ID; cells a spreadsheet would run as a formula start with `'`.
-- **B6. The dashboard's collections page** (the owner's call, 2026-12-04, in place of `/collection edit`'s multi-select menus): `/servers/:guildId/collections`, `requires('member')`, showing the members × items grid and letting the signed-in member tick their own items, each change checked against Discord afresh (decision 0012). Plan it in detail when B5 is done.
+- **B6. The dashboard's collections page** (the owner's call, 2026-12-04, in place of `/collection edit`'s multi-select menus): every member's progress on a collection, and the signed-in member ticking their own items, live. The dashboard's first React page, so it comes as a series, B6a to B6f, [below](#b6-the-dashboards-collections-page).
 - Each of B3 to B6 updates the README's Commands, Features and Project Structure in its own PR. The README retitle (the bot is no longer only posture and hydration) goes in E1, the first PR with a non-reminder feature, with `CASESTUDY.md`'s Overview sentence to match.
+
+### B6: the dashboard's collections page
+
+Planned with the owner on 2026-12-04, after B5. The owner's calls, each with its record where it shapes more than this page:
+
+- The page is a **React app in TypeScript, built with Vite**, in `web/`, built in GitHub Actions and served by Cloudflare at **`shrimp-fried-rice.alexle.dev/app`**, the dashboard's own hostname, so it loads while the bot is down; its data comes from the bot under `/api/` ([decision 0019](../decisions/0019-dashboard-pages-in-react-at-app.md)). The bare address stays Hono's landing page until it moves to React, later. Today's Hono pages stay as they are.
+- It updates **live**, over **server-sent events** from the bot ([decision 0020](../decisions/0020-live-updates-over-server-sent-events.md)).
+- **Items as rows**, grouped by category, and members as columns: a game's update adds rows to its category rather than widening the table, and the newest items, the ones being farmed, don't end up off to the right.
+- **Every member's progress** on the page, not only the grid.
+- Members by **their name in the server**; one the bot doesn't know right now is **"Unknown member"**. **Member IDs** show only to the server's owner, the roles they choose, and Manage Server if they turn it on (off by default), as a **column of the member summary** ([decision 0021](../decisions/0021-who-sees-member-ids-on-the-collections-page.md)).
+- **Moderators editing other members' entries stays out of B6**, with the catalog: both stay `/collectionadmin`'s until D2.
+- A plain member sees a server in the dashboard's list where it has a collection, as where it has a bridge.
+- **No development hostname yet**: each part is tried on the live dashboard after its deploy. One is on the roadmap's Later list.
+
+What the page shows, at `/app/servers/:guildId/collections/:collectionId` (`/app/servers/:guildId/collections` lists the server's collections, and goes straight to the only one):
+
+- **The member summary**, first: a row per member with their count (14 / 32) and share, most complete first; the ID column for those who may see it (decision 0021), with a copy button.
+- **The grid**: items as rows in the collection's order, under their category's heading; a column per member, with the signed-in member's own column first. The item names and the member's own column stay in place while the rest scrolls, sideways on a phone. Each item row ends with how many still need it, the page's `/collection needs`.
+- **Filters**, in the browser: a category, "only what I'm missing", and a search by item name.
+- **Live**: a tick on the page, `/collection add` or `remove`, a moderator's `/collectionadmin entry`, an item added or renamed, or a member joining or leaving, shows on every open page within about a second. The page shows when its stream is down.
+- The members are the collection's (`collection_members`), and the signed-in member, who joins with their first tick, as `/collection add` joins them. Names come from the bot's member cache (`displayName`: the server nickname, else the Discord name). One not in the cache is "Unknown member", numbered in the order they joined.
+
+Ticking:
+
+- The signed-in member ticks or unticks in their own column. The page shows the change at once and saves ticks in batches about a second apart, not a request each: the account's rate limit is 30 requests a minute (`USER_REQUESTS_PER_MINUTE`). A batch that fails is undone on the page, with the reason.
+- A batch says what changed (`obtained` and `missing` item IDs), not the whole column, so a change made meanwhile elsewhere (a command, another tab) isn't undone by a stale page.
+- The bot checks the member afresh with Discord ([decision 0012](../decisions/0012-dashboard-checks-server-access-itself.md)), that each item is in this collection in this server (an ID from the page is no more trusted than autocomplete's), and applies the batch in one transaction with `updated_by` the member; an item deleted since is skipped and counted. A new `applyEntryChanges(guildId, collectionId, userId, obtained, missing, now)` in `src/collections/storage.ts` does it, joining the member as `markObtained` does.
+
+Routes, all in `ROUTE_ACCESS` behind the server guard, as `/servers/:guildId` is:
+
+| Route | Access | What |
+|---|---|---|
+| `GET /api/servers/:guildId/collections` | `member` | The server's collections, with item and member counts |
+| `GET /api/servers/:guildId/collections/:collectionId` | `member` | The page's data: categories, items, members (names, IDs only for those who may see them), entries |
+| `POST /api/servers/:guildId/collections/:collectionId/entries` | `member` | A batch of the member's own ticks; JSON, its `Origin` checked (decision 0019) |
+| `GET /api/servers/:guildId/collections/:collectionId/events` | `member` | The page's stream (decision 0020) |
+| `GET`/`POST /api/servers/:guildId/collections/settings` | `owner` | Who sees member IDs (decision 0021) |
+
+Open, for the owner: **names after a restart.** The member cache is empty after every restart, deploys included, and fills only as members use the bot, so right after a deploy most of the grid would read "Unknown member", not only those who left. B5's export gets away with it because its ID column names everyone; the page shows IDs to few. The alternative: when the page's data is read, ask Discord for that collection's members in one request by ID (`guild.members.fetch({ user: ids })`, the gateway's Request Guild Members, at most 100 a reply), cached for a few minutes; members it doesn't return have left, and only they show as "Unknown member". The docs say the Server Members intent is needed to request the *whole* list and say nothing of a request by ID, so that's tried on the dev bot first; if it needs the intent, the page keeps the cache. Recommended: the request by ID, decided before B6c.
+
+The series, each PR deployed and tried on the live dashboard before the next:
+
+- **B6a. The decisions and this plan** (decisions 0019 to 0021). Docs only.
+- **B6b. The site's setup**: `web/` (React, Vite, TypeScript `~6.0`, Vitest with a DOM environment), CI's `test` job and `scripts/check.sh` building and checking it, the `deploy` job publishing it with Wrangler after the bot, `_headers` with `/app`'s Content-Security-Policy, and a shell page that says whether the bot is reachable (`GET /health`). A test that no route of the bot's starts with `/app`. CLAUDE.md and the README; `ORACLE_CLOUD_DEPLOYMENT.md`, which has the tunnel's setup, gains the Worker's. The owner sets up the Workers free plan (no payment method), the route and an API token as a GitHub secret.
+- **B6c. The page's data**: the `/api/` guard, the two `GET` routes and the `entries` route with `applyEntryChanges`, the `Origin` check for JSON writes, and names (the open question above). Tests: every route as a non-member and logged out, a plain member's data carrying no ID, a batch's items checked against the collection, a stale batch not undoing a change made meanwhile.
+- **B6d. Live updates**: the notifier in `src/core/`, collections' writes telling it (commands and the dashboard alike), the `events` route with its comments, caps, rights re-check and end at shutdown (CLAUDE.md's and the README's shutdown notes).
+- **B6e. Who sees IDs**: the migration, its storage, and the owner's settings page (React, at `/app/servers/:guildId/collections/settings`), with its `GET`/`POST` routes.
+- **B6f. The page**: the summary, the grid, ticking, filters and the stream; `/servers` listing a server with a collection for a plain member and linking the page; the README's Features and the dashboard's section; the roadmap's Done entry and its Next up item.
 
 ### B-later: external data sources (optional, per collection)
 
@@ -824,7 +872,7 @@ One rule, in the conventions below: **command files stay thin.** Validation, per
 | Login | Discord OAuth2 (`identify` only; which servers a user may manage, the bot asks Discord itself: [decision 0012](../decisions/0012-dashboard-checks-server-access-itself.md)) | No passwords to store. Needs the application's client secret in the VM's `.env`; sessions are in `bot.db`. |
 | Who can change what | The same rules as the commands | Manage Server for settings (or whatever Integrations grants); members edit only their own collection entries. Enforced on the server for every write. |
 | HTTPS and hostname | `https://shrimp-fried-rice.alexle.dev`, on the owner's domain (bought at Porkbun, DNS on Cloudflare's free plan), through a Cloudflare Tunnel: no inbound port on the VM ([decision 0008](../decisions/0008-dashboard-hostname-and-https.md)) | The domain is the one exception to free tiers only (CLAUDE.md). Checked 2026-11-23: Cloudflare's quick tunnels are for testing only ([Cloudflare: Quick Tunnels](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/), first checked 2026-11-20), deSEC's `dedyn.io` has suspended registration, and Tailscale Funnel is in beta with unpublished bandwidth limits. The record compares them all, with Caddy on the same name as the fallback. The Discord OAuth2 redirect URL needs the stable hostname. |
-| Pages | Rendered on the server, little JavaScript | Fits the project's no-build-step model. |
+| Pages | D1's pages rendered on the server, with no scripts; from B6, new pages are a React app at `/app`, built in GitHub Actions and served by Cloudflare, with live updates ([decisions 0019](../decisions/0019-dashboard-pages-in-react-at-app.md) and [0020](../decisions/0020-live-updates-over-server-sent-events.md)) | The bot's run and deploy stay without a build; the site loads while the bot is down. |
 | Libraries | Hono (`hono` and `@hono/node-server`, neither with dependencies of its own), pages through its `html` helper, as no JSX runs without a build ([decision 0009](../decisions/0009-dashboard-on-hono.md)) | A runtime dependency is the owner's decision (CLAUDE.md); the owner chose Hono on 2026-11-23. The record compares `node:http` with no framework, Fastify, Express and a separate Next.js app. |
 
 ### Suggested order when it starts
@@ -1007,7 +1055,7 @@ Small PRs, each green on its own. These go ahead of the roadmap's earlier Next u
 6. A8d to A8i (two-way chat, linking and pictures, through the bot and the dashboard)
 7. B2 (collection storage)
 8. B3 (`/collection`) and B4 (`/collectionadmin`), each based on B2, side by side
-9. B5 (export), then B6 (the dashboard's collections page)
+9. B5 (export), then B6 (the dashboard's collections page, as B6a to B6f)
 10. C0 + C1 + C2 (Lodestone news posting, with the Track C record)
 11. C3 (automatic maintenance events)
 12. C4 (manual events for other announcements)

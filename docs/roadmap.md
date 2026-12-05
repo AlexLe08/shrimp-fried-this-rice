@@ -1344,7 +1344,12 @@ them ahead of items 5 and 6.
    once from the group's spreadsheet; members tick their own items.
    B2 to B5 (storage, `/collection`, `/collectionadmin` and its export)
    are done (Done above); next B6, the dashboard's collections page,
-   planned in detail first.
+   planned in detail with the owner on 2026-12-04
+   ([B6](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page)):
+   the dashboard's first React page, at `/app`, with live updates and
+   member IDs for whom the owner chooses (decisions 0019 to 0021,
+   proposed). A series, B6a to B6f; one question is open first, names
+   after a restart.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding
@@ -1371,6 +1376,15 @@ them ahead of items 5 and 6.
 New tooling waits for a real bug or real friction (CLAUDE.md), and a
 runtime dependency is the owner's decision.
 
+- A development hostname for the dashboard (another name under
+  `alexle.dev`, with its own tunnel to the owner's machine running the
+  local-dev application), so dashboard features, the `/app` site and
+  its live updates can be tried before they're deployed rather than on
+  the live dashboard. The owner wants one at some point (2026-12-04, in
+  planning B6).
+- The dashboard's bare address moves to React once its landing page
+  does (decision 0019): a Cloudflare route for `/` alone first, else
+  `/*` excluding the bot's paths. A record of its own.
 - Two pairings of one server at once (two members, or two browser tabs
   each with its own form) both pass `pairBridge`'s limit check before
   their webhooks' `await`, so a server can pass its 10 bridges by a few.
