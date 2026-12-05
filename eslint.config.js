@@ -2,8 +2,9 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-	// Build and test output, scratch files, and other worktrees.
-	globalIgnores(['dist/', 'coverage/', '.logs/', '.claude/']),
+	// Build and test output, scratch files, and other worktrees. web/ has its
+	// own config and dependencies (web/eslint.config.js).
+	globalIgnores(['dist/', 'coverage/', '.logs/', '.claude/', 'web/']),
 	tseslint.configs.recommended,
 	{
 		// A promise nobody awaits or catches becomes an unhandled rejection, which

@@ -1,0 +1,17 @@
+# Cloudflare's headers for /app (decision 0019). Paths are public ones, base
+# path included. The bot's pages keep their own (src/dashboard/app.ts).
+# Scripts, styles and requests only from the dashboard's own origin, nothing
+# inline; no framing by other sites. The same for /app and everything under it.
+/app
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+
+/app/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+
+# Vite names these by their content's hash, so a file there never changes.
+/app/assets/*
+  Cache-Control: public, max-age=31536000, immutable

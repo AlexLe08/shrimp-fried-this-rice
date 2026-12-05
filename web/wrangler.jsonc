@@ -1,0 +1,26 @@
+// The Cloudflare Worker serving the app at /app (decision 0019): static assets
+// only, no code of its own, so requests to it don't count against the free
+// plan's daily limit. Published by CI's deploy job (`wrangler deploy`), never
+// by hand; the API token and account id are in GitHub's production environment.
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "shrimp-fried-rice-app",
+	"compatibility_date": "2026-12-05",
+	// Both, as Cloudflare's docs don't say that /app/* matches /app itself. /app*
+	// would, but would also take /apple and the like from the bot. Tried on the
+	// first deploy: /app and /app/servers/... both serve the app.
+	"routes": [
+		{ "pattern": "shrimp-fried-rice.alexle.dev/app", "zone_name": "alexle.dev" },
+		{ "pattern": "shrimp-fried-rice.alexle.dev/app/*", "zone_name": "alexle.dev" },
+	],
+	// Only the routes above serve it, not a workers.dev address or previews.
+	"workers_dev": false,
+	"preview_urls": false,
+	"assets": {
+		// Vite's output; its files are served under base_path, as Vite's `base` expects.
+		"directory": "./dist",
+		"base_path": "/app",
+		// The app routes in the browser: /app/servers/... has no file of its own.
+		"not_found_handling": "single-page-application",
+	},
+}
