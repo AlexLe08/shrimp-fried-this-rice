@@ -83,7 +83,7 @@ import {
 	type MinecraftBridge,
 } from '../minecraft/storage.ts';
 
-/** /health's header naming the commit the bot runs; web/src/health.ts reads it. */
+/** /health's header naming the bot's version (`readBotVersion`); web/src/health.ts reads it. */
 export const BOT_VERSION_HEADER = 'Bot-Version';
 
 export interface AppOptions {
@@ -103,7 +103,7 @@ export interface AppOptions {
 	announcer?: Announcer;
 	/** Pairs Minecraft bridges with the bot's client; without it, none can be added. */
 	pairing?: BridgePairing;
-	/** The commit the bot runs (`readBotVersion`), for /health; null if unknown. */
+	/** The bot's version (`readBotVersion`), for /health; null if unknown. */
 	version?: string | null;
 }
 
@@ -302,7 +302,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// For checking that the tunnel reaches the bot: it touches neither Discord
 	// nor the database. /app asks it whether the bot is up, and reads the
 	// version so a page open across a deploy can ask for a reload (decision
-	// 0019); in a header, so the body stays the `ok` the setup's checks expect.
+	// 0022); in a header, so the body stays the `ok` the setup's checks expect.
 	const version = options.version ?? null;
 	app.get('/health', (c) => {
 		if (version) c.header(BOT_VERSION_HEADER, version);
