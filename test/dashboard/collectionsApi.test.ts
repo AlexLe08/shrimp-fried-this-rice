@@ -52,7 +52,7 @@ function item(c: Collection, name: string, category = 'Trials'): GuildItem {
 // The owner, a plain member who has ticked (known to the cache), one who
 // has ticked but isn't in the cache, and one who hasn't joined. Their ids
 // and usernames are distinctive, so a test can look for them anywhere in a reply.
-const members = (): Record<string, boolean> => ({
+const members = (): Record<string, boolean | 'timed out'> => ({
 	'id-owner-1111': false,
 	'id-plain-2222': false,
 	'id-gone-3333': false,
@@ -326,6 +326,55 @@ describe('POST /api/servers/:guildId/collections/:collectionId/entries', () => {
 
 		expect(response.status).toBe(404);
 		expect(getCollectionEntries(c.id)).toEqual([]);
+	});
+});
+
+// Decision 0021 counts no right in timeout; Discord refuses `/collection add` then too.
+describe('a member in timeout', () => {
+	it('gets the page, but an owner in timeout sees no usernames', async () => {
+		const c = collection();
+		joinCollection('g1', c.id, 'id-owner-1111', 1);
+
+		const response = await collectionsApp({ ...members(), 'id-owner-1111': 'timed out' }).request(
+			`/api/servers/g1/collections/${c.id}`,
+			{ headers: signedIn('id-owner-1111') },
+		);
+		const text = await response.text();
+
+		expect(response.status).toBe(200);
+		expect(JSON.parse(text).members).toEqual([{ name: 'Alex', obtained: [] }]);
+		expect(text).not.toContain('handle-');
+	});
+
+	it('may not tick, and is told why, writing nothing', async () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		const path = `/api/servers/g1/collections/${c.id}/entries`;
+
+		const response = await collectionsApp({ ...members(), 'id-plain-2222': 'timed out' }).request(
+			path,
+			post('id-plain-2222', { obtained: [kirin.id], missing: [] }),
+		);
+
+		expect(response.status).toBe(403);
+		expect(await response.json()).toEqual({ error: 'timed-out' });
+		expect(getMembers(c.id)).toEqual([]);
+	});
+});
+
+describe('an /api/ path with no route', () => {
+	it.each(['/api/servers/g1/nope', '/api/nothing'])('answers %s with 404 in JSON', async (path) => {
+		const response = await collectionsApp().request(path, { headers: signedIn('id-plain-2222') });
+
+		expect(response.status).toBe(404);
+		expect(await response.json()).toEqual({ error: 'not-found' });
+	});
+
+	it('leaves other paths with no route a plain 404', async () => {
+		const response = await collectionsApp().request('/nothing-here');
+
+		expect(response.status).toBe(404);
+		expect(response.headers.get('content-type')).toMatch(/^text\/plain/);
 	});
 });
 

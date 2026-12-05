@@ -464,9 +464,11 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const batch = readEntryChanges(await c.req.json().catch(() => null));
 		if (!batch) return c.json({ error: 'invalid' }, 400);
 		// A member who left within the 30 s answer is refused (decision 0012).
-		// One in timeout may still tick: their own entries, as decision 0014
-		// lets them reach their own Minecraft accounts.
-		if (!(await freshRights(c))) return notFound(c);
+		// So is one in timeout, as Discord refuses them `/collection add`;
+		// told why, as it's their own server.
+		const fresh = await freshRights(c);
+		if (!fresh) return notFound(c);
+		if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
 		const userId = c.get('session').user_id;
 		const result = applyEntryChanges(server.id, id, userId, batch.obtained, batch.missing, now());
 		return result ? c.json(result) : notFound(c);
@@ -1064,6 +1066,9 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		deleteCookie(c, SESSION_COOKIE, cookieOptions);
 		return c.redirect('/', 303);
 	});
+
+	// /app reads every /api/ answer as JSON; other paths keep Hono's plain 404.
+	app.notFound((c) => (isApi(c) ? notFound(c) : c.text('404 Not Found', 404)));
 
 	registerHelperRoutes(app, {
 		hub,

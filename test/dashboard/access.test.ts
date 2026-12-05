@@ -139,25 +139,29 @@ describe('rightsIn', () => {
 		);
 
 	it.each([
-		['the owner', 'u1', false, true, true],
-		['a member with the allowed role', 'u2', false, true, false],
-		['a member with another role', 'u3', false, false, false],
-		['a member with Manage Server only', 'u4', true, false, false],
-		['a member in timeout, with Manage Server and the allowed role', 'u5', false, false, false],
-	])('gives %s the right rights, from one fetch', async (_who, userId, manageServer, manageBridges, owner) => {
-		setAllowedRole('g1', 'r-mc');
-		const server = guild();
+		['the owner', 'u1', false, true, true, false],
+		['a member with the allowed role', 'u2', false, true, false, false],
+		['a member with another role', 'u3', false, false, false, false],
+		['a member with Manage Server only', 'u4', true, false, false, false],
+		['a member in timeout, with Manage Server and the allowed role', 'u5', false, false, false, true],
+	])(
+		'gives %s the right rights, from one fetch',
+		async (_who, userId, manageServer, manageBridges, owner, inTimeout) => {
+			setAllowedRole('g1', 'r-mc');
+			const server = guild();
 
-		await expect(serverAccess(fakeClient([server])).rightsIn('g1', userId)).resolves.toEqual({
-			id: 'g1',
-			name: 'Shrimp Hall',
-			manageServer,
-			manageBridges,
-			owner,
-			avatarUrl: avatar(userId),
-		});
-		expect(server.members.fetch).toHaveBeenCalledTimes(1);
-	});
+			await expect(serverAccess(fakeClient([server])).rightsIn('g1', userId)).resolves.toEqual({
+				id: 'g1',
+				name: 'Shrimp Hall',
+				manageServer,
+				manageBridges,
+				owner,
+				inTimeout,
+				avatarUrl: avatar(userId),
+			});
+			expect(server.members.fetch).toHaveBeenCalledTimes(1);
+		},
+	);
 
 	it('leaves bridges to the owner while no role is allowed', async () => {
 		await expect(serverAccess(fakeClient([guild()])).rightsIn('g1', 'u2')).resolves.toMatchObject({
@@ -226,8 +230,24 @@ describe('serversWithRights', () => {
 		);
 
 		await expect(access.serversWithRights('u1')).resolves.toEqual([
-			{ id: 'g2', name: 'Alpha', manageServer: false, manageBridges: true, owner: true, avatarUrl: avatar('u1') },
-			{ id: 'g1', name: 'Zeta', manageServer: true, manageBridges: false, owner: false, avatarUrl: avatar('u1') },
+			{
+				id: 'g2',
+				name: 'Alpha',
+				manageServer: false,
+				manageBridges: true,
+				owner: true,
+				inTimeout: false,
+				avatarUrl: avatar('u1'),
+			},
+			{
+				id: 'g1',
+				name: 'Zeta',
+				manageServer: true,
+				manageBridges: false,
+				owner: false,
+				inTimeout: false,
+				avatarUrl: avatar('u1'),
+			},
 		]);
 	});
 
@@ -241,7 +261,15 @@ describe('serversWithRights', () => {
 		);
 
 		await expect(access.serversWithRights('u1', (guildId) => guildId !== 'g2')).resolves.toEqual([
-			{ id: 'g1', name: 'Picked', manageServer: false, manageBridges: false, owner: false, avatarUrl: avatar('u1') },
+			{
+				id: 'g1',
+				name: 'Picked',
+				manageServer: false,
+				manageBridges: false,
+				owner: false,
+				inTimeout: false,
+				avatarUrl: avatar('u1'),
+			},
 		]);
 	});
 

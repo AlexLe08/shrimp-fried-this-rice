@@ -2070,8 +2070,10 @@ describe('route access', () => {
 					json(method, { ...member, origin: 'https://other.dash.example', 'sec-fetch-site': 'same-site' }),
 				);
 				const none = await app.request(path, json(method, member));
+				// Before the session guard, which would answer 401.
+				const signedOut = await app.request(path, json(method, { origin: 'https://evil.example' }));
 
-				for (const response of [foreign, sibling, none]) {
+				for (const response of [foreign, sibling, none, signedOut]) {
 					expect(response.status).toBe(403);
 					expect(await response.json()).toEqual({ error: 'forbidden' });
 				}
