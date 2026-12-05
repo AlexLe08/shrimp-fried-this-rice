@@ -2,6 +2,8 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
 	test: {
+		// web/ has its own tests, in a browser environment (web/vite.config.ts).
+		include: ['test/**/*.test.ts'],
 		setupFiles: ['./test/setup.ts'],
 		coverage: {
 			provider: 'v8',

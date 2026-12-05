@@ -65,6 +65,19 @@ describe('dashboard app', () => {
 		expect(await response.text()).toBe('ok');
 	});
 
+	it('names the commit the bot runs on /health, for /app', async () => {
+		const response = await createApp({ auth: null, version: 'abc123' }).request('/health');
+
+		expect(response.headers.get('Bot-Version')).toBe('abc123');
+		expect(await response.text()).toBe('ok');
+	});
+
+	it('names no version on /health when it is unknown', async () => {
+		const response = await createApp().request('/health');
+
+		expect(response.headers.has('Bot-Version')).toBe(false);
+	});
+
 	it('answers 404 for a path it has no route for', async () => {
 		const response = await createApp().request('/nothing-here');
 

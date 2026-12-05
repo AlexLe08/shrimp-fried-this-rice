@@ -1,0 +1,88 @@
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../src/App.tsx';
+import { CHECK_EVERY_MS } from '../src/useBotStatus.ts';
+
+type Answer = { version: string | null } | 'down';
+
+/** A fetch answering /health with each answer in turn, the last one from then on. */
+function healthAnswers(...answers: Answer[]) {
+	let call = 0;
+	return vi.fn(() => {
+		const answer = answers[Math.min(call++, answers.length - 1)];
+		if (answer === 'down' || answer === undefined) return Promise.reject(new TypeError('Failed to fetch'));
+		return Promise.resolve(new Response('ok', { headers: answer.version ? { 'Bot-Version': answer.version } : {} }));
+	}) as unknown as typeof fetch;
+}
+
+async function renderApp(fetchFn: typeof fetch) {
+	render(<App fetchFn={fetchFn} />);
+	await act(() => vi.advanceTimersByTimeAsync(0));
+}
+
+async function nextCheck() {
+	await act(() => vi.advanceTimersByTimeAsync(CHECK_EVERY_MS));
+}
+
+describe('the shell page', () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		cleanup();
+		vi.useRealTimers();
+	});
+
+	it('says the bot is reachable when /health answers', async () => {
+		await renderApp(healthAnswers({ version: 'v1' }));
+
+		expect(screen.getByText('The bot is reachable.')).toBeTruthy();
+	});
+
+	it("says the bot isn't reachable when /health fails, and checks again", async () => {
+		const fetchFn = healthAnswers('down', { version: 'v1' });
+		await renderApp(fetchFn);
+
+		expect(screen.getByText(/The bot isn't reachable right now/)).toBeTruthy();
+
+		await nextCheck();
+
+		expect(screen.getByText('The bot is reachable.')).toBeTruthy();
+		expect(fetchFn).toHaveBeenCalledTimes(2);
+	});
+
+	it('asks for a reload once the bot reports another version than it first did', async () => {
+		await renderApp(healthAnswers({ version: 'v1' }, 'down', { version: 'v2' }));
+		await nextCheck();
+		await nextCheck();
+
+		expect(screen.getByText(/The dashboard was updated/)).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
+	});
+
+	it('keeps asking for the reload while the bot restarts again', async () => {
+		await renderApp(healthAnswers({ version: 'v1' }, { version: 'v2' }, 'down'));
+		await nextCheck();
+		await nextCheck();
+
+		expect(screen.getByText(/The dashboard was updated/)).toBeTruthy();
+	});
+
+	it('does not ask for a reload while the version stays the same, or is unknown', async () => {
+		await renderApp(healthAnswers({ version: 'v1' }, { version: null }, { version: 'v1' }));
+		await nextCheck();
+		await nextCheck();
+
+		expect(screen.getByText('The bot is reachable.')).toBeTruthy();
+	});
+
+	it('stops checking when the page goes away', async () => {
+		const fetchFn = healthAnswers({ version: 'v1' });
+		await renderApp(fetchFn);
+		cleanup();
+		await nextCheck();
+
+		expect(fetchFn).toHaveBeenCalledOnce();
+	});
+});

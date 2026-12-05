@@ -1279,6 +1279,21 @@ Later item), not a follow-up.
   who left the server, has only an ID. Cells a spreadsheet would run as a formula start with `'`.
   Not tried in Discord: how the file opens in Excel and Google Sheets is
   untested.
+- **The `/app` site's setup** (2026-12-05, B6b of
+  [Track B](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page),
+  decision 0022). `web/`: React 19 and Vite 8 in TypeScript 6.0, tested
+  with Vitest in jsdom, with its own dependencies, which the VM never
+  installs. A shell page at `/app` says whether the bot is reachable and
+  asks for a reload once the bot behind it was redeployed: `/health`
+  names the bot's version (the last commit outside `web/`) in a `Bot-Version` header, and
+  the page compares it with the first one it saw, not with its own build,
+  as the two now deploy apart (0022). CI's `test` job checks and builds
+  `web/`; the `deploy` job restarts the bot only when something outside
+  `web/` changed since the commit it last restarted on
+  (`~/.shrimp-bot-deployed` on the VM), and publishes the site with
+  Wrangler only when `web/` changed since the commit Cloudflare's last
+  deployment names. Not tried yet: the first publish (the token's
+  permissions, the routes, `_headers`, no Worker invocations counted).
 
 ## Next up
 
@@ -1348,11 +1363,10 @@ them ahead of items 5 and 6.
    ([B6](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page)):
    the dashboard's first React page, at `/app`, with live updates and
    members' usernames for whom the owner chooses (decisions 0019 to 0021,
-   accepted). A series, B6a to B6f: B6a, the plan and records, is done
-   (#127), and the owner has done B6b's Cloudflare side (the free plan,
-   the token and account id as `production` secrets), so B6b, the
-   site's setup, is next. One question is open before B6c: names after
-   a restart.
+   accepted). A series, B6a to B6f: B6a, the plan and records, and B6b,
+   the site's setup, are done (Done above); B6c, the page's data, is
+   next, once B6b's first publish has been tried live. One question is
+   open before B6c: names after a restart.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding

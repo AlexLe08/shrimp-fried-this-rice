@@ -1,0 +1,10 @@
+// vite.config.ts, which runs in Node, apart from the app so that Node's types
+// (a setTimeout returning an object, process) don't leak into browser code.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2023"],
+    "types": ["node"]
+  },
+  "include": ["vite.config.ts"]
+}

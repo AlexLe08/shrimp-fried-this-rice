@@ -18,6 +18,9 @@ jobs:
         with:
           node-version: '24'
           cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -34,11 +37,43 @@ jobs:
       - name: Run tests with coverage
         run: npm run test:coverage
 
+      # The dashboard's /app site (decision 0019), with its own dependencies.
+      - name: Install the site's dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Lint the site
+        working-directory: web
+        run: npm run lint
+
+      - name: Type-check the site
+        working-directory: web
+        run: npm run typecheck
+
+      - name: Test the site
+        working-directory: web
+        run: npm test
+
+      - name: Build the site
+        working-directory: web
+        run: npm run build
+
+  # Restarts the bot only when something outside web/ changed since the commit
+  # it last restarted on, and publishes the site only when web/ changed since
+  # the commit it was last published from (decision 0019). Each compares with
+  # its own record, not this merge's diff, so a deploy that failed or was
+  # skipped isn't missed; without a record, it deploys.
   deploy:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
+    # One deploy at a time, so two approved runs don't restart the bot or
+    # publish the site at once. While one runs, GitHub keeps only the newest
+    # run queued behind it, cancelling an older one, which main includes.
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
     steps:
       - name: Deploy to production VM
         uses: appleboy/ssh-action@v1
@@ -51,6 +86,23 @@ jobs:
             cd ~/shrimp-fried-this-rice
             git fetch
             git reset --hard origin/main
+            deploying=$(git rev-parse HEAD)
+            # The commit the bot last restarted on, written below only once it
+            # logged in and its commands registered. Outside the checkout, which
+            # the reset above rewrites; the files follow main on every deploy,
+            # also one that leaves the bot running.
+            record=~/.shrimp-bot-deployed
+            last=$(cat "$record" 2>/dev/null || true)
+            if echo "$last" | grep -Eqx '[0-9a-f]{40}' && git cat-file -e "$last^{commit}" 2>/dev/null; then
+              if git diff --quiet "$last" "$deploying" -- . ':(exclude)web'; then
+                echo "Nothing outside web/ changed since $last: the bot keeps running."
+                exit 0
+              fi
+              echo "Changed outside web/ since $last:"
+              git diff --stat "$last" "$deploying" -- . ':(exclude)web' || true
+            else
+              echo "No usable record of the bot's last deploy ($record): restarting it."
+            fi
             npm ci
             restarted_at=$(date +%s)
             sudo systemctl restart discordbotshrimp
@@ -84,3 +136,97 @@ jobs:
             if [ "$logged_in" -eq 0 ] || [ "$registration_failed" -eq 1 ]; then
               exit 1
             fi
+            echo "$deploying" > "$record.tmp"
+            mv "$record.tmp" "$record"
+
+      # The site is published after the bot's deploy and not at all if it
+      # failed, from this runner: nothing of the site reaches the VM.
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          # The site's last published commit is compared with this one.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install the site's dependencies
+        working-directory: web
+        run: npm ci
+
+      # Cloudflare keeps the record: each publish's message names its commit
+      # (web/scripts/publishedCommit.ts reads it back).
+      - name: Decide whether to publish the site
+        id: site
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # read <fromDeployments|fromVersion>: Wrangler's output on stdin, the answer on stdout
+          read_published() {
+            node -e 'import("./scripts/publishedCommit.ts").then(async (m) => {
+              let input = "";
+              for await (const chunk of process.stdin) input += chunk;
+              process.stdout.write(m[process.argv[1]](input));
+            })' "$1"
+          }
+          log="$RUNNER_TEMP/wrangler.log"
+          last=''
+          if listing=$(npx wrangler deployments list --json 2>"$log"); then
+            found=$(printf '%s' "$listing" | read_published fromDeployments)
+            case "$found" in
+              'version '*)
+                if view=$(npx wrangler versions view "${found#version }" --json 2>>"$log"); then
+                  last=$(printf '%s' "$view" | read_published fromVersion)
+                else
+                  echo "Could not read the version the site serves:"
+                  cat "$log"
+                fi
+                ;;
+              *) last=$found ;;
+            esac
+          else
+            # The first publish (no Worker yet), or a token that may not list
+            # deployments: publishing again is harmless, the files being static.
+            echo "Could not list the site's deployments:"
+            cat "$log"
+          fi
+          if [ -z "$last" ]; then
+            echo "No record of the site's last publish: publishing it."
+            publish=true
+          elif ! git cat-file -e "$last^{commit}" 2>/dev/null; then
+            echo "The site's last published commit, $last, isn't in the history: publishing it."
+            publish=true
+          elif git merge-base --is-ancestor "$GITHUB_SHA" "$last"; then
+            # A run approved after a later one: publishing would put an older site back.
+            echo "The site was published from $last, which already has this run's commit: it stays."
+            publish=false
+          elif git diff --quiet "$last" "$GITHUB_SHA" -- .; then
+            echo "Nothing in web/ changed since $last: the site stays as published."
+            publish=false
+          else
+            echo "Changed in web/ since $last:"
+            git diff --stat "$last" "$GITHUB_SHA" -- . || true
+            publish=true
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+      # Apart from the publish, so Vite and its plugins never see the token.
+      - name: Build the site
+        if: steps.site.outputs.publish == 'true'
+        working-directory: web
+        run: npm run build
+
+      - name: Publish the site
+        if: steps.site.outputs.publish == 'true'
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --message "commit $GITHUB_SHA"

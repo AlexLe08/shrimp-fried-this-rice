@@ -20,5 +20,8 @@ CLAUDE.local.md
 .claude/settings.local.json
 .claude/worktrees/
 
+# Wrangler's local state, in web/
+.wrangler/
+
 # scripts/check.sh logs and scratch files
 .logs/
