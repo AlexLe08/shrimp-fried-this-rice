@@ -1317,9 +1317,9 @@ Later item), not a follow-up.
   across servers (discord.js holds gateway sends past 115 a minute, so
   more would time out), answers kept 10 minutes, a page waiting at most
   1.5 s, the
-  bot's cache past the budget (`core/memberNames.ts`). Not tried: an
-  ordinary member (the probe named owners and the bot), more than 100
-  ids at once, and the live dashboard.
+  bot's cache past the budget (`core/memberNames.ts`). The probe named
+  owners, an ordinary member and the bot. Not tried: more than 100 ids
+  at once, and the live dashboard.
 
 ## Next up
 
