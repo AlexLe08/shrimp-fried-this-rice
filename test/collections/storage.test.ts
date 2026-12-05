@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
 	MAX_CATEGORY_LENGTH,
 	MAX_COLLECTIONS_PER_GUILD,

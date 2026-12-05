@@ -2,6 +2,7 @@ import type { Server } from 'node:http';
 import { serve } from '@hono/node-server';
 import { createApp, createLinkCodeRequests, type AppOptions } from './app.ts';
 import type { RateLimiter } from './rateLimit.ts';
+import { LiveStreams } from './liveStreams.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
 import { HelperHub } from '../minecraft/helperHub.ts';
 import { LinkCodes } from '../minecraft/linking.ts';
@@ -22,6 +23,7 @@ let server: Server | null = null;
 let helpers: HelperHub | null = null;
 let linking: RunningLinking | null = null;
 let announcer: Announcer | null = null;
+let streams: LiveStreams | null = null;
 
 /** DASHBOARD_PORT from `.env`, or null when unset (a dev bot) or malformed (logged). */
 export function dashboardPortFromEnv(env: NodeJS.ProcessEnv): number | null {
@@ -49,6 +51,7 @@ export function startDashboard(port: number, appOptions: AppOptions = { auth: nu
 	return new Promise((resolve) => {
 		let listening: Server;
 		const hub = appOptions.helpers ?? new HelperHub(appOptions.now);
+		const live = appOptions.streams ?? new LiveStreams();
 		// Here rather than in the app, so /minecraft link gives codes the
 		// helper's reports are checked against, under the same per-account limit.
 		const now = appOptions.now ?? Date.now;
@@ -57,7 +60,7 @@ export function startDashboard(port: number, appOptions: AppOptions = { auth: nu
 			linkCodeRequests: appOptions.linkCodeRequests ?? createLinkCodeRequests(now),
 		};
 		try {
-			listening = startServer(port, { ...appOptions, helpers: hub, ...codes }, resolve);
+			listening = startServer(port, { ...appOptions, helpers: hub, streams: live, ...codes }, resolve);
 		} catch (error) {
 			console.error('The dashboard is off: its server failed:', error);
 			resolve(null);
@@ -71,6 +74,7 @@ export function startDashboard(port: number, appOptions: AppOptions = { auth: nu
 				helpers = null;
 				linking = null;
 				announcer = null;
+				streams = null;
 			}
 			resolve(null);
 		});
@@ -78,6 +82,7 @@ export function startDashboard(port: number, appOptions: AppOptions = { auth: nu
 		helpers = hub;
 		linking = codes;
 		announcer = appOptions.announcer ?? null;
+		streams = live;
 	});
 }
 
@@ -101,8 +106,10 @@ function startServer(port: number, appOptions: AppOptions, resolve: (port: numbe
 /**
  * Stops taking requests and waits for those under way, which may still need
  * the client and the database, for up to `graceMs`; then cuts off the rest.
- * The Minecraft helpers' polls, held for up to 50 s, are answered first, so
- * they don't use up the grace and get cut off (decision 0009).
+ * The Minecraft helpers' polls, held for up to 50 s, are answered first, and
+ * the pages' live streams, which never finish by themselves, are told the bot
+ * is restarting and ended, so neither uses up the grace (decisions 0009 and
+ * 0020).
  */
 export async function stopDashboard(graceMs = CLOSE_GRACE_MS): Promise<void> {
 	const running = server;
@@ -110,6 +117,8 @@ export async function stopDashboard(graceMs = CLOSE_GRACE_MS): Promise<void> {
 	server = null;
 	helpers?.close();
 	helpers = null;
+	streams?.closeAll();
+	streams = null;
 	linking = null;
 	// Before the database closes: a post finishing later must not record it.
 	announcer?.close();

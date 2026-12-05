@@ -14,6 +14,9 @@ import { __resetForTests } from '../../src/core/database.ts';
 import { type Envelope, deriveKeys, newBridgeSecret, open, seal } from '../../src/minecraft/bridge/seal.ts';
 import { HelperHub } from '../../src/minecraft/helperHub.ts';
 import { testBridge } from '../minecraft/testBridge.ts';
+import { startSession } from '../../src/dashboard/sessions.ts';
+import { createCollection } from '../../src/collections/storage.ts';
+import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 
 afterEach(async () => {
 	await stopDashboard();
@@ -224,6 +227,34 @@ describe('stopDashboard', () => {
 		await stopDashboard();
 
 		expect(announcer.close).toHaveBeenCalledOnce();
+	});
+
+	it("tells an open page's stream the bot is restarting and ends it, rather than waiting out the grace", async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		quietLogs();
+		__resetForTests();
+		const created = createCollection('g1', 'FF14 Mounts', Date.now());
+		if (!created.ok) throw new Error(created.error);
+		const { token } = startSession({ id: 'member-1', username: 'Bea' }, Date.now());
+		const client = fakeClient([fakeGuild('g1', 'Shrimp Hall', { 'member-1': false })]);
+		const port = (await startDashboard(0, { auth: null, client }))!;
+		const response = await fetch(`http://127.0.0.1:${port}/api/servers/g1/collections/${created.value.id}/events`, {
+			headers: { Cookie: `__Host-session=${token}` },
+		});
+		expect(response.status).toBe(200);
+		const reader = response.body!.getReader();
+		const decoder = new TextDecoder();
+		let received = decoder.decode((await reader.read()).value);
+		expect(received).toMatch(/^event: page\n/);
+
+		const started = Date.now();
+		await stopDashboard(60_000);
+		for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+			received += decoder.decode(chunk.value);
+		}
+
+		expect(Date.now() - started).toBeLessThan(2000);
+		expect(received).toMatch(/event: restarting\ndata: \n\n$/);
 	});
 
 	it('does nothing when the dashboard was never started', async () => {
