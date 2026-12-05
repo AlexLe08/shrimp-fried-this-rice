@@ -6,6 +6,7 @@ import {
 	MAX_ITEMS_PER_COLLECTION,
 	MAX_ITEM_NAME_LENGTH,
 	addItem,
+	applyEntryChanges,
 	cleanName,
 	createCollection,
 	deleteCollection,
@@ -421,6 +422,92 @@ describe('members and entries', () => {
 		expect(getCollectionEntries(mounts.id).map((e) => e.user_id)).toEqual(['u2']);
 		expect(getObtainedItemIds(minions.id, 'u1')).toEqual(new Set([wind.id]));
 		expect(leaveCollection('g1', mounts.id, 'u1')).toBe(false);
+	});
+});
+
+describe('applyEntryChanges', () => {
+	it("applies a batch of the member's ticks, joining them, with updated_by the member", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		const ixion = item(c, 'Ixion');
+		markObtained('g1', ixion.id, 'u1', 'mod1', 1);
+
+		expect(applyEntryChanges('g1', c.id, 'u1', [kirin.id], [ixion.id], 7)).toEqual({ changed: 2, skipped: 0 });
+		expect(getCollectionEntries(c.id)).toEqual([
+			{ item_id: kirin.id, user_id: 'u1', obtained_at: 7, updated_by: 'u1' },
+		]);
+		expect(getMembers(c.id)).toEqual([{ collection_id: c.id, user_id: 'u1', joined_at: 1 }]);
+	});
+
+	it('joins a new member with their first batch', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+
+		applyEntryChanges('g1', c.id, 'u2', [kirin.id], [], 9);
+
+		expect(getMembers(c.id)).toEqual([{ collection_id: c.id, user_id: 'u2', joined_at: 9 }]);
+	});
+
+	it('counts only what changed, not items already as asked', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		const ixion = item(c, 'Ixion');
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+
+		expect(applyEntryChanges('g1', c.id, 'u1', [kirin.id], [ixion.id], 2)).toEqual({ changed: 0, skipped: 0 });
+		expect(getCollectionEntries(c.id)[0]?.obtained_at).toBe(1);
+	});
+
+	// A page loaded before a command changed another item sends only what it
+	// ticked: the command's change stays.
+	it('leaves items the batch does not name, so a stale page undoes nothing made meanwhile', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		const ixion = item(c, 'Ixion');
+		markObtained('g1', ixion.id, 'u1', 'u1', 5);
+
+		applyEntryChanges('g1', c.id, 'u1', [kirin.id], [], 6);
+
+		expect(getObtainedItemIds(c.id, 'u1')).toEqual(new Set([kirin.id, ixion.id]));
+	});
+
+	it('skips and counts items deleted since, or in another collection or server, writing nothing for them', () => {
+		const mounts = collection();
+		const minions = collection('Minions');
+		const elsewhere = collection('Mounts', 'g2');
+		const kirin = item(mounts, 'Kirin');
+		const gone = item(mounts, 'Ixion');
+		const wind = item(minions, 'Wind-up');
+		const theirs = item(elsewhere, 'Kirin');
+		deleteItem('g1', gone.id);
+
+		expect(applyEntryChanges('g1', mounts.id, 'u1', [kirin.id, gone.id, wind.id], [theirs.id, 9999], 3)).toEqual({
+			changed: 1,
+			skipped: 4,
+		});
+		expect(getCollectionEntries(mounts.id).map((e) => e.item_id)).toEqual([kirin.id]);
+		expect(getCollectionEntries(minions.id)).toEqual([]);
+		expect(getCollectionEntries(elsewhere.id)).toEqual([]);
+	});
+
+	it('joins no one when every item was skipped', () => {
+		const c = collection();
+		const gone = item(c, 'Kirin');
+		deleteItem('g1', gone.id);
+
+		expect(applyEntryChanges('g1', c.id, 'u1', [gone.id], [], 1)).toEqual({ changed: 0, skipped: 1 });
+		expect(rowCount('collection_members')).toBe(0);
+	});
+
+	it("writes nothing for a collection that's gone or in another server", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+
+		expect(applyEntryChanges('g2', c.id, 'u1', [kirin.id], [], 1)).toBeUndefined();
+		deleteCollection('g1', c.id);
+		expect(applyEntryChanges('g1', c.id, 'u1', [kirin.id], [], 1)).toBeUndefined();
+		expect(rowCount('collection_members')).toBe(0);
+		expect(rowCount('collection_entries')).toBe(0);
 	});
 });
 

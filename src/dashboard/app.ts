@@ -47,9 +47,11 @@ import {
 	type SettingsValues,
 	type UndeletedWebhookView,
 } from './pages.ts';
+import { collectionList, collectionPage, readEntryChanges } from './collectionsApi.ts';
 import { endSession, sessionFromToken, startSession } from './sessions.ts';
 import { SESSION_LIFETIME_MS, type DashboardSession } from './storage.ts';
 import { MAX_REMINDERS_PER_GUILD, getGuildReminders, isGuildMasterEnabled } from '../reminders/storage.ts';
+import { applyEntryChanges } from '../collections/storage.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
 import { bridgeSettings, checkPictureChange, checkSettingsChange, hiddenPostsOf } from '../minecraft/bridgeSettings.ts';
@@ -120,14 +122,17 @@ type Env = {
  * Who may reach each route, which a test checks against the app's routes, so
  * a new route can't be added without saying (decision 0009: deny by default).
  * `signed-in` routes go through requireSession. `server`, `bridges`, `owner`
- * and `member` routes are under /servers/:guildId, where requireServer checks
+ * and `member` routes are under /servers/:guildId, or /api/servers/:guildId
+ * for `/app`'s data (decision 0019), where requireServer checks
  * the user is a member of that server before any handler runs, then the
  * route's own `requires` checks the right it needs: Manage Server for
  * `server` (decision 0012), the server's owner or allowed role for `bridges`
  * (decision 0013), the owner alone for `owner`, and nothing more for
  * `member` (a member's own Minecraft accounts, decision 0014). `helper`
  * routes are the Minecraft helper's, which open only with a bridge's keys
- * (minecraft/helperRoutes.ts).
+ * (minecraft/helperRoutes.ts). Under /api/ the guards answer in JSON (a 401
+ * signed out, not a redirect), chosen by the path, not the level, so a right
+ * means the same on a page and in `/app`'s data.
  */
 export const ROUTE_ACCESS = {
 	'GET /health': 'public',
@@ -155,6 +160,9 @@ export const ROUTE_ACCESS = {
 	'POST /servers/:guildId/minecraft/accounts/code': 'member',
 	'POST /servers/:guildId/minecraft/accounts/unlink': 'member',
 	'POST /servers/:guildId/minecraft/accounts/picture': 'member',
+	'GET /api/servers/:guildId/collections': 'member',
+	'GET /api/servers/:guildId/collections/:collectionId': 'member',
+	'POST /api/servers/:guildId/collections/:collectionId/entries': 'member',
 	'POST /minecraft/connect': 'helper',
 	'POST /minecraft/poll': 'helper',
 	'POST /minecraft/link': 'helper',
@@ -223,6 +231,12 @@ const bridgeRef = (bridge: MinecraftBridge) => ({ id: bridge.id, serverName: bri
 const formLimit = (maxSize: number) =>
 	bodyLimit({ maxSize, onError: (c) => c.html(messagePage('Too large', 'That form was too large.'), 413) });
 const smallForm = formLimit(1024);
+// A batch of ticks names at most a collection's 500 items, each a few digits.
+const entriesLimit = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+
+// /app's data (decision 0019): its guards answer in JSON, which fetch can act on.
+const isApi = (c: Context) => c.req.path.startsWith('/api/');
+const UNCHANGING_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	const { auth } = options;
@@ -241,6 +255,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	const tooMany = (c: Context, waitMs: number, message: string) => {
 		setRetryAfter(c, waitMs);
+		if (isApi(c)) return c.json({ error: 'too-many-requests' }, 429);
 		return c.html(messagePage('Too many requests', message), 429);
 	};
 	const guildIn = (guildId: string) => options.client?.guilds.cache.get(guildId);
@@ -298,6 +313,16 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// sibling site under alexle.dev has its own Origin and is same-site, so it
 	// passes neither.
 	app.use(csrf({ origin: auth ? auth.origin : [], secFetchSite: 'same-origin' }));
+	// That check looks only at form-like content types, and /app sends JSON.
+	// So every /api/ request that changes something passes the same rule
+	// here, whatever it sends: one check for all of /api/, so a new route
+	// can't forget it (decision 0019).
+	app.use('/api/*', async (c, next) => {
+		if (UNCHANGING_METHODS.has(c.req.method)) return next();
+		const sameOrigin =
+			(auth !== null && c.req.header('origin') === auth.origin) || c.req.header('sec-fetch-site') === 'same-origin';
+		return sameOrigin ? next() : c.json({ error: 'forbidden' }, 403);
+	});
 
 	// For checking that the tunnel reaches the bot: it touches neither Discord
 	// nor the database. /app asks it whether the bot is up, and reads the
@@ -368,12 +393,15 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	});
 
 	const notFound = (c: Context) =>
-		c.html(messagePage('Not found', "There's nothing here, or it isn't yours to see."), 404);
+		isApi(c)
+			? c.json({ error: 'not-found' }, 404)
+			: c.html(messagePage('Not found', "There's nothing here, or it isn't yours to see."), 404);
 
-	// Signed out, back to the home page, which offers login.
+	// Signed out, a page goes back to the home page, which offers login; /app
+	// gets a status it can act on, and offers login itself.
 	const requireSession: MiddlewareHandler<Env> = async (c, next) => {
 		const session = sessionFromToken(getCookie(c, SESSION_COOKIE, 'host'), now());
-		if (!session) return c.redirect('/', 302);
+		if (!session) return isApi(c) ? c.json({ error: 'signed-out' }, 401) : c.redirect('/', 302);
 		// Per account, whichever sessions and addresses it uses: its pages may ask Discord about its servers.
 		const wait = userRequests.take(session.user_id);
 		if (wait > 0) return tooMany(c, wait, 'Too many requests from your account. Please try again in a minute.');
@@ -404,6 +432,48 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// The wildcard matches /servers/:guildId itself too, so one registration
 	// covers the server's page and everything under it.
 	app.use('/servers/:guildId/*', requireSession, requireServer);
+	app.use('/api/servers/:guildId/*', requireSession, requireServer);
+
+	app.get('/api/servers/:guildId/collections', requires('member'), (c) =>
+		c.json({ collections: collectionList(c.get('server').id) }),
+	);
+
+	// Bounded so a long run of digits can't become an imprecise number.
+	const collectionIdOf = (c: Context) => {
+		const id = c.req.param('collectionId') ?? '';
+		return /^\d{1,15}$/.test(id) ? Number(id) : null;
+	};
+
+	app.get('/api/servers/:guildId/collections/:collectionId', requires('member'), (c) => {
+		const server = c.get('server');
+		const id = collectionIdOf(c);
+		const cached = guildIn(server.id)?.members.cache;
+		// Usernames for the server's owner (decision 0021); B6e adds the roles they choose.
+		const viewer = { userId: c.get('session').user_id, showUsernames: server.owner };
+		const page = id === null ? undefined : collectionPage(server.id, id, viewer, (userId) => cached?.get(userId));
+		return page ? c.json(page) : notFound(c);
+	});
+
+	app.post('/api/servers/:guildId/collections/:collectionId/entries', requires('member'), entriesLimit, async (c) => {
+		const server = c.get('server');
+		const id = collectionIdOf(c);
+		if (id === null) return notFound(c);
+		// Only JSON: a page elsewhere can't send it without the browser asking first.
+		if (!c.req.header('content-type')?.startsWith('application/json')) {
+			return c.json({ error: 'unsupported-content-type' }, 415);
+		}
+		const batch = readEntryChanges(await c.req.json().catch(() => null));
+		if (!batch) return c.json({ error: 'invalid' }, 400);
+		// A member who left within the 30 s answer is refused (decision 0012).
+		// So is one in timeout, as Discord refuses them `/collection add`;
+		// told why, as it's their own server.
+		const fresh = await freshRights(c);
+		if (!fresh) return notFound(c);
+		if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
+		const userId = c.get('session').user_id;
+		const result = applyEntryChanges(server.id, id, userId, batch.obtained, batch.missing, now());
+		return result ? c.json(result) : notFound(c);
+	});
 
 	app.get('/servers', async (c) => {
 		// A plain member sees a server only where there's a Minecraft server to
@@ -997,6 +1067,9 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		deleteCookie(c, SESSION_COOKIE, cookieOptions);
 		return c.redirect('/', 303);
 	});
+
+	// /app reads every /api/ answer as JSON; other paths keep Hono's plain 404.
+	app.notFound((c) => (isApi(c) ? notFound(c) : c.text('404 Not Found', 404)));
 
 	registerHelperRoutes(app, {
 		hub,

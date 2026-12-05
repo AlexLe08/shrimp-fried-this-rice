@@ -1292,8 +1292,24 @@ Later item), not a follow-up.
   `web/` changed since the commit it last restarted on
   (`~/.shrimp-bot-deployed` on the VM), and publishes the site with
   Wrangler only when `web/` changed since the commit Cloudflare's last
-  deployment names. Not tried yet: the first publish (the token's
-  permissions, the routes, `_headers`, no Worker invocations counted).
+  deployment names. Tried live on 2026-12-05: the first publish (the
+  token needed no more permissions), the routes, `_headers` on the
+  fallback, no Worker invocations counted, and a `web/`-only merge
+  (#131) publishing without restarting the bot.
+- **`/app`'s collections data** (2026-12-05, B6c of
+  [Track B](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page)).
+  JSON under `/api/servers/<id>/`, for any member of the server, behind
+  the server guard answering in JSON (401 signed out), with one `Origin`
+  check on every `/api/` write: a server's collections, one collection's
+  page data, and `POST …/entries`, a batch of the member's own ticks,
+  applied in one transaction by `applyEntryChanges` after a fresh check
+  with Discord, each item checked against the collection, naming only
+  what changed so a stale page undoes nothing. Members carry no user ID;
+  usernames go to the server's owner only, until B6e's setting. Names
+  come from the bot's member cache, so right after a restart most read
+  "Unknown member" (the owner's call, 2026-12-05: asking Discord by ID
+  is its own PR). Not tried on the live dashboard yet: nothing calls
+  these routes until B6f's page.
 
 ## Next up
 
@@ -1363,10 +1379,11 @@ them ahead of items 5 and 6.
    ([B6](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page)):
    the dashboard's first React page, at `/app`, with live updates and
    members' usernames for whom the owner chooses (decisions 0019 to 0021,
-   accepted). A series, B6a to B6f: B6a, the plan and records, and B6b,
-   the site's setup, are done (Done above); B6c, the page's data, is
-   next, once B6b's first publish has been tried live. One question is
-   open before B6c: names after a restart.
+   accepted). A series, B6a to B6f: B6a, the plan and records, B6b,
+   the site's setup (tried live), and B6c, the page's data, are done
+   (Done above). Next, names after a restart: a probe on the dev bot
+   of asking Discord for members by ID, then its own PR (the owner's
+   call, 2026-12-05); then B6d, live updates.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding

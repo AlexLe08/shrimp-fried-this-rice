@@ -26,6 +26,7 @@ import {
 	setPlayerPicture,
 	updateBridgeSettings,
 } from '../../src/minecraft/storage.ts';
+import { addItem, createCollection } from '../../src/collections/storage.ts';
 import { fakeClient, fakeGuild, type FakeGuildPeople } from './fakeGuilds.ts';
 import { fakePairing } from './fakePairing.ts';
 import type { BridgePairing, PairAnswer } from '../../src/minecraft/dashboardPairing.ts';
@@ -1915,7 +1916,13 @@ describe('route access', () => {
 	it('registers nothing for every method but the middleware', () => {
 		const everyMethod = new Set(app.routes.filter((r) => r.method === 'ALL').map((r) => r.path));
 
-		expect([...everyMethod].sort()).toEqual(['/*', '/servers', '/servers/:guildId/*']);
+		expect([...everyMethod].sort()).toEqual([
+			'/*',
+			'/api/*',
+			'/api/servers/:guildId/*',
+			'/servers',
+			'/servers/:guildId/*',
+		]);
 	});
 
 	// Cloudflare answers /app and /app/* from the Worker before the tunnel
@@ -1935,9 +1942,15 @@ describe('route access', () => {
 
 	// A bridge's routes look it up after the guard, so where the guard answers
 	// any id will do; the tests that get past it pass a real one.
-	const withGuild = (route: string, bridgeId = 'b1') => {
+	const withGuild = (route: string, bridgeId = 'b1', collectionId: number | string = 1) => {
 		const [method, path] = route.split(' ') as [string, string];
-		return { method, path: path.replace(':guildId', 'g1').replace(':bridgeId', bridgeId) };
+		return {
+			method,
+			path: path
+				.replace(':guildId', 'g1')
+				.replace(':bridgeId', bridgeId)
+				.replace(':collectionId', String(collectionId)),
+		};
 	};
 
 	// A POST as the dashboard's own form sends it, so the CSRF check lets it
@@ -1950,6 +1963,23 @@ describe('route access', () => {
 					headers: { ...headers, origin: auth.origin, 'content-type': 'application/x-www-form-urlencoded' },
 					body: `serverName=Survival&chat=c1&alerts=c1&prefix=%5BDC%5D&colour=gold&defaultPicture=&name=Steve&picture=skin&form=${form}`,
 				};
+
+	// /app's data (decision 0019) shares the pages' access levels and guards,
+	// which answer there in JSON: these tests tell the two apart by the path.
+	const isApiPath = (path: string) => path.startsWith('/api/');
+	const json = (method: string, headers: Record<string, string> = {}, body = '{"obtained":[1],"missing":[]}') =>
+		method === 'GET'
+			? { method, headers }
+			: { method, headers: { ...headers, 'content-type': 'application/json' }, body };
+	// A request as the dashboard sends it to that path: /app's JSON from its
+	// own origin to /api/, a form elsewhere.
+	const requestTo = (path: string, method: string, headers: Record<string, string> = {}, form = ''): RequestInit =>
+		isApiPath(path) ? json(method, { ...headers, origin: auth.origin }) : send(method, headers, form);
+	const expectNotFound = async (path: string, response: Response) => {
+		expect(response.status).toBe(404);
+		if (isApiPath(path)) expect(await response.json()).toEqual({ error: 'not-found' });
+		else expect(await response.text()).toContain('<h1>Not found</h1>');
+	};
 
 	it("keeps every helper route under /minecraft/, where the pages' rate limit gives way to its own", () => {
 		for (const [route, access] of declared) {
@@ -1997,25 +2027,92 @@ describe('route access', () => {
 
 	const underGuard = (access: string) => access === 'bridges' || access === 'owner' || access === 'member';
 
-	it('keeps every bridges, owner and member route under /servers/:guildId, where the guard runs', () => {
+	it('keeps every bridges, owner and member route under /servers/:guildId or /api/servers/:guildId, where the guard runs', () => {
 		for (const [route, access] of declared) {
-			if (underGuard(access)) expect(route.split(' ')[1]).toMatch(/^\/servers\/:guildId\//);
+			if (underGuard(access)) expect(route.split(' ')[1]).toMatch(/^(\/api)?\/servers\/:guildId\//);
 		}
 	});
 
+	// So no /api/ route escapes the server guard by being declared signed-in or public.
+	it('declares every /api/ route bridges, owner or member', () => {
+		const api = declared.filter(([route]) => isApiPath(route.split(' ')[1]!));
+
+		expect(api.length).toBeGreaterThan(0);
+		for (const [, access] of api) expect(underGuard(access)).toBe(true);
+	});
+
 	it.each(declared.filter(([, access]) => underGuard(access)).map(([route]) => route))(
-		'sends a signed-out visitor of %s back to the home page, and answers 404 to a manager of another server',
+		'sends a signed-out visitor of %s back to the home page (/api/: 401), and answers 404 to a manager of another server',
 		async (route) => {
 			const { method, path } = withGuild(route);
 
-			const signedOut = await app.request(path, send(method));
-			const other = await app.request(path, send(method, signedIn('u1')));
+			const signedOut = await app.request(path, requestTo(path, method));
+			const other = await app.request(path, requestTo(path, method, signedIn('u1')));
 
-			expect(signedOut.status).toBe(302);
-			expect(signedOut.headers.get('location')).toBe('/');
-			expect(other.status).toBe(404);
+			if (isApiPath(path)) {
+				expect(signedOut.status).toBe(401);
+				expect(await signedOut.json()).toEqual({ error: 'signed-out' });
+			} else {
+				expect(signedOut.status).toBe(302);
+				expect(signedOut.headers.get('location')).toBe('/');
+			}
+			await expectNotFound(path, other);
 		},
 	);
+
+	// Decision 0019: one Origin check on every /api/ write, as Hono's CSRF
+	// check skips JSON.
+	describe('api writes', () => {
+		const apiPath = (route: string, collectionId: number | string = 1) => withGuild(route, 'b1', collectionId).path;
+		const writes = declared
+			.map(([route]) => route)
+			.filter((route) => isApiPath(route.split(' ')[1]!) && !route.startsWith('GET '));
+
+		it.each(writes)(
+			'refuses %s from another origin, or with none, even to a member, before anything else',
+			async (route) => {
+				const method = route.split(' ')[0]!;
+				const path = apiPath(route);
+				const member = signedIn('u2');
+
+				const foreign = await app.request(path, json(method, { ...member, origin: 'https://evil.example' }));
+				const sibling = await app.request(
+					path,
+					json(method, { ...member, origin: 'https://other.dash.example', 'sec-fetch-site': 'same-site' }),
+				);
+				const none = await app.request(path, json(method, member));
+				// Before the session guard, which would answer 401.
+				const signedOut = await app.request(path, json(method, { origin: 'https://evil.example' }));
+
+				for (const response of [foreign, sibling, none, signedOut]) {
+					expect(response.status).toBe(403);
+					expect(await response.json()).toEqual({ error: 'forbidden' });
+				}
+			},
+		);
+
+		it.each(writes)(
+			"lets %s through from the dashboard's own origin, or Sec-Fetch-Site: same-origin",
+			async (route) => {
+				const method = route.split(' ')[0]!;
+				const collection = createCollection('g1', 'Mounts', NOW);
+				if (!collection.ok) throw new Error(collection.error);
+				const kirin = addItem('g1', collection.value.id, { name: 'Kirin', category: 'Trials' });
+				if (!kirin.ok) throw new Error(kirin.error);
+				const path = apiPath(route, collection.value.id);
+				const body = JSON.stringify({ obtained: [kirin.value.id], missing: [] });
+
+				const byOrigin = await app.request(path, json(method, { ...signedIn('u2'), origin: auth.origin }, body));
+				const byFetchSite = await app.request(
+					path,
+					json(method, { ...signedIn('u2'), 'sec-fetch-site': 'same-origin' }, body),
+				);
+
+				expect(byOrigin.status).toBe(200);
+				expect(byFetchSite.status).toBe(200);
+			},
+		);
+	});
 
 	// Decision 0013: requireServer lets in either right, so each route must
 	// check its own. u-server has Manage Server only, u-bridges the allowed
@@ -2062,16 +2159,17 @@ describe('route access', () => {
 
 			// A form's POST carries the token its page gave this user (formTokens.ts).
 			const page =
-				method === 'GET' ? '' : await (await rightsApp.request(path, send('GET', signedIn(levels[level])))).text();
+				method === 'GET' || isApiPath(path)
+					? ''
+					: await (await rightsApp.request(path, send('GET', signedIn(levels[level])))).text();
 			const token = /name="form" value="([^"]+)"/.exec(page)?.[1] ?? '';
-			const theirs = await rightsApp.request(path, send(method, signedIn(levels[level]), token));
-			const others = await rightsApp.request(path, send(method, signedIn(levels[otherLevel])));
+			const theirs = await rightsApp.request(path, requestTo(path, method, signedIn(levels[level]), token));
+			const others = await rightsApp.request(path, requestTo(path, method, signedIn(levels[otherLevel])));
 
-			const none = await rightsApp.request(path, send(method, signedIn('u-none')));
+			const none = await rightsApp.request(path, requestTo(path, method, signedIn('u-none')));
 
 			expect(theirs.status).toBe(success[route] ?? 200);
-			expect(others.status).toBe(404);
-			expect(await others.text()).toContain('<h1>Not found</h1>');
+			await expectNotFound(path, others);
 			expect(none.status).toBe(404);
 		});
 
@@ -2091,9 +2189,21 @@ describe('route access', () => {
 				chat: { channelId: 'c1', webhookId: 'w1', token: 't' },
 				alerts: { channelId: 'c1', webhookId: 'w2', token: 't' },
 			});
-			const { method, path } = withGuild(route);
-			const init = send(method, signedIn('u-none'));
-			const request = method === 'GET' ? init : { ...init, body: `bridge=${bridge.id}&name=Steve` };
+			// /api/'s routes get a collection with an item to read and tick.
+			const collection = createCollection('g1', 'Mounts', NOW);
+			if (!collection.ok) throw new Error(collection.error);
+			const kirin = addItem('g1', collection.value.id, { name: 'Kirin', category: 'Trials' });
+			if (!kirin.ok) throw new Error(kirin.error);
+			const { method, path } = withGuild(route, 'b1', collection.value.id);
+			const request = isApiPath(path)
+				? json(
+						method,
+						{ ...signedIn('u-none'), origin: auth.origin },
+						JSON.stringify({ obtained: [kirin.value.id], missing: [] }),
+					)
+				: method === 'GET'
+					? send(method, signedIn('u-none'))
+					: { ...send(method, signedIn('u-none')), body: `bridge=${bridge.id}&name=Steve` };
 
 			const response = await rightsApp.request(path, request);
 

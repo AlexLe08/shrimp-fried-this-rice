@@ -74,6 +74,8 @@ export interface ServerRights extends ManagedServer {
 	manageBridges: boolean;
 	/** The server's owner, not in timeout: who else may manage its bridges (the plan's A8). */
 	owner: boolean;
+	/** In timeout: no right above, and no changes Discord's commands would refuse them, such as ticking a collection. */
+	inTimeout: boolean;
 	/** Their picture there, for My Minecraft accounts' preview of `discord`; from the same fetch, so no extra call. */
 	avatarUrl: string;
 }
@@ -120,14 +122,16 @@ const AVATAR_PREVIEW_SIZE = 128;
 async function askDiscord(guild: DashboardGuild, userId: string): Promise<ServerRights | null> {
 	try {
 		const member = await guild.members.fetch({ user: userId, force: true, cache: false });
-		const manageServer = member.permissions.has(PermissionFlagsBits.ManageGuild) && !member.isCommunicationDisabled();
-		const owner = member.id === guild.ownerId && !member.isCommunicationDisabled();
+		const inTimeout = member.isCommunicationDisabled();
+		const manageServer = member.permissions.has(PermissionFlagsBits.ManageGuild) && !inTimeout;
+		const owner = member.id === guild.ownerId && !inTimeout;
 		return {
 			id: guild.id,
 			name: guild.name,
 			manageServer,
 			manageBridges: canManageBridges(guild, member),
 			owner,
+			inTimeout,
 			avatarUrl: member.displayAvatarURL({ size: AVATAR_PREVIEW_SIZE }),
 		};
 	} catch (error) {
