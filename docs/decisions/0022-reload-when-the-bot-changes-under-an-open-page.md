@@ -14,9 +14,9 @@ version it runs; when it isn't the one the site was built with, the app
 shows 'The dashboard was updated: reload' rather than failing quietly."
 
 Building B6b (2026-12-05) showed that the comparison it names never
-settles once deploys are selective. The bot's version is the commit it
-started from (`/health`'s `Bot-Version` header, `src/core/version.ts`);
-the site's would be the commit it was built from. A merge that changes
+settles once deploys are selective. The bot's version is a commit
+(`/health`'s `Bot-Version` header, `src/core/version.ts`); the site's
+would be the commit it was built from. A merge that changes
 only `web/` publishes the site at the new commit and leaves the bot on
 an older one; a merge that changes only the bot does the reverse. Both
 are the normal case, not a deploy under way, and in both every page
@@ -36,7 +36,9 @@ as put to the owner on 2026-12-05, who chose the last:
 
 An open `/app` page notes the bot's version the first time `/health`
 answers, and asks for a reload ("The dashboard was updated") once the
-bot reports a different one. It doesn't compare the bot's version with
+bot reports a different one. The bot's version is the last commit that
+changed something outside `web/`, read when it starts, the same rule
+by which the deploy restarts it. It doesn't compare the bot's version with
 the commit the site was built from. A version the bot doesn't report
 (`/health` without `Bot-Version`) never triggers it.
 
@@ -47,8 +49,15 @@ the commit the site was built from. A version the bot doesn't report
 - A page loaded after a deploy never asks, whichever part was deployed,
   and a page open across a bot restart onto a new commit asks once and
   keeps asking until reloaded, also while the bot is down again.
-- A restart onto the same commit (a crash, systemd's restart) doesn't
-  ask: the version is the commit, not the process.
+- A restart onto the same code (a crash, systemd's restart) doesn't
+  ask: the version is a commit, not the process. Not HEAD, though: a
+  `web/`-only deploy moves the VM's files to a new commit without
+  restarting the bot, and a crash after it, running the same code,
+  would otherwise ask every open page for a reload.
+- Reading the version runs `git log` once at startup, on the VM's
+  checkout. If git refuses (no git, or a checkout it won't trust for the
+  service's user), `/health` names no version and pages never ask; the
+  bot logs it.
 - A page open across a site-only publish isn't told: it keeps its own
   files, which still work with the unchanged bot, and gets the new ones
   on its next load. If that proves wrong (a fix to the page that open

@@ -1285,7 +1285,7 @@ Later item), not a follow-up.
   with Vitest in jsdom, with its own dependencies, which the VM never
   installs. A shell page at `/app` says whether the bot is reachable and
   asks for a reload once the bot behind it was redeployed: `/health`
-  names the commit the bot started from in a `Bot-Version` header, and
+  names the bot's version (the last commit outside `web/`) in a `Bot-Version` header, and
   the page compares it with the first one it saw, not with its own build,
   as the two now deploy apart (0022). CI's `test` job checks and builds
   `web/`; the `deploy` job restarts the bot only when something outside

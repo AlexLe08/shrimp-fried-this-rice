@@ -461,18 +461,20 @@ The dashboard's new pages are a React app in `web/`, served at `https://shrimp-f
 
 **The Worker's settings are in the repository**, `web/wrangler.jsonc`: its name (`shrimp-fried-rice-app`), the routes `shrimp-fried-rice.alexle.dev/app` and `/app/*`, `assets.base_path` `/app`, the single-page-application fallback, and no `workers.dev` address. `wrangler deploy` creates the Worker and its routes on the first publish; nothing is set by hand in Cloudflare's dashboard. `web/public/_headers` sets `/app`'s Content-Security-Policy.
 
-**How the deploy publishes it** (`ci.yml`'s `deploy` job, after the bot's part succeeded): `npm ci` in `web/`, then `wrangler deployments list --json`, whose newest deployment's message names the commit last published (`commit <sha>`). It builds and runs `wrangler deploy --message "commit <sha>"` when `web/` changed since that commit, or when there's no such message: the first publish, a rollback made in Cloudflare's dashboard, or a listing refused. Publishing again is harmless, the files being static.
+**How the deploy publishes it** (`ci.yml`'s `deploy` job, after the bot's part succeeded): `npm ci` in `web/`, then `wrangler deployments list --json`. The commit last published is the one the newest deployment's message names (`commit <sha>`), or failing that, the one named by the message of the version it serves (`wrangler versions view`): Wrangler uploads the message with the version, and Cloudflare's docs say it's applied to the deployment too (`web/scripts/publishedCommit.ts`). The job builds, without the token in reach, and runs `wrangler deploy --message "commit <sha>"` when `web/` changed since that commit, or when there's none: the first publish, or a listing refused. Publishing again is harmless, the files being static. It doesn't publish when the run's commit is already in the one published, which happens when an older run is approved after a newer one, so an older site never goes back up.
 
 **Not yet tried, on the first publish** (there's no development hostname):
 
-- that `wrangler deploy` is allowed with the token's permissions. Which ones it needs isn't documented: if it's refused, add User → Memberships → Read to the token;
-- that the listing is allowed too. If the job's log says `Could not list the site's deployments`, it publishes on every deploy until fixed, the same way;
+- that `wrangler deploy` is allowed with the token's permissions. Which ones it needs isn't documented: if it's refused, add User → Memberships → Read to the token, and Zone → Zone → Read for the `alexle.dev` zone (the routes name the zone, whose id Wrangler looks up);
+- that the listing is allowed too. If the job's log says `Could not list the site's deployments` or `Could not read the version the site serves`, it publishes on every deploy until fixed, the same way;
+- that the next deploy that changes nothing in `web/` says `Nothing in web/ changed since <sha>`, so the commit is read back;
 - that `/app` and `/app/servers/1` both show the shell page saying the bot is reachable, and that `/health` and the bot's pages still reach the bot;
+- that `_headers` applies, also to the fallback (`base_path` included in its paths): `curl -sI https://shrimp-fried-rice.alexle.dev/app/servers/1 | grep -i content-security-policy` shows `/app`'s policy, not the bot's;
 - that requests to `/app` don't count towards the free plan's 100,000 a day (Workers & Pages → `shrimp-fried-rice-app` → Metrics shows no invocations).
 
 **Renewing the token** before its expiry date: create one with the same permissions, replace `CLOUDFLARE_API_TOKEN` in the `production` environment, and delete the old one. A deploy with an expired token fails at the site's part, with the bot already deployed.
 
-**Rolling the site back:** Cloudflare's dashboard → Workers & Pages → `shrimp-fried-rice-app` → Deployments, roll back to an earlier one. The next deploy publishes `main`'s site over it if the rollback's deployment carries no `commit <sha>` message, as expected but not tried; if it carries the earlier publish's, the next deploy compares with that commit, which also publishes `main`'s site when `web/` differs.
+**Rolling the site back:** Cloudflare's dashboard → Workers & Pages → `shrimp-fried-rice-app` → Deployments, roll back to an earlier one. The version it serves then names that earlier publish's commit, so the next deploy compares with it, and publishes `main`'s site over the rollback once `web/` differs from it (not tried).
 
 ---
 
