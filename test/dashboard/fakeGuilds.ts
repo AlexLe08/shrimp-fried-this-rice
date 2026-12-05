@@ -10,6 +10,8 @@ export interface FakeGuildPeople {
 	serverRoles?: Record<string, string | { name: string; managed: boolean }>;
 	/** Members in the bot's cache, by id: their display name and username. */
 	cached?: Record<string, { displayName: string; username: string }>;
+	/** Members' names as Discord answers a request by ID, where they differ from `cached`; else `Member <id>`. */
+	names?: Record<string, { displayName: string; username: string }>;
 	/** The bot's permissions in its cached channels, by channel id; without it, the bot's permissions can't be told. */
 	botCan?: Record<string, bigint[]>;
 }
@@ -29,7 +31,15 @@ export function fakeGuild(
 	channels: Record<string, string> = {},
 	people: FakeGuildPeople = {},
 ) {
-	const fetch = vi.fn(async ({ user }: { user: string; force: boolean; cache: boolean }) => {
+	const nameOf = (user: string) => {
+		const { displayName, username } = people.names?.[user] ??
+			people.cached?.[user] ?? { displayName: `Member ${user}`, username: `member-${user}` };
+		return { displayName, user: { username } };
+	};
+	// Many by ID, as Request Guild Members answers: those not in the server are left out.
+	const fetchMany = (users: string[]) =>
+		new Map(users.filter((user) => members[user] !== undefined).map((user) => [user, nameOf(user)]));
+	const fetchOne = async ({ user }: { user: string; force: boolean; cache: boolean }) => {
 		const entry = members[user];
 		if (entry === undefined)
 			throw Object.assign(new Error('Unknown Member'), { code: RESTJSONErrorCodes.UnknownMember });
@@ -42,7 +52,13 @@ export function fakeGuild(
 			displayAvatarURL: ({ size }: { size: number }) =>
 				`https://cdn.discordapp.com/avatars/${user}/a.webp?size=${size}`,
 		};
-	});
+	};
+	// One mock for both of discord.js's forms, so tests count every call to Discord.
+	const fetch = vi.fn((options: { user: string | string[]; force?: boolean; cache?: boolean; time?: number }) =>
+		Array.isArray(options.user)
+			? Promise.resolve(fetchMany(options.user))
+			: fetchOne({ user: options.user, force: options.force ?? false, cache: options.cache ?? true }),
+	) as ReturnType<typeof vi.fn> & DashboardGuild['members']['fetch'];
 	const me = { id: 'bot' };
 	const channelCache = new Map(
 		Object.entries(channels).map(([channelId, channelName]) => {
