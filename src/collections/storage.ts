@@ -1,4 +1,5 @@
 import { db } from '../core/database.ts';
+import { notifyChange } from '../core/liveUpdates.ts';
 
 // Row shapes, written by hand: query results are cast to these unchecked,
 // so a column change updates its interface in the same commit.
@@ -57,6 +58,20 @@ export function nameKey(name: string): string {
 	return cleanName(name).toLowerCase();
 }
 
+/** What the dashboard's open pages of a collection listen to (core/liveUpdates.ts). */
+export function collectionTopic(collectionId: number): string {
+	return `collection:${collectionId}`;
+}
+
+// Every write that changes what a collection's page shows tells its open
+// pages here, after its transaction, so a command and the dashboard can't
+// differ in whether they do (decision 0020). Told only when something
+// changed, as each tells every open page to read the collection again.
+function told<T>(collectionId: number | undefined, result: T): T {
+	if (collectionId !== undefined) notifyChange(collectionTopic(collectionId));
+	return result;
+}
+
 // Checked here rather than only by Discord's max_length: the dashboard and
 // a CSV import write too, and a name of spaces only passes min_length.
 function validName(name: string, max: number): boolean {
@@ -108,7 +123,7 @@ export function renameCollection(
 	id: number,
 	name: string,
 ): Result<Collection, 'invalid' | 'duplicate' | 'not_found'> {
-	return db.transaction((): Result<Collection, 'invalid' | 'duplicate' | 'not_found'> => {
+	const result = db.transaction((): Result<Collection, 'invalid' | 'duplicate' | 'not_found'> => {
 		if (!getCollection(guildId, id)) return { ok: false, error: 'not_found' };
 		if (!validName(name, MAX_COLLECTION_NAME_LENGTH)) return { ok: false, error: 'invalid' };
 		const clash = getCollectionByName(guildId, name);
@@ -117,27 +132,34 @@ export function renameCollection(
 		db.prepare('UPDATE collections SET name = ?, name_key = ? WHERE id = ?').run(clean, nameKey(clean), id);
 		return { ok: true, value: getCollection(guildId, id)! };
 	})();
+	return told(result.ok ? id : undefined, result);
+}
+
+function deleteCollectionRows(guildId: string, id: number): boolean {
+	if (!getCollection(guildId, id)) return false;
+	db.prepare(
+		'DELETE FROM collection_entries WHERE item_id IN (SELECT id FROM collection_items WHERE collection_id = ?)',
+	).run(id);
+	db.prepare('DELETE FROM collection_items WHERE collection_id = ?').run(id);
+	db.prepare('DELETE FROM collection_members WHERE collection_id = ?').run(id);
+	db.prepare('DELETE FROM collections WHERE id = ?').run(id);
+	return true;
 }
 
 /** Deletes a collection with its items, members and entries. False if it wasn't there. */
 export function deleteCollection(guildId: string, id: number): boolean {
-	return db.transaction(() => {
-		if (!getCollection(guildId, id)) return false;
-		db.prepare(
-			'DELETE FROM collection_entries WHERE item_id IN (SELECT id FROM collection_items WHERE collection_id = ?)',
-		).run(id);
-		db.prepare('DELETE FROM collection_items WHERE collection_id = ?').run(id);
-		db.prepare('DELETE FROM collection_members WHERE collection_id = ?').run(id);
-		db.prepare('DELETE FROM collections WHERE id = ?').run(id);
-		return true;
-	})();
+	const deleted = db.transaction(() => deleteCollectionRows(guildId, id))();
+	return told(deleted ? id : undefined, deleted);
 }
 
 /** Deletes every collection in the server, for when the bot leaves it. */
 export function deleteGuildCollections(guildId: string): void {
-	db.transaction(() => {
-		for (const collection of getCollections(guildId)) deleteCollection(guildId, collection.id);
-	})();
+	const ids = db.transaction(() =>
+		getCollections(guildId)
+			.map((collection) => collection.id)
+			.filter((id) => deleteCollectionRows(guildId, id)),
+	)();
+	for (const id of ids) told(id, undefined);
 }
 
 // --- Items ---
@@ -232,7 +254,7 @@ export function addItem(
 	collectionId: number,
 	item: { name: string; category: string },
 ): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate' | 'limit'> {
-	return db.transaction((): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate' | 'limit'> => {
+	const result = db.transaction((): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate' | 'limit'> => {
 		if (!getCollection(guildId, collectionId)) return { ok: false, error: 'not_found' };
 		if (!validName(item.name, MAX_ITEM_NAME_LENGTH) || !validCategory(item.category)) {
 			return { ok: false, error: 'invalid' };
@@ -241,6 +263,7 @@ export function addItem(
 		if (getItemCount(collectionId) >= MAX_ITEMS_PER_COLLECTION) return { ok: false, error: 'limit' };
 		return { ok: true, value: getItem(guildId, insertItem(collectionId, item.name, item.category))! };
 	})();
+	return told(result.ok ? collectionId : undefined, result);
 }
 
 export interface ImportResult {
@@ -264,7 +287,7 @@ export function importItems(
 	collectionId: number,
 	items: { name: string; category: string }[],
 ): ImportResult | undefined {
-	return db.transaction((): ImportResult | undefined => {
+	const result = db.transaction((): ImportResult | undefined => {
 		if (!getCollection(guildId, collectionId)) return undefined;
 		const result: ImportResult = { added: 0, duplicates: 0, overLimit: 0, invalid: 0 };
 		let count = getItemCount(collectionId);
@@ -283,6 +306,7 @@ export function importItems(
 		}
 		return result;
 	})();
+	return told(result?.added ? collectionId : undefined, result);
 }
 
 /** Renames an item or moves it to another category, keeping everyone's entries. */
@@ -291,7 +315,7 @@ export function updateItem(
 	itemId: number,
 	updates: { name?: string; category?: string },
 ): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate'> {
-	return db.transaction((): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate'> => {
+	const result = db.transaction((): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate'> => {
 		const existing = getItem(guildId, itemId);
 		if (!existing) return { ok: false, error: 'not_found' };
 		if (
@@ -313,16 +337,19 @@ export function updateItem(
 		);
 		return { ok: true, value: getItem(guildId, itemId)! };
 	})();
+	return told(result.ok ? result.value.collection_id : undefined, result);
 }
 
 /** Deletes an item and everyone's entry for it. False if it wasn't there. */
 export function deleteItem(guildId: string, itemId: number): boolean {
-	return db.transaction(() => {
-		if (!getItem(guildId, itemId)) return false;
+	const collectionId = db.transaction(() => {
+		const item = getItem(guildId, itemId);
+		if (!item) return undefined;
 		db.prepare('DELETE FROM collection_entries WHERE item_id = ?').run(itemId);
 		db.prepare('DELETE FROM collection_items WHERE id = ?').run(itemId);
-		return true;
+		return item.collection_id;
 	})();
+	return told(collectionId, collectionId !== undefined);
 }
 
 // --- Members ---
@@ -349,10 +376,11 @@ export function joinCollection(
 	userId: string,
 	now: number,
 ): boolean | undefined {
-	return db.transaction(() => {
+	const joined = db.transaction(() => {
 		if (!getCollection(guildId, collectionId)) return undefined;
 		return insertMember(collectionId, userId, now);
 	})();
+	return told(joined ? collectionId : undefined, joined);
 }
 
 /**
@@ -360,7 +388,7 @@ export function joinCollection(
  * false if not, undefined if the collection isn't in the server.
  */
 export function leaveCollection(guildId: string, collectionId: number, userId: string): boolean | undefined {
-	return db.transaction(() => {
+	const left = db.transaction(() => {
 		if (!getCollection(guildId, collectionId)) return undefined;
 		const entries = db
 			.prepare(
@@ -373,6 +401,7 @@ export function leaveCollection(guildId: string, collectionId: number, userId: s
 			.run(collectionId, userId).changes;
 		return entries + member > 0;
 	})();
+	return told(left ? collectionId : undefined, left);
 }
 
 export function isCollectionMember(collectionId: number, userId: string): boolean {
@@ -403,18 +432,21 @@ export function markObtained(
 	updatedBy: string,
 	now: number,
 ): boolean | undefined {
-	return db.transaction(() => {
+	let changedIn: number | undefined;
+	const changed = db.transaction(() => {
 		const item = getItem(guildId, itemId);
 		if (!item) return undefined;
-		insertMember(item.collection_id, userId, now);
-		return (
+		const joined = insertMember(item.collection_id, userId, now);
+		const added =
 			db
 				.prepare(
 					'INSERT OR IGNORE INTO collection_entries (item_id, user_id, obtained_at, updated_by) VALUES (?, ?, ?, ?)',
 				)
-				.run(itemId, userId, now, updatedBy).changes > 0
-		);
+				.run(itemId, userId, now, updatedBy).changes > 0;
+		if (joined || added) changedIn = item.collection_id;
+		return added;
 	})();
+	return told(changedIn, changed);
 }
 
 /**
@@ -423,14 +455,17 @@ export function markObtained(
  * didn't have it, undefined if the item isn't in the server.
  */
 export function markMissing(guildId: string, itemId: number, userId: string, now: number): boolean | undefined {
-	return db.transaction(() => {
+	let changedIn: number | undefined;
+	const changed = db.transaction(() => {
 		const item = getItem(guildId, itemId);
 		if (!item) return undefined;
-		insertMember(item.collection_id, userId, now);
-		return (
-			db.prepare('DELETE FROM collection_entries WHERE item_id = ? AND user_id = ?').run(itemId, userId).changes > 0
-		);
+		const joined = insertMember(item.collection_id, userId, now);
+		const removed =
+			db.prepare('DELETE FROM collection_entries WHERE item_id = ? AND user_id = ?').run(itemId, userId).changes > 0;
+		if (joined || removed) changedIn = item.collection_id;
+		return removed;
 	})();
+	return told(changedIn, changed);
 }
 
 export interface EntryChanges {
@@ -457,7 +492,8 @@ export function applyEntryChanges(
 	missing: readonly number[],
 	now: number,
 ): EntryChanges | undefined {
-	return db.transaction((): EntryChanges | undefined => {
+	let joined = false;
+	const result = db.transaction((): EntryChanges | undefined => {
 		if (!getCollection(guildId, collectionId)) return undefined;
 		const inCollection = db.prepare('SELECT 1 FROM collection_items WHERE collection_id = ? AND id = ?');
 		const add = db.prepare(
@@ -471,9 +507,10 @@ export function applyEntryChanges(
 		};
 		for (const itemId of obtained) apply(itemId, () => add.run(itemId, userId, now, userId).changes);
 		for (const itemId of missing) apply(itemId, () => remove.run(itemId, userId).changes);
-		if (result.skipped < obtained.length + missing.length) insertMember(collectionId, userId, now);
+		if (result.skipped < obtained.length + missing.length) joined = insertMember(collectionId, userId, now);
 		return result;
 	})();
+	return told(joined || result?.changed ? collectionId : undefined, result);
 }
 
 /** The ids of the items in the collection the member has. */
