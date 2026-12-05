@@ -235,16 +235,20 @@ set -e
 cd ~/shrimp-fried-this-rice
 git fetch
 git reset --hard origin/main
+# stop here, the bot still running, if nothing outside web/ changed since the
+# commit in ~/.shrimp-bot-deployed
 npm ci
 restarted_at=$(date +%s)
 sudo systemctl restart discordbotshrimp
 npm run deploycommands || registration_failed=1
 # then, until 60 s after the restart: wait for "Ready! Logged in as" in the service's journal since $restarted_at
 sudo systemctl status discordbotshrimp --no-pager
-# fail if the bot didn't log in or registration failed
+# fail if the bot didn't log in or registration failed; else record the commit in ~/.shrimp-bot-deployed
 ```
 
-(Abridged; the full script is in `ci.yml`.)
+(Abridged; the full script is in `ci.yml`.) Then, on the GitHub runner, the job publishes the `/app` site when `web/` changed (section 14).
+
+**Restarting only when the bot changed** ([decision 0019](docs/decisions/0019-dashboard-pages-in-react-at-app.md)): a merge that changes only `web/` moves the VM's files to it but leaves the bot running. The comparison is with `~/.shrimp-bot-deployed`, the commit the bot last restarted on, not with the merge's own diff, so a deploy that failed or wasn't approved isn't missed. The file is written only after the bot logged in and its commands registered, outside the clone, which the reset rewrites. Without it, or with a commit not in the history, the deploy restarts the bot; to force a restart on the next deploy, delete it.
 
 What it needs, set up once:
 - The repository cloned at `~/shrimp-fried-this-rice` in `DEPLOY_USER`'s home on the VM (section 5), with its `.env`.
@@ -446,6 +450,29 @@ The dashboard's login is Discord OAuth2 (how it behaves is in the README's Produ
 ```bash
 node -e "const db = require('better-sqlite3')('bot.db', { fileMustExist: true }); console.log(db.prepare('DELETE FROM dashboard_sessions').run().changes, 'sessions ended'); db.close();"
 ```
+
+---
+
+## 14. The dashboard's `/app` site: a Cloudflare Worker (one-time setup)
+
+The dashboard's new pages are a React app in `web/`, served at `https://shrimp-fried-rice.alexle.dev/app` by a Cloudflare Worker made only of static assets, ahead of the tunnel, so they load while the bot is down ([decision 0019](docs/decisions/0019-dashboard-pages-in-react-at-app.md)). Everything else on the hostname still goes through the tunnel to the bot (section 12). Nothing of the site is on the VM.
+
+**Done by the owner (2026-12-04):** the Cloudflare account is on the Workers free plan, with no payment method. An API token (Workers Scripts Edit, Workers Routes Edit and Account Settings Read; the account and the `alexle.dev` zone only; no IP filter; an expiry date) and the account's id are the `production` environment's secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, so only the approval-gated `deploy` job reads them.
+
+**The Worker's settings are in the repository**, `web/wrangler.jsonc`: its name (`shrimp-fried-rice-app`), the routes `shrimp-fried-rice.alexle.dev/app` and `/app/*`, `assets.base_path` `/app`, the single-page-application fallback, and no `workers.dev` address. `wrangler deploy` creates the Worker and its routes on the first publish; nothing is set by hand in Cloudflare's dashboard. `web/public/_headers` sets `/app`'s Content-Security-Policy.
+
+**How the deploy publishes it** (`ci.yml`'s `deploy` job, after the bot's part succeeded): `npm ci` in `web/`, then `wrangler deployments list --json`, whose newest deployment's message names the commit last published (`commit <sha>`). It builds and runs `wrangler deploy --message "commit <sha>"` when `web/` changed since that commit, or when there's no such message: the first publish, a rollback made in Cloudflare's dashboard, or a listing refused. Publishing again is harmless, the files being static.
+
+**Not yet tried, on the first publish** (there's no development hostname):
+
+- that `wrangler deploy` is allowed with the token's permissions. Which ones it needs isn't documented: if it's refused, add User → Memberships → Read to the token;
+- that the listing is allowed too. If the job's log says `Could not list the site's deployments`, it publishes on every deploy until fixed, the same way;
+- that `/app` and `/app/servers/1` both show the shell page saying the bot is reachable, and that `/health` and the bot's pages still reach the bot;
+- that requests to `/app` don't count towards the free plan's 100,000 a day (Workers & Pages → `shrimp-fried-rice-app` → Metrics shows no invocations).
+
+**Renewing the token** before its expiry date: create one with the same permissions, replace `CLOUDFLARE_API_TOKEN` in the `production` environment, and delete the old one. A deploy with an expired token fails at the site's part, with the bot already deployed.
+
+**Rolling the site back:** Cloudflare's dashboard → Workers & Pages → `shrimp-fried-rice-app` → Deployments, roll back to an earlier one. The next deploy publishes `main`'s site over it if the rollback's deployment carries no `commit <sha>` message, as expected but not tried; if it carries the earlier publish's, the next deploy compares with that commit, which also publishes `main`'s site when `web/` differs.
 
 ---
 

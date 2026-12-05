@@ -46,18 +46,26 @@ the workflow, indexed in its `README.md`.
   to Discord with the token in `.env`; ask before running them.
 - `npm run deploycommands`: registers every command globally for the
   application in `.env`. Ask before running it.
+- `web/` (the dashboard's `/app` site) has its own `package.json`,
+  lockfile and ESLint config: `npm --prefix web run lint`, `typecheck`
+  (the app and tests, then `vite.config.ts` with Node's types), `test`
+  (Vitest in jsdom), `build` (into `web/dist/`), and `dev` (Vite, passing
+  `/health` and `/api` to a local bot). Never run `wrangler deploy` or
+  anything that publishes it: only the deploy job does.
 - `scripts/check.sh`: everything CI's `test` job runs, one line per step,
   full logs in `.logs/`. Done means it passes.
 - `scripts/new-worktree.sh <branch>`: the next task's worktree (see
-  Workflow); `scripts/setup-worktree.sh` (`npm ci`, and the main
-  checkout's `.env`) runs inside it.
+  Workflow); `scripts/setup-worktree.sh` (`npm ci`, in the root and in
+  `web/`, and the main checkout's `.env`) runs inside it.
 - `scripts/cleanup-merged.sh [--apply]`: after a merge, lists (or with
   `--apply` removes) worktrees and local branches whose PR merged.
 
 ## Architecture rules
 
 - Node runs the TypeScript in `src/` directly (type stripping, Node 24);
-  there is no build in the run or deploy path. So: relative imports name
+  there is no build in the bot's run or deploy path (`web/`, the `/app`
+  site, is built by Vite in GitHub Actions and never on the VM;
+  decision 0019). So: relative imports name
   the `.ts` file (`./storage.ts`), and only erasable syntax is allowed
   (`erasableSyntaxOnly`: no `enum`, `namespace`, or constructor parameter
   properties). ESM only.
@@ -91,7 +99,9 @@ the workflow, indexed in its `README.md`.
   `collections/` (generic: nothing in it is specific to a game), each
   holding its own commands, events, embeds and `storage.ts`.
   `dashboard/` holds the web dashboard, served on `127.0.0.1` behind
-  `cloudflared` (decisions 0008 and 0009). Every route it serves is
+  `cloudflared` (decisions 0008 and 0009); no route of the bot's may
+  start with `/app`, which Cloudflare serves from `web/` (decision 0019,
+  checked by a test). Every route it serves is
   listed in `ROUTE_ACCESS` (`src/dashboard/app.ts`) as public, signed-in,
   server, bridges, owner, member or helper (the Minecraft helper's sealed routes under
   `/minecraft/`, `src/minecraft/helperRoutes.ts`), which a test checks; a page about one server goes under
@@ -200,11 +210,15 @@ the workflow, indexed in its `README.md`.
   retargets it to `main` when the first merges.
 - Merging deploys: the `deploy` job runs after `test` on every push to
   `main`, waits for the owner's approval (the `production` environment),
-  then on the VM resets to `origin/main`, runs `npm ci`, restarts the
-  service, re-registers commands and waits until 60 s after the restart
-  for the bot to log in (the `Ready! Logged in as` line); the job fails if
-  either step did. Write each PR's Deploys line with
-  that in mind.
+  then on the VM resets to `origin/main` and, unless nothing outside
+  `web/` changed since the commit in `~/.shrimp-bot-deployed`, runs
+  `npm ci`, restarts the service, re-registers commands and waits until
+  60 s after the restart for the bot to log in (the `Ready! Logged in as`
+  line); the job fails if either step did. Then it publishes the `/app`
+  site from the runner with Wrangler when `web/` changed since the commit
+  Cloudflare's last deployment names (decision 0019). Write each PR's
+  Deploys line with that in mind: say whether it restarts the bot,
+  publishes the site, or both.
 - Branches are `<type>/<what-in-kebab-case>`, the type matching the PR
   title's: `feat`, `fix`, `docs`, `test`, `ci`, `refactor`, `chore`,
   `deps`. PRs are squash-merged
