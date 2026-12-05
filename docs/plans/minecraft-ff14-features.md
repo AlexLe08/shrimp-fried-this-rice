@@ -579,14 +579,14 @@ Planned with the owner on 2026-12-04, after B5. The owner's calls, each with its
 - It updates **live**, over **server-sent events** from the bot ([decision 0020](../decisions/0020-live-updates-over-server-sent-events.md)).
 - **Items as rows**, grouped by category, and members as columns: a game's update adds rows to its category rather than widening the table, and the newest items, the ones being farmed, don't end up off to the right.
 - **Every member's progress** on the page, not only the grid.
-- Members by **their name in the server**; one the bot doesn't know right now is **"Unknown member"**. **Member IDs** show only to the server's owner, the roles they choose, and Manage Server if they turn it on (off by default), as a **column of the member summary** ([decision 0021](../decisions/0021-who-sees-member-ids-on-the-collections-page.md)).
+- Members by **their name in the server**; one the bot doesn't know right now is **"Unknown member"**. **Members' usernames** (not their IDs, which the page doesn't show) show only to the server's owner, the roles they choose, and Manage Server if they turn it on (off by default), as a **column of the member summary** ([decision 0021](../decisions/0021-who-sees-usernames-on-the-collections-page.md)).
 - **Moderators editing other members' entries stays out of B6**, with the catalog: both stay `/collectionadmin`'s until D2.
 - A plain member sees a server in the dashboard's list where it has a collection, as where it has a bridge.
 - **No development hostname yet**: each part is tried on the live dashboard after its deploy. One is on the roadmap's Later list.
 
 What the page shows, at `/app/servers/:guildId/collections/:collectionId` (`/app/servers/:guildId/collections` lists the server's collections, and goes straight to the only one):
 
-- **The member summary**, first: a row per member with their count (14 / 32) and share, most complete first; the ID column for those who may see it (decision 0021), with a copy button.
+- **The member summary**, first: a row per member with their count (14 / 32) and share, most complete first; the username column for those who may see it (decision 0021), with a copy button.
 - **The grid**: items as rows in the collection's order, under their category's heading; a column per member, with the signed-in member's own column first. The item names and the member's own column stay in place while the rest scrolls, sideways on a phone. Each item row ends with how many still need it, the page's `/collection needs`.
 - **Filters**, in the browser: a category, "only what I'm missing", and a search by item name.
 - **Live**: a tick on the page, `/collection add` or `remove`, a moderator's `/collectionadmin entry`, an item added or renamed, or a member joining or leaving, shows on every open page within about a second. The page shows when its stream is down.
@@ -603,12 +603,12 @@ Routes, all in `ROUTE_ACCESS` behind the server guard, as `/servers/:guildId` is
 | Route | Access | What |
 |---|---|---|
 | `GET /api/servers/:guildId/collections` | `member` | The server's collections, with item and member counts |
-| `GET /api/servers/:guildId/collections/:collectionId` | `member` | The page's data: categories, items, members (names, IDs only for those who may see them), entries |
+| `GET /api/servers/:guildId/collections/:collectionId` | `member` | The page's data: categories, items, members (names, usernames only for those who may see them), entries |
 | `POST /api/servers/:guildId/collections/:collectionId/entries` | `member` | A batch of the member's own ticks; JSON, its `Origin` checked (decision 0019) |
 | `GET /api/servers/:guildId/collections/:collectionId/events` | `member` | The page's stream (decision 0020) |
-| `GET`/`POST /api/servers/:guildId/collection-settings` | `owner` | Who sees member IDs (decision 0021) |
+| `GET`/`POST /api/servers/:guildId/collection-settings` | `owner` | Who sees members' usernames (decision 0021) |
 
-Open, for the owner: **names after a restart.** The member cache is empty after every restart, deploys included, and fills only as members use the bot, so right after a deploy most of the grid would read "Unknown member", not only those who left. B5's export gets away with it because its ID column names everyone; the page shows IDs to few. The alternative: when the page's data is read, ask Discord for that collection's members in one request by ID (`guild.members.fetch({ user: ids })`, the gateway's Request Guild Members, at most 100 a reply), cached for a few minutes; members it doesn't return have left, and only they show as "Unknown member". The docs say the Server Members intent is needed to request the *whole* list and say nothing of a request by ID, so that's tried on the dev bot first; if it needs the intent, the page keeps the cache. Recommended: the request by ID, decided before B6c.
+Open, for the owner: **names after a restart.** The member cache is empty after every restart, deploys included, and fills only as members use the bot, so right after a deploy most of the grid would read "Unknown member", not only those who left. B5's export gets away with it because its ID column names everyone; the page shows no IDs, and usernames to few. The alternative: when the page's data is read, ask Discord for that collection's members in one request by ID (`guild.members.fetch({ user: ids })`, the gateway's Request Guild Members, at most 100 a reply), cached for a few minutes; members it doesn't return have left, and only they show as "Unknown member". The docs say the Server Members intent is needed to request the *whole* list and say nothing of a request by ID, so that's tried on the dev bot first; if it needs the intent, the page keeps the cache. Recommended: the request by ID, decided before B6c.
 
 The series, each PR deployed and tried on the live dashboard before the next:
 
@@ -616,7 +616,7 @@ The series, each PR deployed and tried on the live dashboard before the next:
 - **B6b. The site's setup**: `web/` (React, Vite, TypeScript `~6.0`, Vitest with a DOM environment), CI's `test` job and `scripts/check.sh` building and checking it, the `deploy` job publishing it with Wrangler after the bot, `_headers` with `/app`'s Content-Security-Policy, and a shell page that says whether the bot is reachable (`GET /health`). A test that no route of the bot's starts with `/app`. CLAUDE.md and the README; `ORACLE_CLOUD_DEPLOYMENT.md`, which has the tunnel's setup, gains the Worker's. The owner sets up the Workers free plan (no payment method), the route and an API token as a GitHub secret.
 - **B6c. The page's data**: the `/api/` guard, the two `GET` routes and the `entries` route with `applyEntryChanges`, the `Origin` check for JSON writes, and names (the open question above). Tests: every route as a non-member and logged out, a plain member's data carrying no ID, a batch's items checked against the collection, a stale batch not undoing a change made meanwhile.
 - **B6d. Live updates**: the notifier in `src/core/`, collections' writes telling it (commands and the dashboard alike), the `events` route with its comments, caps, rights re-check and end at shutdown (CLAUDE.md's and the README's shutdown notes).
-- **B6e. Who sees IDs**: the migration, its storage, and the owner's settings page (React, at `/app/servers/:guildId/collection-settings`), with its `GET`/`POST` routes.
+- **B6e. Who sees usernames**: the migration, its storage, and the owner's settings page (React, at `/app/servers/:guildId/collection-settings`), with its `GET`/`POST` routes.
 - **B6f. The page**: the summary, the grid, ticking, filters and the stream; `/servers` listing a server with a collection for a plain member and linking the page; the README's Features and the dashboard's section; the roadmap's Done entry and its Next up item.
 
 ### B-later: external data sources (optional, per collection)

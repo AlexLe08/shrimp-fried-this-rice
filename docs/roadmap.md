@@ -1347,7 +1347,7 @@ them ahead of items 5 and 6.
    planned in detail with the owner on 2026-12-04
    ([B6](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page)):
    the dashboard's first React page, at `/app`, with live updates and
-   member IDs for whom the owner chooses (decisions 0019 to 0021,
+   members' usernames for whom the owner chooses (decisions 0019 to 0021,
    proposed). A series, B6a to B6f; one question is open first, names
    after a restart.
 4. **Lodestone news and scheduled events**

@@ -54,8 +54,8 @@ Live data is typically helpful for users of this bot. From Minecraft server stat
 ## Consequences
 
 - Each stream is for one viewer, and what it sends is worked out for
-  that viewer: a page whose data depends on the viewer's rights (member
-  IDs, [0021](0021-who-sees-member-ids-on-the-collections-page.md))
+  that viewer: a page whose data depends on the viewer's rights (members'
+  usernames, [0021](0021-who-sees-usernames-on-the-collections-page.md))
   gets the same filtering over the stream as from its data route. A
   stream re-checks the viewer's rights (the 30 s answer of
   [0012](0012-dashboard-checks-server-access-itself.md)) as it sends,
