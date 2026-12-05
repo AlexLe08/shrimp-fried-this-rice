@@ -1337,10 +1337,12 @@ Later item), not a follow-up.
   account request; and the page's client (`web/src/liveData.ts`, for
   B6f's page) counts a stream sending nothing within 15 s as failed, the
   case of Cloudflare holding events back. Node's `requestTimeout` doesn't
-  cut a stream (probed on Node 24.21). Not tried through Cloudflare yet:
-  events arriving at once and a stream outliving 125 s, to be tried after
-  the deploy with `curl -N` and a session cookie, as no page opens one
-  until B6f.
+  cut a stream (probed on Node 24.21). Tried live on 2026-12-05 by the
+  owner, with `curl -N` and a session cookie, as no page opens a stream
+  until B6f: a `/collection add` in Discord arrived as a `page` event
+  through Cloudflare and the tunnel, and the stream stayed open for over
+  an hour on its comments, past Cloudflare's 125 s. Not tried: a
+  browser's `EventSource`, and the `restarting` event across a deploy.
 
 ## Next up
 
