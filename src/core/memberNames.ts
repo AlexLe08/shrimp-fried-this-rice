@@ -9,7 +9,7 @@ export interface MemberName {
 export interface NamesGuild {
 	id: string;
 	members: {
-		/** Members the bot has met since it started; never told who leaves (no Server Members intent). */
+		/** Members the bot has met or fetched since it started; never told who leaves (no Server Members intent). */
 		cache: { get(id: string): MemberName | undefined };
 		/** Request Guild Members by `user_ids` over the gateway; members Discord didn't find are absent. */
 		fetch(options: { user: string[]; time: number }): Promise<ReadonlyMap<string, MemberName>>;
@@ -29,17 +29,21 @@ export interface MemberNames {
 // Discord answers at most 100 members per request by user_ids; discord.js
 // would send them all in one, and the rest would silently read as gone.
 export const MEMBER_IDS_PER_REQUEST = 100;
-// Each request is a gateway event, and past 120 a minute on a connection
-// Discord disconnects the bot, stalling reminders and the Minecraft relay
-// while it reconnects. 20 leaves the rest for heartbeats and whatever else
-// sends; a 3000-member collection needs 30, so it fills in over two minutes.
+// Each request is a gateway event. Discord allows 120 a minute on a
+// connection; discord.js (@discordjs/ws) stops at 115 and holds every
+// further send until the minute is up, so requests past it would sit out
+// their 10 s timeout and fail, and anything else the bot sends on the
+// gateway would wait behind them. 20 keeps well clear; a 3000-member
+// collection needs 30, so it fills in over two minutes.
 export const MEMBER_REQUESTS_PER_MINUTE = 20;
 // Nicknames change and members leave without the bot hearing (no Server
 // Members intent), so an answer is kept this long.
 export const NAME_TTL_MS = 10 * 60_000;
 // A page doesn't wait on a large collection's every request: what's left
-// carries on, and the next view has it.
-export const LOOKUP_WAIT_MS = 3_000;
+// carries on, and the next view has it. Under the dashboard's 2 s grace at
+// shutdown (dashboard/server.ts), so a waiting page finishes before the
+// database closes.
+export const LOOKUP_WAIT_MS = 1_500;
 const REQUEST_TIMEOUT_MS = 10_000;
 const MINUTE_MS = 60_000;
 

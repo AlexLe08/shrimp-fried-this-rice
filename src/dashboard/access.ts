@@ -22,9 +22,11 @@ export interface DashboardGuild {
 		/** Many members by ID over the gateway, for their names (core/memberNames.ts). */
 		fetch(options: { user: string[]; time: number }): Promise<ReadonlyMap<string, CachedMember>>;
 		/**
-		 * Members the bot has met (their messages, their commands), emptied on a
-		 * restart. Without the Server Members intent it isn't told who leaves, so
-		 * it names a member here but never says whether they still are one.
+		 * Members the bot has met (their messages, their commands) or asked
+		 * Discord to name (core/memberNames.ts, which adds every member it
+		 * fetches), emptied on a restart. Without the Server Members intent it
+		 * isn't told who leaves, so it names a member here but never says
+		 * whether they still are one.
 		 */
 		cache: { get(id: string): CachedMember | undefined };
 		/** The bot itself; null before discord.js has it. */

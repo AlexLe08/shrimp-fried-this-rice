@@ -1314,8 +1314,9 @@ Later item), not a follow-up.
   on the dev bot showed needs no Server Members intent, so only members
   who left read "Unknown member" after a restart. Sized for a server of
   up to 3000 members: 100 ids a request, at most 20 requests a minute
-  across servers (Discord disconnects a bot past 120 gateway events a
-  minute), answers kept 10 minutes, a page waiting at most 3 s, the
+  across servers (discord.js holds gateway sends past 115 a minute, so
+  more would time out), answers kept 10 minutes, a page waiting at most
+  1.5 s, the
   bot's cache past the budget (`core/memberNames.ts`). Not tried: an
   ordinary member (the probe named owners and the bot), more than 100
   ids at once, and the live dashboard.
@@ -1419,9 +1420,10 @@ them ahead of items 5 and 6.
 ## Later (candidates, unordered)
 
 - A bridge's links page names members from the bot's cache alone
-  ("not seen since the bot last restarted"); `core/memberNames.ts`
-  could name them as the collections page does (noticed 2026-12-05,
-  with the larger server in mind).
+  ("not seen since the bot last restarted"), which now also holds
+  members fetched for a collections page; `core/memberNames.ts` could
+  name them as that page does (noticed 2026-12-05, with the larger
+  server in mind).
 
 New tooling waits for a real bug or real friction (CLAUDE.md), and a
 runtime dependency is the owner's decision.

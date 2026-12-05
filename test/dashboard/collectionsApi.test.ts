@@ -192,6 +192,21 @@ describe('GET /api/servers/:guildId/collections/:collectionId', () => {
 		expect(text).not.toMatch(/id-(owner|plain|gone|new|uncached)/);
 	});
 
+	// Decision 0021: a username Discord gave the bot is still the owner's alone.
+	it('gives a plain member the name Discord gave, without its username', async () => {
+		const { c } = setUp();
+		joinCollection('g1', c.id, 'id-uncached-5555', 4);
+
+		const response = await collectionsApp().request(`/api/servers/g1/collections/${c.id}`, {
+			headers: signedIn('id-plain-2222'),
+		});
+		const text = await response.text();
+
+		expect(JSON.parse(text).members[3]).toEqual({ name: 'Cy', obtained: [] });
+		expect(text).not.toContain('handle-');
+		expect(text).not.toMatch(/id-(owner|plain|gone|new|uncached)/);
+	});
+
 	it("says you is null for a member who hasn't joined", async () => {
 		const { c } = setUp();
 
