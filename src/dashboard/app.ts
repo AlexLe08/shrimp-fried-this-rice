@@ -47,12 +47,19 @@ import {
 	type SettingsValues,
 	type UndeletedWebhookView,
 } from './pages.ts';
-import { collectionList, collectionMemberIds, collectionPage, readEntryChanges } from './collectionsApi.ts';
+import {
+	collectionList,
+	collectionMemberIds,
+	collectionPage,
+	readEntryChanges,
+	type PageViewer,
+} from './collectionsApi.ts';
 import { createMemberNames, type MemberNames } from '../core/memberNames.ts';
+import { LiveStreams } from './liveStreams.ts';
 import { endSession, sessionFromToken, startSession } from './sessions.ts';
 import { SESSION_LIFETIME_MS, type DashboardSession } from './storage.ts';
 import { MAX_REMINDERS_PER_GUILD, getGuildReminders, isGuildMasterEnabled } from '../reminders/storage.ts';
-import { applyEntryChanges } from '../collections/storage.ts';
+import { applyEntryChanges, collectionTopic } from '../collections/storage.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
 import { bridgeSettings, checkPictureChange, checkSettingsChange, hiddenPostsOf } from '../minecraft/bridgeSettings.ts';
@@ -110,6 +117,8 @@ export interface AppOptions {
 	memberNames?: MemberNames;
 	/** The bot's version (`readBotVersion`), for /health; null if unknown. */
 	version?: string | null;
+	/** The open live-update streams, which shutdown ends; a new set if not given. */
+	streams?: LiveStreams;
 }
 
 type Env = {
@@ -166,6 +175,7 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/collections': 'member',
 	'GET /api/servers/:guildId/collections/:collectionId': 'member',
 	'POST /api/servers/:guildId/collections/:collectionId/entries': 'member',
+	'GET /api/servers/:guildId/collections/:collectionId/events': 'member',
 	'POST /minecraft/connect': 'helper',
 	'POST /minecraft/poll': 'helper',
 	'POST /minecraft/link': 'helper',
@@ -239,6 +249,11 @@ const entriesLimit = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ er
 
 // /app's data (decision 0019): its guards answer in JSON, which fetch can act on.
 const isApi = (c: Context) => c.req.path.startsWith('/api/');
+// Opening a page's stream isn't counted against the account's per-minute
+// limit: the caps on open streams stand in for it, so reconnects after a
+// deploy don't use up what ticks need (decision 0020).
+const STREAM_PATH = /^\/api\/servers\/[^/]+\/collections\/[^/]+\/events$/;
+const isStreamOpening = (c: Context) => c.req.method === 'GET' && STREAM_PATH.test(c.req.path);
 const UNCHANGING_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
@@ -247,6 +262,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	const now = options.now ?? Date.now;
 	const access = options.client ? serverAccess(options.client, now) : null;
 	const memberNames = options.memberNames ?? createMemberNames(now);
+	const streams = options.streams ?? new LiveStreams();
 	const hub = options.helpers ?? new HelperHub(now);
 	const linkCodes = options.linkCodes ?? new LinkCodes(now);
 	const app = new Hono<Env>();
@@ -407,7 +423,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const session = sessionFromToken(getCookie(c, SESSION_COOKIE, 'host'), now());
 		if (!session) return isApi(c) ? c.json({ error: 'signed-out' }, 401) : c.redirect('/', 302);
 		// Per account, whichever sessions and addresses it uses: its pages may ask Discord about its servers.
-		const wait = userRequests.take(session.user_id);
+		const wait = isStreamOpening(c) ? 0 : userRequests.take(session.user_id);
 		if (wait > 0) return tooMany(c, wait, 'Too many requests from your account. Please try again in a minute.');
 		c.set('session', session);
 		return next();
@@ -448,18 +464,58 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return /^\d{1,15}$/.test(id) ? Number(id) : null;
 	};
 
+	// Usernames for the server's owner (decision 0021); B6e adds the roles they choose.
+	const viewerOf = (userId: string, rights: ServerRights): PageViewer => ({ userId, showUsernames: rights.owner });
+
+	// The page's data, for its route and its stream alike, so the two can't
+	// differ in what a viewer sees; undefined if the collection isn't there.
+	// `signal` aborts once a stream has ended, after which it mustn't touch
+	// the database, which shutdown closes.
+	const readPage = async (guildId: string, id: number, viewer: PageViewer, signal?: AbortSignal) => {
+		const memberIds = collectionMemberIds(guildId, id);
+		const guild = guildIn(guildId);
+		if (!memberIds || !guild) return undefined;
+		// The cache is near empty after a restart, so names are asked of Discord.
+		const memberOf = await memberNames.lookup(guild, memberIds);
+		if (signal?.aborted) return undefined;
+		return collectionPage(guildId, id, viewer, memberOf);
+	};
+
 	app.get('/api/servers/:guildId/collections/:collectionId', requires('member'), async (c) => {
 		const server = c.get('server');
 		const id = collectionIdOf(c);
-		const memberIds = id === null ? undefined : collectionMemberIds(server.id, id);
-		const guild = guildIn(server.id);
-		if (id === null || !memberIds || !guild) return notFound(c);
-		// The cache is near empty after a restart, so names are asked of Discord.
-		const memberOf = await memberNames.lookup(guild, memberIds);
-		// Usernames for the server's owner (decision 0021); B6e adds the roles they choose.
-		const viewer = { userId: c.get('session').user_id, showUsernames: server.owner };
-		const page = collectionPage(server.id, id, viewer, memberOf);
+		if (id === null) return notFound(c);
+		const page = await readPage(server.id, id, viewerOf(c.get('session').user_id, server));
 		return page ? c.json(page) : notFound(c);
+	});
+
+	// The page's live updates (decision 0020): its data when the stream opens,
+	// so a reconnect reads afresh, and again after each change to the
+	// collection, worked out for this viewer as the route above.
+	app.get('/api/servers/:guildId/collections/:collectionId/events', requires('member'), (c) => {
+		const server = c.get('server');
+		const id = collectionIdOf(c);
+		if (id === null || !collectionMemberIds(server.id, id)) return notFound(c);
+		const token = getCookie(c, SESSION_COOKIE, 'host');
+		const userId = c.get('session').user_id;
+		let viewer = viewerOf(userId, server);
+		return streams.open(c, userId, {
+			topic: collectionTopic(id),
+			async read(signal) {
+				const page = await readPage(server.id, id, viewer, signal);
+				return page ? { data: JSON.stringify(page) } : { end: 'not-found' };
+			},
+			// The 30 s answer, as on a page load (decision 0012); and the
+			// session, so a page left open on a shared machine stops once its
+			// user has logged out.
+			async recheck() {
+				if (!sessionFromToken(token, now())) return 'signed-out';
+				const rights = access && (await access.rightsIn(server.id, userId));
+				if (!rights) return 'not-found';
+				viewer = viewerOf(userId, rights);
+				return null;
+			},
+		});
 	});
 
 	app.post('/api/servers/:guildId/collections/:collectionId/entries', requires('member'), entriesLimit, async (c) => {
