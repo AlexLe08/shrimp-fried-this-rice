@@ -89,7 +89,9 @@ JSON routes under `/api/` in the bot. The app and its data share one
 origin. Today's pages stay Hono pages; the bare address stays Hono's
 landing page until it moves to React, in a record of its own.
 
-**Why:** TODO(Alex)
+**Why:**
+
+React is well known, and has the potential to scale best for future features as needed. This also allows me to split the website from the deploys of the bot so that both can have their deploys, builds and even some dependencies independent of one another, so that the bot side will have less frequent downtime when deploys happen from dashboard updates.
 
 ## Consequences
 

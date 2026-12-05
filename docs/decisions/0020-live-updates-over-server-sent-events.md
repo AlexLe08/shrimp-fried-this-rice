@@ -47,7 +47,9 @@ ordinary requests. In the bot, an area tells one in-process notifier
 what it changed (a collection, say) after the write, from a command or
 a page alike, and each open stream that shows it is told.
 
-**Why:** TODO(Alex)
+**Why:**
+
+Live data is typically helpful for users of this bot. From Minecraft server status to the potential for collection data to be simultaneously updated, this will provide accurate feedback to users to better shape their decisions. Better than a constant polling for now with the current scale. As the bot scales larger with more users, will need to revisit this on the potential for multiple N open streams resulting in N fetches at once, an easy start to a performance drop.
 
 ## Consequences
 
