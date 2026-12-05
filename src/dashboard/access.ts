@@ -3,10 +3,6 @@ import { isNoLongerMember } from '../core/discord.ts';
 import { canManageBridges } from '../minecraft/pairing.ts';
 import { getUsernameSettings, type UsernameSettings } from '../collections/storage.ts';
 
-function seesUsernamesBy(settings: UsernameSettings, manageServer: boolean, member: DashboardMember): boolean {
-	return (settings.manageServer && manageServer) || settings.roleIds.some((roleId) => member.roles.cache.has(roleId));
-}
-
 /** What the dashboard uses of a member; discord.js's GuildMember fits it. */
 export interface DashboardMember {
 	id: string;
@@ -121,6 +117,11 @@ export const ACCESS_CACHE_MS = 30_000;
 
 // Shown at 64 px; 128 covers high-DPI screens, as the helper's skin pictures do.
 const AVATAR_PREVIEW_SIZE = 128;
+
+// Besides the owner, who always does (decision 0021).
+function seesUsernamesBy(settings: UsernameSettings, manageServer: boolean, member: DashboardMember): boolean {
+	return (settings.manageServer && manageServer) || settings.roleIds.some((roleId) => member.roles.cache.has(roleId));
+}
 
 /**
  * Manage Server decides a server's settings: the default permission of the commands that change

@@ -23,6 +23,7 @@ import {
 	deleteCollection,
 	importItems,
 	markObtained,
+	setUsernameSettings,
 	type Collection,
 	type GuildItem,
 } from '../../src/collections/storage.ts';
@@ -75,6 +76,8 @@ function setUp(options: { random?: () => number; members?: Record<string, false>
 		{},
 		{
 			ownerId: 'id-owner-1111',
+			// A role that grants nothing until the owner chooses it (decision 0021).
+			roles: { 'id-plain-2222': ['r-mod'] },
 			cached: {
 				'id-owner-1111': { displayName: 'Alex', username: 'handle-owner' },
 				'id-plain-2222': { displayName: 'Bea', username: 'handle-plain' },
@@ -226,6 +229,46 @@ describe('GET /api/servers/:guildId/collections/:collectionId/events', () => {
 			expect(JSON.stringify(event)).not.toMatch(/handle-|id-(owner|plain)/);
 		}
 		for (const event of [ownerFirst, await owner.next()]) expect(JSON.stringify(event)).toContain('handle-plain');
+	});
+
+	// No change to the collection tells the stream; its re-check does.
+	it('sends the page again at its re-check once the owner chooses a role the viewer has, with usernames', async () => {
+		const { app, c } = setUp();
+		const events = (await openStream(app, c, session('id-plain-2222'))).events!;
+		expect(JSON.stringify(await events.next())).not.toContain('handle-');
+
+		setUsernameSettings('g1', { manageServer: false, roleIds: ['r-mod'] });
+		clock += ACCESS_CACHE_MS;
+		await vi.advanceTimersByTimeAsync(RECHECK_MS);
+
+		expect(pageOf(await events.nextEvent()).members.map((member) => member.username)).toEqual(['handle-plain']);
+	});
+
+	it('sends the page again at its re-check without usernames once the role is no longer chosen', async () => {
+		setUsernameSettings('g1', { manageServer: false, roleIds: ['r-mod'] });
+		const { app, c } = setUp();
+		const events = (await openStream(app, c, session('id-plain-2222'))).events!;
+		expect(JSON.stringify(await events.next())).toContain('handle-plain');
+
+		setUsernameSettings('g1', { manageServer: false, roleIds: [] });
+		clock += ACCESS_CACHE_MS;
+		await vi.advanceTimersByTimeAsync(RECHECK_MS);
+
+		const event = await events.nextEvent();
+		expect(pageOf(event).members).toHaveLength(1);
+		expect(JSON.stringify(event)).not.toContain('handle-');
+	});
+
+	it('sends nothing at a re-check that changes nothing the viewer sees', async () => {
+		const { app, c } = setUp();
+		const events = (await openStream(app, c, session('id-plain-2222'))).events!;
+		await events.next();
+
+		clock += ACCESS_CACHE_MS;
+		await vi.advanceTimersByTimeAsync(RECHECK_MS);
+		await vi.advanceTimersByTimeAsync(KEEP_ALIVE_MS);
+
+		expect(await events.next()).toEqual({ event: 'comment', data: 'keep-alive' });
 	});
 
 	it('writes a comment every 25 s, so Cloudflare never sees it silent for 125 s', async () => {

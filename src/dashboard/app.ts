@@ -527,8 +527,9 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 				if (!sessionFromToken(token, now())) return 'signed-out';
 				const rights = access && (await access.rightsIn(server.id, userId));
 				if (!rights) return 'not-found';
+				const before = viewer;
 				viewer = viewerOf(userId, rights);
-				return null;
+				return viewer.showUsernames === before.showUsernames ? null : 'reread';
 			},
 		});
 	});
