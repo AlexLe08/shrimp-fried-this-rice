@@ -1,6 +1,6 @@
 # 0008: The dashboard is served at `shrimp-fried-rice.alexle.dev`, through a Cloudflare Tunnel
 
-Status: Accepted · 2026-11-23
+Status: Accepted · 2026-11-23; superseded in part by [0019](0019-dashboard-pages-in-react-at-app.md) (`/app` is served by Cloudflare, not the tunnel)
 
 ## Context
 

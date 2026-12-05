@@ -1,6 +1,6 @@
 # 0009: The dashboard runs in the bot on Hono
 
-Status: Accepted · 2026-11-23
+Status: Accepted · 2026-11-23; superseded in part by [0019](0019-dashboard-pages-in-react-at-app.md) (new pages are a React app built with Vite)
 
 ## Context
 
