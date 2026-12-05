@@ -122,16 +122,17 @@ type Env = {
  * Who may reach each route, which a test checks against the app's routes, so
  * a new route can't be added without saying (decision 0009: deny by default).
  * `signed-in` routes go through requireSession. `server`, `bridges`, `owner`
- * and `member` routes are under /servers/:guildId, where requireServer checks
+ * and `member` routes are under /servers/:guildId, or /api/servers/:guildId
+ * for `/app`'s data (decision 0019), where requireServer checks
  * the user is a member of that server before any handler runs, then the
  * route's own `requires` checks the right it needs: Manage Server for
  * `server` (decision 0012), the server's owner or allowed role for `bridges`
  * (decision 0013), the owner alone for `owner`, and nothing more for
  * `member` (a member's own Minecraft accounts, decision 0014). `helper`
  * routes are the Minecraft helper's, which open only with a bridge's keys
- * (minecraft/helperRoutes.ts). `api-member` routes are `/app`'s data, under
- * /api/servers/:guildId, behind the same two guards answering in JSON
- * (a 401 signed out, not a redirect; decision 0019), then `requires('member')`.
+ * (minecraft/helperRoutes.ts). Under /api/ the guards answer in JSON (a 401
+ * signed out, not a redirect), chosen by the path, not the level, so a right
+ * means the same on a page and in `/app`'s data.
  */
 export const ROUTE_ACCESS = {
 	'GET /health': 'public',
@@ -159,9 +160,9 @@ export const ROUTE_ACCESS = {
 	'POST /servers/:guildId/minecraft/accounts/code': 'member',
 	'POST /servers/:guildId/minecraft/accounts/unlink': 'member',
 	'POST /servers/:guildId/minecraft/accounts/picture': 'member',
-	'GET /api/servers/:guildId/collections': 'api-member',
-	'GET /api/servers/:guildId/collections/:collectionId': 'api-member',
-	'POST /api/servers/:guildId/collections/:collectionId/entries': 'api-member',
+	'GET /api/servers/:guildId/collections': 'member',
+	'GET /api/servers/:guildId/collections/:collectionId': 'member',
+	'POST /api/servers/:guildId/collections/:collectionId/entries': 'member',
 	'POST /minecraft/connect': 'helper',
 	'POST /minecraft/poll': 'helper',
 	'POST /minecraft/link': 'helper',
