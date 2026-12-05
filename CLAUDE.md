@@ -103,8 +103,11 @@ the workflow, indexed in its `README.md`.
   start with `/app`, which Cloudflare serves from `web/` (decision 0019,
   checked by a test). Every route it serves is
   listed in `ROUTE_ACCESS` (`src/dashboard/app.ts`) as public, signed-in,
-  server, bridges, owner, member or helper (the Minecraft helper's sealed routes under
-  `/minecraft/`, `src/minecraft/helperRoutes.ts`), which a test checks; a page about one server goes under
+  server, bridges, owner, member, api-member or helper (the Minecraft helper's sealed routes under
+  `/minecraft/`, `src/minecraft/helperRoutes.ts`), which a test checks. `/app`'s data is JSON under
+  `/api/servers/:guildId` (`src/dashboard/collectionsApi.ts`), behind the same guards answering in
+  JSON (401 signed out, not a redirect), and one `Origin` check covers every `/api/` request that
+  changes something (decision 0019); a page about one server goes under
   `/servers/:guildId`, where the guard admits any member there
   ([decision 0014](docs/decisions/0014-any-member-reaches-their-own-minecraft-accounts.md))
   before its handler runs, and the route itself requires its own:

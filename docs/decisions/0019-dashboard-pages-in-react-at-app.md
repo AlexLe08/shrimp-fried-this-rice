@@ -170,7 +170,9 @@ React is well known, and has the potential to scale best for future features as 
   depends on, so trying it live risks little. To try: that a path
   outside the routes still reaches the tunnel without running the
   Worker; that `/app` and `/app/servers/...` both serve the app; and
-  that no request to it counts against the daily limit.
+  that no request to it counts against the daily limit. All three held
+  on the first publish, 2026-12-05 (`ORACLE_CLOUD_DEPLOYMENT.md`,
+  section 14).
 - The bare address moves to React later: a route for `/` alone first,
   if the files can be laid out for it; otherwise `/*` with routes that
   exclude the bot's paths ("A route can be specified without being
