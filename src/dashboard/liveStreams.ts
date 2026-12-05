@@ -105,7 +105,8 @@ async function run(
 	const ended = new AbortController();
 	let finished!: () => void;
 	const done = new Promise<void>((resolve) => (finished = resolve));
-	let writing = false;
+	// A count, as a comment and a page may be under way at once.
+	let writing = 0;
 	let reading = false;
 	let changedAgain = false;
 	let first = true;
@@ -113,11 +114,11 @@ async function run(
 	let checkTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const write = async (message: Parameters<SSEStreamingApi['writeSSE']>[0] | string) => {
-		writing = true;
+		writing++;
 		try {
 			await (typeof message === 'string' ? stream.write(message) : stream.writeSSE(message));
 		} finally {
-			writing = false;
+			writing--;
 		}
 	};
 
@@ -169,7 +170,7 @@ async function run(
 	// Skipped while a page is being written: that write is no silence, and a
 	// slow browser's comments would otherwise queue up behind it.
 	const keepAlive = setInterval(() => {
-		if (!writing) void write(': keep-alive\n\n');
+		if (writing === 0) void write(': keep-alive\n\n');
 	}, KEEP_ALIVE_MS);
 
 	const recheck = async () => {

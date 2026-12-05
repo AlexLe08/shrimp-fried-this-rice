@@ -576,6 +576,10 @@ describe("telling a collection's open pages", () => {
 			['a duplicate item', () => addItem('g1', c.id, { name: 'kirin', category: 'Trials' })],
 			['from another server', () => renameCollection('g2', c.id, 'Mine')],
 			['an item from another server', () => deleteItem('g2', kirin.id)],
+			[
+				'an edit to the same name and category',
+				() => updateItem('g1', kirin.id, { name: 'Kirin', category: 'trials' }),
+			],
 		];
 		for (const [name, write] of writes) expect([name, toldDuring([c.id], write)]).toEqual([name, [0]]);
 	});

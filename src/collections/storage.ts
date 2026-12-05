@@ -315,6 +315,7 @@ export function updateItem(
 	itemId: number,
 	updates: { name?: string; category?: string },
 ): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate'> {
+	let unchanged = false;
 	const result = db.transaction((): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate'> => {
 		const existing = getItem(guildId, itemId);
 		if (!existing) return { ok: false, error: 'not_found' };
@@ -329,6 +330,7 @@ export function updateItem(
 		if (clash && clash.id !== itemId) return { ok: false, error: 'duplicate' };
 		const category =
 			updates.category === undefined ? existing.category : categoryIn(existing.collection_id, updates.category, itemId);
+		unchanged = name === existing.name && category === existing.category;
 		db.prepare('UPDATE collection_items SET name = ?, name_key = ?, category = ? WHERE id = ?').run(
 			name,
 			nameKey(name),
@@ -337,7 +339,7 @@ export function updateItem(
 		);
 		return { ok: true, value: getItem(guildId, itemId)! };
 	})();
-	return told(result.ok ? result.value.collection_id : undefined, result);
+	return told(result.ok && !unchanged ? result.value.collection_id : undefined, result);
 }
 
 /** Deletes an item and everyone's entry for it. False if it wasn't there. */

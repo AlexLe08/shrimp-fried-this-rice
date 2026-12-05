@@ -14,7 +14,7 @@ import {
 import { ACCESS_CACHE_MS } from '../../src/dashboard/access.ts';
 import { endSession, startSession } from '../../src/dashboard/sessions.ts';
 import { USER_REQUESTS_PER_MINUTE } from '../../src/dashboard/rateLimit.ts';
-import { __resetForTests } from '../../src/core/database.ts';
+import { __resetForTests, db } from '../../src/core/database.ts';
 import { __listenerCountForTests } from '../../src/core/liveUpdates.ts';
 import {
 	addItem,
@@ -26,6 +26,8 @@ import {
 	type Collection,
 	type GuildItem,
 } from '../../src/collections/storage.ts';
+import { Hono } from 'hono';
+import type { MemberNames } from '../../src/core/memberNames.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 
 const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
@@ -64,7 +66,7 @@ function item(c: Collection, name: string): GuildItem {
 
 // The owner and a plain member; their usernames are distinctive, so a test
 // can look for them anywhere in what's sent.
-function setUp(options: { random?: () => number; members?: Record<string, false> } = {}) {
+function setUp(options: { random?: () => number; members?: Record<string, false>; memberNames?: MemberNames } = {}) {
 	const members = options.members ?? { 'id-owner-1111': false, 'id-plain-2222': false };
 	const guild = fakeGuild(
 		'g1',
@@ -85,6 +87,7 @@ function setUp(options: { random?: () => number; members?: Record<string, false>
 		client: fakeClient([guild, fakeGuild('g2', 'Other', { 'id-plain-2222': false })]),
 		now: () => clock,
 		streams,
+		...(options.memberNames && { memberNames: options.memberNames }),
 	});
 	const c = collection();
 	const kirin = item(c, 'Kirin');
@@ -385,11 +388,91 @@ describe('closeAll', () => {
 		const events = (await openStream(app, c, session('id-plain-2222'))).events!;
 		await events.next();
 		markObtained('g1', item(c, 'Fox').id, 'id-plain-2222', 'id-plain-2222', NOW);
+		const prepare = vi.spyOn(db, 'prepare');
 
 		streams.closeAll();
 		await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
 
 		expect(await events.next()).toEqual({ event: 'restarting', data: '' });
 		expect(await events.next()).toBe('closed');
+		expect(prepare).not.toHaveBeenCalled();
+	});
+
+	// Shutdown closes the database once the dashboard has stopped, which
+	// doesn't wait for a page still waiting on Discord for names.
+	it("doesn't read the database for a page whose names arrive after it", async () => {
+		let answer!: () => void;
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		const lookup = vi.fn(async () => {
+			if (lookup.mock.calls.length > 1) await held;
+			return () => undefined;
+		});
+		const { app, c, streams } = setUp({ memberNames: { lookup } });
+		const events = (await openStream(app, c, session('id-plain-2222'))).events!;
+		await events.next();
+		markObtained('g1', item(c, 'Fox').id, 'id-plain-2222', 'id-plain-2222', NOW);
+		await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
+		expect(lookup).toHaveBeenCalledTimes(2);
+
+		streams.closeAll();
+		const prepare = vi.spyOn(db, 'prepare');
+		answer();
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(await events.next()).toEqual({ event: 'restarting', data: '' });
+		expect(await events.next()).toBe('closed');
+		expect(prepare).not.toHaveBeenCalled();
+	});
+});
+
+describe('a stream whose source fails', () => {
+	// LiveStreams on its own, with a source the test writes: through the app,
+	// reading and re-checking catch their own errors.
+	function streamOf(source: Partial<Parameters<LiveStreams['open']>[2]>) {
+		const streams = new LiveStreams(() => 0.5);
+		const app = new Hono().get('/s', (c) =>
+			streams.open(c, 'account', {
+				topic: 'test:failing-source',
+				read: async () => ({ data: '{}' }),
+				recheck: async () => null,
+				...source,
+			}),
+		);
+		return { streams, app };
+	}
+
+	it('ends without an event when reading its page throws, logged, freeing its place and listener', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { streams, app } = streamOf({ read: () => Promise.reject(new Error('disk')) });
+
+		const events = eventsOf(await app.request('/s'));
+
+		expect(await events.next()).toBe('closed');
+		await vi.advanceTimersByTimeAsync(0);
+		expect(error).toHaveBeenCalledWith(
+			'Dashboard: a live stream failed to read its page; ending it:',
+			expect.any(Error),
+		);
+		expect(streams.size).toBe(0);
+		expect(__listenerCountForTests('test:failing-source')).toBe(0);
+	});
+
+	it('stays open when a re-check throws, logged, and re-checks a minute later', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const recheck = vi.fn(() => Promise.reject(new Error('Discord')));
+		const { streams, app } = streamOf({ recheck });
+		const events = eventsOf(await app.request('/s'));
+		await events.next();
+
+		await vi.advanceTimersByTimeAsync(RECHECK_MS / 2);
+		expect(recheck).toHaveBeenCalledOnce();
+		expect(error).toHaveBeenCalledWith('Dashboard: a live stream failed to re-check its viewer:', expect.any(Error));
+		await vi.advanceTimersByTimeAsync(RECHECK_MS - 1);
+		expect(recheck).toHaveBeenCalledOnce();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(recheck).toHaveBeenCalledTimes(2);
+
+		expect(streams.size).toBe(1);
+		streams.closeAll();
 	});
 });
