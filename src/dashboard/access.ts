@@ -19,6 +19,8 @@ export interface DashboardGuild {
 	ownerId: string;
 	members: {
 		fetch(options: { user: string; force: boolean; cache: boolean }): Promise<DashboardMember>;
+		/** Many members by ID over the gateway, for their names (core/memberNames.ts). */
+		fetch(options: { user: string[]; time: number }): Promise<ReadonlyMap<string, CachedMember>>;
 		/**
 		 * Members the bot has met (their messages, their commands), emptied on a
 		 * restart. Without the Server Members intent it isn't told who leaves, so

@@ -63,11 +63,16 @@ export interface PageViewer {
 	showUsernames: boolean;
 }
 
+/** The members to name for a collection's page, or undefined if it isn't in the server. */
+export function collectionMemberIds(guildId: string, collectionId: number): string[] | undefined {
+	if (!getCollection(guildId, collectionId)) return undefined;
+	return getMembers(collectionId).map((member) => member.user_id);
+}
+
 /**
  * The page's data, or undefined if the collection isn't in the server.
- * `memberOf` is the bot's member cache: right after a restart it knows
- * few members, which a request to Discord by ID would fix (the plan's
- * "names after a restart", a PR of its own).
+ * `memberOf` names each member: from Discord by ID (core/memberNames.ts),
+ * else the bot's cache.
  */
 export function collectionPage(
 	guildId: string,

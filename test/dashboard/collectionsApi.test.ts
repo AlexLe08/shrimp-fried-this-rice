@@ -50,13 +50,14 @@ function item(c: Collection, name: string, category = 'Trials'): GuildItem {
 }
 
 // The owner, a plain member who has ticked (known to the cache), one who
-// has ticked but isn't in the cache, and one who hasn't joined. Their ids
-// and usernames are distinctive, so a test can look for them anywhere in a reply.
+// hasn't joined, and one in the server the cache doesn't know (Discord names
+// them). id-gone-3333 has ticked but left the server. Their ids and usernames
+// are distinctive, so a test can look for them anywhere in a reply.
 const members = (): Record<string, boolean | 'timed out'> => ({
 	'id-owner-1111': false,
 	'id-plain-2222': false,
-	'id-gone-3333': false,
 	'id-new-4444': false,
+	'id-uncached-5555': false,
 });
 function collectionsApp(memberList = members()) {
 	const guild = fakeGuild(
@@ -70,6 +71,7 @@ function collectionsApp(memberList = members()) {
 				'id-owner-1111': { displayName: 'Alex', username: 'handle-owner' },
 				'id-plain-2222': { displayName: 'Bea', username: 'handle-plain' },
 			},
+			names: { 'id-uncached-5555': { displayName: 'Cy', username: 'handle-uncached' } },
 		},
 	);
 	return createApp({
@@ -149,7 +151,7 @@ describe('GET /api/servers/:guildId/collections/:collectionId', () => {
 			you: 1,
 		});
 		// Decision 0021: neither in what a plain member is sent, anywhere.
-		expect(text).not.toMatch(/id-(owner|plain|gone|new)/);
+		expect(text).not.toMatch(/id-(owner|plain|gone|new|uncached)/);
 		expect(text).not.toContain('handle-');
 	});
 
@@ -168,7 +170,26 @@ describe('GET /api/servers/:guildId/collections/:collectionId', () => {
 			{ name: null, obtained: expect.any(Array) },
 		]);
 		expect(page.you).toBe(0);
-		expect(text).not.toMatch(/id-(owner|plain|gone|new)/);
+		expect(text).not.toMatch(/id-(owner|plain|gone|new|uncached)/);
+	});
+
+	// After a restart the cache knows few members; Discord names the rest.
+	it("names a member the bot's cache doesn't know from Discord, and only one who left is unknown", async () => {
+		const { c, fox } = setUp();
+		joinCollection('g1', c.id, 'id-uncached-5555', 4);
+
+		const owner = await collectionsApp().request(`/api/servers/g1/collections/${c.id}`, {
+			headers: signedIn('id-owner-1111'),
+		});
+		const text = await owner.text();
+
+		expect(JSON.parse(text).members).toEqual([
+			{ name: 'Alex', username: 'handle-owner', obtained: [] },
+			{ name: 'Bea', username: 'handle-plain', obtained: expect.any(Array) },
+			{ name: null, obtained: [fox.id] },
+			{ name: 'Cy', username: 'handle-uncached', obtained: [] },
+		]);
+		expect(text).not.toMatch(/id-(owner|plain|gone|new|uncached)/);
 	});
 
 	it("says you is null for a member who hasn't joined", async () => {

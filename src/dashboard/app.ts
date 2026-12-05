@@ -47,7 +47,8 @@ import {
 	type SettingsValues,
 	type UndeletedWebhookView,
 } from './pages.ts';
-import { collectionList, collectionPage, readEntryChanges } from './collectionsApi.ts';
+import { collectionList, collectionMemberIds, collectionPage, readEntryChanges } from './collectionsApi.ts';
+import { createMemberNames, type MemberNames } from '../core/memberNames.ts';
 import { endSession, sessionFromToken, startSession } from './sessions.ts';
 import { SESSION_LIFETIME_MS, type DashboardSession } from './storage.ts';
 import { MAX_REMINDERS_PER_GUILD, getGuildReminders, isGuildMasterEnabled } from '../reminders/storage.ts';
@@ -105,6 +106,8 @@ export interface AppOptions {
 	announcer?: Announcer;
 	/** Pairs Minecraft bridges with the bot's client; without it, none can be added. */
 	pairing?: BridgePairing;
+	/** Members' names asked of Discord, within its budget; a new one if not given. */
+	memberNames?: MemberNames;
 	/** The bot's version (`readBotVersion`), for /health; null if unknown. */
 	version?: string | null;
 }
@@ -243,6 +246,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	const fetchFn = options.fetch ?? fetch;
 	const now = options.now ?? Date.now;
 	const access = options.client ? serverAccess(options.client, now) : null;
+	const memberNames = options.memberNames ?? createMemberNames(now);
 	const hub = options.helpers ?? new HelperHub(now);
 	const linkCodes = options.linkCodes ?? new LinkCodes(now);
 	const app = new Hono<Env>();
@@ -444,13 +448,17 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return /^\d{1,15}$/.test(id) ? Number(id) : null;
 	};
 
-	app.get('/api/servers/:guildId/collections/:collectionId', requires('member'), (c) => {
+	app.get('/api/servers/:guildId/collections/:collectionId', requires('member'), async (c) => {
 		const server = c.get('server');
 		const id = collectionIdOf(c);
-		const cached = guildIn(server.id)?.members.cache;
+		const memberIds = id === null ? undefined : collectionMemberIds(server.id, id);
+		const guild = guildIn(server.id);
+		if (id === null || !memberIds || !guild) return notFound(c);
+		// The cache is near empty after a restart, so names are asked of Discord.
+		const memberOf = await memberNames.lookup(guild, memberIds);
 		// Usernames for the server's owner (decision 0021); B6e adds the roles they choose.
 		const viewer = { userId: c.get('session').user_id, showUsernames: server.owner };
-		const page = id === null ? undefined : collectionPage(server.id, id, viewer, (userId) => cached?.get(userId));
+		const page = collectionPage(server.id, id, viewer, memberOf);
 		return page ? c.json(page) : notFound(c);
 	});
 
