@@ -1348,8 +1348,11 @@ them ahead of items 5 and 6.
    ([B6](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page)):
    the dashboard's first React page, at `/app`, with live updates and
    members' usernames for whom the owner chooses (decisions 0019 to 0021,
-   accepted). A series, B6a to B6f; one question is open first, names
-   after a restart.
+   accepted). A series, B6a to B6f: B6a, the plan and records, is done
+   (#127), and the owner has done B6b's Cloudflare side (the free plan,
+   the token and account id as `production` secrets), so B6b, the
+   site's setup, is next. One question is open before B6c: names after
+   a restart.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding
