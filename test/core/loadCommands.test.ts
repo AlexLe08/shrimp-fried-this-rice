@@ -16,6 +16,7 @@ describe('findAreaModules', () => {
 	it('finds every event module in an area events folder', () => {
 		expect(relativeToSrc(findAreaModules('events'))).toEqual([
 			'collections/events/guildDelete.ts',
+			'collections/events/roleDelete.ts',
 			'core/events/interactionCreate.ts',
 			'core/events/ready.ts',
 			'minecraft/events/guildDelete.ts',
