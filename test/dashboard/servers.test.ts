@@ -1918,6 +1918,15 @@ describe('route access', () => {
 		expect([...everyMethod].sort()).toEqual(['/*', '/servers', '/servers/:guildId/*']);
 	});
 
+	// Cloudflare answers /app and /app/* from the Worker before the tunnel
+	// (decision 0019), so a route of the bot's there would never be reached;
+	// nor /apple and the like, in case the routes become /app*.
+	it('serves nothing whose path starts with /app', () => {
+		const paths = [...app.routes.map((r) => r.path), ...Object.keys(ROUTE_ACCESS).map((route) => route.split(' ')[1])];
+
+		expect(paths.filter((path) => path?.startsWith('/app'))).toEqual([]);
+	});
+
 	it('keeps every server route under /servers/:guildId, where the guard runs', () => {
 		for (const [route, access] of declared) {
 			if (access === 'server') expect(route.split(' ')[1]).toMatch(/^\/servers\/:guildId(\/|$)/);
