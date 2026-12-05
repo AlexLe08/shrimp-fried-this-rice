@@ -3,6 +3,7 @@ import { RESTJSONErrorCodes } from 'discord.js';
 import { ACCESS_CACHE_MS, serverAccess } from '../../src/dashboard/access.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import { setAllowedRole } from '../../src/minecraft/storage.ts';
+import { setUsernameSettings } from '../../src/collections/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 
 // The fake's displayAvatarURL, at the 128 px the access check asks for.
@@ -139,14 +140,15 @@ describe('rightsIn', () => {
 		);
 
 	it.each([
-		['the owner', 'u1', false, true, true, false],
-		['a member with the allowed role', 'u2', false, true, false, false],
-		['a member with another role', 'u3', false, false, false, false],
-		['a member with Manage Server only', 'u4', true, false, false, false],
-		['a member in timeout, with Manage Server and the allowed role', 'u5', false, false, false, true],
+		// Usernames for the owner alone, until they choose others (decision 0021).
+		['the owner', 'u1', false, true, true, true, false],
+		['a member with the allowed role', 'u2', false, true, false, false, false],
+		['a member with another role', 'u3', false, false, false, false, false],
+		['a member with Manage Server only', 'u4', true, false, false, false, false],
+		['a member in timeout, with Manage Server and the allowed role', 'u5', false, false, false, false, true],
 	])(
 		'gives %s the right rights, from one fetch',
-		async (_who, userId, manageServer, manageBridges, owner, inTimeout) => {
+		async (_who, userId, manageServer, manageBridges, owner, seeUsernames, inTimeout) => {
 			setAllowedRole('g1', 'r-mc');
 			const server = guild();
 
@@ -156,6 +158,7 @@ describe('rightsIn', () => {
 				manageServer,
 				manageBridges,
 				owner,
+				seeUsernames,
 				inTimeout,
 				avatarUrl: avatar(userId),
 			});
@@ -176,6 +179,23 @@ describe('rightsIn', () => {
 			manageServer: false,
 			manageBridges: false,
 			owner: false,
+		});
+	});
+
+	// Decision 0021: the owner, a role they chose, or Manage Server if they allowed it; no one in timeout.
+	it.each([
+		['the owner, with nothing chosen', {}, 'u1', true],
+		['a chosen role', { roleIds: ['r-other'] }, 'u3', true],
+		['one of several chosen roles', { roleIds: ['r-none', 'r-mc'] }, 'u2', true],
+		['a role not chosen', { roleIds: ['r-mc'] }, 'u3', false],
+		['Manage Server, not allowed', { roleIds: ['r-mc'] }, 'u4', false],
+		['Manage Server, allowed', { manageServer: true }, 'u4', true],
+		['a chosen role and Manage Server allowed, in timeout', { manageServer: true, roleIds: ['r-mc'] }, 'u5', false],
+	])('lets %s see usernames: %s', async (_who, chosen, userId, seeUsernames) => {
+		setUsernameSettings('g1', { manageServer: false, roleIds: [], ...chosen });
+
+		await expect(serverAccess(fakeClient([guild()])).rightsIn('g1', userId)).resolves.toMatchObject({
+			seeUsernames,
 		});
 	});
 
@@ -236,6 +256,7 @@ describe('serversWithRights', () => {
 				manageServer: false,
 				manageBridges: true,
 				owner: true,
+				seeUsernames: true,
 				inTimeout: false,
 				avatarUrl: avatar('u1'),
 			},
@@ -245,6 +266,7 @@ describe('serversWithRights', () => {
 				manageServer: true,
 				manageBridges: false,
 				owner: false,
+				seeUsernames: false,
 				inTimeout: false,
 				avatarUrl: avatar('u1'),
 			},
@@ -267,6 +289,7 @@ describe('serversWithRights', () => {
 				manageServer: false,
 				manageBridges: false,
 				owner: false,
+				seeUsernames: false,
 				inTimeout: false,
 				avatarUrl: avatar('u1'),
 			},

@@ -1967,6 +1967,12 @@ describe('route access', () => {
 	// /app's data (decision 0019) shares the pages' access levels and guards,
 	// which answer there in JSON: these tests tell the two apart by the path.
 	const isApiPath = (path: string) => path.startsWith('/api/');
+	// What /app sends each /api/ write: who sees usernames to its settings, a
+	// batch of ticks (of the item with that id) to a collection.
+	const apiBody = (path: string, itemId = 1) =>
+		path.endsWith('/collection-settings')
+			? JSON.stringify({ manageServer: true, roleIds: [] })
+			: JSON.stringify({ obtained: [itemId], missing: [] });
 	const json = (method: string, headers: Record<string, string> = {}, body = '{"obtained":[1],"missing":[]}') =>
 		method === 'GET'
 			? { method, headers }
@@ -1974,7 +1980,7 @@ describe('route access', () => {
 	// A request as the dashboard sends it to that path: /app's JSON from its
 	// own origin to /api/, a form elsewhere.
 	const requestTo = (path: string, method: string, headers: Record<string, string> = {}, form = ''): RequestInit =>
-		isApiPath(path) ? json(method, { ...headers, origin: auth.origin }) : send(method, headers, form);
+		isApiPath(path) ? json(method, { ...headers, origin: auth.origin }, apiBody(path)) : send(method, headers, form);
 	const expectNotFound = async (path: string, response: Response) => {
 		expect(response.status).toBe(404);
 		if (isApiPath(path)) expect(await response.json()).toEqual({ error: 'not-found' });
@@ -2100,10 +2106,17 @@ describe('route access', () => {
 				const kirin = addItem('g1', collection.value.id, { name: 'Kirin', category: 'Trials' });
 				if (!kirin.ok) throw new Error(kirin.error);
 				const path = apiPath(route, collection.value.id);
-				const body = JSON.stringify({ obtained: [kirin.value.id], missing: [] });
+				const body = apiBody(path, kirin.value.id);
+				// u2 owns the server here, so every write is one u2 may send; a new
+				// app, so the shared one's per-account limit doesn't fill up.
+				const ownersApp = createApp({
+					auth,
+					client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u2: true }, {}, { ownerId: 'u2' })]),
+					now: () => NOW,
+				});
 
-				const byOrigin = await app.request(path, json(method, { ...signedIn('u2'), origin: auth.origin }, body));
-				const byFetchSite = await app.request(
+				const byOrigin = await ownersApp.request(path, json(method, { ...signedIn('u2'), origin: auth.origin }, body));
+				const byFetchSite = await ownersApp.request(
 					path,
 					json(method, { ...signedIn('u2'), 'sec-fetch-site': 'same-origin' }, body),
 				);
@@ -2119,19 +2132,24 @@ describe('route access', () => {
 	// role only; each is refused the other's routes with the same 404, and
 	// u-none, a member with neither, is refused them all.
 	describe('by right', () => {
-		const rightsApp = createApp({
-			auth,
-			client: fakeClient([
-				fakeGuild(
-					'g1',
-					'Shrimp Hall',
-					{ 'u-server': true, 'u-bridges': false, 'u-none': false, 'u-owner': false },
-					{},
-					{ ownerId: 'u-owner', roles: { 'u-bridges': ['r-mc'] } },
-				),
-			]),
-			pairing: fakePairing(),
-			now: () => NOW,
+		// A new app for each case: its clock stands still, so one shared app's
+		// per-account limit would fill up across the cases as routes are added.
+		let rightsApp: ReturnType<typeof createApp>;
+		beforeEach(() => {
+			rightsApp = createApp({
+				auth,
+				client: fakeClient([
+					fakeGuild(
+						'g1',
+						'Shrimp Hall',
+						{ 'u-server': true, 'u-bridges': false, 'u-none': false, 'u-owner': false },
+						{},
+						{ ownerId: 'u-owner', roles: { 'u-bridges': ['r-mc'] } },
+					),
+				]),
+				pairing: fakePairing(),
+				now: () => NOW,
+			});
 		});
 		const levels = { server: 'u-server', bridges: 'u-bridges', owner: 'u-owner' } as const;
 		// Someone with a right, but not this one: owner routes are refused to a

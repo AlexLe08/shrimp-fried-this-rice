@@ -1,6 +1,11 @@
 import { PermissionFlagsBits } from 'discord.js';
 import { isNoLongerMember } from '../core/discord.ts';
 import { canManageBridges } from '../minecraft/pairing.ts';
+import { getUsernameSettings, type UsernameSettings } from '../collections/storage.ts';
+
+function seesUsernamesBy(settings: UsernameSettings, manageServer: boolean, member: DashboardMember): boolean {
+	return (settings.manageServer && manageServer) || settings.roleIds.some((roleId) => member.roles.cache.has(roleId));
+}
 
 /** What the dashboard uses of a member; discord.js's GuildMember fits it. */
 export interface DashboardMember {
@@ -78,6 +83,12 @@ export interface ServerRights extends ManagedServer {
 	manageBridges: boolean;
 	/** The server's owner, not in timeout: who else may manage its bridges (the plan's A8). */
 	owner: boolean;
+	/**
+	 * The server's owner, a role they chose, or Manage Server if they allow
+	 * it, not in timeout: members' usernames on the collections page
+	 * (decision 0021).
+	 */
+	seeUsernames: boolean;
 	/** In timeout: no right above, and no changes Discord's commands would refuse them, such as ticking a collection. */
 	inTimeout: boolean;
 	/** Their picture there, for My Minecraft accounts' preview of `discord`; from the same fetch, so no extra call. */
@@ -135,6 +146,7 @@ async function askDiscord(guild: DashboardGuild, userId: string): Promise<Server
 			manageServer,
 			manageBridges: canManageBridges(guild, member),
 			owner,
+			seeUsernames: owner || (!inTimeout && seesUsernamesBy(getUsernameSettings(guild.id), manageServer, member)),
 			inTimeout,
 			avatarUrl: member.displayAvatarURL({ size: AVATAR_PREVIEW_SIZE }),
 		};

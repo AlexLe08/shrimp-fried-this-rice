@@ -52,6 +52,7 @@ import {
 	collectionMemberIds,
 	collectionPage,
 	readEntryChanges,
+	readUsernameSettings,
 	type PageViewer,
 } from './collectionsApi.ts';
 import { createMemberNames, type MemberNames } from '../core/memberNames.ts';
@@ -59,7 +60,13 @@ import { LiveStreams } from './liveStreams.ts';
 import { endSession, sessionFromToken, startSession } from './sessions.ts';
 import { SESSION_LIFETIME_MS, type DashboardSession } from './storage.ts';
 import { MAX_REMINDERS_PER_GUILD, getGuildReminders, isGuildMasterEnabled } from '../reminders/storage.ts';
-import { applyEntryChanges, collectionTopic } from '../collections/storage.ts';
+import {
+	MAX_USERNAME_ROLES,
+	applyEntryChanges,
+	collectionTopic,
+	getUsernameSettings,
+	setUsernameSettings,
+} from '../collections/storage.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
 import { bridgeSettings, checkPictureChange, checkSettingsChange, hiddenPostsOf } from '../minecraft/bridgeSettings.ts';
@@ -176,6 +183,8 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/collections/:collectionId': 'member',
 	'POST /api/servers/:guildId/collections/:collectionId/entries': 'member',
 	'GET /api/servers/:guildId/collections/:collectionId/events': 'member',
+	'GET /api/servers/:guildId/collection-settings': 'owner',
+	'POST /api/servers/:guildId/collection-settings': 'owner',
 	'POST /minecraft/connect': 'helper',
 	'POST /minecraft/poll': 'helper',
 	'POST /minecraft/link': 'helper',
@@ -246,6 +255,8 @@ const formLimit = (maxSize: number) =>
 const smallForm = formLimit(1024);
 // A batch of ticks names at most a collection's 500 items, each a few digits.
 const entriesLimit = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+// Who sees usernames: a flag and at most 10 role ids of 20 digits.
+const settingsLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
 
 // /app's data (decision 0019): its guards answer in JSON, which fetch can act on.
 const isApi = (c: Context) => c.req.path.startsWith('/api/');
@@ -464,8 +475,12 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return /^\d{1,15}$/.test(id) ? Number(id) : null;
 	};
 
-	// Usernames for the server's owner (decision 0021); B6e adds the roles they choose.
-	const viewerOf = (userId: string, rights: ServerRights): PageViewer => ({ userId, showUsernames: rights.owner });
+	// Decision 0021. From the 30 s answer, so a change to who may see them
+	// reaches a page within it, and an open stream at its next re-check.
+	const viewerOf = (userId: string, rights: ServerRights): PageViewer => ({
+		userId,
+		showUsernames: rights.seeUsernames,
+	});
 
 	// The page's data, for its route and its stream alike, so the two can't
 	// differ in what a viewer sees; undefined if the collection isn't there.
@@ -624,6 +639,43 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		}
 		// Nothing secret in the answer, so back to the list: a reload doesn't send it again.
 		return c.redirect(`/servers/${server.id}/minecraft`, 303);
+	});
+
+	// Who sees members' usernames on the collections page (decision 0021), for
+	// the owner's page in /app. A chosen role the server no longer has (deleted
+	// while the bot was down) isn't shown, and goes at the next save.
+	const usernameSettingsOf = (guildId: string) => {
+		const choices = roleChoices(guildId);
+		const offered = new Set(choices.map((choice) => choice.id));
+		const settings = getUsernameSettings(guildId);
+		return {
+			manageServer: settings.manageServer,
+			roleIds: settings.roleIds.filter((id) => offered.has(id)),
+			choices,
+			maxRoles: MAX_USERNAME_ROLES,
+		};
+	};
+
+	app.get('/api/servers/:guildId/collection-settings', requires('owner'), (c) =>
+		c.json(usernameSettingsOf(c.get('server').id)),
+	);
+
+	app.post('/api/servers/:guildId/collection-settings', requires('owner'), settingsLimit, async (c) => {
+		const server = c.get('server');
+		if (!c.req.header('content-type')?.startsWith('application/json')) {
+			return c.json({ error: 'unsupported-content-type' }, 415);
+		}
+		const settings = readUsernameSettings(await c.req.json().catch(() => null));
+		if (!settings) return c.json({ error: 'invalid' }, 400);
+		// After the server changes hands, the cached answer still calls the
+		// former owner its owner for up to 30 s.
+		const fresh = await freshRights(c);
+		if (!fresh?.owner) return notFound(c);
+		const offered = new Set(roleChoices(server.id).map((choice) => choice.id));
+		if (!settings.roleIds.every((id) => offered.has(id))) return c.json({ error: 'unknown-role' }, 400);
+		const saved = setUsernameSettings(server.id, settings);
+		if (!saved.ok) return c.json({ error: saved.error }, 400);
+		return c.json(usernameSettingsOf(server.id));
 	});
 
 	const pairingOff = (c: Context) =>
