@@ -1320,6 +1320,27 @@ Later item), not a follow-up.
   bot's cache past the budget (`core/memberNames.ts`). The probe named
   owners, an ordinary member and the bot. Not tried: more than 100 ids
   at once, and the live dashboard.
+- **`/app`'s live updates** (2026-12-05, B6d of
+  [Track B](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page),
+  decision 0020). A collection page's stream of server-sent events,
+  `GET /api/servers/<id>/collections/<id>/events`: the page's data when
+  it opens and again after each change, from a command or the dashboard
+  alike, as collections' storage tells an in-process notifier
+  (`core/liveUpdates.ts`) after each write that changed something. A
+  comment every 25 s, a reconnect delay varied per stream, the viewer's
+  session and rights re-checked once a minute at an offset of its own, 4
+  streams an account and 100 in all in place of the per-account count,
+  and a `restarting` event at shutdown, which ends the streams before
+  closing the server. Two choices made in building it: the stream itself
+  sends the data when it opens, rather than the page loading it before,
+  so a change between the two isn't missed and a reconnect costs no
+  account request; and the page's client (`web/src/liveData.ts`, for
+  B6f's page) counts a stream sending nothing within 15 s as failed, the
+  case of Cloudflare holding events back. Node's `requestTimeout` doesn't
+  cut a stream (probed on Node 24.21). Not tried through Cloudflare yet:
+  events arriving at once and a stream outliving 125 s, to be tried after
+  the deploy with `curl -N` and a session cookie, as no page opens one
+  until B6f.
 
 ## Next up
 
@@ -1391,8 +1412,9 @@ them ahead of items 5 and 6.
    members' usernames for whom the owner chooses (decisions 0019 to 0021,
    accepted). A series, B6a to B6f: B6a, the plan and records, B6b,
    the site's setup (tried live), and B6c, the page's data, are done
-   (Done above), with members' names asked of Discord (Done above).
-   Next, B6d, live updates. The owner will likely add the bot to a
+   (Done above), with members' names asked of Discord (Done above), and
+   B6d, live updates (Done above). Next, B6e, who sees usernames. The
+   owner will likely add the bot to a
    server of theirs with up to 3000 members (2026-12-05), so B6f's
    grid, a column per member, is revisited with them before it's built
    (the plan's B6f).

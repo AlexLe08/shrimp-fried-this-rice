@@ -93,7 +93,11 @@ the workflow, indexed in its `README.md`.
   the owner to delete production's `bot.db` before approving
   ([decision 0003](docs/decisions/0003-pre-release-schema-resets.md)).
   Row interfaces mirror the columns by hand; change both in the same
-  commit.
+  commit. A write that changes what an `/app` page shows tells
+  `src/core/liveUpdates.ts` its topic (`collectionTopic`) from its
+  `storage.ts`, after the transaction and only when something changed, so
+  the page's open streams read again
+  ([decision 0020](docs/decisions/0020-live-updates-over-server-sent-events.md)).
 - `src/` is grouped by area: `core/` (bot plumbing and Discord helpers
   any area may use), `reminders/`, `ffxiv/`, `minecraft/` and
   `collections/` (generic: nothing in it is specific to a game), each
@@ -162,8 +166,9 @@ the workflow, indexed in its `README.md`.
   calls `refreshGuildStatusMessage` afterwards.
 - `src/core/shutdown.ts` handles SIGTERM/SIGINT (systemd restarts on
   deploy): stop the dashboard's server (`src/dashboard/server.ts`,
-  answering the Minecraft helpers' held polls at once, then finishing
-  requests under way, for up to 2 s), stop the scheduler,
+  answering the Minecraft helpers' held polls at once and ending `/app`'s
+  live streams with a `restarting` event (`src/dashboard/liveStreams.ts`),
+  then finishing requests under way, for up to 2 s), stop the scheduler,
   destroy the client, close the database, in that order. Nothing may
   touch the database after it closes.
 - Tests are Vitest in `test/`, mirroring `src/`. Discord objects are small
