@@ -108,7 +108,9 @@ Live data is typically helpful for users of this bot. From Minecraft server stat
   hostname: an event arrives at once through Cloudflare, and a stream
   outlives 125 s with its comments. If Cloudflare holds events back for
   good, the 30 s fallback carries the pages, and a new record weighs
-  WebSockets.
+  WebSockets. Tried on 2026-12-05 after B6d's deploy, with `curl -N`: an
+  event arrived through Cloudflare, and a stream stayed open for over an
+  hour.
 
 ## Sources
 
