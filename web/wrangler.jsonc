@@ -7,8 +7,8 @@
 	"name": "shrimp-fried-rice-app",
 	"compatibility_date": "2026-12-05",
 	// Both, as Cloudflare's docs don't say that /app/* matches /app itself. /app*
-	// would, but would also take /apple and the like from the bot. Tried on the
-	// first deploy: /app and /app/servers/... both serve the app.
+	// would, but would also take /apple and the like from the bot. To try on the
+	// first publish: that /app and /app/servers/... both serve the app.
 	"routes": [
 		{ "pattern": "shrimp-fried-rice.alexle.dev/app", "zone_name": "alexle.dev" },
 		{ "pattern": "shrimp-fried-rice.alexle.dev/app/*", "zone_name": "alexle.dev" },

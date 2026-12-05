@@ -11,7 +11,7 @@ export default defineConfig([
 	{
 		// A promise nobody awaits or catches fails silently in the browser: a
 		// save that never says it failed.
-		files: ['src/**/*.{ts,tsx}', 'test/**/*.{ts,tsx}'],
+		files: ['src/**/*.{ts,tsx}', 'test/**/*.{ts,tsx}', 'scripts/**/*.ts'],
 		languageOptions: { parserOptions: { projectService: true } },
 		rules: {
 			'@typescript-eslint/no-floating-promises': 'error',

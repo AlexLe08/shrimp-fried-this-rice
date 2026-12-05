@@ -68,13 +68,13 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
+    # One deploy at a time, so two approved runs don't restart the bot or
+    # publish the site at once. While one runs, GitHub keeps only the newest
+    # run queued behind it, cancelling an older one, which main includes.
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-        with:
-          # The site's last published commit is compared with this one.
-          fetch-depth: 0
-
       - name: Deploy to production VM
         uses: appleboy/ssh-action@v1
         with:
@@ -99,7 +99,7 @@ jobs:
                 exit 0
               fi
               echo "Changed outside web/ since $last:"
-              git diff --stat "$last" "$deploying" -- . ':(exclude)web'
+              git diff --stat "$last" "$deploying" -- . ':(exclude)web' || true
             else
               echo "No usable record of the bot's last deploy ($record): restarting it."
             fi
@@ -141,6 +141,13 @@ jobs:
 
       # The site is published after the bot's deploy and not at all if it
       # failed, from this runner: nothing of the site reaches the VM.
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          # The site's last published commit is compared with this one.
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -152,9 +159,8 @@ jobs:
         working-directory: web
         run: npm ci
 
-      # Cloudflare keeps the record: each publish's message names its commit,
-      # read back from the newest deployment, so a rollback made in
-      # Cloudflare's dashboard (which carries no such message) is published over.
+      # Cloudflare keeps the record: each publish's message names its commit
+      # (web/scripts/publishedCommit.ts reads it back).
       - name: Decide whether to publish the site
         id: site
         working-directory: web
@@ -162,27 +168,34 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          last=''
-          if deployments=$(npx wrangler deployments list --json 2>"$RUNNER_TEMP/deployments.log"); then
-            # Wrangler may print notes around the JSON (seen: one about the API
-            # token), so only the array is parsed: it prints it indented, its
-            # brackets on lines of their own. Oldest first.
-            last=$(printf '%s' "$deployments" | node -e '
+          # read <fromDeployments|fromVersion>: Wrangler's output on stdin, the answer on stdout
+          read_published() {
+            node -e 'import("./scripts/publishedCommit.ts").then(async (m) => {
               let input = "";
-              process.stdin.on("data", (chunk) => (input += chunk)).on("end", () => {
-                try {
-                  const lines = input.split("\n").map((line) => line.trimEnd());
-                  const list = JSON.parse(lines.slice(lines.indexOf("["), lines.lastIndexOf("]") + 1).join("\n"));
-                  const message = list.at(-1)?.annotations?.["workers/message"] ?? "";
-                  process.stdout.write(/^commit ([0-9a-f]{40})$/.exec(message)?.[1] ?? "");
-                } catch {}
-              });
-            ')
+              for await (const chunk of process.stdin) input += chunk;
+              process.stdout.write(m[process.argv[1]](input));
+            })' "$1"
+          }
+          log="$RUNNER_TEMP/wrangler.log"
+          last=''
+          if listing=$(npx wrangler deployments list --json 2>"$log"); then
+            found=$(printf '%s' "$listing" | read_published fromDeployments)
+            case "$found" in
+              'version '*)
+                if view=$(npx wrangler versions view "${found#version }" --json 2>>"$log"); then
+                  last=$(printf '%s' "$view" | read_published fromVersion)
+                else
+                  echo "Could not read the version the site serves:"
+                  cat "$log"
+                fi
+                ;;
+              *) last=$found ;;
+            esac
           else
             # The first publish (no Worker yet), or a token that may not list
             # deployments: publishing again is harmless, the files being static.
             echo "Could not list the site's deployments:"
-            cat "$RUNNER_TEMP/deployments.log"
+            cat "$log"
           fi
           if [ -z "$last" ]; then
             echo "No record of the site's last publish: publishing it."
@@ -190,22 +203,30 @@ jobs:
           elif ! git cat-file -e "$last^{commit}" 2>/dev/null; then
             echo "The site's last published commit, $last, isn't in the history: publishing it."
             publish=true
+          elif git merge-base --is-ancestor "$GITHUB_SHA" "$last"; then
+            # A run approved after a later one: publishing would put an older site back.
+            echo "The site was published from $last, which already has this run's commit: it stays."
+            publish=false
           elif git diff --quiet "$last" "$GITHUB_SHA" -- .; then
             echo "Nothing in web/ changed since $last: the site stays as published."
             publish=false
           else
             echo "Changed in web/ since $last:"
-            git diff --stat "$last" "$GITHUB_SHA" -- .
+            git diff --stat "$last" "$GITHUB_SHA" -- . || true
             publish=true
           fi
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
 
-      - name: Build and publish the site
+      # Apart from the publish, so Vite and its plugins never see the token.
+      - name: Build the site
+        if: steps.site.outputs.publish == 'true'
+        working-directory: web
+        run: npm run build
+
+      - name: Publish the site
         if: steps.site.outputs.publish == 'true'
         working-directory: web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          npm run build
-          npx wrangler deploy --message "commit $GITHUB_SHA"
+        run: npx wrangler deploy --message "commit $GITHUB_SHA"
