@@ -1,6 +1,6 @@
 # 0021: On the collections page, members' usernames are for the server's owner, the roles they choose, and Manage Server if they allow it
 
-Status: Proposed · 2026-12-04
+Status: Accepted · 2026-12-04
 
 ## Context
 
@@ -55,7 +55,9 @@ count. The owner sets this on a page of their own. Usernames appear as
 a column of the member summary, and the bot leaves them, and member
 IDs, out of what it sends anyone else. The page shows no member IDs.
 
-**Why:** TODO(Alex)
+**Why:**
+
+In the event of server nicknames or display names that are the same, the option to have usernames be visible can help server owner and their allowed roles pick out who is who. While a username is visible for any member via profile, it still allows for some tidiness if members were more known and referred by their server nickname or display name, and to leave out the username in most cases where it's not necessary.
 
 ## Consequences
 
@@ -84,8 +86,10 @@ IDs, out of what it sends anyone else. The page shows no member IDs.
   roles applies within that answer's 30 s, and an open page's stream
   re-checks.
 - A new migration stores, per server, whether Manage Server counts and
-  which roles do, capped at 10 roles. A deleted role stops matching
-  anyone; the settings page drops it when it next saves. The bot leaving
+  which roles do, capped at 10 roles. A deleted role is taken off the
+  list when Discord reports it deleted (the role delete event, which
+  the `Guilds` intent the bot already has brings), so the settings page
+  never offers one that's gone. The bot leaving
   a server deletes its settings with its collections, and
   `__resetForTests` clears the new table.
 - The setting is the collections page's. If another page comes to show

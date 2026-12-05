@@ -1,6 +1,6 @@
 # 0019: The dashboard's new pages are a React app, built with Vite and served by Cloudflare at `/app`
 
-Status: Proposed · 2026-12-04
+Status: Accepted · 2026-12-04
 
 ## Context
 
@@ -78,9 +78,12 @@ The dashboard's new pages are a React app in TypeScript, in `web/` with
 its own `package.json` and lockfile, built by Vite. GitHub Actions
 builds it, and the `deploy` job, after the bot's deploy and behind the
 same approval, publishes it with Wrangler as a Cloudflare Worker made
-only of static assets. The Worker sits on the route
-`shrimp-fried-rice.alexle.dev/app*`, with `assets.base_path` `/app` and
-single-page-application fallback. It runs no code of its own.
+only of static assets. The Worker sits on the routes
+`shrimp-fried-rice.alexle.dev/app` and `shrimp-fried-rice.alexle.dev/app/*`
+(or `/app*`, if those two don't serve both), with `assets.base_path`
+`/app` and single-page-application fallback. It runs no code of its
+own. The deploy restarts the bot only when a merge changed something
+outside `web/`, and publishes the site only when it changed `web/`.
 
 Everything else on the hostname reaches the bot through the tunnel as
 before ([0008](0008-dashboard-hostname-and-https.md)): login, the
@@ -106,7 +109,17 @@ React is well known, and has the potential to scale best for future features as 
   `main` requires. `web/` stays on TypeScript `~6.0` with the rest.
   Which versions of Vite, React, its Vite plugin, Wrangler and a DOM
   environment for Vitest work with TypeScript 6.0 is checked when they're
-  added, as for Hono.
+  added, as for Hono. `web/` stays lean, so there's less to keep
+  updated: no router library for a handful of pages, for one.
+- A merge that changes only `web/` doesn't restart the bot, and one
+  that doesn't change `web/` doesn't publish the site, as the owner's
+  Why asks. The deploy job decides this itself, by comparing what
+  changed against what each part last deployed (the VM's commit for
+  the bot, the last published commit for the site), not only the
+  merge's own diff, so a deploy that failed or was skipped isn't
+  missed. CLAUDE.md forbids `paths:` filters on CI's triggers, and the
+  `test` check must still run on every PR, so it's a step, not a
+  trigger. The VM's files still follow `main` on every deploy.
 - The deploy publishes the site after the bot has logged in, and not at
   all if the bot's deploy failed. A failed publish fails the job, with
   the new bot running and the old site still served. Cloudflare doesn't
@@ -115,19 +128,29 @@ React is well known, and has the potential to scale best for future features as 
   way, a new site can still meet the old bot, or the reverse, and the
   bot is down for the seconds of its restart. So the app shows a failed
   request as "the bot isn't reachable" and tolerates fields it doesn't
-  know, and API changes are additive where they can be.
+  know, and API changes are additive where they can be. The bot's
+  `/health` says which version it runs; when it isn't the one the site
+  was built with, the app shows "The dashboard was updated: reload"
+  rather than failing quietly.
 - The owner sets up the Cloudflare side by hand, once, as with the
   tunnel: the Workers free plan (which the owner checks asks for no
   payment method, as CLAUDE.md allows nothing that needs one), the
-  route, and an API token limited to editing Workers, kept with the
-  account's id as secrets in GitHub's `production` environment.
+  route, and an API token limited to editing Workers and given an
+  expiry date, kept with the account's id as secrets in GitHub's
+  `production` environment. The Worker's settings (its routes,
+  `base_path`, the fallback) are in Wrangler's config file in the
+  repository, so they're reviewed in PRs and only the token is set by
+  hand; the token's expiry is a date for the owner to renew it.
   Wrangler publishes from the GitHub runner, so nothing for the site
   reaches the VM.
 - One origin keeps 0009's protections as they are: the `__Host-`
   session cookie (`Path=/`) reaches `/api/` from `/app` unchanged, with
   no CORS. Hono's CSRF middleware checks only form-like content types,
-  so the JSON routes that change something check `Origin` (or
-  `Sec-Fetch-Site: same-origin`) themselves, by the same rule. `/app`'s
+  so one middleware on all of `/api/*` checks `Origin` (or
+  `Sec-Fetch-Site: same-origin`) for every request that changes
+  something, whatever its content type, by the same rule; not each
+  route for itself, so a new route can't forget it, and a test sends
+  every such route a foreign `Origin`. `/app`'s
   own Content-Security-Policy is set in its `_headers` file:
   `'self'` for scripts, styles and connections, and nothing inline.
   Today's pages keep theirs.
@@ -139,22 +162,23 @@ React is well known, and has the potential to scale best for future features as 
 - With the bot down, `/app` still loads from Cloudflare and says so,
   with the docs the app holds; its data, the bare address and today's
   pages are down with the bot, as now. The VM down is the same.
-- `/app*` also matches paths like `/apple`. No path of the bot's may
-  start with `/app`; a test over `ROUTE_ACCESS` checks it.
+- `/app*` would also match paths like `/apple`, hence the two routes
+  first. Either way, no path of the bot's may start with `/app`; a test
+  over `ROUTE_ACCESS` checks it.
 - Inferred, not stated, and tried after the first deploy (there's no
-  development hostname yet): that a path outside the route still
-  reaches the tunnel without running the Worker; that `/app` and
-  `/app/servers/...` both serve the app; and that no request to it counts
-  against the daily limit.
+  development hostname yet): the first publish is a shell page nothing
+  depends on, so trying it live risks little. To try: that a path
+  outside the routes still reaches the tunnel without running the
+  Worker; that `/app` and `/app/servers/...` both serve the app; and
+  that no request to it counts against the daily limit.
 - The bare address moves to React later: a route for `/` alone first,
   if the files can be laid out for it; otherwise `/*` with routes that
   exclude the bot's paths ("A route can be specified without being
   associated with a Worker. This will act to negate any less specific
   patterns"), whose list then has to follow the bot's paths.
-- When this record is accepted, 0009's status becomes "superseded in
-  part by 0019 (new pages are a React app built with Vite)" and 0008's
-  "superseded in part by 0019 (`/app` is served by Cloudflare, not the
-  tunnel)", in the index too.
+- 0009's status is "superseded in part by 0019 (new pages are a React
+  app built with Vite)" and 0008's "superseded in part by 0019 (`/app`
+  is served by Cloudflare, not the tunnel)", in the index too.
 
 ## Sources
 

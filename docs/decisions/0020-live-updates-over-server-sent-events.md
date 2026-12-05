@@ -1,6 +1,6 @@
 # 0020: The dashboard's pages get live updates from the bot over server-sent events
 
-Status: Proposed · 2026-12-04
+Status: Accepted · 2026-12-04
 
 ## Context
 
@@ -58,16 +58,17 @@ Live data is typically helpful for users of this bot. From Minecraft server stat
   usernames, [0021](0021-who-sees-usernames-on-the-collections-page.md))
   gets the same filtering over the stream as from its data route. A
   stream re-checks the viewer's rights (the 30 s answer of
-  [0012](0012-dashboard-checks-server-access-itself.md)) as it sends,
-  and at least every minute. It ends when they're gone, or when its
-  session does (log-out or expiry), checked the same way, so a page
-  left open on a shared machine stops showing anything once its user
-  has logged out.
-- Each re-check past the cached answer's 30 s is a member fetch on the
-  REST queue the reminders share, so one change to a collection with N
-  open streams can start N fetches at once. At the few servers the bot
-  is in, that's a handful; if it grows, streams re-check on a timer of
-  their own instead of on each event.
+  [0012](0012-dashboard-checks-server-access-itself.md)) once a
+  minute, on a timer of its own started at a random offset, not on each
+  event. It ends when they're gone, or when its session does (log-out
+  or expiry), checked the same way, so a page left open on a shared
+  machine stops showing anything once its user has logged out.
+- A re-check past the cached answer's 30 s is a member fetch on the
+  REST queue the reminders share. On their own timers, N open streams
+  make at most N fetches a minute, spread across it, however many
+  events a busy collection sends; checked on each event instead, one
+  change could start N at once. As the owner's Why says, N is the
+  figure to watch as the bot grows.
 - The bot writes a comment line every 25 s, so the stream is never
   silent for Cloudflare's 125 s. If the first deploy shows Cloudflare
   cutting streams anyway, the bot ends each one after about 100 s and
@@ -77,27 +78,37 @@ Live data is typically helpful for users of this bot. From Minecraft server stat
 - An open stream is a request under way, like a helper's held poll:
   `stopDashboard` ends the streams before closing the server, or each
   would hold the shutdown's 2 s grace. CLAUDE.md's shutdown rule and the
-  README's note change with it. Whether Node's server timeouts
+  README's note change with it. Before ending them, the bot sends each
+  a `restarting` event, so the page says "The bot is restarting"
+  rather than showing an error, and each stream's `retry` delay is a
+  few seconds, varied per stream, so the pages don't all reconnect in
+  the same instant after a deploy. Whether Node's server timeouts
   (`requestTimeout`, `headersTimeout`) cut a long response is checked
   when it's built.
-- Streams are capped per account and in all, and opening one counts
-  against the account's rate limit like any request, so a tab reopened
-  in a loop can't hold the bot's connections.
+- Open streams are capped per account (a few) and in all, so a tab
+  reopened in a loop can't hold the bot's connections. Opening one
+  doesn't count against the account's per-minute limit, the cap
+  standing in for it, so reconnects don't use up what ticks need; the
+  per-address limit still counts it.
 - Writes stay thin and synchronous: the notifier only tells streams,
   which read the database again for what to send. Nothing is queued per
   stream, so a slow browser can't build up memory in the bot.
-- The per-account limit (30 requests a minute) counts every request: a
-  stream's opening, each reconnect and the reload after it, and every
-  change sent. So a page changing many values (ticking items) sends
-  them in batches, at most one every 5 s (12 a minute), leaving room
-  for reconnects and a second tab. If that proves tight, the `/api/`
-  writes get an allowance of their own.
+- The per-account limit (30 requests a minute) still counts the rest:
+  the reload after each reconnect, and every change sent. So a page
+  changing many values (ticking items) sends them in batches, at most
+  one every 5 s (12 a minute), leaving room for reloads and a second
+  tab. If that proves tight, the `/api/` writes get an allowance of
+  their own.
 - The page shows when its stream is down ("reconnecting"), so a member
-  can tell a quiet page from a stale one.
+  can tell a quiet page from a stale one. If its stream fails several
+  times running, the page falls back to loading its data every 30 s (2
+  requests a minute), says it isn't live, and tries the stream again
+  now and then.
 - Tried after the first deploy that streams, as there's no development
   hostname: an event arrives at once through Cloudflare, and a stream
-  outlives 125 s with its comments. If Cloudflare holds events back, a
-  new record weighs WebSockets or polling.
+  outlives 125 s with its comments. If Cloudflare holds events back for
+  good, the 30 s fallback carries the pages, and a new record weighs
+  WebSockets.
 
 ## Sources
 

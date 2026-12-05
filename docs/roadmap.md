@@ -1348,7 +1348,7 @@ them ahead of items 5 and 6.
    ([B6](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page)):
    the dashboard's first React page, at `/app`, with live updates and
    members' usernames for whom the owner chooses (decisions 0019 to 0021,
-   proposed). A series, B6a to B6f; one question is open first, names
+   accepted). A series, B6a to B6f; one question is open first, names
    after a restart.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
@@ -1382,6 +1382,11 @@ runtime dependency is the owner's decision.
   its live updates can be tried before they're deployed rather than on
   the live dashboard. The owner wants one at some point (2026-12-04, in
   planning B6).
+- The `/app` site keeping the last data it loaded, for its tab only,
+  and showing it read-only, marked "as of 14:02, the bot isn't
+  reachable", while the bot is down, cleared on log-out (decision 0019's
+  Consequences: the site loads without the bot, its data doesn't).
+  Offered while planning B6 (2026-12-04), not taken yet.
 - The dashboard's bare address moves to React once its landing page
   does (decision 0019): a Cloudflare route for `/` alone first, else
   `/*` excluding the bot's paths. A record of its own.
