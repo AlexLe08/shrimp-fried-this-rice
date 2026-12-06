@@ -55,7 +55,8 @@ import {
 	readUsernameSettings,
 	type PageViewer,
 } from './collectionsApi.ts';
-import { createMemberNames, type MemberNames } from '../core/memberNames.ts';
+import { LOOKUP_WAIT_MS, createMemberNames, type MemberNames } from '../core/memberNames.ts';
+import { createUsernames, type Usernames } from '../core/usernames.ts';
 import { LiveStreams } from './liveStreams.ts';
 import { endSession, sessionFromToken, startSession } from './sessions.ts';
 import { SESSION_LIFETIME_MS, type DashboardSession } from './storage.ts';
@@ -122,6 +123,8 @@ export interface AppOptions {
 	pairing?: BridgePairing;
 	/** Members' names asked of Discord, within its budget; a new one if not given. */
 	memberNames?: MemberNames;
+	/** "Unknown member"s' usernames asked of Discord, within its budget; one asking the client if not given. */
+	usernames?: Usernames;
 	/** The bot's version (`readBotVersion`), for /health; null if unknown. */
 	version?: string | null;
 	/** The open live-update streams, which shutdown ends; a new set if not given. */
@@ -273,6 +276,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	const now = options.now ?? Date.now;
 	const access = options.client ? serverAccess(options.client, now) : null;
 	const memberNames = options.memberNames ?? createMemberNames(now);
+	const usernames =
+		options.usernames ?? createUsernames(options.client?.users ? { users: options.client.users } : null, now);
 	const streams = options.streams ?? new LiveStreams();
 	const hub = options.helpers ?? new HelperHub(now);
 	const linkCodes = options.linkCodes ?? new LinkCodes(now);
@@ -491,9 +496,18 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const guild = guildIn(guildId);
 		if (!memberIds || !guild) return undefined;
 		// The cache is near empty after a restart, so names are asked of Discord.
+		const started = performance.now();
 		const memberOf = await memberNames.lookup(guild, memberIds);
 		if (signal?.aborted) return undefined;
-		return collectionPage(guildId, id, viewer, memberOf);
+		let usernameOf: ((userId: string) => string | undefined) | undefined;
+		if (viewer.showUsernames) {
+			// Both lookups share one wait, so a page still answers within the
+			// dashboard's 2 s grace at shutdown; what's late is there next read.
+			const unnamed = memberIds.filter((userId) => !memberOf(userId));
+			usernameOf = await usernames.lookup(unnamed, LOOKUP_WAIT_MS - (performance.now() - started));
+			if (signal?.aborted) return undefined;
+		}
+		return collectionPage(guildId, id, viewer, memberOf, usernameOf);
 	};
 
 	app.get('/api/servers/:guildId/collections/:collectionId', requires('member'), async (c) => {

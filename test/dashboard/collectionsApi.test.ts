@@ -21,6 +21,8 @@ import {
 	type Collection,
 	type GuildItem,
 } from '../../src/collections/storage.ts';
+import { RESTJSONErrorCodes } from 'discord.js';
+import type { UsersClient } from '../../src/core/usernames.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 
 const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
@@ -62,7 +64,7 @@ const members = (): Record<string, boolean | 'timed out'> => ({
 	'id-new-4444': false,
 	'id-uncached-5555': false,
 });
-function collectionsApp(memberList = members()) {
+function collectionsApp(memberList = members(), users?: UsersClient['users']) {
 	const guild = fakeGuild(
 		'g1',
 		'Shrimp Hall',
@@ -79,9 +81,19 @@ function collectionsApp(memberList = members()) {
 	);
 	return createApp({
 		auth,
-		client: fakeClient([guild, fakeGuild('g2', 'Other', { 'id-plain-2222': false })]),
+		client: { ...fakeClient([guild, fakeGuild('g2', 'Other', { 'id-plain-2222': false })]), ...(users && { users }) },
 		now: () => NOW,
 	});
+}
+
+/** Get User as Discord answers it: id-gone-3333 left the server but has an account; anyone else has none. */
+function discordUsers() {
+	return {
+		fetch: vi.fn<UsersClient['users']['fetch']>(async (id) => {
+			if (id === 'id-gone-3333') return { username: 'handle-gone' };
+			throw Object.assign(new Error('Unknown User'), { code: RESTJSONErrorCodes.UnknownUser });
+		}),
+	};
 }
 
 function post(userId: string, body: unknown, headers: Record<string, string> = {}) {
@@ -193,6 +205,48 @@ describe('GET /api/servers/:guildId/collections/:collectionId', () => {
 			{ name: 'Cy', username: 'handle-uncached', obtained: [] },
 		]);
 		expect(text).not.toMatch(/id-(owner|plain|gone|new|uncached)/);
+	});
+
+	// Decision 0021: those who may see usernames see who left, too, asked of
+	// Discord by ID (Get User), as the server no longer names them.
+	it('gives the owner the username of a member who left, asked of Discord, and asks about no one it knows', async () => {
+		const { c, fox } = setUp();
+		const users = discordUsers();
+
+		const response = await collectionsApp(members(), users).request(`/api/servers/g1/collections/${c.id}`, {
+			headers: signedIn('id-owner-1111'),
+		});
+		const text = await response.text();
+
+		expect(JSON.parse(text).members[2]).toEqual({ name: null, username: 'handle-gone', obtained: [fox.id] });
+		expect(users.fetch.mock.calls).toEqual([['id-gone-3333', { cache: false, force: false }]]);
+		expect(text).not.toMatch(/id-(owner|plain|gone|new|uncached)/);
+	});
+
+	it('gives no username for a member whose account is gone, still unknown', async () => {
+		const { c, fox } = setUp();
+		const users = discordUsers();
+		users.fetch.mockRejectedValue(Object.assign(new Error('Unknown User'), { code: RESTJSONErrorCodes.UnknownUser }));
+
+		const response = await collectionsApp(members(), users).request(`/api/servers/g1/collections/${c.id}`, {
+			headers: signedIn('id-owner-1111'),
+		});
+
+		const page = (await response.json()) as { members: unknown[] };
+		expect(page.members[2]).toEqual({ name: null, obtained: [fox.id] });
+	});
+
+	it('asks Discord nothing about a member who left for a plain member, and sends no username', async () => {
+		const { c } = setUp();
+		const users = discordUsers();
+
+		const response = await collectionsApp(members(), users).request(`/api/servers/g1/collections/${c.id}`, {
+			headers: signedIn('id-plain-2222'),
+		});
+		const text = await response.text();
+
+		expect(users.fetch).not.toHaveBeenCalled();
+		expect(text).not.toContain('handle-');
 	});
 
 	// Decision 0021: a username Discord gave the bot is still the owner's alone.
