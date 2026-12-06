@@ -1360,6 +1360,18 @@ Later item), not a follow-up.
   a page within 30 s and an open stream at its next re-check. Not tried
   on the live dashboard: nothing calls the routes until the settings
   page.
+- **Who sees usernames, the settings page** (2026-12-05, the second of
+  B6e's three PRs, of
+  [Track B](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page),
+  decision 0021). `/app`'s first page beyond the shell, at
+  `/app/servers/<id>/collection-settings`: the owner ticks Manage
+  Server and up to 10 roles, and saves the setting whole. Two choices
+  made in building it: the app tells its pages apart by matching the
+  path itself (`web/src/routes.ts`), not with a router library, which
+  would be a runtime dependency; and nothing links the page yet, so
+  the owner opens it by its address until B6f's `/servers` changes.
+  Not tried on the live dashboard or against a running bot: the tests
+  fake the bot's answers.
 
 ## Next up
 
@@ -1433,8 +1445,8 @@ them ahead of items 5 and 6.
    the site's setup (tried live), and B6c, the page's data, are done
    (Done above), with members' names asked of Discord (Done above), and
    B6d, live updates (Done above). B6e, who sees usernames, is three
-   PRs: the setting (Done above), next the owner's settings page in
-   React, then an "Unknown member"'s username asked of Discord (Get
+   PRs: the setting and the owner's settings page in React (Done
+   above), next an "Unknown member"'s username asked of Discord (Get
    User), after a probe on the dev bot with the owner's OK. The
    owner will likely add the bot to a
    server of theirs with up to 3000 members (2026-12-05), so B6f's

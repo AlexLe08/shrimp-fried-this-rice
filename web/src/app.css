@@ -23,3 +23,33 @@ main {
 .status-updated {
 	border-color: darkorange;
 }
+
+fieldset {
+	margin: 1rem 0;
+}
+
+/* A server may have many roles: the list scrolls rather than pushing Save off the screen. */
+.choices {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	max-height: 20rem;
+	overflow-y: auto;
+}
+
+.hint {
+	font-size: 0.9em;
+}
+
+.notice {
+	border-left: 4px solid gray;
+	padding: 0 1rem;
+}
+
+.notice-saved {
+	border-color: green;
+}
+
+.notice-problem {
+	border-color: darkorange;
+}
