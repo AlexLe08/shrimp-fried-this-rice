@@ -1,4 +1,5 @@
-import { describeDiscordFailure, isNoLongerMember } from './discord.ts';
+import { RESTJSONErrorCodes } from 'discord.js';
+import { describeDiscordFailure } from './discord.ts';
 
 /** What a username lookup uses of the client; discord.js's Client fits it. */
 export interface UsersClient {
@@ -61,7 +62,7 @@ export function createUsernames(client: UsersClient | null, now: () => number = 
 					answers.set(userId, { expiresAt: now() + USERNAME_TTL_MS, username: user.username });
 				},
 				(error: unknown) => {
-					if (isNoLongerMember(error)) {
+					if ((error as { code?: unknown } | null)?.code === RESTJSONErrorCodes.UnknownUser) {
 						answers.set(userId, { expiresAt: now() + USERNAME_TTL_MS, username: null });
 					} else {
 						// Not kept, so the next view asks again, within the budget.

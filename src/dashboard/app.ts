@@ -501,10 +501,13 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (signal?.aborted) return undefined;
 		let usernameOf: ((userId: string) => string | undefined) | undefined;
 		if (viewer.showUsernames) {
-			// Both lookups share one wait, so a page still answers within the
-			// dashboard's 2 s grace at shutdown; what's late is there next read.
-			const unnamed = memberIds.filter((userId) => !memberOf(userId));
-			usernameOf = await usernames.lookup(unnamed, LOOKUP_WAIT_MS - (performance.now() - started));
+			// Only those Discord said have left: one not named yet is still in
+			// the server, and has their name and username at a later read, so
+			// asking about them would spend the budget leavers need. Both lookups
+			// share one wait, so a page still answers within the dashboard's
+			// 2 s grace at shutdown; what's late is there at the next read.
+			const left = memberIds.filter((userId) => memberOf(userId) === null);
+			usernameOf = await usernames.lookup(left, LOOKUP_WAIT_MS - (performance.now() - started));
 			if (signal?.aborted) return undefined;
 		}
 		return collectionPage(guildId, id, viewer, memberOf, usernameOf);

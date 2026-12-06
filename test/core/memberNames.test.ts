@@ -47,7 +47,7 @@ describe('createMemberNames', () => {
 		const memberOf = await names.lookup(g, ['a', 'b', 'left']);
 
 		expect(memberOf('a')).toEqual(name('Name a'));
-		expect(memberOf('left')).toBeUndefined();
+		expect(memberOf('left')).toBeNull();
 		expect(g.members.fetch).toHaveBeenCalledWith({ user: ['a', 'b', 'left'], time: expect.any(Number) });
 	});
 
@@ -82,7 +82,7 @@ describe('createMemberNames', () => {
 		time += 1;
 		const memberOf = await names.lookup(g, ['a']);
 		expect(g.members.fetch).toHaveBeenCalledTimes(2);
-		expect(memberOf('a')).toBeUndefined();
+		expect(memberOf('a')).toBeNull();
 	});
 
 	it('keeps servers apart', async () => {
@@ -94,7 +94,7 @@ describe('createMemberNames', () => {
 		const memberOf = await names.lookup(g2, ['a']);
 
 		expect(g2.members.fetch).toHaveBeenCalledTimes(1);
-		expect(memberOf('a')).toBeUndefined();
+		expect(memberOf('a')).toBeNull();
 	});
 
 	// A 3000-member collection needs 30 requests; past the budget the cache

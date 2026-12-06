@@ -84,7 +84,7 @@ export function collectionPage(
 	guildId: string,
 	collectionId: number,
 	viewer: PageViewer,
-	memberOf: (userId: string) => CachedMember | undefined,
+	memberOf: (userId: string) => CachedMember | null | undefined,
 	usernameOf: (userId: string) => string | undefined = () => undefined,
 ): CollectionPage | undefined {
 	const collection = getCollection(guildId, collectionId);

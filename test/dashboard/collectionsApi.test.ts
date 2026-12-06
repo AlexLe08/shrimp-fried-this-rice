@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../src/dashboard/app.ts';
+import { createApp, type AppOptions } from '../../src/dashboard/app.ts';
+import { LOOKUP_WAIT_MS, type MemberNames } from '../../src/core/memberNames.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { readEntryChanges, readUsernameSettings } from '../../src/dashboard/collectionsApi.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
@@ -64,7 +65,11 @@ const members = (): Record<string, boolean | 'timed out'> => ({
 	'id-new-4444': false,
 	'id-uncached-5555': false,
 });
-function collectionsApp(memberList = members(), users?: UsersClient['users']) {
+function collectionsApp(
+	memberList = members(),
+	users?: UsersClient['users'],
+	extra: Pick<AppOptions, 'memberNames'> = {},
+) {
 	const guild = fakeGuild(
 		'g1',
 		'Shrimp Hall',
@@ -83,6 +88,7 @@ function collectionsApp(memberList = members(), users?: UsersClient['users']) {
 		auth,
 		client: { ...fakeClient([guild, fakeGuild('g2', 'Other', { 'id-plain-2222': false })]), ...(users && { users }) },
 		now: () => NOW,
+		...extra,
 	});
 }
 
@@ -234,6 +240,68 @@ describe('GET /api/servers/:guildId/collections/:collectionId', () => {
 
 		const page = (await response.json()) as { members: unknown[] };
 		expect(page.members[2]).toEqual({ name: null, obtained: [fox.id] });
+	});
+
+	// One the name lookup hasn't reached (its budget, after a restart) is still
+	// in the server, and named at a later read: asking would spend what leavers need.
+	it('asks Discord about no member it simply has not named yet', async () => {
+		const { c } = setUp();
+		const users = discordUsers();
+		const memberNames: MemberNames = { lookup: async () => () => undefined };
+
+		await collectionsApp(members(), users, { memberNames }).request(`/api/servers/g1/collections/${c.id}`, {
+			headers: signedIn('id-owner-1111'),
+		});
+
+		expect(users.fetch).not.toHaveBeenCalled();
+	});
+
+	// Under the dashboard's 2 s grace at shutdown, which a page's read must finish within.
+	it('gives names and usernames one wait between them; a username late for one read is there at the next', async () => {
+		vi.useFakeTimers();
+		try {
+			const { c, fox } = setUp();
+			let answer: () => void = () => {};
+			const users = {
+				fetch: vi.fn<UsersClient['users']['fetch']>(
+					() => new Promise((resolve) => (answer = () => resolve({ username: 'handle-gone' }))),
+				),
+			};
+			const NAMES_TAKE_MS = LOOKUP_WAIT_MS - 100;
+			const memberNames: MemberNames = {
+				async lookup() {
+					await new Promise((resolve) => setTimeout(resolve, NAMES_TAKE_MS));
+					return (userId) => (userId === 'id-gone-3333' ? null : undefined);
+				},
+			};
+			const app = collectionsApp(members(), users, { memberNames });
+			const read = () => {
+				const state = { done: false };
+				const response = Promise.resolve(
+					app.request(`/api/servers/g1/collections/${c.id}`, { headers: signedIn('id-owner-1111') }),
+				).then(async (r) => {
+					state.done = true;
+					return ((await r.json()) as { members: unknown[] }).members[2];
+				});
+				return { state, response };
+			};
+
+			const first = read();
+			await vi.advanceTimersByTimeAsync(NAMES_TAKE_MS);
+			expect(users.fetch).toHaveBeenCalledOnce();
+			expect(first.state.done).toBe(false);
+			await vi.advanceTimersByTimeAsync(100);
+			expect(first.state.done).toBe(true);
+			expect(await first.response).toEqual({ name: null, obtained: [fox.id] });
+
+			answer();
+			const second = read();
+			await vi.advanceTimersByTimeAsync(NAMES_TAKE_MS);
+			expect(await second.response).toEqual({ name: null, username: 'handle-gone', obtained: [fox.id] });
+			expect(users.fetch).toHaveBeenCalledOnce();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('asks Discord nothing about a member who left for a plain member, and sends no username', async () => {
