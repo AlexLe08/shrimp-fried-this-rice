@@ -122,6 +122,40 @@ describe("the owner's collection settings page", () => {
 		expect(save().disabled).toBe(false);
 	});
 
+	it('says why, rather than that the list is up to date, when reloading the roles after one is refused fails', async () => {
+		const fetchFn = bot([ok(SETTINGS), 'down'], [{ status: 400, body: { error: 'unknown-role' } }]);
+		await renderPage(fetchFn);
+
+		fireEvent.click(checkbox('Mods'));
+		fireEvent.click(save());
+
+		expect(await screen.findByText(/The bot didn't answer/)).toBeTruthy();
+		expect(screen.queryByText(/The list is up to date now/)).toBeNull();
+		expect(checkbox('Mods').checked).toBe(true);
+	});
+
+	it('takes no changes while a save is under way, which its answer would overwrite', async () => {
+		let answer: (response: Response) => void = () => {};
+		const fetchFn = vi.fn((_url: string, init?: RequestInit) =>
+			init?.method === 'POST'
+				? new Promise<Response>((resolve) => (answer = resolve))
+				: Promise.resolve(new Response(JSON.stringify(SETTINGS))),
+		);
+		render(<CollectionSettingsPage guildId={GUILD} fetchFn={fetchFn as unknown as typeof fetch} />);
+		await screen.findByRole('button', { name: 'Save' });
+
+		fireEvent.click(checkbox('Mods'));
+		fireEvent.click(save());
+
+		expect(checkbox('Members').matches(':disabled')).toBe(true);
+		expect(checkbox('Members with Manage Server').matches(':disabled')).toBe(true);
+
+		answer(new Response(JSON.stringify({ ...SETTINGS, roleIds: ['2', '1'] })));
+
+		expect(await screen.findByText(/^Saved\./)).toBeTruthy();
+		expect(checkbox('Members').matches(':disabled')).toBe(false);
+	});
+
 	it.each([
 		[{ status: 401, body: { error: 'signed-out' } }, /You're signed out/],
 		[{ status: 404, body: { error: 'not-found' } }, /^Not found\./],

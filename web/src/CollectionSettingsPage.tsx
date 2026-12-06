@@ -125,8 +125,11 @@ export function CollectionSettingsPage({ guildId, fetchFn }: { guildId: string; 
 				const offered = new Set(fresh.settings.choices.map((choice) => choice.id));
 				setLoaded({ state: 'ready', saved: fresh.settings });
 				setForm({ ...form, roleIds: form.roleIds.filter((id) => offered.has(id)) });
+				setNotice('unknown-role');
+			} else {
+				// The list wasn't refreshed, so saying it's up to date would send the owner into the same refusal.
+				setNotice(fresh.problem);
 			}
-			setNotice('unknown-role');
 		} else {
 			setNotice(answer.problem);
 		}
@@ -139,7 +142,7 @@ export function CollectionSettingsPage({ guildId, fetchFn }: { guildId: string; 
 				The server's owner always sees members' usernames on the collections page. Choose who else does. No one sees
 				them while in timeout.
 			</p>
-			<fieldset>
+			<fieldset disabled={saving}>
 				<legend>Permission</legend>
 				<label>
 					<input
@@ -150,7 +153,7 @@ export function CollectionSettingsPage({ guildId, fetchFn }: { guildId: string; 
 					Members with Manage Server
 				</label>
 			</fieldset>
-			<fieldset>
+			<fieldset disabled={saving}>
 				<legend>
 					Roles ({form.roleIds.length} of {saved.maxRoles} chosen)
 				</legend>
