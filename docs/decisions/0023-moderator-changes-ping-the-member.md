@@ -43,7 +43,8 @@ changed what and how the member can undo it. If the member can't view
 that channel, the command changes nothing and tells the moderator,
 privately, to run it where the member can see it. A command that
 changes nothing (the member already had the item, say) replies to the
-moderator alone, as now.
+moderator alone, as now. So does `member remove` for a member who is
+no longer in the server.
 
 **Why:**
 
@@ -66,12 +67,13 @@ TODO(Alex)
 - `allowedMentions` names only the member: the moderator is named in
   the text but not pinged, nor anyone else an item's name might
   mention.
-- `member remove` is for members who left the server, too. One who has
-  left can't view any channel, so as written the command refuses them
-  in every channel, and a departed member's entries stay until the
-  owner decides otherwise. **Open until the PR:** whether a member not
-  in the server is the one exception (removed with a private reply, as
-  now, as there's no one to tell).
+- `member remove` is mostly for members who left the server, who can't
+  view any channel, so the rule alone would refuse them everywhere and
+  their entries could never go. The one exception (the owner's call,
+  2026-12-06): a member no longer in the server is removed with a
+  private reply to the moderator, as now, as there's no one to tell.
+  A member still in the server who can't see the channel is refused as
+  above.
 - A run of entries for one member is a ping each. If that proves noisy,
   a batch form is a later change.
 - `/collection join`'s role doesn't change: it remains how a member
