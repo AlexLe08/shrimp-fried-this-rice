@@ -1494,6 +1494,14 @@ them ahead of items 5 and 6.
 
 ## Later (candidates, unordered)
 
+- Telling members of the other moderator actions that change their
+  data, which decision 0023 leaves out: `/collectionadmin item remove`
+  (every member's entry for an item), `/collectionadmin delete` (a
+  collection with everyone's entries), and a bridge's managers removing
+  a member's Minecraft link on the dashboard. Each affects many members
+  at once or isn't a collection's, so each needs its own answer: a
+  notice per member, one notice naming them, or none (noticed
+  2026-12-06, from the owner's Why for 0023).
 - A bridge's links page names members from the bot's cache alone
   ("not seen since the bot last restarted"), which now also holds
   members fetched for a collections page; `core/memberNames.ts` could

@@ -47,11 +47,11 @@ that channel, the command changes nothing and tells the moderator,
 privately, to run it where the member can see it. A command that
 changes nothing (the member already had the item, say) replies to the
 moderator alone, as now. So does `member remove` for a member who is
-no longer in the server.
+no longer in the server. A server can't turn the notice off.
 
 **Why:**
 
-TODO(Alex)
+Actions pertaining to the server member should at least notify them of any changes. This set of moderator actions is more to do with data accuracy so there is a stake for members involved to be aware. This method of notification being set with no toggle to turn off also helps show signs of moderators going rogue or changing an entry for an incorrect member on the server.
 
 ## Consequences
 
@@ -65,8 +65,8 @@ TODO(Alex)
 - The notice follows the write, as it says what changed. If Discord
   refuses it (an expired interaction, a webhook error), the change
   stands and the moderator is told privately that the member wasn't,
-  so they can tell them. The member's permissions in the channel come with the
-  interaction: Discord's member object has "total permissions of the
+  so they can tell them.
+- The member's permissions in the channel come with the interaction: Discord's member object has "total permissions of the
   member in the channel, including overwrites, returned when in the
   interaction object" (read 2026-12-06), though the docs don't say in
   so many words that a member picked in an option carries them; tried
@@ -86,6 +86,20 @@ TODO(Alex)
   private reply to the moderator, as now, as there's no one to tell.
   A member still in the server who can't see the channel is refused as
   above.
+- The notice shows a change; it doesn't prevent one. It's the only
+  record of `entry remove` and `member remove`, which leave no row
+  (`entry add` records the moderator in `updated_by`), so a moderator
+  who can delete messages and deletes the notice leaves none. Whether
+  the member's ping survives the message's deletion is from memory,
+  not checked.
+- Not covered yet: other moderator actions that change members' data
+  without telling them. `/collectionadmin item remove` deletes every
+  member's entry for an item, `/collectionadmin delete` a collection
+  with everyone's entries, and the dashboard's bridge links page
+  removes a member's Minecraft link. Each affects many members at once
+  or isn't a collection's, so each needs its own answer (a notice per
+  member, one notice naming them, or none); the roadmap's Later list
+  has them.
 - A run of entries for one member is a ping each. If that proves noisy,
   a batch form is a later change.
 - `/collection join`'s role doesn't change: it remains how a member
