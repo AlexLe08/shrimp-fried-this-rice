@@ -1387,6 +1387,26 @@ Later item), not a follow-up.
   answers within the dashboard's 2 s grace at shutdown; a username late
   for one read is there at the next. Not tried on the live dashboard:
   no page shows the data until B6f.
+- **A moderator's change pings the member** (2026-12-06, B7 of
+  [Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker),
+  decision 0023). `/collectionadmin entry add`, `entry remove` and
+  `member remove`, when they change something, reply in the open in the
+  command's channel, pinging only the member; where the member couldn't
+  see it they change nothing and tell the moderator privately, and a
+  notice Discord refuses leaves the change, telling the moderator.
+  `entry remove` no longer joins a member who isn't in the collection;
+  `member remove` for someone who left the server stays private. A
+  probe on the dev bot with the owner's OK, before the code: the
+  permissions Discord sends for a picked member matched discord.js's
+  `permissionsFor` in channels; a ping in a channel the member can't
+  view didn't notify them; the reply went out with the bot's Send
+  Messages denied; and in a private thread the member wasn't in, the
+  permissions were the parent's (View Channel), the bot had no copy of
+  the thread, and the ping neither notified nor added them. So private
+  threads are refused outright (the owner's call, 2026-12-06, over
+  asking Discord for the thread's members). Not tried live: the open
+  follow-up after `member remove`'s private confirmation, and the
+  commands themselves on the dev bot.
 
 ## Next up
 
@@ -1467,10 +1487,8 @@ them ahead of items 5 and 6.
    collection" button before ticking, the streams share one read per
    change, ticks travel as bitsets, and the grid shows the member's own
    column with up to 10 they pin past 10 members; two PRs, the data
-   (bot) then the page (site, and `/servers` linking it). Before it,
-   B7: a moderator's `/collectionadmin entry` or `member remove` pings
-   the member in a channel they can see (decision 0023), after a probe
-   on the dev bot.
+   (bot) then the page (site, and `/servers` linking it). B7, a
+   moderator's change pinging the member, came before it (Done above).
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding
