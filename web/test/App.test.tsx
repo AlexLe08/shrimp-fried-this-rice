@@ -16,7 +16,7 @@ function healthAnswers(...answers: Answer[]) {
 }
 
 async function renderApp(fetchFn: typeof fetch) {
-	render(<App fetchFn={fetchFn} />);
+	render(<App fetchFn={fetchFn} path="/app" />);
 	await act(() => vi.advanceTimersByTimeAsync(0));
 }
 
@@ -75,6 +75,30 @@ describe('the shell page', () => {
 		await nextCheck();
 
 		expect(screen.getByText('The bot is reachable.')).toBeTruthy();
+	});
+
+	it("shows a server's collection settings at their path, with the bot's status", async () => {
+		const fetchFn = vi.fn((url: string) =>
+			Promise.resolve(
+				url === '/health'
+					? new Response('ok')
+					: new Response(JSON.stringify({ manageServer: true, roleIds: [], choices: [], maxRoles: 10 })),
+			),
+		) as unknown as typeof fetch;
+		render(<App fetchFn={fetchFn} path="/app/servers/123456789012345678/collection-settings" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		expect(screen.getByRole('heading', { name: 'Who sees usernames on the collections page' })).toBeTruthy();
+		expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Members with Manage Server' }).checked).toBe(true);
+		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/collection-settings', { cache: 'no-store' });
+		expect(screen.getByText('The bot is reachable.')).toBeTruthy();
+	});
+
+	it('says a path it has no page for is not found', async () => {
+		render(<App fetchFn={healthAnswers({ version: 'v1' })} path="/app/nothing-here" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		expect(screen.getByRole('heading', { name: 'Page not found' })).toBeTruthy();
 	});
 
 	it('stops checking when the page goes away', async () => {
