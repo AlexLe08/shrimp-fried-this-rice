@@ -66,14 +66,18 @@ export function unseenBy(interaction: GuildCommandInteraction, user: User): stri
 	// isn't in, the permissions Discord sends for them are the parent
 	// channel's, and the ping neither reaches them nor adds them. The bot,
 	// not in such a thread, has no copy of it, hence the missing channel.
-	if (!channel || channel.type === ChannelType.PrivateThread) {
+	if (!channel) {
+		return `The bot can't check who sees this channel, so can't tell whether <@${user.id}> would. ${RUN_IT_ELSEWHERE}`;
+	}
+	if (channel.type === ChannelType.PrivateThread) {
 		return `A private thread shows <@${user.id}> a message only if they're in it, which the bot can't check. ${RUN_IT_ELSEWHERE}`;
 	}
 	const member = interaction.options.getMember('member');
 	if (!member) return `<@${user.id}> isn't in this server, so they can't be told of a change. Nothing changed.`;
 	// A mention in a channel they can't view didn't notify them either
-	// (the same probe).
-	if (!channel.permissionsFor(member).has(PermissionFlagsBits.ViewChannel)) {
+	// (the same probe). A thread answers from its parent, null if the bot
+	// has no copy of that, despite the type: unseen too.
+	if (channel.permissionsFor(member)?.has(PermissionFlagsBits.ViewChannel) !== true) {
 		return `<@${user.id}> can't see this channel. ${RUN_IT_ELSEWHERE}`;
 	}
 	return null;
@@ -98,11 +102,15 @@ export async function noticeToMember(
 		await send({ content, allowedMentions: { users: [memberId] } });
 	} catch (error) {
 		console.error(`Couldn't tell ${memberId} of a moderator's change to their collection entries:`, error);
+		// Left to the command's error handler, this would be its generic
+		// "There was an error" though the change was made.
 		await send({
 			content: `The change is made, but Discord refused the message telling <@${memberId}>, so please let them know.`,
 			flags: MessageFlags.Ephemeral,
 			allowedMentions: { parse: [] },
-		});
+		}).catch((fallbackError: unknown) =>
+			console.error(`Couldn't tell the moderator either that ${memberId} wasn't told:`, fallbackError),
+		);
 	}
 }
 

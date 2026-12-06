@@ -668,10 +668,12 @@ describe('/collectionadmin', () => {
 		it("changes nothing where the member can't see the channel, or in a private thread", async () => {
 			const c = collection();
 			const kirin = item(c);
+			const parentGone = { type: ChannelType.PublicThread, permissionsFor: vi.fn(() => null) };
 			const where = [
 				[channel({ seen: false }), "<@u1> can't see this channel."],
+				[parentGone, "<@u1> can't see this channel."],
 				[channel({ type: ChannelType.PrivateThread }), 'A private thread shows <@u1> a message only if'],
-				[null, 'A private thread shows <@u1> a message only if'],
+				[null, "The bot can't check who sees this channel"],
 			] as const;
 			for (const route of ['entry add', 'entry remove']) {
 				for (const [here, said] of where) {
@@ -683,6 +685,14 @@ describe('/collectionadmin', () => {
 			}
 			expect(getCollectionEntries(c.id)).toEqual([]);
 			expect(isCollectionMember(c.id, 'u1')).toBe(false);
+		});
+
+		it('asks the channel about the member picked, not whoever ran the command', async () => {
+			const kirin = item(collection());
+			const here = channel({ seen: false });
+			await run('entry add', { ...member('u1'), channel: here, strings: { item: String(kirin.id) } });
+			expect(here.permissionsFor).toHaveBeenCalledWith({ id: 'u1' });
+			expect(here.permissionsFor).not.toHaveBeenCalledWith(expect.objectContaining({ id: MOD }));
 		});
 
 		it('works in a public thread of a channel the member can see', async () => {
