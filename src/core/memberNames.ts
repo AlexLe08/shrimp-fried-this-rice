@@ -19,11 +19,13 @@ export interface NamesGuild {
 export interface MemberNames {
 	/**
 	 * Asks Discord for the names it doesn't know, within the budget, waiting
-	 * at most `LOOKUP_WAIT_MS`, then gives each member's name: undefined for
-	 * one Discord says isn't in the server, and the bot's cache for one it
-	 * couldn't ask about yet.
+	 * at most `LOOKUP_WAIT_MS`, then gives each member's name: null for one
+	 * Discord says isn't in the server (they've left), and for one it couldn't
+	 * ask about yet the bot's cache, else undefined. Only the null ones are
+	 * known to have left, so only they are worth asking Get User about
+	 * (core/usernames.ts).
 	 */
-	lookup(guild: NamesGuild, userIds: readonly string[]): Promise<(userId: string) => MemberName | undefined>;
+	lookup(guild: NamesGuild, userIds: readonly string[]): Promise<(userId: string) => MemberName | null | undefined>;
 }
 
 // Discord answers at most 100 members per request by user_ids; discord.js
@@ -128,7 +130,7 @@ export function createMemberNames(now: () => number = Date.now): MemberNames {
 			clearTimeout(timer);
 			return (userId) => {
 				const answer = answers.get(keyOf(guild.id, userId));
-				if (answer) return answer.member ?? undefined;
+				if (answer) return answer.member;
 				return guild.members.cache.get(userId);
 			};
 		},

@@ -1,5 +1,6 @@
 import { PermissionFlagsBits } from 'discord.js';
 import { isNoLongerMember } from '../core/discord.ts';
+import type { UsersClient } from '../core/usernames.ts';
 import { canManageBridges } from '../minecraft/pairing.ts';
 import { getUsernameSettings, type UsernameSettings } from '../collections/storage.ts';
 
@@ -64,6 +65,8 @@ export interface DashboardRole {
 /** What the dashboard uses of the client; discord.js's Client fits it. */
 export interface DashboardClient {
 	guilds: { cache: { get(id: string): DashboardGuild | undefined; values(): Iterable<DashboardGuild> } };
+	/** Any account by ID, for an "Unknown member"'s username (core/usernames.ts); without it, none are asked. */
+	users?: UsersClient['users'];
 }
 
 export interface ManagedServer {

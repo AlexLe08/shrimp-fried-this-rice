@@ -40,7 +40,11 @@ export interface PageMember {
 	 * number stays put when another becomes known.
 	 */
 	name: string | null;
-	/** Only for a viewer who may see usernames (decision 0021), and only for a member the bot knows. */
+	/**
+	 * Only for a viewer who may see usernames (decision 0021): a member the
+	 * bot knows by their member, and an "Unknown member" by asking Discord for
+	 * the account (core/usernames.ts), absent until it has answered.
+	 */
 	username?: string;
 	/** The ids of the items they have, in the items' order. */
 	obtained: number[];
@@ -73,13 +77,15 @@ export function collectionMemberIds(guildId: string, collectionId: number): stri
 /**
  * The page's data, or undefined if the collection isn't in the server.
  * `memberOf` names each member: from Discord by ID (core/memberNames.ts),
- * else the bot's cache.
+ * else the bot's cache. `usernameOf` gives the username of one it doesn't
+ * name, for a viewer who may see usernames (core/usernames.ts).
  */
 export function collectionPage(
 	guildId: string,
 	collectionId: number,
 	viewer: PageViewer,
-	memberOf: (userId: string) => CachedMember | undefined,
+	memberOf: (userId: string) => CachedMember | null | undefined,
+	usernameOf: (userId: string) => string | undefined = () => undefined,
 ): CollectionPage | undefined {
 	const collection = getCollection(guildId, collectionId);
 	if (!collection) return undefined;
@@ -100,9 +106,10 @@ export function collectionPage(
 		members: members.map(({ user_id: userId }) => {
 			const known = memberOf(userId);
 			const obtained = (obtainedBy.get(userId) ?? []).sort((a, b) => order.get(a)! - order.get(b)!);
+			const username = viewer.showUsernames ? (known?.user.username ?? usernameOf(userId)) : undefined;
 			return {
 				name: known?.displayName ?? null,
-				...(viewer.showUsernames && known && { username: known.user.username }),
+				...(username !== undefined && { username }),
 				obtained,
 			};
 		}),

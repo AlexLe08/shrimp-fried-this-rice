@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/dashboard/app.ts';
+import type { UsersClient } from '../../src/core/usernames.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import {
 	KEEP_ALIVE_MS,
@@ -67,7 +68,14 @@ function item(c: Collection, name: string): GuildItem {
 
 // The owner and a plain member; their usernames are distinctive, so a test
 // can look for them anywhere in what's sent.
-function setUp(options: { random?: () => number; members?: Record<string, false>; memberNames?: MemberNames } = {}) {
+function setUp(
+	options: {
+		random?: () => number;
+		members?: Record<string, false>;
+		memberNames?: MemberNames;
+		users?: UsersClient['users'];
+	} = {},
+) {
 	const members = options.members ?? { 'id-owner-1111': false, 'id-plain-2222': false };
 	const guild = fakeGuild(
 		'g1',
@@ -87,7 +95,10 @@ function setUp(options: { random?: () => number; members?: Record<string, false>
 	const streams = new LiveStreams(options.random ?? (() => 0.5));
 	const app = createApp({
 		auth,
-		client: fakeClient([guild, fakeGuild('g2', 'Other', { 'id-plain-2222': false })]),
+		client: {
+			...fakeClient([guild, fakeGuild('g2', 'Other', { 'id-plain-2222': false })]),
+			...(options.users && { users: options.users }),
+		},
 		now: () => clock,
 		streams,
 		...(options.memberNames && { memberNames: options.memberNames }),
@@ -229,6 +240,22 @@ describe('GET /api/servers/:guildId/collections/:collectionId/events', () => {
 			expect(JSON.stringify(event)).not.toMatch(/handle-|id-(owner|plain)/);
 		}
 		for (const event of [ownerFirst, await owner.next()]) expect(JSON.stringify(event)).toContain('handle-plain');
+	});
+
+	it('sends the owner the username of a member who left, asked of Discord, and a plain member none', async () => {
+		const users = { fetch: vi.fn<UsersClient['users']['fetch']>(async () => ({ username: 'handle-gone' })) };
+		const { app, c, kirin } = setUp({ users });
+		markObtained('g1', kirin.id, 'id-gone-3333', 'id-gone-3333', NOW + 1);
+
+		const owner = (await openStream(app, c, session('id-owner-1111'))).events!;
+		const plain = (await openStream(app, c, session('id-plain-2222'))).events!;
+
+		expect(pageOf(await owner.nextEvent()).members.map((member) => member.username)).toEqual([
+			'handle-plain',
+			'handle-gone',
+		]);
+		expect(JSON.stringify(await plain.next())).not.toContain('handle-');
+		expect(users.fetch.mock.calls).toEqual([['id-gone-3333', { cache: false, force: false }]]);
 	});
 
 	// No change to the collection tells the stream; its re-check does.

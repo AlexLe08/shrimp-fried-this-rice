@@ -1372,6 +1372,21 @@ Later item), not a follow-up.
   the owner opens it by its address until B6f's `/servers` changes.
   Not tried on the live dashboard or against a running bot: the tests
   fake the bot's answers.
+- **Who sees usernames, an "Unknown member"'s** (2026-12-06, the last
+  of B6e's three PRs, of
+  [Track B](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page),
+  decision 0021). For a viewer who may see usernames, a member the
+  page can't name (who left) is asked of Discord by ID (Get User,
+  `core/usernames.ts`). A probe on the dev bot with the owner's OK
+  showed it answers an ordinary account sharing no server with the bot,
+  and that every user id shares one rate-limit bucket of 30, so the
+  lookups are capped at 10 a minute across servers as well as kept an
+  hour each; a deleted account (Unknown User) is kept as having none.
+  A choice made in building it: the names and usernames share the
+  page's one 1.5 s wait rather than each having one, so a page still
+  answers within the dashboard's 2 s grace at shutdown; a username late
+  for one read is there at the next. Not tried on the live dashboard:
+  no page shows the data until B6f.
 
 ## Next up
 
@@ -1445,9 +1460,8 @@ them ahead of items 5 and 6.
    the site's setup (tried live), and B6c, the page's data, are done
    (Done above), with members' names asked of Discord (Done above), and
    B6d, live updates (Done above). B6e, who sees usernames, is three
-   PRs: the setting and the owner's settings page in React (Done
-   above), next an "Unknown member"'s username asked of Discord (Get
-   User), after a probe on the dev bot with the owner's OK. The
+   PRs, all three done (above): the setting, the owner's settings page
+   in React, and an "Unknown member"'s username asked of Discord. The
    owner will likely add the bot to a
    server of theirs with up to 3000 members (2026-12-05), so B6f's
    grid, a column per member, is revisited with them before it's built
