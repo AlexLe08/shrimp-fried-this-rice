@@ -8,6 +8,8 @@ export interface MockOptionsConfig {
 	channels?: Record<string, unknown>;
 	roles?: Record<string, unknown>;
 	users?: Record<string, unknown>;
+	/** Users' server members, for `getMember`: none for a user not in the server. */
+	members?: Record<string, unknown>;
 	attachments?: Record<string, unknown>;
 	subcommandGroup?: string | null;
 	subcommand?: string;
@@ -61,6 +63,7 @@ export function createMockInteraction(config: MockInteractionConfig = {}) {
 			getChannel: vi.fn((name: string) => options.channels?.[name] ?? null),
 			getRole: vi.fn((name: string) => options.roles?.[name] ?? null),
 			getUser: vi.fn((name: string) => options.users?.[name] ?? null),
+			getMember: vi.fn((name: string) => options.members?.[name] ?? null),
 			getAttachment: vi.fn((name: string) => options.attachments?.[name] ?? null),
 			getSubcommandGroup: vi.fn(() => options.subcommandGroup ?? null),
 			getSubcommand: vi.fn(() => options.subcommand ?? ''),
@@ -87,7 +90,12 @@ export function replyContent(interaction: ReturnType<typeof createMockInteractio
  * sent: give it to `answerWith` to have that reply resolve with it.
  */
 export function createMockButtonClick(customId: 'confirm' | 'cancel', userId = 'mock-user-id') {
-	return { customId, user: { id: userId }, update: vi.fn().mockResolvedValue(undefined) };
+	return {
+		customId,
+		user: { id: userId },
+		update: vi.fn().mockResolvedValue(undefined),
+		followUp: vi.fn().mockResolvedValue(undefined),
+	};
 }
 
 /**

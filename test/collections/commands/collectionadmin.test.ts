@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { ApplicationCommandOptionType, MessageFlags, PermissionFlagsBits } from 'discord.js';
+import { ApplicationCommandOptionType, ChannelType, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import collectionAdminCommand from '../../../src/collections/commands/collectionadmin.ts';
 import { DOWNLOAD_TIMEOUT_MS } from '../../../src/collections/admin/itemImport.ts';
 import { MAX_IMPORT_BYTES } from '../../../src/collections/catalog.ts';
@@ -47,14 +47,24 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-type Options = Omit<MockOptionsConfig, 'subcommand' | 'subcommandGroup'>;
+// `channel` is where the command runs: by default one the member can see;
+// null for one the bot has no copy of, as a private thread it isn't in.
+type Options = Omit<MockOptionsConfig, 'subcommand' | 'subcommandGroup'> & { channel?: unknown };
 
-function interactionFor(route: string, options: Options = {}) {
+function channel({ seen = true, type = ChannelType.GuildText } = {}) {
+	return {
+		type,
+		permissionsFor: vi.fn(() => ({ has: (bit: bigint) => bit !== PermissionFlagsBits.ViewChannel || seen })),
+	};
+}
+
+function interactionFor(route: string, { channel: where = channel(), ...options }: Options = {}) {
 	const [group, subcommand] = route.includes(' ') ? route.split(' ') : [null, route];
 	return createMockInteraction({
 		inCachedGuild: true,
 		guild: { id: 'g1' },
 		user: { id: MOD, username: 'mod' },
+		channel: where,
 		options: { subcommandGroup: group, subcommand: subcommand!, ...options },
 	});
 }
@@ -95,7 +105,10 @@ function item(of: Collection, name = 'Kirin', category = 'Trials', guildId = 'g1
 	return result.value;
 }
 
-const member = (id = 'u1', bot = false) => ({ users: { member: { id, bot } } });
+const member = (id = 'u1', bot = false, inServer = true) => ({
+	users: { member: { id, bot } },
+	members: inServer ? { member: { id } } : {},
+});
 
 describe('/collectionadmin', () => {
 	it('is guild-only, Manage Server by default, with its subcommands and groups in order', () => {
@@ -582,21 +595,132 @@ describe('/collectionadmin', () => {
 	});
 
 	describe('entry add and remove', () => {
-		it('marks an item obtained for a member, recording the moderator, then not obtained', async () => {
+		const notice = (interaction: ReturnType<typeof interactionFor>) => {
+			const [[sent]] = interaction.reply.mock.calls as [[{ content: string; flags?: number; allowedMentions: object }]];
+			return sent;
+		};
+
+		it('marks an item obtained for a member, telling them in the open, then not obtained', async () => {
 			const c = collection();
 			const kirin = item(c);
 			const options = { ...member('u1'), strings: { item: String(kirin.id) } };
 
-			expect(await reply('entry add', options)).toBe('Marked **Kirin** (FF14 Mounts) as obtained for <@u1>.');
+			const added = await run('entry add', options);
+			expect(notice(added)).toEqual({
+				content:
+					"<@u1>, <@mod1> marked **Kirin** (FF14 Mounts) as obtained for you. If you don't have it, `/collection remove` undoes it." +
+					' That added you to **FF14 Mounts**: `/collection leave` takes you out.',
+				allowedMentions: { users: ['u1'] },
+			});
 			expect(getCollectionEntries(c.id)).toEqual([
 				{ item_id: kirin.id, user_id: 'u1', obtained_at: NOW, updated_by: MOD },
 			]);
-			expect(await reply('entry add', options)).toBe('<@u1> already has **Kirin** (FF14 Mounts).');
 
-			expect(await reply('entry remove', options)).toBe('Marked **Kirin** (FF14 Mounts) as not obtained for <@u1>.');
+			const removed = await run('entry remove', options);
+			expect(notice(removed)).toEqual({
+				content:
+					'<@u1>, <@mod1> marked **Kirin** (FF14 Mounts) as not obtained for you. If you have it, `/collection add` marks it again.',
+				allowedMentions: { users: ['u1'] },
+			});
 			expect(getCollectionEntries(c.id)).toEqual([]);
-			expect(await reply('entry remove', options)).toBe("<@u1> already didn't have **Kirin** (FF14 Mounts).");
 			expect(isCollectionMember(c.id, 'u1')).toBe(true);
+		});
+
+		it("doesn't say a member already in the collection was added to it", async () => {
+			const c = collection();
+			const kirin = item(c);
+			joinCollection('g1', c.id, 'u1', 1);
+			expect(await reply('entry add', { ...member('u1'), strings: { item: String(kirin.id) } })).toBe(
+				"<@u1>, <@mod1> marked **Kirin** (FF14 Mounts) as obtained for you. If you don't have it, `/collection remove` undoes it.",
+			);
+		});
+
+		it('tells only the moderator, pinging no one, when nothing changed', async () => {
+			const c = collection();
+			const kirin = item(c);
+			const ixion = item(c, 'Ixion');
+			markObtained('g1', kirin.id, 'u1', 'u1', 1);
+
+			const had = await run('entry add', { ...member('u1'), strings: { item: String(kirin.id) } });
+			expect(notice(had)).toEqual({
+				content: '<@u1> already has **Kirin** (FF14 Mounts).',
+				flags: MessageFlags.Ephemeral,
+				allowedMentions: { parse: [] },
+			});
+			expect(await reply('entry remove', { ...member('u1'), strings: { item: String(ixion.id) } })).toBe(
+				"<@u1> already didn't have **Ixion** (FF14 Mounts).",
+			);
+		});
+
+		it("doesn't join a member who isn't in the collection to remove an entry they don't have", async () => {
+			const c = collection();
+			const kirin = item(c);
+			const interaction = await run('entry remove', { ...member('u1'), strings: { item: String(kirin.id) } });
+			expect(notice(interaction)).toEqual(
+				expect.objectContaining({
+					content: "<@u1> isn't in **FF14 Mounts**: nothing to undo.",
+					flags: MessageFlags.Ephemeral,
+				}),
+			);
+			expect(isCollectionMember(c.id, 'u1')).toBe(false);
+		});
+
+		it("changes nothing where the member can't see the channel, or in a private thread", async () => {
+			const c = collection();
+			const kirin = item(c);
+			const where = [
+				[channel({ seen: false }), "<@u1> can't see this channel."],
+				[channel({ type: ChannelType.PrivateThread }), 'A private thread shows <@u1> a message only if'],
+				[null, 'A private thread shows <@u1> a message only if'],
+			] as const;
+			for (const route of ['entry add', 'entry remove']) {
+				for (const [here, said] of where) {
+					const interaction = await run(route, { ...member('u1'), channel: here, strings: { item: String(kirin.id) } });
+					expect(notice(interaction)).toEqual(
+						expect.objectContaining({ content: expect.stringContaining(said), flags: MessageFlags.Ephemeral }),
+					);
+				}
+			}
+			expect(getCollectionEntries(c.id)).toEqual([]);
+			expect(isCollectionMember(c.id, 'u1')).toBe(false);
+		});
+
+		it('works in a public thread of a channel the member can see', async () => {
+			const kirin = item(collection());
+			const interaction = await run('entry add', {
+				...member('u1'),
+				channel: channel({ type: ChannelType.PublicThread }),
+				strings: { item: String(kirin.id) },
+			});
+			expect(notice(interaction).allowedMentions).toEqual({ users: ['u1'] });
+		});
+
+		it("changes nothing for someone who isn't in the server", async () => {
+			const c = collection();
+			const kirin = item(c);
+			for (const route of ['entry add', 'entry remove']) {
+				expect(await reply(route, { ...member('u1', false, false), strings: { item: String(kirin.id) } })).toBe(
+					"<@u1> isn't in this server, so they can't be told of a change. Nothing changed.",
+				);
+			}
+			expect(getCollectionEntries(c.id)).toEqual([]);
+		});
+
+		it('keeps the change and tells the moderator when Discord refuses the notice', async () => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const c = collection();
+			const kirin = item(c);
+			const interaction = interactionFor('entry add', { ...member('u1'), strings: { item: String(kirin.id) } });
+			interaction.reply.mockRejectedValueOnce(new Error('Unknown Webhook'));
+			await collectionAdminCommand.execute(interaction as never);
+
+			expect(interaction.reply).toHaveBeenLastCalledWith({
+				content: 'The change is made, but Discord refused the message telling <@u1>, so please let them know.',
+				flags: MessageFlags.Ephemeral,
+				allowedMentions: { parse: [] },
+			});
+			expect(console.error).toHaveBeenCalled();
+			expect(getObtainedItemIds(c.id, 'u1')).toEqual(new Set([kirin.id]));
 		});
 
 		it('refuses a bot', async () => {
@@ -613,12 +737,6 @@ describe('/collectionadmin', () => {
 			for (const route of ['entry add', 'entry remove']) {
 				expect(await reply(route, { ...member(), strings: { item: 'Kirin' } })).toContain('No item named');
 			}
-		});
-
-		it('names the member without pinging them', async () => {
-			const kirin = item(collection());
-			const interaction = await run('entry add', { ...member(), strings: { item: String(kirin.id) } });
-			expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({ allowedMentions: { parse: [] } }));
 		});
 	});
 
@@ -637,8 +755,59 @@ describe('/collectionadmin', () => {
 			);
 			expect(updated(click)).toBe('Took <@u1> out of **FF14 Mounts**.');
 			expect(click.update).toHaveBeenCalledWith(expect.objectContaining({ allowedMentions: { parse: [] } }));
+			expect(click.followUp).toHaveBeenCalledWith({
+				content:
+					'<@u1>, <@mod1> took you out of **FF14 Mounts**, with your entries (1 item obtained). If that was a mistake, `/collection join` puts you back, though your entries need adding again.',
+				allowedMentions: { users: ['u1'] },
+			});
 			expect(getMembers(c.id).map((m) => m.user_id)).toEqual(['u2']);
 			expect(getObtainedItemIds(c.id, 'u1')).toEqual(new Set());
+		});
+
+		it("refuses before asking where the member can't see the channel, or in a private thread", async () => {
+			const c = collection();
+			markObtained('g1', item(c).id, 'u1', 'u1', 1);
+			for (const here of [channel({ seen: false }), channel({ type: ChannelType.PrivateThread }), null]) {
+				const interaction = await run('member remove', { ...member('u1'), channel: here });
+				expect(interaction.reply).toHaveBeenCalledOnce();
+				expect(interaction.reply).toHaveBeenCalledWith(
+					expect.objectContaining({
+						content: expect.stringContaining('Nothing changed'),
+						flags: MessageFlags.Ephemeral,
+					}),
+				);
+			}
+			expect(isCollectionMember(c.id, 'u1')).toBe(true);
+		});
+
+		it('takes out someone who left the server privately, wherever it runs, as there is no one to tell', async () => {
+			const c = collection();
+			markObtained('g1', item(c).id, 'u1', 'u1', 1);
+			const { click } = await runConfirmed('member remove', {
+				...member('u1', false, false),
+				channel: channel({ type: ChannelType.PrivateThread }),
+			});
+			expect(updated(click)).toBe('Took <@u1> out of **FF14 Mounts**.');
+			expect(click.followUp).not.toHaveBeenCalled();
+			expect(isCollectionMember(c.id, 'u1')).toBe(false);
+		});
+
+		it('keeps them out and tells the moderator when Discord refuses the notice', async () => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const c = collection();
+			markObtained('g1', item(c).id, 'u1', 'u1', 1);
+			const interaction = interactionFor('member remove', member('u1'));
+			const click = createMockButtonClick('confirm', MOD);
+			click.followUp.mockRejectedValueOnce(new Error('Unknown Webhook'));
+			answerWith(interaction, click);
+			await collectionAdminCommand.execute(interaction as never);
+
+			expect(click.followUp).toHaveBeenLastCalledWith({
+				content: 'The change is made, but Discord refused the message telling <@u1>, so please let them know.',
+				flags: MessageFlags.Ephemeral,
+				allowedMentions: { parse: [] },
+			});
+			expect(isCollectionMember(c.id, 'u1')).toBe(false);
 		});
 
 		it('takes the collection given when there are several', async () => {
@@ -689,6 +858,7 @@ describe('/collectionadmin', () => {
 			const { interaction, click } = confirmedAfter(() => leaveCollection('g1', c.id, 'u1'));
 			await collectionAdminCommand.execute(interaction as never);
 			expect(updated(click)).toBe('<@u1> was already out of **FF14 Mounts**.');
+			expect(click.followUp).not.toHaveBeenCalled();
 		});
 
 		it('says so when the collection went while the moderator was asked', async () => {

@@ -1,6 +1,8 @@
 import {
+	ChannelType,
 	escapeMarkdown,
 	MessageFlags,
+	PermissionFlagsBits,
 	type ButtonInteraction,
 	type ChatInputCommandInteraction,
 	type SlashCommandAttachmentOption,
@@ -49,6 +51,59 @@ export async function answer(interaction: GuildCommandInteraction, content: stri
 
 export async function answerClick(click: ButtonInteraction, content: string): Promise<void> {
 	await click.update({ content, components: [], allowedMentions: { parse: [] } });
+}
+
+const RUN_IT_ELSEWHERE = 'Nothing changed: run the command in a channel they can see, where it tells them.';
+
+/**
+ * Why a message here pinging the `member` option's user wouldn't reach
+ * them, or null if it would: a moderator's change to their entries is
+ * made only where they're told of it (decision 0023).
+ */
+export function unseenBy(interaction: GuildCommandInteraction, user: User): string | null {
+	const { channel } = interaction;
+	// Tried on the dev bot (2026-12-06): in a private thread the member
+	// isn't in, the permissions Discord sends for them are the parent
+	// channel's, and the ping neither reaches them nor adds them. The bot,
+	// not in such a thread, has no copy of it, hence the missing channel.
+	if (!channel || channel.type === ChannelType.PrivateThread) {
+		return `A private thread shows <@${user.id}> a message only if they're in it, which the bot can't check. ${RUN_IT_ELSEWHERE}`;
+	}
+	const member = interaction.options.getMember('member');
+	if (!member) return `<@${user.id}> isn't in this server, so they can't be told of a change. Nothing changed.`;
+	// A mention in a channel they can't view didn't notify them either
+	// (the same probe).
+	if (!channel.permissionsFor(member).has(PermissionFlagsBits.ViewChannel)) {
+		return `<@${user.id}> can't see this channel. ${RUN_IT_ELSEWHERE}`;
+	}
+	return null;
+}
+
+/**
+ * Tells the member, in the open, of a moderator's change already made,
+ * pinging them alone: not the moderator it names, nor anyone an item's
+ * name might mention. The first message to a command is a reply, after a
+ * confirmation a follow-up. The change stands if Discord refuses the
+ * message, so the moderator is told, privately, to tell the member.
+ */
+export async function noticeToMember(
+	interaction: GuildCommandInteraction | ButtonInteraction,
+	how: 'reply' | 'followUp',
+	memberId: string,
+	content: string,
+): Promise<void> {
+	const send = (options: { content: string; flags?: MessageFlags.Ephemeral; allowedMentions: object }) =>
+		how === 'reply' ? interaction.reply(options) : interaction.followUp(options);
+	try {
+		await send({ content, allowedMentions: { users: [memberId] } });
+	} catch (error) {
+		console.error(`Couldn't tell ${memberId} of a moderator's change to their collection entries:`, error);
+		await send({
+			content: `The change is made, but Discord refused the message telling <@${memberId}>, so please let them know.`,
+			flags: MessageFlags.Ephemeral,
+			allowedMentions: { parse: [] },
+		});
+	}
 }
 
 // Like `item`, an id picked from the list or a name typed by hand; Discord

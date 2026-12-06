@@ -7,7 +7,9 @@ import {
 	findCollection,
 	itemCount,
 	memberOption,
+	noticeToMember,
 	shown,
+	unseenBy,
 	type AdminSubcommand,
 } from './helpers.ts';
 
@@ -31,6 +33,16 @@ export default {
 			await answer(interaction, `<@${member.id}> isn't in ${shown(collection.name)}.`);
 			return;
 		}
+		// Someone who left the server has no one to tell, and can see no
+		// channel, so the rule would keep their entries for good (decision
+		// 0023's one exception). Checked before asking, so a refusal leaves
+		// nothing behind.
+		const inServer = interaction.options.getMember('member') !== null;
+		const unseen = inServer ? unseenBy(interaction, member) : null;
+		if (unseen) {
+			await answer(interaction, unseen);
+			return;
+		}
 		const entries = getObtainedItemIds(collection.id, member.id).size;
 		const clicked = await confirmFirst(interaction, {
 			prompt: `Take <@${member.id}> out of ${shown(collection.name)}, with their entries (${itemCount(entries)} obtained)? This can't be undone.`,
@@ -45,6 +57,14 @@ export default {
 				: left
 					? `Took <@${member.id}> out of ${shown(collection.name)}.`
 					: `<@${member.id}> was already out of ${shown(collection.name)}.`,
+		);
+		if (!left || !inServer) return;
+		// The confirmation is private, so the notice is a message of its own.
+		await noticeToMember(
+			clicked,
+			'followUp',
+			member.id,
+			`<@${member.id}>, <@${interaction.user.id}> took you out of ${shown(collection.name)}, with your entries (${itemCount(entries)} obtained). If that was a mistake, \`/collection join\` puts you back, though your entries need adding again.`,
 		);
 	},
 } satisfies AdminSubcommand;
