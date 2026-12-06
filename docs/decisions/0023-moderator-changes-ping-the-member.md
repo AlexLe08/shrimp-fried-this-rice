@@ -8,9 +8,12 @@ Status: Accepted · 2026-12-06
 a collection: `entry add` and `entry remove` mark an item obtained or
 not for them, and `member remove` takes them out of a collection with
 their entries. Each replies only to the moderator (ephemeral, with
-mentions turned off), so the member isn't told. `entry add` also joins
-a member who never joined the collection themselves, as `markObtained`
-joins whoever it records.
+mentions turned off), so the member isn't told. Both `entry` commands
+also join a member who never joined the collection themselves, as
+`markObtained` and `markMissing` join whoever they record; `entry
+remove` does it silently, replying that the member "already didn't
+have" the item. `member remove` asks the moderator to confirm first,
+with a button on its private reply.
 
 Members otherwise take part by their own act: `/collection join`, `add`
 or `remove`, and, from B6f, the collections page's "Join this
@@ -52,8 +55,17 @@ TODO(Alex)
 
 ## Consequences
 
+- `entry add` joining a member counts as a change, so it pings them;
+  `entry remove` no longer joins a member who isn't in the collection,
+  as there's nothing to undo, so no row is written without a notice.
 - The check comes before the write, so a refused command leaves no
-  trace. The member's permissions in the channel come with the
+  trace; for `member remove`, before its confirmation, from the
+  command's own interaction. Its notice is then an open follow-up to
+  the button's interaction, as the confirmation it updates is private.
+- The notice follows the write, as it says what changed. If Discord
+  refuses it (an expired interaction, a webhook error), the change
+  stands and the moderator is told privately that the member wasn't,
+  so they can tell them. The member's permissions in the channel come with the
   interaction: Discord's member object has "total permissions of the
   member in the channel, including overwrites, returned when in the
   interaction object" (read 2026-12-06), though the docs don't say in
