@@ -1461,11 +1461,16 @@ them ahead of items 5 and 6.
    (Done above), with members' names asked of Discord (Done above), and
    B6d, live updates (Done above). B6e, who sees usernames, is three
    PRs, all three done (above): the setting, the owner's settings page
-   in React, and an "Unknown member"'s username asked of Discord. The
-   owner will likely add the bot to a
-   server of theirs with up to 3000 members (2026-12-05), so B6f's
-   grid, a column per member, is revisited with them before it's built
-   (the plan's B6f).
+   in React, and an "Unknown member"'s username asked of Discord. B6f
+   was revisited with the owner on 2026-12-06 for a server of up to
+   3000 members (the plan's B6f): members opt in with a "Join this
+   collection" button before ticking, the streams share one read per
+   change, ticks travel as bitsets, and the grid shows the member's own
+   column with up to 10 they pin past 10 members; two PRs, the data
+   (bot) then the page (site, and `/servers` linking it). Before it,
+   B7: a moderator's `/collectionadmin entry` or `member remove` pings
+   the member in a channel they can see (decision 0023), after a probe
+   on the dev bot.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding

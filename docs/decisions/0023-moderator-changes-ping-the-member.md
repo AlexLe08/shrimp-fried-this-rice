@@ -1,0 +1,79 @@
+# 0023: A moderator's change to a member's collection pings that member, in a channel they can see
+
+Status: Accepted · 2026-12-06
+
+## Context
+
+`/collectionadmin` (B4) lets a moderator change another member's part in
+a collection: `entry add` and `entry remove` mark an item obtained or
+not for them, and `member remove` takes them out of a collection with
+their entries. Each replies only to the moderator (ephemeral, with
+mentions turned off), so the member isn't told. `entry add` also joins
+a member who never joined the collection themselves, as `markObtained`
+joins whoever it records.
+
+Members otherwise take part by their own act: `/collection join`, `add`
+or `remove`, and, from B6f, the collections page's "Join this
+collection" button before any tick (the owner's call, 2026-12-06).
+
+The owner's calls of 2026-12-06: moderators keep entering items for any
+member of the server, joined or not, and `member remove` stays; but
+each use that changes something tells the member, by a message in the
+server that pings them, so the change is acknowledged in the open and
+the member can correct a moderator who got it wrong.
+
+Where the message goes, weighed with the owner:
+
+| Place | Cost |
+|---|---|
+| **The reply to the command, in its channel, refused where the member can't see it** | A moderator can't make the change from a channel the member can't view |
+| A notices channel set per server | A setting, a migration and setup, and no answer before it's set |
+| A DM to the member | Not in the server; fails for members whose DMs are closed |
+
+A mention in a channel the member can't view would be no notice at all.
+Discord's docs (read 2026-12-06) don't say whether it notifies them;
+that it doesn't is from memory.
+
+## Decision
+
+`/collectionadmin entry add`, `entry remove` and `member remove`, when
+they change something, reply in the open in the channel where the
+moderator ran them, mentioning only the member concerned, saying who
+changed what and how the member can undo it. If the member can't view
+that channel, the command changes nothing and tells the moderator,
+privately, to run it where the member can see it. A command that
+changes nothing (the member already had the item, say) replies to the
+moderator alone, as now.
+
+**Why:**
+
+TODO(Alex)
+
+## Consequences
+
+- The check comes before the write, so a refused command leaves no
+  trace. The member's permissions in the channel come with the
+  interaction: Discord's member object has "total permissions of the
+  member in the channel, including overwrites, returned when in the
+  interaction object" (read 2026-12-06), though the docs don't say in
+  so many words that a member picked in an option carries them; tried
+  on the dev bot first, else worked out from the channel's overwrites
+  and the member's roles.
+- An interaction's reply is a webhook ("Interactions--both receiving
+  and responding--are webhooks under the hood"), so the notice doesn't
+  depend on the bot's Send Messages in that channel; the docs state no
+  permission for it. Also tried on the dev bot.
+- `allowedMentions` names only the member: the moderator is named in
+  the text but not pinged, nor anyone else an item's name might
+  mention.
+- `member remove` is for members who left the server, too. One who has
+  left can't view any channel, so as written the command refuses them
+  in every channel, and a departed member's entries stay until the
+  owner decides otherwise. **Open until the PR:** whether a member not
+  in the server is the one exception (removed with a private reply, as
+  now, as there's no one to tell).
+- A run of entries for one member is a ping each. If that proves noisy,
+  a batch form is a later change.
+- `/collection join`'s role doesn't change: it remains how a member
+  takes part without ticking anything. The page's Join button calls a
+  route that does the same.
