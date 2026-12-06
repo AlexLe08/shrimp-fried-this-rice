@@ -34,8 +34,12 @@ export interface LiveSource {
 	 * touching the database, which shutdown closes after the streams end.
 	 */
 	read(signal: AbortSignal): Promise<{ data: string } | { end: EndReason }>;
-	/** Whether the viewer may still see it, once a minute: null if so, else why not. */
-	recheck(signal: AbortSignal): Promise<EndReason | null>;
+	/**
+	 * Whether the viewer may still see it, once a minute: null if so, else why
+	 * not; `reread` if they may but what they see has changed (usernames shown
+	 * or hidden, decision 0021), which no change to the topic would tell.
+	 */
+	recheck(signal: AbortSignal): Promise<EndReason | 'reread' | null>;
 }
 
 interface OpenStream {
@@ -177,7 +181,8 @@ async function run(
 		checkTimer = undefined;
 		try {
 			const reason = await source.recheck(ended.signal);
-			if (reason) return finish({ event: 'end', reason });
+			if (reason === 'reread') void send();
+			else if (reason) return finish({ event: 'end', reason });
 		} catch (error) {
 			console.error('Dashboard: a live stream failed to re-check its viewer:', error);
 		}

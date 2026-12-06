@@ -1343,6 +1343,23 @@ Later item), not a follow-up.
   through Cloudflare and the tunnel, and the stream stayed open for over
   an hour on its comments, past Cloudflare's 125 s. Not tried: a
   browser's `EventSource`, and the `restarting` event across a deploy.
+- **Who sees usernames, the setting** (2026-12-05, the first of B6e's
+  three PRs, of
+  [Track B](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page),
+  decision 0021). A migration (`collection_guild_settings`, and
+  `collection_username_roles`, a row per role), its storage, and a
+  `seeUsernames` right worked out with the others from the guard's one
+  fetch: the owner, a chosen role (at most 10), or Manage Server if the
+  owner allows it, none in timeout. The owner's `GET`/`POST
+  /api/servers/<id>/collection-settings` (JSON, `owner`, a fresh check
+  before saving, roles only from those offered), a role Discord reports
+  deleted taken off the list, and the settings deleted with the
+  server's collections when the bot leaves. A choice made in building it:
+  the right comes with the 30 s answer, like the allowed bridge role,
+  rather than the settings being read on each page, so a change reaches
+  a page within 30 s and an open stream at its next re-check. Not tried
+  on the live dashboard: nothing calls the routes until the settings
+  page.
 
 ## Next up
 
@@ -1415,7 +1432,10 @@ them ahead of items 5 and 6.
    accepted). A series, B6a to B6f: B6a, the plan and records, B6b,
    the site's setup (tried live), and B6c, the page's data, are done
    (Done above), with members' names asked of Discord (Done above), and
-   B6d, live updates (Done above). Next, B6e, who sees usernames. The
+   B6d, live updates (Done above). B6e, who sees usernames, is three
+   PRs: the setting (Done above), next the owner's settings page in
+   React, then an "Unknown member"'s username asked of Discord (Get
+   User), after a probe on the dev bot with the owner's OK. The
    owner will likely add the bot to a
    server of theirs with up to 3000 members (2026-12-05), so B6f's
    grid, a column per member, is revisited with them before it's built

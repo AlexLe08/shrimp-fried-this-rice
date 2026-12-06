@@ -8,6 +8,7 @@ import {
 	getItemCount,
 	getItems,
 	getMembers,
+	type UsernameSettings,
 } from '../collections/storage.ts';
 
 /** A server's collections, for `/app`'s list of them. */
@@ -59,7 +60,7 @@ export interface CollectionPage {
 
 export interface PageViewer {
 	userId: string;
-	/** Decision 0021: the server's owner, until B6e's settings name others. */
+	/** Decision 0021: the server's owner, and those the owner chose (`ServerRights.seeUsernames`). */
 	showUsernames: boolean;
 }
 
@@ -130,4 +131,21 @@ export function readEntryChanges(body: unknown): EntryBatch | null {
 	if (ids.length === 0 || ids.length > MAX_ITEMS_PER_COLLECTION) return null;
 	if (!ids.every(isItemId) || new Set(ids).size !== ids.length) return null;
 	return { obtained: obtained as number[], missing: missing as number[] };
+}
+
+// Bounded only: the route checks each against the server's roles.
+const isRoleId = (value: unknown): value is string =>
+	typeof value === 'string' && value.length > 0 && value.length <= 20;
+
+/**
+ * Who sees usernames as the owner's page sends it, `{ manageServer: boolean,
+ * roleIds: [ids] }`, or null if it isn't that: whether each role is one the
+ * server offers, and how many, are the route's to check.
+ */
+export function readUsernameSettings(body: unknown): UsernameSettings | null {
+	if (typeof body !== 'object' || body === null) return null;
+	const { manageServer, roleIds } = body as Record<string, unknown>;
+	if (typeof manageServer !== 'boolean' || !Array.isArray(roleIds)) return null;
+	if (!roleIds.every(isRoleId) || new Set(roleIds).size !== roleIds.length) return null;
+	return { manageServer, roleIds };
 }

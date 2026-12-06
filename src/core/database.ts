@@ -247,6 +247,20 @@ const MIGRATIONS = [
 		PRIMARY KEY (item_id, user_id)
 	);
 	CREATE INDEX collection_entries_user ON collection_entries (user_id);`,
+	// Who sees members' usernames on the collections page besides the server's
+	// owner (decision 0021): Manage Server, off until the owner turns it on, and
+	// the roles they choose, a row each so a role Discord reports deleted goes
+	// with one statement (by role id, which is unique across servers).
+	`CREATE TABLE collection_guild_settings (
+		guild_id TEXT PRIMARY KEY,
+		manage_server_sees_usernames INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE TABLE collection_username_roles (
+		guild_id TEXT NOT NULL,
+		role_id TEXT NOT NULL,
+		PRIMARY KEY (guild_id, role_id)
+	);
+	CREATE INDEX collection_username_roles_role ON collection_username_roles (role_id);`,
 ];
 
 const schemaVersion = db.pragma('user_version', { simple: true }) as number;
@@ -287,5 +301,7 @@ export function __resetForTests(): void {
 	DELETE FROM collection_items;
 	DELETE FROM collection_members;
 	DELETE FROM collection_entries;
+	DELETE FROM collection_guild_settings;
+	DELETE FROM collection_username_roles;
 	`);
 }

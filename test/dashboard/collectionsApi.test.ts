@@ -1,20 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/dashboard/app.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
-import { readEntryChanges } from '../../src/dashboard/collectionsApi.ts';
+import { readEntryChanges, readUsernameSettings } from '../../src/dashboard/collectionsApi.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
 import { USER_REQUESTS_PER_MINUTE } from '../../src/dashboard/rateLimit.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import {
 	MAX_ITEMS_PER_COLLECTION,
+	MAX_USERNAME_ROLES,
 	addItem,
 	createCollection,
 	deleteItem,
 	getCollectionEntries,
 	getMembers,
 	getObtainedItemIds,
+	getUsernameSettings,
 	joinCollection,
 	markObtained,
+	setUsernameSettings,
 	type Collection,
 	type GuildItem,
 } from '../../src/collections/storage.ts';
@@ -425,6 +428,195 @@ describe('/api/ rate limit', () => {
 		expect(response.status).toBe(429);
 		expect(response.headers.get('retry-after')).not.toBeNull();
 		expect(await response.json()).toEqual({ error: 'too-many-requests' });
+	});
+});
+
+// Decision 0021: who besides the owner sees usernames, set by the owner.
+describe('/api/servers/:guildId/collection-settings', () => {
+	const path = '/api/servers/g1/collection-settings';
+	// g1 is @everyone (its id is the server's), r-bot an integration's role:
+	// neither may be chosen. Listed highest first.
+	const serverRoles = {
+		'r-officer': 'Officers',
+		'r-mod': 'Moderators',
+		'r-bot': { name: 'Shrimp', managed: true },
+		g1: '@everyone',
+	};
+	function settingsApp(extraRoles: Record<string, string> = {}) {
+		const guild = fakeGuild(
+			'g1',
+			'Shrimp Hall',
+			{ ...members(), 'id-mod-6666': false, 'id-manager-7777': true },
+			{},
+			{
+				ownerId: 'id-owner-1111',
+				roles: { 'id-mod-6666': ['r-mod'] },
+				serverRoles: { ...serverRoles, ...extraRoles },
+				cached: { 'id-plain-2222': { displayName: 'Bea', username: 'handle-plain' } },
+			},
+		);
+		return { guild, app: createApp({ auth, client: fakeClient([guild]), now: () => NOW }) };
+	}
+	const choices = [
+		{ id: 'r-officer', name: 'Officers' },
+		{ id: 'r-mod', name: 'Moderators' },
+	];
+
+	it("gives the owner the settings, the server's roles they may choose, and the limit", async () => {
+		const response = await settingsApp().app.request(path, { headers: signedIn('id-owner-1111') });
+
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ manageServer: false, roleIds: [], choices, maxRoles: MAX_USERNAME_ROLES });
+	});
+
+	it('leaves out a chosen role the server no longer has', async () => {
+		setUsernameSettings('g1', { manageServer: true, roleIds: ['r-gone', 'r-mod'] });
+
+		const response = await settingsApp().app.request(path, { headers: signedIn('id-owner-1111') });
+
+		expect(await response.json()).toMatchObject({ manageServer: true, roleIds: ['r-mod'] });
+	});
+
+	it('saves what the owner sends and answers with the settings as stored', async () => {
+		const response = await settingsApp().app.request(
+			path,
+			post('id-owner-1111', { manageServer: true, roleIds: ['r-mod', 'r-officer'] }),
+		);
+
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({
+			manageServer: true,
+			roleIds: ['r-mod', 'r-officer'],
+			choices,
+			maxRoles: MAX_USERNAME_ROLES,
+		});
+		expect(getUsernameSettings('g1')).toEqual({ manageServer: true, roleIds: ['r-mod', 'r-officer'] });
+	});
+
+	it.each([
+		['the server does not have', 'r-gone'],
+		['an integration holds', 'r-bot'],
+		['@everyone', 'g1'],
+	])('refuses a role %s, writing nothing', async (_what, roleId) => {
+		const response = await settingsApp().app.request(
+			path,
+			post('id-owner-1111', { manageServer: true, roleIds: ['r-mod', roleId] }),
+		);
+
+		expect(response.status).toBe(400);
+		expect(await response.json()).toEqual({ error: 'unknown-role' });
+		expect(getUsernameSettings('g1')).toEqual({ manageServer: false, roleIds: [] });
+	});
+
+	it(`refuses more than ${MAX_USERNAME_ROLES} roles, writing nothing`, async () => {
+		const extra = Object.fromEntries(
+			Array.from({ length: MAX_USERNAME_ROLES + 1 }, (_, i) => [`${i + 100}`, `Role ${i}`]),
+		);
+
+		const response = await settingsApp(extra).app.request(
+			path,
+			post('id-owner-1111', { manageServer: false, roleIds: Object.keys(extra) }),
+		);
+
+		expect(response.status).toBe(400);
+		expect(await response.json()).toEqual({ error: 'too-many-roles' });
+		expect(getUsernameSettings('g1').roleIds).toEqual([]);
+	});
+
+	it.each([
+		['no flag', { roleIds: [] }],
+		['a flag that is not a boolean', { manageServer: 'yes', roleIds: [] }],
+		['roles that are not a list', { manageServer: true, roleIds: 'r-mod' }],
+		['a role id that is not a string', { manageServer: true, roleIds: [202] }],
+		['a role twice', { manageServer: true, roleIds: ['r-mod', 'r-mod'] }],
+		['a body that is not JSON', 'not json'],
+	])('answers 400 to %s, writing nothing', async (_what, body) => {
+		const response = await settingsApp().app.request(path, post('id-owner-1111', body));
+
+		expect(response.status).toBe(400);
+		expect(await response.json()).toEqual({ error: 'invalid' });
+		expect(getUsernameSettings('g1')).toEqual({ manageServer: false, roleIds: [] });
+	});
+
+	it('answers 415 to a body that is not JSON by its content type', async () => {
+		const response = await settingsApp().app.request(
+			path,
+			post('id-owner-1111', '{"manageServer":true,"roleIds":[]}', { 'content-type': 'text/plain' }),
+		);
+
+		expect(response.status).toBe(415);
+		expect(getUsernameSettings('g1')).toEqual({ manageServer: false, roleIds: [] });
+	});
+
+	it('answers 413 to a body larger than any settings', async () => {
+		const body = JSON.stringify({ manageServer: true, roleIds: [], padding: 'x'.repeat(2000) });
+
+		const response = await settingsApp().app.request(path, post('id-owner-1111', body));
+
+		expect(response.status).toBe(413);
+		expect(await response.json()).toEqual({ error: 'too-large' });
+	});
+
+	// Decision 0012: within the guard's 30 s answer, a former owner still passes it.
+	it('refuses a former owner after the server changed hands, writing nothing', async () => {
+		const { app, guild } = settingsApp();
+		await app.request(path, { headers: signedIn('id-owner-1111') });
+		guild.ownerId = 'id-plain-2222';
+
+		const response = await app.request(path, post('id-owner-1111', { manageServer: true, roleIds: [] }));
+
+		expect(response.status).toBe(404);
+		expect(getUsernameSettings('g1')).toEqual({ manageServer: false, roleIds: [] });
+	});
+
+	describe("what it changes on a collection's page", () => {
+		async function usernamesFor(userId: string) {
+			const c = collection();
+			joinCollection('g1', c.id, 'id-plain-2222', 1);
+			const response = await settingsApp().app.request(`/api/servers/g1/collections/${c.id}`, {
+				headers: signedIn(userId),
+			});
+			const page = (await response.json()) as { members: { username?: string }[] };
+			return page.members.map((member) => member.username);
+		}
+
+		it('shows usernames to a member with a chosen role', async () => {
+			setUsernameSettings('g1', { manageServer: false, roleIds: ['r-mod'] });
+
+			expect(await usernamesFor('id-mod-6666')).toEqual(['handle-plain']);
+		});
+
+		it('shows none to Manage Server while the owner has not allowed it', async () => {
+			setUsernameSettings('g1', { manageServer: false, roleIds: ['r-mod'] });
+
+			expect(await usernamesFor('id-manager-7777')).toEqual([undefined]);
+		});
+
+		it('shows them to Manage Server once the owner allows it', async () => {
+			setUsernameSettings('g1', { manageServer: true, roleIds: [] });
+
+			expect(await usernamesFor('id-manager-7777')).toEqual(['handle-plain']);
+		});
+
+		it('still shows none to a member with neither', async () => {
+			setUsernameSettings('g1', { manageServer: true, roleIds: ['r-mod'] });
+
+			expect(await usernamesFor('id-plain-2222')).toEqual([undefined]);
+		});
+	});
+});
+
+describe('readUsernameSettings', () => {
+	it('reads the settings as sent', () => {
+		expect(readUsernameSettings({ manageServer: false, roleIds: ['123', '456'] })).toEqual({
+			manageServer: false,
+			roleIds: ['123', '456'],
+		});
+	});
+
+	it("refuses null, and a role id longer than any of Discord's", () => {
+		expect(readUsernameSettings(null)).toBeNull();
+		expect(readUsernameSettings({ manageServer: false, roleIds: ['1'.repeat(21)] })).toBeNull();
 	});
 });
 
