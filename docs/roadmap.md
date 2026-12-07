@@ -1489,7 +1489,14 @@ them ahead of items 5 and 6.
    (decision 0016), are done (Done above). Decision 0018 marks chat in
    the two cases 0016's Consequences left silent, the helper away and
    RCON failing with the server up: both done (Done above). Track A's
-   two-way chat has nothing left in Next up.
+   two-way chat has nothing left in Next up. Next for the dashboard, at
+   the owner's ask of 2026-12-07 and before the collections' moderator
+   actions (B8, planned in #142 with decision 0024):
+   [D2a](plans/minecraft-ff14-features.md#d2a-server-settings), a
+   server settings page every feature reads (decision 0025):
+   admin and moderator roles, a notices channel, and which roles can't
+   use the admin commands yet. The bridges' allowed role becomes an
+   admin role.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), the catalog imported
