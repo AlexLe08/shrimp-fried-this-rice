@@ -6,6 +6,7 @@ import {
 	type ServerSettingsChange,
 	type ServerSettingsProblem,
 } from './serverSettings.ts';
+import { CommandAccessSection } from './CommandAccessSection.tsx';
 
 type Loaded =
 	| { state: 'loading' }
@@ -205,93 +206,104 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 	};
 
 	return (
-		<form onSubmit={(event) => void save(event)}>
-			<p>
-				These settings are for every feature of the bot. The server's owner and members with Administrator are always
-				admins. Admins manage the server's reminders, Minecraft servers and collections on this dashboard; moderators
-				look after members, such as their collection entries. No one is either while in timeout.
-			</p>
-			{!canChangeAdmins && (
-				<p className="hint">
-					Only the server's owner and Administrators can change who the admins are. You can change the moderators.
+		<>
+			<form onSubmit={(event) => void save(event)}>
+				<p>
+					These settings are for every feature of the bot. The server's owner and members with Administrator are always
+					admins. Admins manage the server's reminders, Minecraft servers and collections on this dashboard; moderators
+					look after members, such as their collection entries. No one is either while in timeout.
 				</p>
-			)}
-			<fieldset disabled={saving || !canChangeAdmins}>
-				<legend>Manage Server</legend>
-				<label>
-					<input
-						type="checkbox"
-						checked={form.manageServerIsAdmin}
-						onChange={(event) => edit({ ...form, manageServerIsAdmin: event.target.checked })}
-					/>{' '}
-					Members with Manage Server are admins
-				</label>
-				<p className="hint">Off unless you turn it on: Manage Server is often given for other bots or server tasks.</p>
-			</fieldset>
-			<fieldset disabled={saving}>
-				<legend>
-					Roles ({form.adminRoleIds.length} of {maxRoles} admin, {form.moderatorRoleIds.length} of {maxRoles} moderator)
-				</legend>
-				{saved.choices.length === 0 ? (
-					<p>The server has no roles to choose.</p>
-				) : (
-					<ul className="choices">
-						{saved.choices.map((choice) => {
-							const tier = tierOf(choice.id);
-							return (
-								<li key={choice.id}>
-									<label>
-										{choice.name}{' '}
-										<select
-											aria-label={choice.name}
-											aria-describedby="roles-hint"
-											value={tier}
-											// An admin role is the owner's and Administrators' to move.
-											disabled={!canChangeAdmins && tier === 'admin'}
-											onChange={(event) => setTier(choice.id, event.target.value as Tier)}
-										>
-											<option value="none">No access</option>
-											<option
-												value="moderator"
-												disabled={tier !== 'moderator' && form.moderatorRoleIds.length >= maxRoles}
-											>
-												Moderator
-											</option>
-											<option
-												value="admin"
-												disabled={!canChangeAdmins || (tier !== 'admin' && form.adminRoleIds.length >= maxRoles)}
-											>
-												Admin
-											</option>
-										</select>
-									</label>
-								</li>
-							);
-						})}
-					</ul>
-				)}
-				<p className="hint" id="roles-hint">
-					Anyone who can give one of these roles can make themselves, or anyone else, an admin or moderator. @everyone
-					and roles an integration holds aren't offered.
-				</p>
-			</fieldset>
-			<button type="submit" disabled={saving || !changed}>
-				{saving ? 'Saving…' : 'Save'}
-			</button>
-			<div aria-live="polite">
-				{notice === 'saved' && (
-					<p className="notice notice-saved">Saved. Members see the change on the dashboard within 30 seconds.</p>
-				)}
-				{notice === 'admins-changed' && (
-					<p className="notice notice-problem">
-						Someone changed the admins since you opened this page. It shows them as they are now, with your changes to
-						the moderators kept: check them and save again.
+				{!canChangeAdmins && (
+					<p className="hint">
+						Only the server's owner and Administrators can change who the admins are. You can change the moderators.
 					</p>
 				)}
-				{notice !== null && notice !== 'saved' && notice !== 'admins-changed' && (
-					<p className="notice notice-problem">{problemText(notice, maxRoles)}</p>
-				)}
-			</div>
-		</form>
+				<fieldset disabled={saving || !canChangeAdmins}>
+					<legend>Manage Server</legend>
+					<label>
+						<input
+							type="checkbox"
+							checked={form.manageServerIsAdmin}
+							onChange={(event) => edit({ ...form, manageServerIsAdmin: event.target.checked })}
+						/>{' '}
+						Members with Manage Server are admins
+					</label>
+					<p className="hint">
+						Off unless you turn it on: Manage Server is often given for other bots or server tasks.
+					</p>
+				</fieldset>
+				<fieldset disabled={saving}>
+					<legend>
+						Roles ({form.adminRoleIds.length} of {maxRoles} admin, {form.moderatorRoleIds.length} of {maxRoles}{' '}
+						moderator)
+					</legend>
+					{saved.choices.length === 0 ? (
+						<p>The server has no roles to choose.</p>
+					) : (
+						<ul className="choices">
+							{saved.choices.map((choice) => {
+								const tier = tierOf(choice.id);
+								return (
+									<li key={choice.id}>
+										<label>
+											{choice.name}{' '}
+											<select
+												aria-label={choice.name}
+												aria-describedby="roles-hint"
+												value={tier}
+												// An admin role is the owner's and Administrators' to move.
+												disabled={!canChangeAdmins && tier === 'admin'}
+												onChange={(event) => setTier(choice.id, event.target.value as Tier)}
+											>
+												<option value="none">No access</option>
+												<option
+													value="moderator"
+													disabled={tier !== 'moderator' && form.moderatorRoleIds.length >= maxRoles}
+												>
+													Moderator
+												</option>
+												<option
+													value="admin"
+													disabled={!canChangeAdmins || (tier !== 'admin' && form.adminRoleIds.length >= maxRoles)}
+												>
+													Admin
+												</option>
+											</select>
+										</label>
+									</li>
+								);
+							})}
+						</ul>
+					)}
+					<p className="hint" id="roles-hint">
+						Anyone who can give one of these roles can make themselves, or anyone else, an admin or moderator. @everyone
+						and roles an integration holds aren't offered.
+					</p>
+				</fieldset>
+				<button type="submit" disabled={saving || !changed}>
+					{saving ? 'Saving…' : 'Save'}
+				</button>
+				<div aria-live="polite">
+					{notice === 'saved' && (
+						<p className="notice notice-saved">Saved. Members see the change on the dashboard within 30 seconds.</p>
+					)}
+					{notice === 'admins-changed' && (
+						<p className="notice notice-problem">
+							Someone changed the admins since you opened this page. It shows them as they are now, with your changes to
+							the moderators kept: check them and save again.
+						</p>
+					)}
+					{notice !== null && notice !== 'saved' && notice !== 'admins-changed' && (
+						<p className="notice notice-problem">{problemText(notice, maxRoles)}</p>
+					)}
+				</div>
+			</form>
+			<CommandAccessSection
+				guildId={guildId}
+				fetchFn={fetchFn}
+				rolesKey={`${saved.adminRoleIds.join()}|${saved.moderatorRoleIds.join()}`}
+				roleCounts={{ admin: saved.adminRoleIds.length, moderator: saved.moderatorRoleIds.length }}
+			/>
+		</>
 	);
 }
