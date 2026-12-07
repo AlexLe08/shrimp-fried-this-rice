@@ -1,4 +1,6 @@
+import { CollectionPage } from './CollectionPage.tsx';
 import { CollectionSettingsPage } from './CollectionSettingsPage.tsx';
+import { CollectionsListPage } from './CollectionsListPage.tsx';
 import { routeOf, type Route } from './routes.ts';
 import { useBotStatus, type BotStatus } from './useBotStatus.ts';
 
@@ -27,6 +29,15 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 					<CollectionSettingsPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
 				</>
 			);
+		case 'collections':
+			return (
+				<>
+					<h1>Collections</h1>
+					<CollectionsListPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
+				</>
+			);
+		case 'collection':
+			return <CollectionPage guildId={route.guildId} collectionId={route.collectionId} {...(fetchFn && { fetchFn })} />;
 		case 'not-found':
 			return (
 				<>
@@ -41,10 +52,12 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 
 export function App({ fetchFn, path = window.location.pathname }: { fetchFn?: typeof fetch; path?: string }) {
 	const status = useBotStatus(fetchFn);
+	const route = routeOf(path);
 
 	return (
-		<main>
-			<Page route={routeOf(path)} fetchFn={fetchFn} />
+		// The grid needs the width; prose pages keep a readable measure.
+		<main className={route.page === 'collection' ? 'wide' : undefined}>
+			<Page route={route} fetchFn={fetchFn} />
 			<section aria-live="polite" className={`status status-${status}`}>
 				{status === 'updated' ? (
 					<p>

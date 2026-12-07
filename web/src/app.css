@@ -53,3 +53,72 @@ fieldset {
 .notice-problem {
 	border-color: darkorange;
 }
+
+main.wide {
+	max-width: 80rem;
+}
+
+.filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1.5rem;
+	margin: 1rem 0;
+}
+
+/* Scrolls sideways on its own, on a phone or with many columns, rather than the whole page. */
+.table-scroll {
+	overflow-x: auto;
+	max-width: 100%;
+}
+
+table {
+	border-collapse: collapse;
+}
+
+th,
+td {
+	padding: 0.25rem 0.5rem;
+	text-align: left;
+	border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.grid td {
+	text-align: center;
+}
+
+/* The item names and the viewer's own column stay in place while the rest scrolls. */
+.grid .item-col,
+.grid .own-col {
+	position: sticky;
+	background: Canvas;
+	z-index: 1;
+}
+
+.grid .item-col {
+	left: 0;
+	width: 10rem;
+	min-width: 10rem;
+	max-width: 10rem;
+}
+
+.grid .own-col {
+	left: 11rem;
+	border-right: 2px solid color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.grid .category {
+	position: sticky;
+	left: 0;
+	background: Canvas;
+	padding-top: 1rem;
+	font-size: 1.1em;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
