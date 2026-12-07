@@ -96,17 +96,24 @@ export function roleMayUse(
 }
 
 /**
- * Whether a channel entry turns the command off anywhere: the command's own,
- * or the bot's for a channel (All Channels included) the command doesn't set
- * itself, as the command's entry for a channel comes first.
+ * Whether a channel entry turns the command off anywhere, in the flowchart's
+ * order for a channel: the command's entry for it, the command's All
+ * Channels (the server's id minus one), then the bot's for it, the bot's All
+ * Channels. So once the command has an All Channels entry, the bot's channel
+ * entries are never reached.
  */
-function limitedToChannels(own: readonly CommandPermission[], app: readonly CommandPermission[]): boolean {
+function limitedToChannels(
+	guildId: string,
+	own: readonly CommandPermission[],
+	app: readonly CommandPermission[],
+): boolean {
+	// Discord's ids are digits; anything else has no All Channels entry to find.
+	const allChannels = /^\d+$/.test(guildId) ? String(BigInt(guildId) - 1n) : null;
 	const ownChannels = own.filter(isChannelEntry);
+	if (ownChannels.some((entry) => !entry.permission)) return true;
+	if (ownChannels.some((entry) => entry.id === allChannels)) return false;
 	const setByCommand = new Set(ownChannels.map((entry) => entry.id));
-	return (
-		ownChannels.some((entry) => !entry.permission) ||
-		app.some((entry) => isChannelEntry(entry) && !setByCommand.has(entry.id) && !entry.permission)
-	);
+	return app.some((entry) => isChannelEntry(entry) && !setByCommand.has(entry.id) && !entry.permission);
 }
 
 /**
@@ -135,7 +142,7 @@ export function commandAccessIn(
 			});
 			return verdict === true ? [] : [{ id: role.id, name: role.name, reason: verdict }];
 		});
-		return { name, tier, registered: true, blocked, limitedToChannels: limitedToChannels(own, app) };
+		return { name, tier, registered: true, blocked, limitedToChannels: limitedToChannels(guildId, own, app) };
 	});
 }
 

@@ -51,13 +51,13 @@ function CommandRow({
 					{command.blocked.map((role) => (
 						<li key={role.id}>
 							{role.name}
-							{role.reason === 'denied' ? ' (turned off for it in Discord)' : ''}
+							{role.reason === 'denied' ? ' (turned off in Discord)' : ''}
 						</li>
 					))}
 				</ul>
 			)}
 			{command.registered && command.limitedToChannels && (
-				<p className="hint">Discord also turns it off in some channels, for everyone.</p>
+				<p className="hint">Discord also turns it off in some channels (Administrators aside).</p>
 			)}
 			{command.name === 'collectionadmin' && (
 				<p className="hint">Its catalog subcommands stay the admins', whatever Discord allows.</p>

@@ -807,13 +807,15 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	app.get('/api/servers/:guildId/settings/command-access', requires('admin'), async (c) => {
 		const server = c.get('server');
 		const guild = guildIn(server.id);
+		// Read before Discord is asked: its answer may come after shutdown has
+		// closed the database (a read took up to 2.6 s, past CLOSE_GRACE_MS).
+		const { adminRoleIds, moderatorRoleIds } = roleSettingsOf(server.id);
 		const overrides = guild && options.commandOverrides ? await options.commandOverrides(server.id) : null;
 		if (!guild || !overrides) return c.json({ error: 'unavailable' }, 503);
 		const roleOf = (id: string): AccessRole[] => {
 			const role = guild.roles.cache.get(id);
 			return role ? [{ id, name: role.name, permissions: role.permissions.bitfield }] : [];
 		};
-		const { adminRoleIds, moderatorRoleIds } = roleSettingsOf(server.id);
 		const everyone = guild.roles.cache.get(server.id)?.permissions.bitfield ?? 0n;
 		return c.json({
 			botName: overrides.botName,

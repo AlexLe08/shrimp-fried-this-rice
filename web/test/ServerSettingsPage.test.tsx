@@ -275,7 +275,7 @@ describe("the settings page's command access (decision 0025)", () => {
 			/\/recruit, for moderators and admins\. These admin and moderator roles can't use it yet:Mods/,
 		);
 		expect(text).toMatch(/Discord also turns it off in some channels/);
-		expect(text).toMatch(/\/collectionadmin.*Admins \(turned off for it in Discord\)/);
+		expect(text).toMatch(/\/collectionadmin.*Admins \(turned off in Discord\)/);
 		expect(text).toMatch(/Server Settings → Integrations, choose Manage beside Shrimp/);
 	});
 

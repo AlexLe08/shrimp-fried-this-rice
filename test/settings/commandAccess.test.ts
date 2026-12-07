@@ -175,6 +175,9 @@ describe('commandAccessIn (decision 0025)', () => {
 		expect(limited({ 'c-reminder': [channel('c1', false)] })).toBe(true);
 		expect(limited({ 'c-reminder': [channel(ALL_CHANNELS, false), channel('c1', true)] })).toBe(true);
 		expect(limited({ [APP]: [channel(ALL_CHANNELS, false)] })).toBe(true);
+		// The command's All Channels comes before the bot's entries for channels.
+		expect(limited({ [APP]: [channel('c1', false)], 'c-reminder': [channel(ALL_CHANNELS, true)] })).toBe(false);
+		expect(limited({ [APP]: [channel(ALL_CHANNELS, false)], 'c-reminder': [channel(ALL_CHANNELS, true)] })).toBe(false);
 		// The command's own entry for a channel comes before the bot's.
 		expect(limited({ [APP]: [channel('c1', false)], 'c-reminder': [channel('c1', true)] })).toBe(false);
 	});
