@@ -1995,7 +1995,8 @@ describe('route access', () => {
 
 	it('keeps every owner and member route under /servers/:guildId or /api/servers/:guildId, where the guard runs', () => {
 		for (const [route, access] of declared) {
-			if (underGuard(access)) expect(route.split(' ')[1]).toMatch(/^(\/api)?\/servers\/:guildId\//);
+			// The guard's wildcard matches the server's own path too, as for its admin page.
+			if (underGuard(access)) expect(route.split(' ')[1]).toMatch(/^(\/api)?\/servers\/:guildId(\/|$)/);
 		}
 	});
 

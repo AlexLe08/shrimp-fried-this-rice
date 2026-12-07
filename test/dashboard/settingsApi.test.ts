@@ -6,6 +6,8 @@ import { startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings } from '../../src/settings/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
+import { createCollection } from '../../src/collections/storage.ts';
+import { testBridge } from '../minecraft/testBridge.ts';
 
 const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
 const NOW = 1_000_000;
@@ -370,5 +372,65 @@ describe('readRoleSettings', () => {
 		['a role id that is a number', { manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [7] }],
 	])('refuses %s', (_case, body) => {
 		expect(readRoleSettings(body)).toBeNull();
+	});
+});
+
+// /app's navigation: the pages /servers would link for this viewer.
+describe('GET /api/servers/:guildId', () => {
+	beforeEach(() => saveRoles(['r-admin'], ['r-mod']));
+
+	const pagesFor = async (userId: string) => {
+		const response = await settingsApp().request('/api/servers/g1', { headers: signedIn(userId) });
+		expect(response.status).toBe(200);
+		return (await response.json()) as { name: string; pages: Record<string, boolean> };
+	};
+
+	it("gives the owner every page the server has, and the server's name", async () => {
+		createCollection('g1', 'Mounts', NOW);
+		testBridge();
+
+		expect(await pagesFor('u-owner')).toEqual({
+			name: 'Shrimp Hall',
+			pages: {
+				settings: true,
+				reminders: true,
+				minecraft: true,
+				minecraftAccounts: true,
+				collections: true,
+				collectionSettings: true,
+			},
+		});
+	});
+
+	it("gives an admin by role the admins' pages, not the owner's", async () => {
+		expect((await pagesFor('u-admin')).pages).toEqual({
+			settings: true,
+			reminders: true,
+			minecraft: true,
+			minecraftAccounts: false,
+			collections: false,
+			collectionSettings: false,
+		});
+	});
+
+	it('gives a moderator or plain member only the pages any member has, where the server has them', async () => {
+		testBridge();
+		const none = {
+			settings: false,
+			reminders: false,
+			minecraft: false,
+			minecraftAccounts: true,
+			collections: false,
+			collectionSettings: false,
+		};
+
+		expect((await pagesFor('u-mod')).pages).toEqual(none);
+		expect((await pagesFor('u-plain')).pages).toEqual(none);
+	});
+
+	it('answers 404 to someone who is not a member', async () => {
+		const response = await settingsApp().request('/api/servers/g1', { headers: signedIn('u-stranger') });
+
+		expect(response.status).toBe(404);
 	});
 });
