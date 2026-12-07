@@ -1,8 +1,15 @@
 /** The app's pages, by path. Cloudflare serves index.html for every path under /app (wrangler.jsonc). */
-export type Route = { page: 'home' } | { page: 'collection-settings'; guildId: string } | { page: 'not-found' };
+export type Route =
+	| { page: 'home' }
+	| { page: 'collection-settings'; guildId: string }
+	| { page: 'collections'; guildId: string }
+	| { page: 'collection'; guildId: string; collectionId: number }
+	| { page: 'not-found' };
 
 // A Discord ID: digits only, so it can go into an /api/ path as it is.
 const SNOWFLAKE = /^\d{17,20}$/;
+// As the bot reads one (collectionIdOf in src/dashboard/app.ts): bounded, so it stays a precise number.
+const COLLECTION_ID = /^\d{1,15}$/;
 
 /**
  * Which page a path is. Matched by hand rather than with a router library:
@@ -13,15 +20,12 @@ export function routeOf(pathname: string): Route {
 	if (parts[0] !== 'app') return { page: 'not-found' };
 	const [, ...rest] = parts;
 	if (rest.length === 0) return { page: 'home' };
-	const [servers, guildId, page] = rest;
-	if (
-		rest.length === 3 &&
-		servers === 'servers' &&
-		guildId !== undefined &&
-		SNOWFLAKE.test(guildId) &&
-		page === 'collection-settings'
-	) {
-		return { page: 'collection-settings', guildId };
+	const [servers, guildId, page, collectionId] = rest;
+	if (servers !== 'servers' || guildId === undefined || !SNOWFLAKE.test(guildId)) return { page: 'not-found' };
+	if (rest.length === 3 && page === 'collection-settings') return { page: 'collection-settings', guildId };
+	if (rest.length === 3 && page === 'collections') return { page: 'collections', guildId };
+	if (rest.length === 4 && page === 'collections' && collectionId !== undefined && COLLECTION_ID.test(collectionId)) {
+		return { page: 'collection', guildId, collectionId: Number(collectionId) };
 	}
 	return { page: 'not-found' };
 }

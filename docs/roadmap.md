@@ -1407,6 +1407,30 @@ Later item), not a follow-up.
   asking Discord for the thread's members). Not tried live: the open
   follow-up after `member remove`'s private confirmation, and the
   commands themselves on the dev bot.
+- **The collections page** (2026-12-07, B6f of
+  [Track B](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page),
+  as revisited with the owner on 2026-12-06, in one PR at the owner's
+  call of 2026-12-07). `/app/servers/<id>/collections/<id>`: the member
+  summary (100 rows at a time, a search, usernames to copy for those who
+  may see them), the grid (everyone's column at 10 members or fewer, else
+  up to 10 pins kept in the browser by name), filters, the stream's
+  status, the Join button, and ticks in batches (`web/src/ticks.ts`);
+  `/app/servers/<id>/collections` lists a server's collections, and
+  `/servers` links both, and the owner's settings page. On the bot: each
+  member's ticks as a base64 bitset, the page sent as `{ you, page }`
+  with the page built and serialised once per change for every stream
+  that sees the same thing (`dashboard/sharedReads.ts`, `changeCount` in
+  `core/liveUpdates.ts`), the join route, and ticks refused until joined.
+  Two choices made in building it: only a read after a change shares a
+  build, and only one made since that change, so a page load, a
+  stream's opening read and a re-read after the viewer's rights changed
+  build afresh (a time window would have handed a page its username
+  late, against B6e's "there at the next read"); and the database is
+  read before the wait for names, so a shared build that outlasts its
+  streams touches nothing after shutdown closes the database. Not tried
+  live: the page itself, in a browser against the running bot (the tests
+  fake the bot and the stream), a browser's `EventSource`, ticks sent as
+  a tab closes, and the sticky columns on a phone.
 
 ## Next up
 
@@ -1471,24 +1495,13 @@ them ahead of items 5 and 6.
    Per-server collections (FF14 mounts first), the catalog imported
    once from the group's spreadsheet; members tick their own items.
    B2 to B5 (storage, `/collection`, `/collectionadmin` and its export)
-   are done (Done above); next B6, the dashboard's collections page,
-   planned in detail with the owner on 2026-12-04
-   ([B6](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page)):
-   the dashboard's first React page, at `/app`, with live updates and
-   members' usernames for whom the owner chooses (decisions 0019 to 0021,
-   accepted). A series, B6a to B6f: B6a, the plan and records, B6b,
-   the site's setup (tried live), and B6c, the page's data, are done
-   (Done above), with members' names asked of Discord (Done above), and
-   B6d, live updates (Done above). B6e, who sees usernames, is three
-   PRs, all three done (above): the setting, the owner's settings page
-   in React, and an "Unknown member"'s username asked of Discord. B6f
-   was revisited with the owner on 2026-12-06 for a server of up to
-   3000 members (the plan's B6f): members opt in with a "Join this
-   collection" button before ticking, the streams share one read per
-   change, ticks travel as bitsets, and the grid shows the member's own
-   column with up to 10 they pin past 10 members; two PRs, the data
-   (bot) then the page (site, and `/servers` linking it). B7, a
-   moderator's change pinging the member, came before it (Done above).
+   are done (Done above), and so is B6, the dashboard's collections
+   page, planned with the owner on 2026-12-04
+   ([B6](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page);
+   decisions 0019 to 0021): B6a to B6f (Done above), B6f in one PR at
+   the owner's call of 2026-12-07, and B7, a moderator's change pinging
+   the member (Done above). Left: trying the page live (its Done entry
+   lists what wasn't). Track B has nothing else in Next up.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding

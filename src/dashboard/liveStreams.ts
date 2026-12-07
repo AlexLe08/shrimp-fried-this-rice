@@ -32,8 +32,12 @@ export interface LiveSource {
 	 * What the page shows now, as JSON, or why the stream should end. `signal`
 	 * aborts once the stream has ended: after an await, check it before
 	 * touching the database, which shutdown closes after the streams end.
+	 * `afterChange` when it reads because the topic changed, as every stream
+	 * on it does together, so it may share a read made since that change
+	 * (sharedReads.ts); not when the stream opens or its viewer's rights
+	 * changed.
 	 */
-	read(signal: AbortSignal): Promise<{ data: string } | { end: EndReason }>;
+	read(signal: AbortSignal, afterChange: boolean): Promise<{ data: string } | { end: EndReason }>;
 	/**
 	 * Whether the viewer may still see it, once a minute: null if so, else why
 	 * not; `reread` if they may but what they see has changed (usernames shown
@@ -112,7 +116,9 @@ async function run(
 	// A count, as a comment and a page may be under way at once.
 	let writing = 0;
 	let reading = false;
-	let changedAgain = false;
+	// Null unless something asked for a read while one was under way; then
+	// whether that next read may share (LiveSource.read's `afterChange`).
+	let readAgain: boolean | null = null;
 	let first = true;
 	let sendTimer: ReturnType<typeof setTimeout> | undefined;
 	let checkTimer: ReturnType<typeof setTimeout> | undefined;
@@ -140,21 +146,26 @@ async function run(
 		void write({ event: last.event, data }).finally(finished);
 	};
 
-	const send = async () => {
+	const send = async (afterChange: boolean) => {
 		if (reading) {
-			changedAgain = true;
+			// Read again after this one, sharing only if everything that asked
+			// was a change: a viewer's changed rights no other stream reflects.
+			readAgain = (readAgain ?? true) && afterChange;
 			return;
 		}
 		reading = true;
+		let shared = afterChange;
 		try {
-			do {
-				changedAgain = false;
-				const snapshot = await source.read(ended.signal);
+			for (;;) {
+				const snapshot = await source.read(ended.signal, shared);
 				if (ended.signal.aborted) return;
 				if ('end' in snapshot) return finish({ event: 'end', reason: snapshot.end });
 				await write({ event: 'page', data: snapshot.data, ...(first && { retry: timing.retry }) });
 				first = false;
-			} while (changedAgain && !ended.signal.aborted);
+				if (readAgain === null || ended.signal.aborted) break;
+				shared = readAgain;
+				readAgain = null;
+			}
 		} catch (error) {
 			console.error('Dashboard: a live stream failed to read its page; ending it:', error);
 			// No event: the page reconnects after its retry and reads afresh.
@@ -167,7 +178,7 @@ async function run(
 	const stopListening = onChange(source.topic, () => {
 		sendTimer ??= setTimeout(() => {
 			sendTimer = undefined;
-			void send();
+			void send(true);
 		}, SEND_DELAY_MS);
 	});
 
@@ -181,7 +192,7 @@ async function run(
 		checkTimer = undefined;
 		try {
 			const reason = await source.recheck(ended.signal);
-			if (reason === 'reread') void send();
+			if (reason === 'reread') void send(false);
 			else if (reason) return finish({ event: 'end', reason });
 		} catch (error) {
 			console.error('Dashboard: a live stream failed to re-check its viewer:', error);
@@ -193,6 +204,6 @@ async function run(
 	stream.onAbort(() => finish());
 	entry.restart = () => finish({ event: 'restarting' });
 
-	await send();
+	await send(false);
 	await done;
 }

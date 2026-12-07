@@ -50,11 +50,15 @@ import {
 import {
 	collectionList,
 	collectionMemberIds,
-	collectionPage,
+	collectionSnapshot,
+	pageFor,
 	readEntryChanges,
 	readUsernameSettings,
+	sharedPage,
 	type PageViewer,
+	type SharedPage,
 } from './collectionsApi.ts';
+import { SharedReads } from './sharedReads.ts';
 import { LOOKUP_WAIT_MS, createMemberNames, type MemberNames } from '../core/memberNames.ts';
 import { createUsernames, type Usernames } from '../core/usernames.ts';
 import { LiveStreams } from './liveStreams.ts';
@@ -65,7 +69,9 @@ import {
 	MAX_USERNAME_ROLES,
 	applyEntryChanges,
 	collectionTopic,
+	getCollections,
 	getUsernameSettings,
+	joinCollection,
 	setUsernameSettings,
 } from '../collections/storage.ts';
 import { reminderState } from '../reminders/reminderState.ts';
@@ -185,6 +191,7 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/collections': 'member',
 	'GET /api/servers/:guildId/collections/:collectionId': 'member',
 	'POST /api/servers/:guildId/collections/:collectionId/entries': 'member',
+	'POST /api/servers/:guildId/collections/:collectionId/join': 'member',
 	'GET /api/servers/:guildId/collections/:collectionId/events': 'member',
 	'GET /api/servers/:guildId/collection-settings': 'owner',
 	'POST /api/servers/:guildId/collection-settings': 'owner',
@@ -487,30 +494,42 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		showUsernames: rights.seeUsernames,
 	});
 
-	// The page's data, for its route and its stream alike, so the two can't
-	// differ in what a viewer sees; undefined if the collection isn't there.
-	// `signal` aborts once a stream has ended, after which it mustn't touch
-	// the database, which shutdown closes.
-	const readPage = async (guildId: string, id: number, viewer: PageViewer, signal?: AbortSignal) => {
-		const memberIds = collectionMemberIds(guildId, id);
+	// A page as every viewer who sees the same thing sees it. The database is
+	// read before the wait for names, as a shared build may outlast the
+	// streams waiting on it, and shutdown closes the database after them.
+	const buildPage = async (guildId: string, id: number, showUsernames: boolean) => {
+		const snapshot = collectionSnapshot(guildId, id);
 		const guild = guildIn(guildId);
-		if (!memberIds || !guild) return undefined;
+		if (!snapshot || !guild) return undefined;
 		// The cache is near empty after a restart, so names are asked of Discord.
 		const started = performance.now();
-		const memberOf = await memberNames.lookup(guild, memberIds);
-		if (signal?.aborted) return undefined;
+		const memberOf = await memberNames.lookup(guild, snapshot.memberIds);
 		let usernameOf: ((userId: string) => string | undefined) | undefined;
-		if (viewer.showUsernames) {
+		if (showUsernames) {
 			// Only those Discord said have left: one not named yet is still in
 			// the server, and has their name and username at a later read, so
 			// asking about them would spend the budget leavers need. Both lookups
 			// share one wait, so a page still answers within the dashboard's
 			// 2 s grace at shutdown; what's late is there at the next read.
-			const left = memberIds.filter((userId) => memberOf(userId) === null);
+			const left = snapshot.memberIds.filter((userId) => memberOf(userId) === null);
 			usernameOf = await usernames.lookup(left, LOOKUP_WAIT_MS - (performance.now() - started));
-			if (signal?.aborted) return undefined;
 		}
-		return collectionPage(guildId, id, viewer, memberOf, usernameOf);
+		return sharedPage(snapshot, showUsernames, memberOf, usernameOf);
+	};
+	const sharedPages = new SharedReads<SharedPage | undefined>();
+
+	// The page's data, for its route and its stream alike, so the two can't
+	// differ in what a viewer sees; undefined if the collection isn't there.
+	// `reuse` for a stream reading after a change, with every other stream on it.
+	const readPage = async (guildId: string, id: number, viewer: PageViewer, reuse = false) => {
+		const { showUsernames } = viewer;
+		const shared = await sharedPages.read(
+			collectionTopic(id),
+			`${guildId}/${id}/${showUsernames}`,
+			() => buildPage(guildId, id, showUsernames),
+			{ reuse },
+		);
+		return shared && pageFor(shared, viewer.userId);
 	};
 
 	app.get('/api/servers/:guildId/collections/:collectionId', requires('member'), async (c) => {
@@ -518,7 +537,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const id = collectionIdOf(c);
 		if (id === null) return notFound(c);
 		const page = await readPage(server.id, id, viewerOf(c.get('session').user_id, server));
-		return page ? c.json(page) : notFound(c);
+		// Already JSON (pageFor), so the shared page isn't serialised again.
+		return page ? c.body(page, 200, { 'Content-Type': 'application/json' }) : notFound(c);
 	});
 
 	// The page's live updates (decision 0020): its data when the stream opens,
@@ -533,9 +553,11 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		let viewer = viewerOf(userId, server);
 		return streams.open(c, userId, {
 			topic: collectionTopic(id),
-			async read(signal) {
-				const page = await readPage(server.id, id, viewer, signal);
-				return page ? { data: JSON.stringify(page) } : { end: 'not-found' };
+			// Touches the database only before its first await (buildPage), so
+			// it needs no signal.
+			async read(_signal, afterChange) {
+				const page = await readPage(server.id, id, viewer, afterChange);
+				return page ? { data: page } : { end: 'not-found' };
 			},
 			// The 30 s answer, as on a page load (decision 0012); and the
 			// session, so a page left open on a shared machine stops once its
@@ -569,20 +591,43 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
 		const userId = c.get('session').user_id;
 		const result = applyEntryChanges(server.id, id, userId, batch.obtained, batch.missing, now());
+		if (result === 'not-joined') return c.json({ error: 'not-joined' }, 403);
 		return result ? c.json(result) : notFound(c);
+	});
+
+	// The page's Join button (B6f): a member's rows only once they opt in, as
+	// /collection join does. Joining twice changes nothing, so it needs no token.
+	app.post('/api/servers/:guildId/collections/:collectionId/join', requires('member'), async (c) => {
+		const server = c.get('server');
+		const id = collectionIdOf(c);
+		if (id === null) return notFound(c);
+		const fresh = await freshRights(c);
+		if (!fresh) return notFound(c);
+		if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
+		const joined = joinCollection(server.id, id, c.get('session').user_id, now());
+		return joined === undefined ? notFound(c) : c.json({ joined });
 	});
 
 	app.get('/servers', async (c) => {
 		// A plain member sees a server only where there's a Minecraft server to
-		// link. Read once, so the list and its links agree.
-		const withBridges = new Set(
-			[...(options.client?.guilds.cache.values() ?? [])]
-				.map((guild) => guild.id)
-				.filter((id) => getGuildBridges(id).length > 0),
-		);
+		// link or a collection to open. Read once, so the list and its links agree.
+		const guildIds = [...(options.client?.guilds.cache.values() ?? [])].map((guild) => guild.id);
+		const withBridges = new Set(guildIds.filter((id) => getGuildBridges(id).length > 0));
+		const withCollections = new Set(guildIds.filter((id) => getCollections(id).length > 0));
 		const hasBridges = (guildId: string) => withBridges.has(guildId);
-		const servers = access ? await access.serversWithRights(c.get('session').user_id, hasBridges) : [];
-		return c.html(serversPage(servers.map((server) => ({ ...server, hasBridges: hasBridges(server.id) }))));
+		const hasCollections = (guildId: string) => withCollections.has(guildId);
+		const servers = access
+			? await access.serversWithRights(c.get('session').user_id, (id) => hasBridges(id) || hasCollections(id))
+			: [];
+		return c.html(
+			serversPage(
+				servers.map((server) => ({
+					...server,
+					hasBridges: hasBridges(server.id),
+					hasCollections: hasCollections(server.id),
+				})),
+			),
+		);
 	});
 
 	app.get('/servers/:guildId', requires('server'), (c) => {

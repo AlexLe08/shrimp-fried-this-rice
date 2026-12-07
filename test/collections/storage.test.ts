@@ -432,7 +432,7 @@ describe('members and entries', () => {
 });
 
 describe('applyEntryChanges', () => {
-	it("applies a batch of the member's ticks, joining them, with updated_by the member", () => {
+	it("applies a batch of the member's ticks, with updated_by the member", () => {
 		const c = collection();
 		const kirin = item(c, 'Kirin');
 		const ixion = item(c, 'Ixion');
@@ -445,13 +445,15 @@ describe('applyEntryChanges', () => {
 		expect(getMembers(c.id)).toEqual([{ collection_id: c.id, user_id: 'u1', joined_at: 1 }]);
 	});
 
-	it('joins a new member with their first batch', () => {
+	// B6f (the owner's call, 2026-12-06): the page's Join button joins, not a first tick.
+	it("refuses a batch from a member who hasn't joined, writing nothing and joining no one", () => {
 		const c = collection();
 		const kirin = item(c, 'Kirin');
 
-		applyEntryChanges('g1', c.id, 'u2', [kirin.id], [], 9);
+		expect(applyEntryChanges('g1', c.id, 'u2', [kirin.id], [], 9)).toBe('not-joined');
 
-		expect(getMembers(c.id)).toEqual([{ collection_id: c.id, user_id: 'u2', joined_at: 9 }]);
+		expect(rowCount('collection_members')).toBe(0);
+		expect(rowCount('collection_entries')).toBe(0);
 	});
 
 	it('counts only what changed, not items already as asked', () => {
@@ -486,6 +488,7 @@ describe('applyEntryChanges', () => {
 		const wind = item(minions, 'Wind-up');
 		const theirs = item(elsewhere, 'Kirin');
 		deleteItem('g1', gone.id);
+		joinCollection('g1', mounts.id, 'u1', 1);
 
 		expect(applyEntryChanges('g1', mounts.id, 'u1', [kirin.id, gone.id, wind.id], [theirs.id, 9999], 3)).toEqual({
 			changed: 1,
@@ -496,13 +499,14 @@ describe('applyEntryChanges', () => {
 		expect(getCollectionEntries(elsewhere.id)).toEqual([]);
 	});
 
-	it('joins no one when every item was skipped', () => {
+	it('refuses a member who left the collection, as /collection leave or a moderator took them out', () => {
 		const c = collection();
-		const gone = item(c, 'Kirin');
-		deleteItem('g1', gone.id);
+		const kirin = item(c, 'Kirin');
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+		leaveCollection('g1', c.id, 'u1');
 
-		expect(applyEntryChanges('g1', c.id, 'u1', [gone.id], [], 1)).toEqual({ changed: 0, skipped: 1 });
-		expect(rowCount('collection_members')).toBe(0);
+		expect(applyEntryChanges('g1', c.id, 'u1', [kirin.id], [], 2)).toBe('not-joined');
+		expect(rowCount('collection_entries')).toBe(0);
 	});
 
 	it("writes nothing for a collection that's gone or in another server", () => {

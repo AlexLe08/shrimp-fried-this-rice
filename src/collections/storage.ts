@@ -484,9 +484,11 @@ export interface EntryChanges {
  * only the items named change, so a change made meanwhile elsewhere (a
  * command, another tab) to an item the batch doesn't name stays. Each id is
  * checked against this collection, as the page's ids are only what it sent.
- * The member joins, as `markObtained` joins them, unless every id was
- * skipped. An id in both lists ends missing. Undefined if the collection
- * isn't in the server.
+ * An id in both lists ends missing. Only for a member who has joined: the
+ * page's Join button joins them, rather than their first tick, so no one has
+ * rows they didn't opt into (the owner's call, 2026-12-06; the commands
+ * still join on use, as typing one is the member's own act). Undefined if
+ * the collection isn't in the server.
  */
 export function applyEntryChanges(
 	guildId: string,
@@ -495,10 +497,13 @@ export function applyEntryChanges(
 	obtained: readonly number[],
 	missing: readonly number[],
 	now: number,
-): EntryChanges | undefined {
-	let joined = false;
-	const result = db.transaction((): EntryChanges | undefined => {
+): EntryChanges | 'not-joined' | undefined {
+	const result = db.transaction((): EntryChanges | 'not-joined' | undefined => {
 		if (!getCollection(guildId, collectionId)) return undefined;
+		const member = db
+			.prepare('SELECT 1 FROM collection_members WHERE collection_id = ? AND user_id = ?')
+			.get(collectionId, userId);
+		if (member === undefined) return 'not-joined';
 		const inCollection = db.prepare('SELECT 1 FROM collection_items WHERE collection_id = ? AND id = ?');
 		const add = db.prepare(
 			'INSERT OR IGNORE INTO collection_entries (item_id, user_id, obtained_at, updated_by) VALUES (?, ?, ?, ?)',
@@ -511,10 +516,9 @@ export function applyEntryChanges(
 		};
 		for (const itemId of obtained) apply(itemId, () => add.run(itemId, userId, now, userId).changes);
 		for (const itemId of missing) apply(itemId, () => remove.run(itemId, userId).changes);
-		if (result.skipped < obtained.length + missing.length) joined = insertMember(collectionId, userId, now);
 		return result;
 	})();
-	return told(joined || result?.changed ? collectionId : undefined, result);
+	return told(typeof result === 'object' && result.changed > 0 ? collectionId : undefined, result);
 }
 
 /** The ids of the items in the collection the member has. */
