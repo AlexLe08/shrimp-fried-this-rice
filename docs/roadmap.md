@@ -1436,7 +1436,7 @@ Later item), not a follow-up.
   decision 0025). A `settings/` area holds a server's settings every
   feature reads: whether Manage Server counts as admin (off by default,
   the owner's call), the notices channel, and its admin and moderator
-  roles, one tier a role. Migration 10 copies each bridge's allowed role
+  roles, one tier a role. The migration to version 10 copies each bridge's allowed role
   in as an admin role and drops `minecraft_guild_settings`. The
   dashboard's rights are tiers from the guard's one fetch: admins (the
   owner, Administrators, admin roles, Manage Server if counted) have the

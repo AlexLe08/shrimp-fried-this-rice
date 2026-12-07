@@ -26,7 +26,7 @@ export interface ServerSettings {
 	manageServerIsAdmin: boolean;
 	/** Where the bot tells members of a change to their data from the dashboard; null until an admin sets it. */
 	noticesChannelId: string | null;
-	/** In the order they were chosen. */
+	/** In the order they were first saved, in either tier: a moderator role made an admin keeps its place. */
 	adminRoleIds: string[];
 	moderatorRoleIds: string[];
 }

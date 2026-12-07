@@ -164,7 +164,7 @@ describe('servers', () => {
 		expect(manager).not.toContain('collection-settings');
 	});
 
-	it('links both pages of a server where the user has both rights', async () => {
+	it('links both pages of a server to an Administrator who also has the admin role', async () => {
 		setAdminRoles('g1', ['r-mc']);
 		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: true }, {}, { roles: { u1: ['r-mc'] } })]);
 
@@ -1892,7 +1892,7 @@ describe('who may manage Minecraft servers', () => {
 		expect((await app.request('/servers/g1/minecraft', { headers: signedIn('u2') })).status).toBe(200);
 	});
 
-	it('clears the role, leaving bridges to the owner', async () => {
+	it('clears the role, leaving bridges to the owner and Administrators', async () => {
 		setAdminRoles('g1', ['r-mc']);
 
 		const response = await roleApp().request('/servers/g1/minecraft/role', save(''));
@@ -2103,11 +2103,11 @@ describe('route access', () => {
 	});
 
 	// So no /api/ route escapes the server guard by being declared signed-in or public.
-	it('declares every /api/ route admin, change-admins, owner or member', () => {
+	it('declares every /api/ route change-admins, owner or member', () => {
 		const api = declared.filter(([route]) => isApiPath(route.split(' ')[1]!));
 
 		expect(api.length).toBeGreaterThan(0);
-		for (const [, access] of api) expect(access === 'admin' || underGuard(access)).toBe(true);
+		for (const [, access] of api) expect(underGuard(access)).toBe(true);
 	});
 
 	it.each(declared.filter(([, access]) => underGuard(access)).map(([route]) => route))(
