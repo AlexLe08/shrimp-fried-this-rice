@@ -61,15 +61,16 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 }
 
 // Which of the server's pages a route is, for its navigation; none for a page not about one server.
-function serverPageOf(route: Route): { guildId: string; current: keyof ServerPages } | null {
+function serverPageOf(route: Route): { guildId: string; current: keyof ServerPages; within?: boolean } | null {
 	switch (route.page) {
 		case 'settings':
 			return { guildId: route.guildId, current: 'settings' };
 		case 'collection-settings':
 			return { guildId: route.guildId, current: 'collectionSettings' };
 		case 'collections':
-		case 'collection':
 			return { guildId: route.guildId, current: 'collections' };
+		case 'collection':
+			return { guildId: route.guildId, current: 'collections', within: true };
 		default:
 			return null;
 	}
@@ -87,7 +88,12 @@ export function App({ fetchFn, path = window.location.pathname }: { fetchFn?: ty
 		<main className={className || undefined}>
 			{server ? (
 				<div className="with-nav">
-					<ServerNav guildId={server.guildId} current={server.current} {...(fetchFn && { fetchFn })} />
+					<ServerNav
+						guildId={server.guildId}
+						current={server.current}
+						within={server.within ?? false}
+						{...(fetchFn && { fetchFn })}
+					/>
 					<div className="page">{page}</div>
 				</div>
 			) : (

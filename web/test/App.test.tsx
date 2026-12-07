@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.tsx';
+import { FakeEventSource } from './fakeEventSource.ts';
 import { CHECK_EVERY_MS } from '../src/useBotStatus.ts';
 
 type Answer = { version: string | null } | 'down';
@@ -139,6 +140,16 @@ describe('the shell page', () => {
 		expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('Collections');
 		cleanup();
 
+		// Within one collection, Collections links back to the list. The page's stream needs an EventSource, which jsdom lacks.
+		vi.stubGlobal('EventSource', FakeEventSource);
+		render(<App fetchFn={fetchFn} path="/app/servers/123456789012345678/collections/7" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+		const back = screen.getByRole('link', { name: 'Collections' });
+		expect(back.getAttribute('href')).toBe('/app/servers/123456789012345678/collections');
+		expect(back.getAttribute('aria-current')).toBe('location');
+		cleanup();
+
+		vi.unstubAllGlobals();
 		render(<App fetchFn={fetchFn} path="/app" />);
 		await act(() => vi.advanceTimersByTimeAsync(0));
 		expect(screen.queryByRole('navigation')).toBeNull();
