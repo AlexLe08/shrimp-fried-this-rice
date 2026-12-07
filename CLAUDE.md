@@ -109,7 +109,7 @@ the workflow, indexed in its `README.md`.
   start with `/app`, which Cloudflare serves from `web/` (decision 0019,
   checked by a test). Every route it serves is
   listed in `ROUTE_ACCESS` (`src/dashboard/app.ts`) as public, signed-in,
-  admin, change-admins, owner, member or helper (the Minecraft helper's sealed routes under
+  admin, owner, member or helper (the Minecraft helper's sealed routes under
   `/minecraft/`, `src/minecraft/helperRoutes.ts`), which a test checks. `/app`'s data is JSON under
   `/api/servers/:guildId` (`src/dashboard/collectionsApi.ts`), with the same levels and guards,
   which answer there in JSON (401 signed out, not a redirect), chosen by the path; one `Origin`
@@ -119,9 +119,10 @@ the workflow, indexed in its `README.md`.
   before its handler runs, and the route itself requires its own:
   `requires('admin')` (the server's admins: its owner, Administrators,
   admin roles, and Manage Server if the server counts it; its settings,
-  reminders and Minecraft bridges), `requires('change-admins')` (the
-  owner and Administrators: who the admins are), both
+  reminders and Minecraft bridges;
   [decision 0025](docs/decisions/0025-server-settings-admin-and-moderator-roles.md),
+  whose settings route itself checks that only the owner and
+  Administrators change who the admins are),
   `requires('owner')` (the owner alone) or `requires('member')` (nothing
   more: the member's own Minecraft accounts). A route that changes something
   checks the member afresh, not the 30 s answer (decision 0012):
