@@ -1450,6 +1450,17 @@ Later item), not a follow-up.
   and they now cover the new levels, each tried with a user who has
   another right. Not tried live: the migration on production's
   database, and the pages with a real member's roles.
+- **The server settings' routes** (2026-12-07, D2a-3a of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings),
+  decision 0025). `GET`/`POST /api/servers/:guildId/settings`, an
+  admin's: the Manage Server switch and the admin and moderator roles,
+  saved whole in the order sent, a role in one tier at most. An admin by
+  role or Manage Server changes the moderators only; a change to the
+  admins or the switch is the owner's and Administrators' (403
+  otherwise), asked afresh. The route access tests now handle `admin`
+  routes under `/api/`, answering in JSON. Two choices made in building
+  it: D2a-3 split in two, the routes before the page; and the notices
+  channel's setting moved to B8c, its first user. Not tried live.
 
 ## Next up
 
@@ -1514,9 +1525,10 @@ them ahead of items 5 and 6.
    [D2a](plans/minecraft-ff14-features.md#d2a-server-settings), a
    server settings page every feature reads (decision 0025):
    admin and moderator roles, a notices channel, and which roles can't
-   use the admin commands yet. The roles on the bot (D2a-2) are done
-   (Done above); next the settings page and its routes (D2a-3), then
-   command access (D2a-4).
+   use the admin commands yet. The roles on the bot (D2a-2) and the
+   settings' routes (D2a-3a) are done (Done above); next the settings
+   page and sidebar (D2a-3b), then command access (D2a-4). The notices
+   channel's setting moved to B8c, which first uses it.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), the catalog imported
