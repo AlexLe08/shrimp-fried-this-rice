@@ -628,6 +628,35 @@ The series, each PR deployed and tried on the live dashboard before the next:
   - **Two PRs**, as planned before the owner chose one (the owner asked for fewer where sensible): **B6f's data**, the bot only (the shared reads, the bitsets, the join route, ticks refused until joined; restarts the bot); then **the page**, the site with the one bot change that links it (the summary, the grid and its pins, filters, the stream, the Join button and ticking in batches; `/servers` listing a server with a collection for a plain member and linking the page; publishes the site and restarts the bot), with the README's Features and the dashboard's section, the roadmap's Done entry and its Next up item. If the page's diff is too large to review, ticking splits off.
 - **B7. A moderator's change pings the member** ([decision 0023](../decisions/0023-moderator-changes-ping-the-member.md), the owner's calls of 2026-12-06): `/collectionadmin entry add`, `entry remove` and `member remove`, when they change something, reply in the open in the command's channel, mentioning only the member; refused, with nothing changed, where the member can't view the channel. `entry remove` stops joining a member who isn't in the collection (nothing to undo; today it joins them silently), and `entry add` joining one counts as a change, so it pings. Tried on the dev bot first: that a member picked in an option carries their channel permissions, that the reply needs no Send Messages, and a private thread, where View Channel follows the parent and a mention may add the member to the thread. The one exception: `member remove` for a member no longer in the server, removed with a private reply as now (the owner's call, 2026-12-06). Discord-side, apart from the page, so before B6f; the README's Commands.
 
+### B8. Moderators' actions on the dashboard
+
+Asked for by the owner on 2026-12-07, ahead of the rest of Track D's D2 (editing in the dashboard): a member with Manage Server does on the dashboard what `/collectionadmin` does, so they needn't type a command per change. Changes to another member's entries wait for a Save rather than applying on each tick, so the member is pinged once per Save, not once per item ([decision 0024](../decisions/0024-dashboard-moderator-edits-saved-and-noticed-once.md), which supersedes 0023 in part, for the dashboard). The owner's calls that day: the notice goes to a **collection notices channel** set once per server; the actions are **Manage Server**'s (the dashboard's `server` level, `/collectionadmin`'s default permission); **a member's entries first**, the catalog after.
+
+What a moderator sees, on the collections page they already use:
+
+- Each member's row in the summary, and each column in the grid, has **Edit** for a moderator (from the page's data: a `canModerate` flag beside `you`, from the 30 s answer). Editing a member's column makes its boxes tickable; each change is marked as pending (the box and a count, "3 changes for Alex"), with **Save** and **Discard**. One member at a time: opening another member's column with changes pending asks to Save or Discard first. Leaving the page with changes pending asks first (`beforeunload`).
+- **Save** sends the batch; the page shows the outcome ("Saved, and Alex was told in #collection-notices"), or why it was refused, with nothing changed: no notices channel set (linking the setting), the bot can't post there, the member can't see it, the member left the server, the member list changed meanwhile, the moderator is no longer allowed. If Discord refuses the notice after the write, the change stands and the page says so, asking the moderator to tell the member (0023, 0024).
+- **Take out of this collection**, beside Edit, with a confirmation naming how many items they have; noticed in the same channel, or silent for a member who has left the server (0023's exception).
+- The setting: **Collection notices channel**, a choice of the server's text and announcement channels, on a moderators' settings page (`/app/servers/:guildId/collection-admin`, linked from the collections list for a moderator). It names a channel that's gone, or where the bot lacks View Channel or Send Messages.
+
+On the bot:
+
+- A migration adding the notices channel's id per server (additive; `collection_guild_settings` already holds the server's usernames setting), with its storage.
+- `POST /api/servers/:guildId/collections/:collectionId/members/entries` (`server`): `{ member: { place, joinedAt }, obtained: [ids], missing: [ids] }`. The member is named by their place in the page's members and when they joined, never an ID (decision 0021); the page's data gains each member's `joinedAt` for a moderator only, so a plain member's page is unchanged (one more shared build per collection, as usernames are). Checks, in order, before anything is written: the moderator afresh with Discord (decision 0012), the batch's shape as `readEntryChanges` reads a member's, the member still at that place, the notices channel set and the bot's View Channel and Send Messages there, the member in the server and able to view it. Then one transaction (`updated_by` the moderator, items not in the collection skipped and counted, never joining anyone), the live update (decision 0020), and the message, its `allowedMentions` naming only the member, fitted to 2000 characters.
+- `POST /api/servers/:guildId/collections/:collectionId/members/remove` (`server`): `{ member: { place, joinedAt } }`, the same checks except that a member no longer in the server is taken out without a notice.
+- `GET`/`POST /api/servers/:guildId/collection-notices` (`server`): the channel set, and the server's text and announcement channels with whether the bot can post in each.
+- A notice's text is shared with the commands' where it can be (`src/collections/admin/helpers.ts`), so the two say the same; a dashboard notice lists every item changed.
+
+The series, each deployed and tried on the live dashboard before the next:
+
+- **B8a. Decision 0024 and this plan.** Docs only.
+- **B8b. The notices channel**: the migration, storage, its routes and the moderators' settings page. Restarts the bot and publishes the site.
+- **B8c. Editing a member's entries**: `canModerate` and `joinedAt` in the page's data, the route, the notice, and the page's edit mode with Save and Discard. Restarts the bot and publishes the site. If its diff is too large to review, the bot's half goes first.
+- **B8d. Taking a member out**, its route and button. Restarts the bot and publishes the site.
+- **B8e onwards. The catalog**, planned with the owner when B8d is done: creating, renaming and deleting a collection; adding, editing and removing items; importing a CSV; downloading the export. None pings anyone (removing an item or deleting a collection stays without a notice, as the commands are, until the roadmap's Later item about them is decided), so these apply on their own confirmation, without the notices channel.
+
+Not tried yet, and to try on the dev bot or the live dashboard as each part lands: the bot's own permissions in a channel from `permissionsFor` on the bot's member, and a ping in a message the bot sends (rather than an interaction reply) reaching the member.
+
 ### B-later: external data sources (optional, per collection)
 
 The tracker above needs no external service. An outside source could help with two separate jobs, and the options differ for each. Any integration should be an optional add-on attached to one collection, because a generic collection (another game, anything hand-made) will never have one.
@@ -888,7 +917,7 @@ One rule, in the conventions below: **command files stay thin.** Validation, per
 
 - **D0. Decisions**, each a decision record: the hostname and HTTPS route (free tiers, plus the owner's domain), proxy or tunnel, web framework or none. Decided 2026-11-23 as two records, since a tunnel brings its own hostname and certificate: [0008](../decisions/0008-dashboard-hostname-and-https.md) (`shrimp-fried-rice.alexle.dev` through a Cloudflare Tunnel) and [0009](../decisions/0009-dashboard-on-hono.md) (Hono in the bot, long-polling for the helper).
 - **D1. Read-only site**: login, server picker, and pages that only display. With D1 now ahead of Track B, the first page is a server's reminders (they exist today), and the Minecraft bridge's pages follow in A8f. The collection grid (members by items) joins when Track B lands; it restores the spreadsheet view the group is used to.
-- **D2. Editing**: reminders, Lodestone subscriptions and modes, collection catalog and entries.
+- **D2. Editing**: reminders, Lodestone subscriptions and modes, collection catalog and entries. Collections come first, as [B8](#b8-moderators-actions-on-the-dashboard) (the owner's call, 2026-12-07).
 - **D3. Minecraft**: two-way chat and linking ([A8](#discord-to-minecraft-chat-a8), A8d to A8i): the helper's endpoint, pairing, bridge settings, My Minecraft accounts. The bridge then reports to the bot, which gives the status and recent events page.
 
 Security work (CSRF protection, session expiry, rate limiting) belongs in D1, not after.
@@ -1065,6 +1094,7 @@ Small PRs, each green on its own. These go ahead of the roadmap's earlier Next u
 7. B2 (collection storage)
 8. B3 (`/collection`) and B4 (`/collectionadmin`), each based on B2, side by side
 9. B5 (export), then B6 (the dashboard's collections page, as B6a to B6f), with B7 (a moderator's change pings the member) before B6f
+   then B8 (moderators' actions on the dashboard, the collections part of D2, ahead of the rest of Track D at the owner's call of 2026-12-07)
 10. C0 + C1 + C2 (Lodestone news posting, with the Track C record)
 11. C3 (automatic maintenance events)
 12. C4 (manual events for other announcements)
