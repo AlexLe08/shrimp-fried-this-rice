@@ -8,6 +8,7 @@ import {
 import { replyEphemeral } from '../../core/discord.ts';
 import { categoryChoices, collectionChoices, itemChoices, resolveItem, type Choice } from '../lookup.ts';
 import { GROUPS, type AdminSubcommand } from '../admin/helpers.ts';
+import { tiersOf } from '../../settings/tiers.ts';
 import create from '../admin/create.ts';
 import rename from '../admin/rename.ts';
 import deleteCollection from '../admin/delete.ts';
@@ -35,6 +36,21 @@ const SUBCOMMANDS: AdminSubcommand[] = [
 	entryRemove,
 	memberRemove,
 ];
+
+// Decision 0025: a member's entries and their place in a collection are the
+// moderators' (admins included), everything else, the catalog, the admins'.
+// Discord's own gate (Manage Server by default, or whom Integrations allows)
+// still decides who sees the command; this decides what they may do with it,
+// so a role granted the command for entries can't change the catalog.
+const tierFor = (subcommand: AdminSubcommand) =>
+	subcommand.group === 'entry' || subcommand.group === 'member' ? 'moderator' : 'admin';
+
+const TIER_REFUSAL = {
+	admin:
+		"Changing this server's collections and their items is for its admins: the owner, Administrators, and members with an admin role chosen on the dashboard's server settings page.",
+	moderator:
+		"Changing members' entries is for this server's moderators and admins: the owner, Administrators, and members with a moderator or admin role chosen on the dashboard's server settings page.",
+} as const;
 
 const routeKey = (group: string | null | undefined, name: string) => `${group ?? ''} ${name}`;
 const BY_ROUTE = new Map(SUBCOMMANDS.map((subcommand) => [routeKey(subcommand.group, subcommand.name), subcommand]));
@@ -97,6 +113,12 @@ export default {
 		// Answered rather than left to show "The application did not respond".
 		if (!subcommand) {
 			await replyEphemeral(interaction, 'Unknown subcommand.');
+			return;
+		}
+		// The member comes with the interaction, roles and permissions current, so no fetch.
+		const tier = tierFor(subcommand);
+		if (!tiersOf(interaction.guild, interaction.member)[tier]) {
+			await replyEphemeral(interaction, TIER_REFUSAL[tier]);
 			return;
 		}
 		await subcommand.execute(interaction);

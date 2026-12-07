@@ -24,6 +24,7 @@ import {
 	type GuildItem,
 } from '../../../src/collections/storage.ts';
 import { __resetForTests } from '../../../src/core/database.ts';
+import { setRoles } from '../../settings/roles.ts';
 import { DISCORD_MESSAGE_LIMIT, MAX_CHOICE_NAME } from '../../../src/core/discord.ts';
 import {
 	answerWith,
@@ -49,7 +50,29 @@ afterEach(() => {
 
 // `channel` is where the command runs: by default one the member can see;
 // null for one the bot has no copy of, as a private thread it isn't in.
-type Options = Omit<MockOptionsConfig, 'subcommand' | 'subcommandGroup'> & { channel?: unknown };
+type Options = Omit<MockOptionsConfig, 'subcommand' | 'subcommandGroup'> & { channel?: unknown; who?: Who };
+
+// Who runs the command, for decision 0025's tiers: by default an Administrator,
+// who may run every subcommand; the rest by the server's roles r-admin and r-mod.
+type Who = 'administrator' | 'admin role' | 'moderator role' | 'manage server' | 'timed out' | 'plain';
+
+function runner(who: Who) {
+	const permissions: Record<Who, bigint[]> = {
+		administrator: [PermissionFlagsBits.Administrator, PermissionFlagsBits.ManageGuild],
+		'admin role': [],
+		'moderator role': [],
+		'manage server': [PermissionFlagsBits.ManageGuild],
+		'timed out': [PermissionFlagsBits.Administrator, PermissionFlagsBits.ManageGuild],
+		plain: [],
+	};
+	const roles = who === 'admin role' ? ['r-admin'] : who === 'moderator role' ? ['r-mod'] : [];
+	return {
+		id: MOD,
+		roles: { cache: new Set(roles) },
+		permissions: { has: (bit: bigint) => permissions[who].includes(bit) },
+		isCommunicationDisabled: () => who === 'timed out',
+	};
+}
 
 function channel({ seen = true, type = ChannelType.GuildText } = {}) {
 	return {
@@ -58,15 +81,19 @@ function channel({ seen = true, type = ChannelType.GuildText } = {}) {
 	};
 }
 
-function interactionFor(route: string, { channel: where = channel(), ...options }: Options = {}) {
+function interactionFor(
+	route: string,
+	{ channel: where = channel(), who = 'administrator', ...options }: Options = {},
+) {
 	const [group, subcommand] = route.includes(' ') ? route.split(' ') : [null, route];
-	return createMockInteraction({
+	const interaction = createMockInteraction({
 		inCachedGuild: true,
-		guild: { id: 'g1' },
+		guild: { id: 'g1', ownerId: 'owner-elsewhere' },
 		user: { id: MOD, username: 'mod' },
 		channel: where,
 		options: { subcommandGroup: group, subcommand: subcommand!, ...options },
 	});
+	return Object.assign(interaction, { member: runner(who) });
 }
 
 async function run(route: string, options: Options = {}) {
@@ -956,15 +983,17 @@ describe('/collectionadmin', () => {
 
 describe('/collectionadmin export', () => {
 	function exportAs(members: Record<string, string>, options: Options = {}) {
-		return createMockInteraction({
+		const interaction = createMockInteraction({
 			inCachedGuild: true,
 			guild: {
 				id: 'g1',
+				ownerId: 'owner-elsewhere',
 				members: { cache: new Map(Object.entries(members).map(([id, displayName]) => [id, { displayName }])) },
 			},
 			user: { id: MOD, username: 'mod' },
 			options: { subcommandGroup: null, subcommand: 'export', ...options },
 		});
+		return Object.assign(interaction, { member: runner('administrator') });
 	}
 
 	function sent(interaction: ReturnType<typeof createMockInteraction>) {
@@ -1030,5 +1059,52 @@ describe('/collectionadmin export', () => {
 		const unpicked = exportAs({});
 		await collectionAdminCommand.execute(unpicked as never);
 		expect(replyContent(unpicked)).toContain('several collections');
+	});
+});
+
+// Decision 0025: Discord's gate decides who sees /collectionadmin; the
+// server's tiers decide what they may do with it.
+describe('/collectionadmin tiers', () => {
+	beforeEach(() => setRoles('g1', { admin: ['r-admin'], moderator: ['r-mod'] }));
+
+	it.each(['administrator', 'admin role'] as const)('lets %s change the catalog', async (who) => {
+		await run('create', { strings: { name: 'Mounts' }, who });
+
+		expect(getCollections('g1')).toHaveLength(1);
+	});
+
+	it.each(['moderator role', 'manage server', 'plain', 'timed out'] as const)(
+		'refuses %s the catalog, changing nothing, naming the settings page',
+		async (who) => {
+			const interaction = await run('create', { strings: { name: 'Mounts' }, who });
+
+			expect(getCollections('g1')).toEqual([]);
+			expect(replyContent(interaction)).toContain('server settings page');
+			expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({ flags: MessageFlags.Ephemeral }));
+		},
+	);
+
+	it('lets a moderator role change entries, and refuses one with Manage Server alone, as the server counts it not', async () => {
+		const allowed = await run('entry remove', {
+			users: { member: { id: 'u-x', bot: false } },
+			strings: { item: 'Kirin' },
+			who: 'moderator role',
+		});
+		const refused = await run('entry remove', {
+			users: { member: { id: 'u-x', bot: false } },
+			strings: { item: 'Kirin' },
+			who: 'manage server',
+		});
+
+		expect(replyContent(allowed)).not.toContain('server settings page');
+		expect(replyContent(refused)).toContain("for this server's moderators and admins");
+	});
+
+	it('counts Manage Server once the server does', async () => {
+		setRoles('g1', { manageServerIsAdmin: true });
+
+		await run('create', { strings: { name: 'Mounts' }, who: 'manage server' });
+
+		expect(getCollections('g1')).toHaveLength(1);
 	});
 });
