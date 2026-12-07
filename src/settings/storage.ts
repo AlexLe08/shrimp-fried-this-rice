@@ -76,6 +76,39 @@ export function setManageServerIsAdmin(guildId: string, on: boolean): void {
 	).run(guildId, on ? 1 : 0);
 }
 
+/** Who the admins and moderators are, as the settings page sends it whole. */
+export interface RoleSettings {
+	manageServerIsAdmin: boolean;
+	adminRoleIds: string[];
+	moderatorRoleIds: string[];
+}
+
+/**
+ * Replaces the switch and both tiers' roles whole, in the order given (so the
+ * page's order survives a save, unlike `setAdminRoles`). Whether the person
+ * saving may change the admins is the route's to check (decision 0025).
+ */
+export function saveRoleSettings(
+	guildId: string,
+	settings: RoleSettings,
+): { ok: true; value: RoleSettings } | { ok: false; error: 'too-many-roles' | 'role-in-both' } {
+	const adminRoleIds = [...new Set(settings.adminRoleIds)];
+	const moderatorRoleIds = [...new Set(settings.moderatorRoleIds)];
+	if (adminRoleIds.length > MAX_ROLES_PER_TIER || moderatorRoleIds.length > MAX_ROLES_PER_TIER) {
+		return { ok: false, error: 'too-many-roles' };
+	}
+	const admins = new Set(adminRoleIds);
+	if (moderatorRoleIds.some((roleId) => admins.has(roleId))) return { ok: false, error: 'role-in-both' };
+	db.transaction(() => {
+		setManageServerIsAdmin(guildId, settings.manageServerIsAdmin);
+		db.prepare('DELETE FROM server_roles WHERE guild_id = ?').run(guildId);
+		const insert = db.prepare('INSERT INTO server_roles (guild_id, role_id, tier) VALUES (?, ?, ?)');
+		for (const roleId of adminRoleIds) insert.run(guildId, roleId, 'admin');
+		for (const roleId of moderatorRoleIds) insert.run(guildId, roleId, 'moderator');
+	})();
+	return { ok: true, value: { manageServerIsAdmin: settings.manageServerIsAdmin, adminRoleIds, moderatorRoleIds } };
+}
+
 /** A role Discord reports deleted: no member can hold it, and the settings page shouldn't offer it. */
 export function removeServerRole(roleId: string): void {
 	db.prepare('DELETE FROM server_roles WHERE role_id = ?').run(roleId);

@@ -74,7 +74,8 @@ import {
 	joinCollection,
 	setUsernameSettings,
 } from '../collections/storage.ts';
-import { getServerSettings, setAdminRoles } from '../settings/storage.ts';
+import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings, setAdminRoles } from '../settings/storage.ts';
+import { readRoleSettings } from './settingsApi.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
 import { bridgeSettings, checkPictureChange, checkSettingsChange, hiddenPostsOf } from '../minecraft/bridgeSettings.ts';
@@ -195,6 +196,8 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/collections/:collectionId/events': 'member',
 	'GET /api/servers/:guildId/collection-settings': 'owner',
 	'POST /api/servers/:guildId/collection-settings': 'owner',
+	'GET /api/servers/:guildId/settings': 'admin',
+	'POST /api/servers/:guildId/settings': 'admin',
 	'POST /minecraft/connect': 'helper',
 	'POST /minecraft/poll': 'helper',
 	'POST /minecraft/link': 'helper',
@@ -267,6 +270,8 @@ const smallForm = formLimit(1024);
 const entriesLimit = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
 // Who sees usernames: a flag and at most 10 role ids of 20 digits.
 const settingsLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+// The server's settings: a flag and at most 10 role ids a tier, of 20 digits.
+const roleSettingsLimit = bodyLimit({ maxSize: 2048, onError: (c) => c.json({ error: 'too-large' }, 413) });
 
 // /app's data (decision 0019): its guards answer in JSON, which fetch can act on.
 const isApi = (c: Context) => c.req.path.startsWith('/api/');
@@ -704,8 +709,9 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (role !== '' && !roleChoices(server.id).some((choice) => choice.id === role)) {
 			return c.html(rolePageFor(server, 'unknown-role'), 400);
 		}
-		// One admin role until D2a-3's settings page, which this page stands in
-		// for (decision 0025); the migration brought over at most one.
+		// One admin role until D2a-3b's settings page, which this page stands in
+		// for (decision 0025); the migration brought over at most one. Saving
+		// here replaces any others set through the settings' route meanwhile.
 		setAdminRoles(server.id, role === '' ? [] : [role]);
 		// Nothing secret in the answer, so back to the list: a reload doesn't send it again.
 		return c.redirect(`/servers/${server.id}/minecraft`, 303);
@@ -746,6 +752,58 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const saved = setUsernameSettings(server.id, settings);
 		if (!saved.ok) return c.json({ error: saved.error }, 400);
 		return c.json(usernameSettingsOf(server.id));
+	});
+
+	// The server's settings every feature reads (decision 0025), for /app's
+	// settings page: its admins' to see. A role the server no longer has
+	// (deleted while the bot was down) isn't shown, and goes at the next save.
+	const roleSettingsOf = (guildId: string) => {
+		const offered = new Set(roleChoices(guildId).map((choice) => choice.id));
+		const settings = getServerSettings(guildId);
+		return {
+			manageServerIsAdmin: settings.manageServerIsAdmin,
+			adminRoleIds: settings.adminRoleIds.filter((id) => offered.has(id)),
+			moderatorRoleIds: settings.moderatorRoleIds.filter((id) => offered.has(id)),
+		};
+	};
+	const settingsPageOf = (guildId: string, canChangeAdmins: boolean) => ({
+		...roleSettingsOf(guildId),
+		choices: roleChoices(guildId),
+		maxRoles: MAX_ROLES_PER_TIER,
+		canChangeAdmins,
+	});
+
+	app.get('/api/servers/:guildId/settings', requires('admin'), (c) => {
+		const server = c.get('server');
+		return c.json(settingsPageOf(server.id, server.changeAdmins));
+	});
+
+	app.post('/api/servers/:guildId/settings', requires('admin'), roleSettingsLimit, async (c) => {
+		const server = c.get('server');
+		if (!c.req.header('content-type')?.startsWith('application/json')) {
+			return c.json({ error: 'unsupported-content-type' }, 415);
+		}
+		const sent = readRoleSettings(await c.req.json().catch(() => null));
+		if (!sent) return c.json({ error: 'invalid' }, 400);
+		// Someone who lost a role or Administrator within the 30 s answer is
+		// refused (decision 0012).
+		const fresh = await freshRights(c);
+		if (!fresh?.admin) return notFound(c);
+		const offered = new Set(roleChoices(server.id).map((choice) => choice.id));
+		if (![...sent.adminRoleIds, ...sent.moderatorRoleIds].every((id) => offered.has(id))) {
+			return c.json({ error: 'unknown-role' }, 400);
+		}
+		// An admin by role or Manage Server changes the moderators only: who the
+		// admins are is the owner's and Administrators' (decision 0025). Sent
+		// back as the page received them, so the same order, or it's a change.
+		const current = roleSettingsOf(server.id);
+		const adminsChanged =
+			sent.manageServerIsAdmin !== current.manageServerIsAdmin ||
+			sent.adminRoleIds.join() !== current.adminRoleIds.join();
+		if (adminsChanged && !fresh.changeAdmins) return c.json({ error: 'admins-not-yours' }, 403);
+		const saved = saveRoleSettings(server.id, sent);
+		if (!saved.ok) return c.json({ error: saved.error }, 400);
+		return c.json(settingsPageOf(server.id, fresh.changeAdmins));
 	});
 
 	const pairingOff = (c: Context) =>
