@@ -48,7 +48,12 @@ stated (discord.js's `fetch` takes no token). Probed on the dev bot
 token answered 200 in both of its servers, an empty list as neither had
 an override, in 94 to 263 ms; a single command's answered 404, code
 10066 "Unknown application command permissions", which is Discord's "no
-override for it", not a refusal.
+override for it", not a refusal. Again with an override the owner set
+in Integrations on a dev server (`/reminder`, a role allowed and one
+channel allowed): both reads answered 200 with the two entries, the
+role by its id (type 1, `permission: true`) and the channel by its own
+id (type 3), not the "All Channels" id (the server's id minus one); in
+103 to 111 ms. No `@everyone` entry was sent, as it wasn't changed.
 
 Weighed with the owner:
 
@@ -163,10 +168,15 @@ TODO(Alex)
   role's members are refused its subcommands until the role is made a
   moderator (or admin) role here. The refusal names the settings page.
 - Command access reads the server's command permissions with the bot's
-  own token, which the dev bot's probe showed Discord answers (Context);
-  what a server's overrides look like in it (a role allowed, `@everyone`
-  denied, a channel, the application-wide entry) is checked with an
-  override set on a dev server before D2a-4. Each read is one REST
+  own token, which the dev bot's probes showed Discord answers, with
+  the overrides as set (Context). It works out per role, at the server
+  level, whether the role may use the command: the role's own entry,
+  else `@everyone`'s, else the application-wide entry, else the
+  command's default permission against the role's permissions; and it
+  says when channel entries narrow that further, rather than judging
+  each channel. Not seen in a probe: a denied `@everyone`, an "All
+  Channels" entry and an application-wide one, whose shapes are from
+  Discord's docs. Each read is one REST
   call, so the page asks only when opened, not on every load of others.
 - Administrators are told apart by their permission, from the same
   fetch; a member gaining a role or the permission is an admin within
