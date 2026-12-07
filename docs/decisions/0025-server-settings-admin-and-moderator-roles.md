@@ -58,7 +58,13 @@ A third time, with `@everyone` denied and "All Channels" set as well:
 `@everyone` came as a role entry with the server's own id
 (`permission: false`), "All Channels" as a channel entry with the
 server's id minus one (`permission: true`), beside the earlier two;
-those two reads took 2.0 and 2.6 s, against about 0.1 s before.
+those two reads took 2.0 and 2.6 s, against about 0.1 s before. A
+fourth time, with a role allowed in Integrations for the bot as a whole
+and `/reminder`'s own overrides gone: the server's list held one entry
+keyed by the application's id, the role allowed, also answered for the
+application's id as the command (200, 99 to 113 ms), and `/reminder`
+answered 10066 again. A command with overrides of its own and the
+application-wide ones at once wasn't tried.
 
 Weighed with the owner:
 
@@ -179,10 +185,10 @@ TODO(Alex)
   else `@everyone`'s, else the application-wide entry, else the
   command's default permission against the role's permissions; and it
   says when channel entries narrow that further, rather than judging
-  each channel. Seen in the probes: a role, `@everyone` and a channel
-  entry, and "All Channels"; not seen: the application-wide entries
-  (Integrations' settings for the bot as a whole), whose shape is from
-  Discord's docs. As a read took up to 2.6 s, the section loads on its
+  each channel. Every kind of entry was seen in the probes: a role,
+  `@everyone`, a channel and "All Channels" on a command, and a role
+  for the application as a whole (keyed by the application's id). How
+  the two levels combine is from Discord's docs, not a probe. As a read took up to 2.6 s, the section loads on its
   own after the rest of the page. Each read is one REST
   call, so the page asks only when opened, not on every load of others.
 - Administrators are told apart by their permission, from the same
