@@ -50,7 +50,7 @@ server may do what `/collectionadmin` does. For a member's entries:
   editing. Their changes show on the page as pending, and nothing is
   sent until they **Save**; **Discard** drops them.
 - A Save applies the changes in one transaction, recording the
-  moderator in `updated_by`, then posts **one message** in the server's
+  moderator in `updated_by` on items marked obtained, then posts **one message** in the server's
   **collection notices channel**, pinging only that member, saying who
   changed what and how the member can undo it, as 0023's notices do.
 - Taking a member out of a collection is a button with a confirmation,
@@ -60,6 +60,9 @@ server may do what `/collectionadmin` does. For a member's entries:
   Manage Server. Until it's set, or where the bot can't view it or send
   there, or where the member (still in the server) can't view it, a
   Save is refused and nothing changes, as 0023 refuses a command.
+- A Save that changes nothing (every change already so, or its items
+  deleted meanwhile) writes nothing and posts nothing, and the page says
+  so, as 0023's commands answer the moderator alone.
 
 `/collectionadmin` doesn't change: each command still pings in its own
 channel (0023).
@@ -72,7 +75,10 @@ TODO(Alex)
 
 - Decision 0023 is superseded in part: for the dashboard, the notice
   goes to the notices channel, once per Save, rather than to a
-  command's channel once per change. Its rules otherwise stand: the
+  command's channel once per change. When this record is accepted,
+  0023's status (and its row in the index) becomes "superseded in part
+  by 0024 (on the dashboard, one notice per Save in the server's
+  collection notices channel)". Its rules otherwise stand: the
   member alone is pinged (`allowedMentions` names only them), the check
   comes before the write, a server can't turn the notice off, and a
   notice Discord refuses leaves the change, with the moderator told
@@ -92,6 +98,13 @@ TODO(Alex)
   member by their place in the page's members and when they joined;
   the bot refuses one that no longer matches (the member list changed
   meanwhile) and the page asks the moderator to look again.
+- A moderator picks the column to edit by the name the page shows.
+  Manage Server sees usernames only if the owner allows it (decision
+  0021, off by default), and two members may share a display name, so
+  a moderator without usernames can't always tell two "Alex" columns
+  apart. The edit pings the member it reaches, so a wrong pick shows at
+  once and the member can say so; the owner can let Manage Server see
+  usernames where that matters.
 - The page's data tells a viewer whether they may edit, from the
   dashboard's 30 s answer; each Save checks the moderator afresh with
   Discord (decision 0012), as a member's own ticks are.
