@@ -1,4 +1,4 @@
-# 0024: A moderator's changes to a member's collection on the dashboard are saved together and ping the member once, in the server's collection notices channel
+# 0024: A moderator's changes to a member's collection on the dashboard are saved together and ping the member once, in the server's notices channel
 
 Status: Proposed · 2026-12-07
 
@@ -39,25 +39,32 @@ permission, and the dashboard's existing `server` level, decision
 
 The owner's calls of 2026-12-07: a notices channel per server; Manage
 Server; a member's entries (and taking a member out) first, the
-catalog's actions (collections and items) after, each its own PR.
+catalog's actions (collections and items) after, each its own PR. Later
+that day, before this record was accepted, the owner asked for a server
+settings page every feature reads (decision 0025, proposed in its own
+PR): admin and moderator roles, and the notices channel. So this
+record's actions are the moderators' and admins' of 0025, and its
+notices channel is 0025's, not one for collections alone.
 
 ## Decision
 
-On the dashboard, a member with Manage Server, not in timeout, in the
-server may do what `/collectionadmin` does. For a member's entries:
+On the dashboard, a server's admins and moderators (decision 0025) may
+do what `/collectionadmin` does: its actions on members (`entry`,
+`member`) the moderators, which include the admins, and its catalog the
+admins alone. For a member's entries:
 
 - A moderator opens one member's column on the collections page for
   editing. Their changes show on the page as pending, and nothing is
   sent until they **Save**; **Discard** drops them.
 - A Save applies the changes in one transaction, recording the
-  moderator in `updated_by` on items marked obtained, then posts **one message** in the server's
-  **collection notices channel**, pinging only that member, saying who
+  moderator in `updated_by` on items marked obtained, then posts **one
+  message** in the server's **notices channel** (decision 0025), pinging only that member, saying who
   changed what and how the member can undo it, as 0023's notices do.
 - Taking a member out of a collection is a button with a confirmation,
   noticed in the same channel; a member no longer in the server is
   taken out without a notice (0023's exception).
-- The notices channel is a server setting, chosen on the dashboard by
-  Manage Server. Until it's set, or where the bot can't view it or send
+- The notices channel is the server settings page's (decision 0025),
+  chosen by admins. Until it's set, or where the bot can't view it or send
   there, or where the member (still in the server) can't view it, a
   Save is refused and nothing changes, as 0023 refuses a command.
 - A Save that changes nothing (every change already so, or its items
@@ -78,13 +85,13 @@ TODO(Alex)
   command's channel once per change. When this record is accepted,
   0023's status (and its row in the index) becomes "superseded in part
   by 0024 (on the dashboard, one notice per Save in the server's
-  collection notices channel)". Its rules otherwise stand: the
+  notices channel)". Its rules otherwise stand: the
   member alone is pinged (`allowedMentions` names only them), the check
   comes before the write, a server can't turn the notice off, and a
   notice Discord refuses leaves the change, with the moderator told
   (here, on the page) to let the member know.
-- A schema change: the notices channel's id per server, an additive
-  migration. A channel deleted later fails the bot's check at the next
+- No schema change of its own: the notices channel is 0025's setting.
+  A channel deleted later fails the bot's check at the next
   Save rather than being cleared by an event, so nothing writes behind
   the moderator's back; the setting names it as missing.
 - Unlike 0023's interaction replies, which are webhooks, the notice is
@@ -99,11 +106,11 @@ TODO(Alex)
   the bot refuses one that no longer matches (the member list changed
   meanwhile) and the page asks the moderator to look again.
 - A moderator picks the column to edit by the name the page shows.
-  Manage Server sees usernames only if the owner allows it (decision
-  0021, off by default), and two members may share a display name, so
+  A moderator sees usernames only if the owner allows it for Manage
+  Server or their role (decision 0021, off by default), and two members may share a display name, so
   a moderator without usernames can't always tell two "Alex" columns
   apart. The edit pings the member it reaches, so a wrong pick shows at
-  once and the member can say so; the owner can let Manage Server see
+  once and the member can say so; the owner can let moderators see
   usernames where that matters.
 - The page's data tells a viewer whether they may edit, from the
   dashboard's 30 s answer; each Save checks the moderator afresh with
@@ -119,11 +126,12 @@ TODO(Alex)
   per Save stays well under Discord's rate limits for a channel (from
   memory, not checked; discord.js waits out a limit rather than
   failing).
-- Manage Server, not the command's own permissions: a role granted
-  `/collectionadmin` in Server Settings → Integrations without Manage
-  Server can use the command but not the dashboard's editing. Reading a
-  command's permission overrides from Discord would close that gap,
-  later if it matters.
+- The dashboard follows 0025's roles, not the command's own
+  permissions: a role granted `/collectionadmin` in Server Settings →
+  Integrations but not made a moderator or admin role can use the
+  command (for `entry` and `member` only, once 0025's per-subcommand
+  check is in) but not the dashboard's editing. 0025's settings page
+  shows the gap the other way round.
 - Not covered yet, as in 0023: notices for the catalog's actions that
   change many members' data at once (removing an item, deleting a
   collection). The dashboard does them without a notice, as the
