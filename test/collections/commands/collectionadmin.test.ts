@@ -1084,20 +1084,66 @@ describe('/collectionadmin tiers', () => {
 		},
 	);
 
-	it('lets a moderator role change entries, and refuses one with Manage Server alone, as the server counts it not', async () => {
-		const allowed = await run('entry remove', {
-			users: { member: { id: 'u-x', bot: false } },
-			strings: { item: 'Kirin' },
+	it('lets a moderator role change an entry, and refuses one with Manage Server alone, changing nothing', async () => {
+		const c = collection();
+		const kirin = item(c);
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+		const options = { ...member('u1'), strings: { item: String(kirin.id) } };
+
+		const refused = await run('entry remove', { ...options, who: 'manage server' });
+		expect(replyContent(refused)).toContain("for this server's moderators and admins");
+		expect(getObtainedItemIds(c.id, 'u1').has(kirin.id)).toBe(true);
+
+		await run('entry remove', { ...options, who: 'moderator role' });
+		expect(getObtainedItemIds(c.id, 'u1').has(kirin.id)).toBe(false);
+	});
+
+	// Every subcommand's tier, so one moved to the wrong tier, or a new one
+	// left to the default, fails here. A moderator is refused just the admins'.
+	it.each([
+		['create', 'admin'],
+		['rename', 'admin'],
+		['delete', 'admin'],
+		['export', 'admin'],
+		['item add', 'admin'],
+		['item edit', 'admin'],
+		['item remove', 'admin'],
+		['item import', 'admin'],
+		['entry add', 'moderator'],
+		['entry remove', 'moderator'],
+		['member remove', 'moderator'],
+	] as const)('puts %s in the %s tier', async (route, tier) => {
+		const interaction = await run(route, {
+			...member('u1'),
+			strings: { name: 'X', item: 'Kirin' },
 			who: 'moderator role',
 		});
-		const refused = await run('entry remove', {
-			users: { member: { id: 'u-x', bot: false } },
-			strings: { item: 'Kirin' },
-			who: 'manage server',
-		});
 
-		expect(replyContent(allowed)).not.toContain('server settings page');
-		expect(replyContent(refused)).toContain("for this server's moderators and admins");
+		expect(replyContent(interaction).includes('server settings page')).toBe(tier === 'admin');
+	});
+
+	it('lists every subcommand above', () => {
+		const routes = (collectionAdminCommand.data.toJSON().options ?? []).flatMap((option) =>
+			option.type === ApplicationCommandOptionType.SubcommandGroup
+				? (option.options ?? []).map((sub) => `${option.name} ${sub.name}`)
+				: [option.name],
+		);
+
+		expect(routes.sort()).toEqual(
+			[
+				'create',
+				'rename',
+				'delete',
+				'export',
+				'item add',
+				'item edit',
+				'item remove',
+				'item import',
+				'entry add',
+				'entry remove',
+				'member remove',
+			].sort(),
+		);
 	});
 
 	it('counts Manage Server once the server does', async () => {

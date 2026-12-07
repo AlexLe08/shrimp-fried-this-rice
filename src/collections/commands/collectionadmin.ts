@@ -47,7 +47,7 @@ const tierFor = (subcommand: AdminSubcommand) =>
 
 const TIER_REFUSAL = {
 	admin:
-		"Changing this server's collections and their items is for its admins: the owner, Administrators, and members with an admin role chosen on the dashboard's server settings page.",
+		"Managing this server's collections (creating, renaming, deleting, exporting, and their items) is for its admins: the owner, Administrators, and members with an admin role chosen on the dashboard's server settings page.",
 	moderator:
 		"Changing members' entries is for this server's moderators and admins: the owner, Administrators, and members with a moderator or admin role chosen on the dashboard's server settings page.",
 } as const;
