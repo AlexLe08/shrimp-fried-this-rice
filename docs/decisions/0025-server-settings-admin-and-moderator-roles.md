@@ -126,8 +126,8 @@ Server owner and Administrators have rights to all the features by default simpl
 ## Consequences
 
 - Decision 0012 is superseded in part: the dashboard's server rights are
-  the admins' and moderators', not Manage Server alone, though Manage
-  Server stays an admin by default. Its fresh fetch of the member with
+  the admins' and moderators', not Manage Server, which is an admin only
+  once the owner or an Administrator turns the switch on. Its fresh fetch of the member with
   Discord, its 30 s answer and a write checking afresh stand: the same
   fetch carries the member's roles and permissions, so the tiers cost no
   extra call.
