@@ -1461,6 +1461,16 @@ Later item), not a follow-up.
   routes under `/api/`, answering in JSON. Two choices made in building
   it: D2a-3 split in two, the routes before the page; and the notices
   channel's setting moved to B8 (B8c in #142), its first user. Not tried live.
+- **The server settings page** (2026-12-07, D2a-3b of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings),
+  decision 0025). `/app/servers/<id>/settings`, an admin's: each of the
+  server's roles is no access, moderator or admin, and a switch makes
+  Manage Server admins; the owner and Administrators change the admins,
+  other admins see that part greyed out and change the moderators. It
+  replaces the Minecraft role page, which goes with `setAdminRoles` and
+  the `change-admins` route level; the Minecraft page and `/servers` link
+  it. One choice made in building it: the sidebar split off as D2a-3c,
+  as it needs a route of its own. Not tried live.
 
 ## Next up
 
@@ -1525,10 +1535,10 @@ them ahead of items 5 and 6.
    [D2a](plans/minecraft-ff14-features.md#d2a-server-settings), a
    server settings page every feature reads (decision 0025):
    admin and moderator roles, a notices channel, and which roles can't
-   use the admin commands yet. The roles on the bot (D2a-2) and the
-   settings' routes (D2a-3a) are done (Done above); next the settings
-   page and sidebar (D2a-3b), then command access (D2a-4). The notices
-   channel's setting moved to B8, which first uses it.
+   use the admin commands yet. The roles on the bot (D2a-2), the
+   settings' routes (D2a-3a) and the settings page (D2a-3b) are done
+   (Done above); next the sidebar (D2a-3c), then command access (D2a-4).
+   The notices channel's setting moved to B8, which first uses it.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), the catalog imported

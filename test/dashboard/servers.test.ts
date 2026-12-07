@@ -5,7 +5,7 @@ import { discordError } from '../mocks.ts';
 import { ROUTE_ACCESS, createApp } from '../../src/dashboard/app.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
-import { __resetForTests, db } from '../../src/core/database.ts';
+import { __resetForTests } from '../../src/core/database.ts';
 import {
 	createGuildReminder,
 	setGuildMasterEnabled,
@@ -25,12 +25,12 @@ import {
 	updateBridgeSettings,
 } from '../../src/minecraft/storage.ts';
 import { addItem, createCollection, joinCollection } from '../../src/collections/storage.ts';
-import { getServerSettings, setAdminRoles } from '../../src/settings/storage.ts';
 import { fakeClient, fakeGuild, type FakeGuildPeople } from './fakeGuilds.ts';
 import { fakePairing } from './fakePairing.ts';
 import type { BridgePairing, PairAnswer } from '../../src/minecraft/dashboardPairing.ts';
 import { HelperHub, LEASE_MS, MAX_HELD_MESSAGES } from '../../src/minecraft/helperHub.ts';
 import { testBridge } from '../minecraft/testBridge.ts';
+import { setRoles } from '../settings/roles.ts';
 
 const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
 const NOW = 1_000_000;
@@ -112,13 +112,14 @@ describe('servers', () => {
 	});
 
 	it('lists a server where the user is an admin by its settings alone, linking its reminders and Minecraft pages', async () => {
-		setAdminRoles('g1', ['r-admin']);
+		setRoles('g1', { admin: ['r-admin'] });
 		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: false }, {}, { roles: { u1: ['r-admin'] } })]);
 
 		const text = await (await app.request('/servers', { headers: signedIn() })).text();
 
 		expect(text).toContain('<a href="/servers/g1">Shrimp Hall</a>');
 		expect(text).toContain('<a href="/servers/g1/minecraft">Minecraft servers</a>');
+		expect(text).toContain('<a href="/app/servers/g1/settings">Settings</a>');
 	});
 
 	it('leaves out a server where the user has Manage Server alone, which it does not count as admin', async () => {
@@ -165,7 +166,7 @@ describe('servers', () => {
 	});
 
 	it('links both pages of a server to an Administrator who also has the admin role', async () => {
-		setAdminRoles('g1', ['r-mc']);
+		setRoles('g1', { admin: ['r-mc'] });
 		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: true }, {}, { roles: { u1: ['r-mc'] } })]);
 
 		const text = await (await app.request('/servers', { headers: signedIn() })).text();
@@ -606,7 +607,7 @@ describe('adding a Minecraft server', () => {
 			pairing,
 			now: () => NOW,
 		});
-		setAdminRoles('g1', ['r-mc']);
+		setRoles('g1', { admin: ['r-mc'] });
 
 		const none = await app.request('/servers/g1/minecraft/new', form(filled));
 		const forged = await app.request('/servers/g1/minecraft/new', form({ ...filled, form: 'made-up' }));
@@ -626,7 +627,7 @@ describe('adding a Minecraft server', () => {
 			pairing,
 			now: () => NOW,
 		});
-		setAdminRoles('g1', ['r-mc']);
+		setRoles('g1', { admin: ['r-mc'] });
 		const theirs = await formToken(app, 'u2');
 
 		const response = await app.request('/servers/g1/minecraft/new', form({ ...filled, form: theirs }));
@@ -1034,7 +1035,7 @@ describe("a Minecraft server's settings", () => {
 		hub = new HelperHub(() => NOW);
 		for (const key of Object.keys(members)) delete members[key];
 		Object.assign(members, { u1: false, u2: false });
-		setAdminRoles('g1', ['r-mc']);
+		setRoles('g1', { admin: ['r-mc'] });
 	});
 
 	function settingsApp(cached: FakeGuildPeople['cached'] = {}) {
@@ -1795,57 +1796,49 @@ describe("a Minecraft server's settings", () => {
 });
 
 describe('who may manage Minecraft servers', () => {
-	// u1 owns g1; u2 has r-mc; r-bot is an integration's.
-	const serverRoles = {
-		'r-mods': 'Mods',
-		'r-mc': '<b>Minecraft</b>',
-		'r-bot': { name: 'Shrimp Bot', managed: true },
-		g1: '@everyone',
-	};
+	// u1 owns g1; u2 has r-mc. Who the admins are is set on /app's settings page (decision 0025).
+	const serverRoles = { 'r-mods': 'Mods', 'r-mc': '<b>Minecraft</b>', g1: '@everyone' };
 
-	// u3 is an Administrator who doesn't own the server.
-	function roleApp(members: Record<string, boolean | 'timed out'> = { u1: false, u2: false, u3: true }) {
+	function roleApp() {
 		return createApp({
 			auth,
 			client: fakeClient([
-				fakeGuild('g1', 'Shrimp Hall', members, {}, { ownerId: 'u1', roles: { u2: ['r-mc'] }, serverRoles }),
+				fakeGuild(
+					'g1',
+					'Shrimp Hall',
+					{ u1: false, u2: false },
+					{},
+					{ ownerId: 'u1', roles: { u2: ['r-mc'] }, serverRoles },
+				),
 			]),
 			now: () => NOW,
 		});
 	}
 
-	const save = (role: string, userId = 'u1') => ({
-		method: 'POST',
-		headers: { ...signedIn(userId), origin: auth.origin, 'content-type': 'application/x-www-form-urlencoded' },
-		body: new URLSearchParams({ role }).toString(),
-	});
-
 	const minecraftPageOf = async (app: ReturnType<typeof roleApp>, userId = 'u1') =>
 		(await app.request('/servers/g1/minecraft', { headers: signedIn(userId) })).text();
 
-	it('says the owner and Administrators manage them while there is no admin role, and offers the owner the change', async () => {
+	it('says the owner and Administrators manage them while there is no admin role, linking the server settings', async () => {
 		const text = await minecraftPageOf(roleApp());
 
 		expect(text).toContain("The server's admins manage them: its owner, Administrators.");
-		expect(text).toContain('<a href="/servers/g1/minecraft/role">Change the admin role</a>');
+		expect(text).toContain('<a href="/app/servers/g1/settings">Server settings</a>');
 	});
 
-	it('names the admin role, escaped, and offers the change to the owner and Administrators, not the role', async () => {
-		setAdminRoles('g1', ['r-mc']);
+	it('names the admin roles, escaped, to every admin, linking the server settings', async () => {
+		setRoles('g1', { admin: ['r-mc', 'r-mods'] });
 		const app = roleApp();
 
 		const owners = await minecraftPageOf(app);
-		const administrators = await minecraftPageOf(app, 'u3');
 		const theirs = await minecraftPageOf(app, 'u2');
 
-		expect(owners).toContain('its owner, Administrators, and members with @&lt;b&gt;Minecraft&lt;/b&gt;.');
-		expect(theirs).toContain('its owner, Administrators, and members with @&lt;b&gt;Minecraft&lt;/b&gt;.');
-		expect(administrators).toContain('/minecraft/role');
-		expect(theirs).not.toContain('/minecraft/role');
+		expect(owners).toContain('its owner, Administrators, and members with @&lt;b&gt;Minecraft&lt;/b&gt;, @Mods.');
+		expect(theirs).toContain('its owner, Administrators, and members with @&lt;b&gt;Minecraft&lt;/b&gt;, @Mods.');
+		expect(theirs).toContain('<a href="/app/servers/g1/settings">Server settings</a>');
 	});
 
 	it('leaves out an admin role no longer in the server, which makes nobody an admin', async () => {
-		setAdminRoles('g1', ['r-gone']);
+		setRoles('g1', { admin: ['r-gone'] });
 
 		const text = await minecraftPageOf(roleApp());
 
@@ -1853,111 +1846,10 @@ describe('who may manage Minecraft servers', () => {
 		expect(text).not.toContain('r-gone');
 	});
 
-	it('lets an Administrator change the admin role, and not a member who is an admin by that role', async () => {
-		setAdminRoles('g1', ['r-mc']);
+	it('serves no page of its own for the admin role any more: that is the settings page', async () => {
 		const app = roleApp();
 
-		expect((await app.request('/servers/g1/minecraft/role', { headers: signedIn('u2') })).status).toBe(404);
-		expect((await app.request('/servers/g1/minecraft/role', save('', 'u2'))).status).toBe(404);
-		expect(getServerSettings('g1').adminRoleIds).toEqual(['r-mc']);
-
-		const response = await app.request('/servers/g1/minecraft/role', save('r-mods', 'u3'));
-
-		expect(response.status).toBe(303);
-		expect(getServerSettings('g1').adminRoleIds).toEqual(['r-mods']);
-	});
-
-	it("offers the server's roles but @everyone and integrations', highest first, with the current one chosen", async () => {
-		setAdminRoles('g1', ['r-mc']);
-
-		const response = await roleApp().request('/servers/g1/minecraft/role', { headers: signedIn() });
-		const text = await response.text();
-
-		expect(response.status).toBe(200);
-		expect(text).toMatch(/value="r-mods"[^>]*>\s*@Mods[\s\S]*value="r-mc" selected>\s*@&lt;b&gt;Minecraft/);
-		expect(text).not.toContain('Shrimp Bot');
-		expect(text).not.toContain('value="g1"');
-		expect(text).not.toContain('<b>');
-		expect(text).toContain('Anyone who can give members that role');
-	});
-
-	it('saves a role and goes back to the list, where its members may now manage', async () => {
-		const app = roleApp();
-
-		const response = await app.request('/servers/g1/minecraft/role', save('r-mc'));
-
-		expect(response.status).toBe(303);
-		expect(response.headers.get('location')).toBe('/servers/g1/minecraft');
-		expect(getServerSettings('g1').adminRoleIds).toEqual(['r-mc']);
-		expect((await app.request('/servers/g1/minecraft', { headers: signedIn('u2') })).status).toBe(200);
-	});
-
-	it('clears the role, leaving bridges to the owner and Administrators', async () => {
-		setAdminRoles('g1', ['r-mc']);
-
-		const response = await roleApp().request('/servers/g1/minecraft/role', save(''));
-
-		expect(response.status).toBe(303);
-		expect(getServerSettings('g1').adminRoleIds).toEqual([]);
-	});
-
-	it.each([
-		['@everyone', 'g1'],
-		["an integration's role", 'r-bot'],
-		['a role not in the server', 'r-gone'],
-	])('refuses %s, changing nothing', async (_what, role) => {
-		setAdminRoles('g1', ['r-mods']);
-
-		const response = await roleApp().request('/servers/g1/minecraft/role', save(role));
-
-		expect(response.status).toBe(400);
-		expect(await response.text()).toContain("That role can't be chosen.");
-		expect(getServerSettings('g1').adminRoleIds).toEqual(['r-mods']);
-	});
-
-	it('asks Discord afresh before saving, so a former owner is refused once the server changes hands', async () => {
-		const guild = fakeGuild('g1', 'Shrimp Hall', { u1: false, u2: false }, {}, { ownerId: 'u1', serverRoles });
-		const app = createApp({ auth, client: fakeClient([guild]), now: () => NOW });
-		expect((await app.request('/servers/g1/minecraft/role', { headers: signedIn() })).status).toBe(200);
-
-		guild.ownerId = 'u2';
-		const response = await app.request('/servers/g1/minecraft/role', save('r-mc'));
-
-		expect(response.status).toBe(404);
-		expect(getServerSettings('g1').adminRoleIds).toEqual([]);
-	});
-
-	it('refuses an owner in timeout, asking Discord afresh', async () => {
-		const members: Record<string, boolean | 'timed out'> = { u1: false };
-		const app = roleApp(members);
-		expect((await app.request('/servers/g1/minecraft/role', { headers: signedIn() })).status).toBe(200);
-
-		members['u1'] = 'timed out';
-		const response = await app.request('/servers/g1/minecraft/role', save('r-mc'));
-
-		expect(response.status).toBe(404);
-		expect(getServerSettings('g1').adminRoleIds).toEqual([]);
-	});
-
-	it('says when the role saved is no longer in the server, offering none chosen', async () => {
-		setAdminRoles('g1', ['r-gone']);
-
-		const text = await (await roleApp().request('/servers/g1/minecraft/role', { headers: signedIn() })).text();
-
-		expect(text).toContain('The role chosen before is no longer in the server (ID r-gone)');
-		expect(text).not.toContain(' selected>');
-	});
-
-	it('refuses a form from another site', async () => {
-		const request = save('r-mc');
-
-		const response = await roleApp().request('/servers/g1/minecraft/role', {
-			...request,
-			headers: { ...request.headers, origin: 'https://evil.example' },
-		});
-
-		expect(response.status).toBe(403);
-		expect(getServerSettings('g1').adminRoleIds).toEqual([]);
+		expect((await app.request('/servers/g1/minecraft/role', { headers: signedIn('u1') })).status).toBe(404);
 	});
 });
 
@@ -2099,16 +1991,16 @@ describe('route access', () => {
 		},
 	);
 
-	const underGuard = (access: string) => access === 'change-admins' || access === 'owner' || access === 'member';
+	const underGuard = (access: string) => access === 'owner' || access === 'member';
 
-	it('keeps every change-admins, owner and member route under /servers/:guildId or /api/servers/:guildId, where the guard runs', () => {
+	it('keeps every owner and member route under /servers/:guildId or /api/servers/:guildId, where the guard runs', () => {
 		for (const [route, access] of declared) {
 			if (underGuard(access)) expect(route.split(' ')[1]).toMatch(/^(\/api)?\/servers\/:guildId\//);
 		}
 	});
 
 	// So no /api/ route escapes the server guard by being declared signed-in or public.
-	it('declares every /api/ route admin, change-admins, owner or member', () => {
+	it('declares every /api/ route admin, owner or member', () => {
 		const api = declared.filter(([route]) => isApiPath(route.split(' ')[1]!));
 
 		expect(api.length).toBeGreaterThan(0);
@@ -2234,12 +2126,11 @@ describe('route access', () => {
 				now: () => NOW,
 			});
 		});
-		const levels = { admin: 'u-admin', 'change-admins': 'u-changer', owner: 'u-owner' } as const;
+		const levels = { admin: 'u-admin', owner: 'u-owner' } as const;
 		// Someone with a right, but not this one.
-		const other = { admin: 'u-mod', 'change-admins': 'u-admin', owner: 'u-changer' } as const;
+		const other = { admin: 'u-mod', owner: 'u-changer' } as const;
 		// What a route answers when it's done: the role, settings, pictures and links forms save, then redirect.
 		const success: Record<string, number> = {
-			'POST /servers/:guildId/minecraft/role': 303,
 			'POST /servers/:guildId/minecraft/bridges/:bridgeId': 303,
 			'POST /servers/:guildId/minecraft/bridges/:bridgeId/pictures': 303,
 			'POST /servers/:guildId/minecraft/bridges/:bridgeId/links/remove': 303,
@@ -2248,9 +2139,8 @@ describe('route access', () => {
 		const guarded = declared.filter((entry): entry is [string, keyof typeof levels] => entry[1] in levels);
 
 		it.each(guarded)('answers %s only to a user with its right (%s)', async (route, level) => {
-			setAdminRoles('g1', ['r-mc']);
-			// Moderator roles are set from D2a-3's settings page, so by hand until then.
-			db.prepare(`INSERT INTO server_roles (guild_id, role_id, tier) VALUES ('g1', 'r-mod', 'moderator')`).run();
+			setRoles('g1', { admin: ['r-mc'] });
+			setRoles('g1', { moderator: ['r-mod'] });
 			const bridge = testBridge({
 				now: NOW,
 				chat: { channelId: 'c1', webhookId: 'w1', token: 't' },

@@ -26,7 +26,7 @@ export interface ServerSettings {
 	manageServerIsAdmin: boolean;
 	/** Where the bot tells members of a change to their data from the dashboard; null until an admin sets it. */
 	noticesChannelId: string | null;
-	/** In the order they were first saved, in either tier: a moderator role made an admin keeps its place. */
+	/** In the order the settings page saved them. */
 	adminRoleIds: string[];
 	moderatorRoleIds: string[];
 }
@@ -46,28 +46,6 @@ export function getServerSettings(guildId: string): ServerSettings {
 	};
 }
 
-/**
- * Replaces the server's admin roles whole. A role that was a moderator role
- * becomes an admin role, as a role is in one tier at most; only the owner and
- * Administrators may call this (decision 0025), which the route checks.
- */
-export function setAdminRoles(
-	guildId: string,
-	roleIds: readonly string[],
-): { ok: true; value: string[] } | { ok: false; error: 'too-many-roles' } {
-	const unique = [...new Set(roleIds)];
-	if (unique.length > MAX_ROLES_PER_TIER) return { ok: false, error: 'too-many-roles' };
-	db.transaction(() => {
-		db.prepare(`DELETE FROM server_roles WHERE guild_id = ? AND tier = 'admin'`).run(guildId);
-		const insert = db.prepare(
-			`INSERT INTO server_roles (guild_id, role_id, tier) VALUES (?, ?, 'admin')
-			 ON CONFLICT (guild_id, role_id) DO UPDATE SET tier = 'admin'`,
-		);
-		for (const roleId of unique) insert.run(guildId, roleId);
-	})();
-	return { ok: true, value: unique };
-}
-
 /** Whether Manage Server makes a member an admin; only the owner and Administrators may change it (decision 0025). */
 export function setManageServerIsAdmin(guildId: string, on: boolean): void {
 	db.prepare(
@@ -84,9 +62,9 @@ export interface RoleSettings {
 }
 
 /**
- * Replaces the switch and both tiers' roles whole, in the order given (so the
- * page's order survives a save, unlike `setAdminRoles`). Whether the person
- * saving may change the admins is the route's to check (decision 0025).
+ * Replaces the switch and both tiers' roles whole, in the order given, so the
+ * page's order survives a save. Whether the person saving may change the
+ * admins is the route's to check (decision 0025).
  */
 export function saveRoleSettings(
 	guildId: string,

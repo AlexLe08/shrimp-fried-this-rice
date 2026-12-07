@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RESTJSONErrorCodes } from 'discord.js';
 import { ACCESS_CACHE_MS, serverAccess } from '../../src/dashboard/access.ts';
-import { __resetForTests, db } from '../../src/core/database.ts';
-import { setAdminRoles, setManageServerIsAdmin } from '../../src/settings/storage.ts';
+import { __resetForTests } from '../../src/core/database.ts';
+import { setManageServerIsAdmin } from '../../src/settings/storage.ts';
 import { setUsernameSettings } from '../../src/collections/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
+import { setRoles } from '../settings/roles.ts';
 
 // The fake's displayAvatarURL, at the 128 px the access check asks for.
 const avatar = (userId: string) => `https://cdn.discordapp.com/avatars/${userId}/a.webp?size=128`;
@@ -131,10 +132,10 @@ describe('serversUserManages', () => {
 describe('rightsIn', () => {
 	// u1 owns the server, u2 has the admin role, u3 a moderator role, u4 Manage
 	// Server only, u5 Administrator and the admin role but in timeout, u6
-	// Administrator. Moderator roles are set from D2a-3's page, so by hand here.
+	// Administrator.
 	beforeEach(() => {
-		setAdminRoles('g1', ['r-mc']);
-		db.prepare(`INSERT INTO server_roles (guild_id, role_id, tier) VALUES ('g1', 'r-other', 'moderator')`).run();
+		setRoles('g1', { admin: ['r-mc'] });
+		setRoles('g1', { moderator: ['r-other'] });
 	});
 	const guild = () =>
 		fakeGuild(
@@ -186,7 +187,7 @@ describe('rightsIn', () => {
 	});
 
 	it('makes no one an admin by a role while the server has none', async () => {
-		setAdminRoles('g1', []);
+		setRoles('g1', { admin: [] });
 		await expect(serverAccess(fakeClient([guild()])).rightsIn('g1', 'u2')).resolves.toMatchObject({ admin: false });
 	});
 

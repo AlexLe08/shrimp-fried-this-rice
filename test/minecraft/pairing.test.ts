@@ -3,7 +3,7 @@ import { ChannelType, PermissionFlagsBits, RESTJSONErrorCodes, type Guild, type 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __resetForTests, db } from '../../src/core/database.ts';
 import { parseConfig } from '../../src/minecraft/bridge/config.ts';
-import { setAdminRoles, setManageServerIsAdmin } from '../../src/settings/storage.ts';
+import { setManageServerIsAdmin } from '../../src/settings/storage.ts';
 import { deriveKeys } from '../../src/minecraft/bridge/seal.ts';
 import {
 	canManageBridges,
@@ -26,6 +26,7 @@ import {
 	saveLink,
 	setPlayerPicture,
 } from '../../src/minecraft/storage.ts';
+import { setRoles } from '../settings/roles.ts';
 
 // The dashboard passes discord.js's own objects (through dashboardPairing.ts);
 // checked here by tsc.
@@ -170,7 +171,7 @@ describe('canManageBridges', () => {
 		expect(canManageBridges(guild, fakeMember('a', [], [PermissionFlagsBits.Administrator]))).toBe(true);
 		expect(canManageBridges(guild, moderator)).toBe(false);
 
-		setAdminRoles('g1', ['mods']);
+		setRoles('g1', { admin: ['mods'] });
 		expect(canManageBridges(guild, moderator)).toBe(true);
 		expect(canManageBridges(guild, fakeMember('someone', ['other']))).toBe(false);
 
@@ -189,13 +190,12 @@ describe('canManageBridges', () => {
 	});
 
 	it("doesn't let a moderator role manage bridges", () => {
-		// By hand: moderator roles are set from D2a-3's settings page, not yet.
-		db.prepare(`INSERT INTO server_roles (guild_id, role_id, tier) VALUES ('g1', 'mods', 'moderator')`).run();
+		setRoles('g1', { moderator: ['mods'] });
 		expect(canManageBridges(guild, fakeMember('mod', ['mods']))).toBe(false);
 	});
 
 	it("doesn't carry an admin role over to another server", () => {
-		setAdminRoles('g2', ['mods']);
+		setRoles('g2', { admin: ['mods'] });
 		expect(canManageBridges(guild, fakeMember('mod', ['mods']))).toBe(false);
 	});
 });
@@ -293,7 +293,7 @@ describe('pairBridge', () => {
 	});
 
 	it("refuses a channel where the member can't see or manage webhooks, so no webhook URL reaches them", async () => {
-		setAdminRoles('g1', ['mods']);
+		setRoles('g1', { admin: ['mods'] });
 		const moderator = fakeMember('mod', ['mods']);
 		for (const lacking of [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ManageWebhooks]) {
 			alerts = fakeChannel('alerts', { allows: (id, permission) => id !== 'mod' || permission !== lacking });
@@ -537,7 +537,7 @@ describe('regenerateBridge', () => {
 
 	it("refuses a manager who can't manage the bridge's channel's webhooks", async () => {
 		const { bridge } = await paired();
-		setAdminRoles('g1', ['mods']);
+		setRoles('g1', { admin: ['mods'] });
 		chat.permissionsFor = (member) => ({
 			has: (permission) => member.id !== 'mod' || permission !== PermissionFlagsBits.ManageWebhooks,
 		});
@@ -729,7 +729,7 @@ describe('removeBridge', () => {
 
 	it('lets an allowed-role manager remove a bridge whose channels they can no longer see', async () => {
 		const { bridge } = await paired();
-		setAdminRoles('g1', ['mods']);
+		setRoles('g1', { admin: ['mods'] });
 		chat.permissionsFor = () => ({ has: () => false });
 
 		expect(await remove(bridge.id, fakeMember('mod', ['mods']))).toMatchObject({ ok: true });

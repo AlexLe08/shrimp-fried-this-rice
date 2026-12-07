@@ -1,6 +1,7 @@
 import { CollectionPage } from './CollectionPage.tsx';
 import { CollectionSettingsPage } from './CollectionSettingsPage.tsx';
 import { CollectionsListPage } from './CollectionsListPage.tsx';
+import { ServerSettingsPage } from './ServerSettingsPage.tsx';
 import { routeOf, type Route } from './routes.ts';
 import { useBotStatus, type BotStatus } from './useBotStatus.ts';
 
@@ -27,6 +28,13 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 				<>
 					<h1>Who sees usernames on the collections page</h1>
 					<CollectionSettingsPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
+				</>
+			);
+		case 'settings':
+			return (
+				<>
+					<h1>Server settings</h1>
+					<ServerSettingsPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
 				</>
 			);
 		case 'collections':

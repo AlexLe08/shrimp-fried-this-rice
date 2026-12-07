@@ -94,6 +94,26 @@ describe('the shell page', () => {
 		expect(screen.getByText('The bot is reachable.')).toBeTruthy();
 	});
 
+	it("shows a server's settings at their path", async () => {
+		const settings = {
+			manageServerIsAdmin: false,
+			adminRoleIds: ['1'],
+			moderatorRoleIds: [],
+			choices: [{ id: '1', name: 'Admins' }],
+			maxRoles: 10,
+			canChangeAdmins: true,
+		};
+		const fetchFn = vi.fn((url: string) =>
+			Promise.resolve(url === '/health' ? new Response('ok') : new Response(JSON.stringify(settings))),
+		) as unknown as typeof fetch;
+		render(<App fetchFn={fetchFn} path="/app/servers/123456789012345678/settings" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		expect(screen.getByRole('heading', { name: 'Server settings' })).toBeTruthy();
+		expect(screen.getByRole<HTMLSelectElement>('combobox', { name: /Admins/ }).value).toBe('admin');
+		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/settings', { cache: 'no-store' });
+	});
+
 	it('says a path it has no page for is not found', async () => {
 		render(<App fetchFn={healthAnswers({ version: 'v1' })} path="/app/nothing-here" />);
 		await act(() => vi.advanceTimersByTimeAsync(0));

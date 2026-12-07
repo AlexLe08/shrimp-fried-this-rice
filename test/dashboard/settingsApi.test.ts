@@ -4,7 +4,7 @@ import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { readRoleSettings } from '../../src/dashboard/settingsApi.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
-import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings, setAdminRoles } from '../../src/settings/storage.ts';
+import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings } from '../../src/settings/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 
 const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
@@ -74,13 +74,13 @@ function settingsApp(people: Record<string, boolean | 'manage server' | 'timed o
 	return createApp({ auth, client: fakeClient([guild]), now: () => NOW });
 }
 
-function setRoles(adminRoleIds: string[], moderatorRoleIds: string[], manageServerIsAdmin = false) {
+function saveRoles(adminRoleIds: string[], moderatorRoleIds: string[], manageServerIsAdmin = false) {
 	const saved = saveRoleSettings('g1', { manageServerIsAdmin, adminRoleIds, moderatorRoleIds });
 	if (!saved.ok) throw new Error(saved.error);
 }
 
 describe('GET /api/servers/:guildId/settings (decision 0025)', () => {
-	beforeEach(() => setRoles(['r-admin'], ['r-mod']));
+	beforeEach(() => saveRoles(['r-admin'], ['r-mod']));
 
 	it("gives an admin the settings, the server's roles that may be chosen, the limit, and whether they may change the admins", async () => {
 		const owner = await settingsApp().request(path, { headers: signedIn('u-owner') });
@@ -106,7 +106,7 @@ describe('GET /api/servers/:guildId/settings (decision 0025)', () => {
 	});
 
 	it('leaves out a role the server no longer has', async () => {
-		setRoles(['r-admin', 'r-gone'], ['r-mod']);
+		saveRoles(['r-admin', 'r-gone'], ['r-mod']);
 
 		const response = await settingsApp().request(path, { headers: signedIn('u-owner') });
 
@@ -115,7 +115,7 @@ describe('GET /api/servers/:guildId/settings (decision 0025)', () => {
 });
 
 describe('POST /api/servers/:guildId/settings (decision 0025)', () => {
-	beforeEach(() => setRoles(['r-admin'], ['r-mod']));
+	beforeEach(() => saveRoles(['r-admin'], ['r-mod']));
 
 	it('lets the owner set the switch and both tiers, in the order sent, answering with the page', async () => {
 		const response = await settingsApp().request(
@@ -247,7 +247,7 @@ describe('POST /api/servers/:guildId/settings (decision 0025)', () => {
 	});
 
 	it('counts a reordering of the admin roles as a change to the admins', async () => {
-		setRoles(['r-admin', 'r-helper'], ['r-mod']);
+		saveRoles(['r-admin', 'r-helper'], ['r-mod']);
 
 		const response = await settingsApp().request(
 			path,
@@ -263,7 +263,7 @@ describe('POST /api/servers/:guildId/settings (decision 0025)', () => {
 	});
 
 	it('lets an admin by Manage Server, while the server counts it, change the moderators and not the admins', async () => {
-		setRoles(['r-admin'], ['r-mod'], true);
+		saveRoles(['r-admin'], ['r-mod'], true);
 		const app = settingsApp();
 
 		const moderators = await app.request(
@@ -281,7 +281,7 @@ describe('POST /api/servers/:guildId/settings (decision 0025)', () => {
 	});
 
 	it("drops an admin role the server no longer has at any admin's save, as it makes no one an admin", async () => {
-		setRoles(['r-admin', 'r-gone'], ['r-mod']);
+		saveRoles(['r-admin', 'r-gone'], ['r-mod']);
 
 		const response = await settingsApp().request(
 			path,
@@ -339,7 +339,7 @@ describe('POST /api/servers/:guildId/settings (decision 0025)', () => {
 	});
 
 	it('makes a member whose role was just made the admin role an admin at their next check', async () => {
-		setAdminRoles('g1', []);
+		saveRoles([], ['r-mod']);
 		const app = settingsApp();
 		await app.request(
 			path,
