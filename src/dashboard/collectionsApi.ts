@@ -64,8 +64,17 @@ export interface CollectionPage {
 	items: { id: number; name: string; category: string }[];
 	/** Longest-standing first. */
 	members: PageMember[];
-	/** The signed-in member's place in `members`; null until they join, with their first tick. */
+}
+
+/**
+ * What the data route and each `page` event send: the page as everyone who
+ * sees the same thing sees it, and the viewer's place in its `members`, null
+ * until they join. Apart, so the page is serialised once for all the streams
+ * (`SharedPage`): at 3000 members it's 400 KB, up to 9 ms to serialise.
+ */
+export interface ViewerPage {
 	you: number | null;
+	page: CollectionPage;
 }
 
 export interface PageViewer {
@@ -131,12 +140,13 @@ export function collectionSnapshot(guildId: string, collectionId: number): Colle
 }
 
 /**
- * A page as every viewer sees it alike, but for `you`: built once and shared
- * by the streams of viewers who see the same thing (usernames or not), so a
- * change to a busy collection is a build or two, not one per stream.
+ * A page as every viewer who sees the same thing (usernames or not) sees it,
+ * built and serialised once and shared by their streams, so a change to a
+ * busy collection is a build or two, not one per stream.
  */
 export interface SharedPage {
-	page: Omit<CollectionPage, 'you'>;
+	/** The `CollectionPage`, as JSON. */
+	json: string;
 	/** Never sent: for each viewer's `you`. */
 	memberIds: readonly string[];
 }
@@ -153,29 +163,27 @@ export function sharedPage(
 	usernameOf: (userId: string) => string | undefined = () => undefined,
 ): SharedPage {
 	const { collection, categories, items, memberIds, obtained } = snapshot;
-	return {
-		page: {
-			collection,
-			categories,
-			items,
-			members: memberIds.map((userId, index) => {
-				const known = memberOf(userId);
-				const username = showUsernames ? (known?.user.username ?? usernameOf(userId)) : undefined;
-				return {
-					name: known?.displayName ?? null,
-					...(username !== undefined && { username }),
-					obtained: obtained[index]!,
-				};
-			}),
-		},
-		memberIds,
+	const page: CollectionPage = {
+		collection,
+		categories,
+		items,
+		members: memberIds.map((userId, index) => {
+			const known = memberOf(userId);
+			const username = showUsernames ? (known?.user.username ?? usernameOf(userId)) : undefined;
+			return {
+				name: known?.displayName ?? null,
+				...(username !== undefined && { username }),
+				obtained: obtained[index]!,
+			};
+		}),
 	};
+	return { json: JSON.stringify(page), memberIds };
 }
 
-/** The page for one viewer: the shared one with their place. */
-export function pageFor(shared: SharedPage, userId: string): CollectionPage {
+/** The `ViewerPage` for one viewer, as JSON: the shared page, unparsed, with their place. */
+export function pageFor(shared: SharedPage, userId: string): string {
 	const you = shared.memberIds.indexOf(userId);
-	return { ...shared.page, you: you < 0 ? null : you };
+	return `{"you":${you < 0 ? 'null' : you},"page":${shared.json}}`;
 }
 
 export interface EntryBatch {

@@ -164,11 +164,15 @@ async function openStream(app: ReturnType<typeof createApp>, c: Collection, toke
 
 const pageOf = (event: SseEvent | 'closed') => {
 	if (event === 'closed' || event.event !== 'page') throw new Error(`not a page: ${JSON.stringify(event)}`);
-	return JSON.parse(event.data) as {
-		collection: { name: string };
-		items: { id: number }[];
-		members: { obtained: string; username?: string }[];
-	};
+	return (
+		JSON.parse(event.data) as {
+			page: {
+				collection: { name: string };
+				items: { id: number }[];
+				members: { obtained: string; username?: string }[];
+			};
+		}
+	).page;
 };
 
 /** A member's `obtained` bitset as item ids, decoded here rather than with the app's own code. */
@@ -189,7 +193,7 @@ describe('GET /api/servers/:guildId/collections/:collectionId/events', () => {
 		expect(response.status).toBe(200);
 		expect(response.headers.get('content-type')).toBe('text/event-stream');
 		expect(first).toMatchObject({ event: 'page', retry: RETRY_MIN_MS + RETRY_SPREAD_MS / 2 });
-		expect(pageOf(first)).toEqual(data);
+		expect(JSON.parse((first as SseEvent).data)).toEqual(data);
 	});
 
 	it('varies the retry delay per stream, within its range', async () => {

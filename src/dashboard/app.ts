@@ -71,6 +71,7 @@ import {
 	collectionTopic,
 	getCollections,
 	getUsernameSettings,
+	joinCollection,
 	setUsernameSettings,
 } from '../collections/storage.ts';
 import { reminderState } from '../reminders/reminderState.ts';
@@ -190,6 +191,7 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/collections': 'member',
 	'GET /api/servers/:guildId/collections/:collectionId': 'member',
 	'POST /api/servers/:guildId/collections/:collectionId/entries': 'member',
+	'POST /api/servers/:guildId/collections/:collectionId/join': 'member',
 	'GET /api/servers/:guildId/collections/:collectionId/events': 'member',
 	'GET /api/servers/:guildId/collection-settings': 'owner',
 	'POST /api/servers/:guildId/collection-settings': 'owner',
@@ -535,7 +537,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const id = collectionIdOf(c);
 		if (id === null) return notFound(c);
 		const page = await readPage(server.id, id, viewerOf(c.get('session').user_id, server));
-		return page ? c.json(page) : notFound(c);
+		// Already JSON (pageFor), so the shared page isn't serialised again.
+		return page ? c.body(page, 200, { 'Content-Type': 'application/json' }) : notFound(c);
 	});
 
 	// The page's live updates (decision 0020): its data when the stream opens,
@@ -554,7 +557,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			// it needs no signal.
 			async read(_signal, afterChange) {
 				const page = await readPage(server.id, id, viewer, afterChange);
-				return page ? { data: JSON.stringify(page) } : { end: 'not-found' };
+				return page ? { data: page } : { end: 'not-found' };
 			},
 			// The 30 s answer, as on a page load (decision 0012); and the
 			// session, so a page left open on a shared machine stops once its
@@ -588,7 +591,21 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
 		const userId = c.get('session').user_id;
 		const result = applyEntryChanges(server.id, id, userId, batch.obtained, batch.missing, now());
+		if (result === 'not-joined') return c.json({ error: 'not-joined' }, 403);
 		return result ? c.json(result) : notFound(c);
+	});
+
+	// The page's Join button (B6f): a member's rows only once they opt in, as
+	// /collection join does. Joining twice changes nothing, so it needs no token.
+	app.post('/api/servers/:guildId/collections/:collectionId/join', requires('member'), async (c) => {
+		const server = c.get('server');
+		const id = collectionIdOf(c);
+		if (id === null) return notFound(c);
+		const fresh = await freshRights(c);
+		if (!fresh) return notFound(c);
+		if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
+		const joined = joinCollection(server.id, id, c.get('session').user_id, now());
+		return joined === undefined ? notFound(c) : c.json({ joined });
 	});
 
 	app.get('/servers', async (c) => {

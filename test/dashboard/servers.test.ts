@@ -26,7 +26,7 @@ import {
 	setPlayerPicture,
 	updateBridgeSettings,
 } from '../../src/minecraft/storage.ts';
-import { addItem, createCollection } from '../../src/collections/storage.ts';
+import { addItem, createCollection, joinCollection } from '../../src/collections/storage.ts';
 import { fakeClient, fakeGuild, type FakeGuildPeople } from './fakeGuilds.ts';
 import { fakePairing } from './fakePairing.ts';
 import type { BridgePairing, PairAnswer } from '../../src/minecraft/dashboardPairing.ts';
@@ -2114,15 +2114,22 @@ describe('route access', () => {
 				const method = route.split(' ')[0]!;
 				const path = apiPath(route);
 				const member = signedIn('u2');
+				// A new app, so the shared one's per-visitor limit, which every
+				// write route's tests add to, doesn't answer first.
+				const fresh = createApp({
+					auth,
+					client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u2: true })]),
+					now: () => NOW,
+				});
 
-				const foreign = await app.request(path, json(method, { ...member, origin: 'https://evil.example' }));
-				const sibling = await app.request(
+				const foreign = await fresh.request(path, json(method, { ...member, origin: 'https://evil.example' }));
+				const sibling = await fresh.request(
 					path,
 					json(method, { ...member, origin: 'https://other.dash.example', 'sec-fetch-site': 'same-site' }),
 				);
-				const none = await app.request(path, json(method, member));
+				const none = await fresh.request(path, json(method, member));
 				// Before the session guard, which would answer 401.
-				const signedOut = await app.request(path, json(method, { origin: 'https://evil.example' }));
+				const signedOut = await fresh.request(path, json(method, { origin: 'https://evil.example' }));
 
 				for (const response of [foreign, sibling, none, signedOut]) {
 					expect(response.status).toBe(403);
@@ -2141,6 +2148,8 @@ describe('route access', () => {
 				if (!kirin.ok) throw new Error(kirin.error);
 				const path = apiPath(route, collection.value.id);
 				const body = apiBody(path, kirin.value.id);
+				// Ticks only once joined (B6f).
+				joinCollection('g1', collection.value.id, 'u2', NOW);
 				// u2 owns the server here, so every write is one u2 may send; a new
 				// app, so the shared one's per-account limit doesn't fill up.
 				const ownersApp = createApp({
@@ -2246,6 +2255,8 @@ describe('route access', () => {
 			if (!collection.ok) throw new Error(collection.error);
 			const kirin = addItem('g1', collection.value.id, { name: 'Kirin', category: 'Trials' });
 			if (!kirin.ok) throw new Error(kirin.error);
+			// Ticks only once joined (B6f); joining again changes nothing.
+			joinCollection('g1', collection.value.id, 'u-none', NOW);
 			const { method, path } = withGuild(route, 'b1', collection.value.id);
 			const request = isApiPath(path)
 				? json(
