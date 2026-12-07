@@ -895,14 +895,14 @@ Security work (CSRF protection, session expiry, rate limiting) belongs in D1, no
 
 ### D2a. Server settings
 
-Asked for by the owner on 2026-12-07, before B8 (moderators' actions on the collections page, planned in #142, with decision 0024): one settings page per server that every feature reads, as other bots' dashboards have ([decision 0025](../decisions/0025-server-settings-admin-and-moderator-roles.md), proposed). The owner's calls that day: two tiers, **admins** and **moderators**; the admin commands keep Discord's Manage Server default, and the page **shows which roles can't use them yet**, linking to Integrations; the owner and Administrators change the admin roles; the bridges' allowed role is **folded into the admin roles**.
+Asked for by the owner on 2026-12-07, before B8 (moderators' actions on the collections page, planned in #142, with decision 0024): one settings page per server that every feature reads, as other bots' dashboards have ([decision 0025](../decisions/0025-server-settings-admin-and-moderator-roles.md), proposed). The owner's calls that day: Manage Server **not** an admin unless the owner or an Administrator turns the switch on; the allowed role copied as an **admin** role; two tiers, **admins** and **moderators**; the admin commands keep Discord's Manage Server default, and the page **shows which roles can't use them yet**, linking to Integrations; the owner and Administrators change the admin roles; the bridges' allowed role is **folded into the admin roles**.
 
 Who is who:
 
 | Tier | Members | Changes |
 |---|---|---|
 | Owner | The server's owner | Everything below, and 0021's usernames setting |
-| Admin | The owner; Administrator; Manage Server, while "Manage Server counts as admin" is on (the default); an admin role. Those by permission or role not in timeout | The server's settings and every feature's: reminders, Minecraft bridges, the collections' catalog; the moderator roles and the notices channel. The owner and Administrators alone change the admin roles and the switch |
+| Admin | The owner; Administrator; Manage Server, while "Manage Server counts as admin" is on (off by default, the owner's call); an admin role. Those by permission or role not in timeout | The server's settings and every feature's: reminders, Minecraft bridges, the collections' catalog; the moderator roles and the notices channel. The owner and Administrators alone change the admin roles and the switch |
 | Moderator | Admins, and a moderator role, not in timeout | A feature's actions on other members, named by each feature (first B8's) |
 | Member | Anyone in the server | Their own: Minecraft accounts (decision 0014), collection ticks |
 
@@ -915,7 +915,7 @@ The page, at `/app/servers/:guildId/settings`, in sections as other bots' genera
 
 On the bot:
 
-- A `src/settings/` area: `storage.ts` with `server_settings` (`guild_id`, `manage_server_is_admin` default 1, `notices_channel_id`) and `server_roles` (`guild_id`, `role_id`, `tier` of `admin` or `moderator`; primary key `guild_id, role_id`, so one tier a role), the migration copying each `minecraft_guild_settings.allowed_role_id` into an admin role and dropping that table, which holds nothing else (the owner's OK, as it isn't additive; else a reset, pre-release), with `getMinecraftGuildSettings` and `setAllowedRole` going and the table leaving `__resetForTests`, its `roleDelete` and `guildDelete` events, and the live update for the page (decision 0020).
+- A `src/settings/` area: `storage.ts` with `server_settings` (`guild_id`, `manage_server_is_admin` default 0, `notices_channel_id`) and `server_roles` (`guild_id`, `role_id`, `tier` of `admin` or `moderator`; primary key `guild_id, role_id`, so one tier a role), the migration copying each `minecraft_guild_settings.allowed_role_id` into an admin role and dropping that table, which holds nothing else (the owner's OK, as it isn't additive; else a reset, pre-release), with `getMinecraftGuildSettings` and `setAllowedRole` going and the table leaving `__resetForTests`, its `roleDelete` and `guildDelete` events, and the live update for the page (decision 0020).
 - `ServerRights` gains `admin`, `moderator` and `changeAdmins` (owner or Administrator) from the guard's one fetch; `manageBridges` goes, and Manage Server stays an input (to `admin` through the switch, and to 0021's usernames right) rather than a right of its own. `canManageBridges` in `minecraft/pairing.ts` becomes the admin check, so its `PairingMember` gains the member's permissions and `minecraft/` reads the settings' storage. `ROUTE_ACCESS`'s `server` and `bridges` become `admin`, `moderator` is added for B8, and the route-access test tries each level with every other.
 - `GET`/`POST /api/servers/:guildId/settings` (`admin`; the admin roles and switch refused to an admin who isn't the owner or an Administrator), and `GET /api/servers/:guildId/settings/command-access` (`admin`).
 - `/collectionadmin` checks the tier per subcommand: its catalog for admins, `entry` and `member` for moderators, so a moderator role granted the command in Integrations can't change the catalog. A member refused is told to ask for a moderator or admin role on the dashboard's settings page, as a server that granted the command to a mod role in Integrations (the advice above) finds its members refused until it does.
@@ -928,7 +928,7 @@ The series, each tried on the live dashboard before the next:
 - **D2a-4. Command access**, after a probe on the dev bot (with the owner's OK) of reading a server's command permissions with the bot's token; and `/collectionadmin`'s per-subcommand tiers. Restarts the bot and publishes the site.
 - Then **B8**, with moderators and this page's notices channel (decision 0024, changed with this one).
 
-Not tried yet: reading a server's command permissions with the bot's token.
+Probed on the dev bot (2026-12-07, decision 0025's Context): the bot's token reads a server's command permissions (200, an empty list with no overrides; 404 code 10066 for a command without one). Not tried yet: the answer with an override set in Integrations (a role allowed, `@everyone` denied, a channel), before D2a-4.
 
 ---
 

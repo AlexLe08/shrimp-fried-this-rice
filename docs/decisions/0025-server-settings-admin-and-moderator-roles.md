@@ -42,7 +42,13 @@ OAuth2 Bearer token with the `applications.commands.permissions.update`
 scope; a bot token is refused (error 20001). A command's default member
 permissions are set when it's registered, for every server. Whether the
 bot's own token may **read** a server's command permissions isn't
-stated (discord.js's `fetch` takes no token); not checked yet.
+stated (discord.js's `fetch` takes no token). Probed on the dev bot
+(2026-12-07, REST only, read-only, the owner's OK): `GET
+/applications/{app}/guilds/{guild}/commands/permissions` with the bot's
+token answered 200 in both of its servers, an empty list as neither had
+an override, in 94 to 263 ms; a single command's answered 404, code
+10066 "Unknown application command permissions", which is Discord's "no
+override for it", not a refusal.
 
 Weighed with the owner:
 
@@ -52,6 +58,8 @@ Weighed with the owner:
 | Tiers | One (admin); two (admin and moderator) | Two |
 | Who changes the admin roles | The owner and Administrator, as Dyno; the owner alone, as 0013 and 0021 | The owner and Administrator |
 | The bridges' allowed role | Kept beside admins; folded into the admin roles; left as is | Folded into the admin roles |
+| "Manage Server counts as admin" by default | On (Manage Server keeps the dashboard's settings pages, and gains the bridges); off (admins are the owner, Administrators and the chosen roles, as 0013 asked for bridges) | Off |
+| Where the allowed role goes | An admin role (its holders gain every admin right); a moderator role (they lose the bridges, an admin right) | An admin role |
 
 ## Decision
 
@@ -59,7 +67,8 @@ A **Server settings** page in `/app`, read by every feature, holding:
 
 - **Admin roles.** A server's admins are its owner, members with the
   Administrator permission, members with Manage Server (while "Manage
-  Server counts as admin" is on, as it is by default), and members with
+  Server counts as admin" is on; it's off unless the owner or an Administrator turns it on),
+  and members with
   an admin role, those by permission or role not in timeout (Discord
   can't time out the owner or an Administrator). Admins have every right the dashboard
   gives by server: its settings, reminders, Minecraft bridges, the
@@ -107,21 +116,20 @@ TODO(Alex)
 - Decision 0013 is superseded in who manages bridges: they're the
   admins. Its one guard admitting any right, then a check per route,
   stands, as 0014 continued it.
-  Turning "Manage Server counts as admin" off gives back 0013's rule
-  that a blanket permission alone doesn't manage bridges (the owner,
-  Administrators and the chosen roles do), now for every admin right at
-  once. Administrators manage bridges either way, which 0013 didn't
+  With "Manage Server counts as admin" off, as it is by default, 0013's
+  rule that a blanket permission alone doesn't manage bridges (the
+  owner, Administrators and the chosen roles do) holds for every admin
+  right at once. Administrators manage bridges either way, which 0013 didn't
   allow; an Administrator can give themselves any role below theirs, so
   excluding them protected little.
-- **Two widenings on deploy, for the owner to confirm**: with the
-  switch on by default, Manage Server gains the bridges (regenerating a
-  bridge's keys and removing it among them) in every server; and the
+- **What changes on deploy** (the owner's calls, 2026-12-07): the
   allowed role, copied into the admin roles, gains every admin right
   (reminders, the collections' catalog, the moderator roles, the
-  notices channel), not the bridges alone. The other way is for the
-  migration to turn the switch off, and copy the role as a moderator
-  role, where a server had an allowed role; but bridges are an admin
-  right, so its holders would then lose them.
+  notices channel), not the bridges alone; and Manage Server alone
+  (without Administrator or an admin role) loses the dashboard's
+  reminders page, which 0012 gave it, until an admin role is given or
+  the switch turned on. The admin commands keep Discord's Manage Server
+  default, so in Discord nothing changes for them.
 - Decision 0024 (proposed) changes with this one: its moderator actions
   are the moderators', and its notices channel is this page's. Decision
   0021 doesn't change: who sees usernames stays its own setting, as it's
@@ -154,9 +162,12 @@ TODO(Alex)
   the plan's advice to grant it to a mod role in Integrations: that
   role's members are refused its subcommands until the role is made a
   moderator (or admin) role here. The refusal names the settings page.
-- Command access depends on the bot reading command permissions with
-  its own token, tried on the dev bot first. If Discord refuses it, the
-  section explains the Integrations step instead of checking it.
+- Command access reads the server's command permissions with the bot's
+  own token, which the dev bot's probe showed Discord answers (Context);
+  what a server's overrides look like in it (a role allowed, `@everyone`
+  denied, a channel, the application-wide entry) is checked with an
+  override set on a dev server before D2a-4. Each read is one REST
+  call, so the page asks only when opened, not on every load of others.
 - Administrators are told apart by their permission, from the same
   fetch; a member gaining a role or the permission is an admin within
   the 30 s answer, as a lost Manage Server applies within it today.
