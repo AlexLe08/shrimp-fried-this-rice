@@ -709,8 +709,9 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (role !== '' && !roleChoices(server.id).some((choice) => choice.id === role)) {
 			return c.html(rolePageFor(server, 'unknown-role'), 400);
 		}
-		// One admin role until D2a-3's settings page, which this page stands in
-		// for (decision 0025); the migration brought over at most one.
+		// One admin role until D2a-3b's settings page, which this page stands in
+		// for (decision 0025); the migration brought over at most one. Saving
+		// here replaces any others set through the settings' route meanwhile.
 		setAdminRoles(server.id, role === '' ? [] : [role]);
 		// Nothing secret in the answer, so back to the list: a reload doesn't send it again.
 		return c.redirect(`/servers/${server.id}/minecraft`, 303);

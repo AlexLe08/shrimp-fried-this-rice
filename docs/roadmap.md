@@ -1460,7 +1460,7 @@ Later item), not a follow-up.
   otherwise), asked afresh. The route access tests now handle `admin`
   routes under `/api/`, answering in JSON. Two choices made in building
   it: D2a-3 split in two, the routes before the page; and the notices
-  channel's setting moved to B8c, its first user. Not tried live.
+  channel's setting moved to B8 (B8c in #142), its first user. Not tried live.
 
 ## Next up
 
@@ -1528,7 +1528,7 @@ them ahead of items 5 and 6.
    use the admin commands yet. The roles on the bot (D2a-2) and the
    settings' routes (D2a-3a) are done (Done above); next the settings
    page and sidebar (D2a-3b), then command access (D2a-4). The notices
-   channel's setting moved to B8c, which first uses it.
+   channel's setting moved to B8, which first uses it.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), the catalog imported

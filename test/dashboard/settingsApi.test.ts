@@ -246,6 +246,81 @@ describe('POST /api/servers/:guildId/settings (decision 0025)', () => {
 		expect(getServerSettings('g1').adminRoleIds).toEqual(['r-admin']);
 	});
 
+	it('counts a reordering of the admin roles as a change to the admins', async () => {
+		setRoles(['r-admin', 'r-helper'], ['r-mod']);
+
+		const response = await settingsApp().request(
+			path,
+			post('u-admin', {
+				manageServerIsAdmin: false,
+				adminRoleIds: ['r-helper', 'r-admin'],
+				moderatorRoleIds: ['r-mod'],
+			}),
+		);
+
+		expect(response.status).toBe(403);
+		expect(getServerSettings('g1').adminRoleIds).toEqual(['r-admin', 'r-helper']);
+	});
+
+	it('lets an admin by Manage Server, while the server counts it, change the moderators and not the admins', async () => {
+		setRoles(['r-admin'], ['r-mod'], true);
+		const app = settingsApp();
+
+		const moderators = await app.request(
+			path,
+			post('u-manager', { manageServerIsAdmin: true, adminRoleIds: ['r-admin'], moderatorRoleIds: ['r-helper'] }),
+		);
+		const admins = await app.request(
+			path,
+			post('u-manager', { manageServerIsAdmin: true, adminRoleIds: [], moderatorRoleIds: ['r-helper'] }),
+		);
+
+		expect(moderators.status).toBe(200);
+		expect(admins.status).toBe(403);
+		expect(getServerSettings('g1')).toMatchObject({ adminRoleIds: ['r-admin'], moderatorRoleIds: ['r-helper'] });
+	});
+
+	it("drops an admin role the server no longer has at any admin's save, as it makes no one an admin", async () => {
+		setRoles(['r-admin', 'r-gone'], ['r-mod']);
+
+		const response = await settingsApp().request(
+			path,
+			post('u-admin', {
+				manageServerIsAdmin: false,
+				adminRoleIds: ['r-admin'],
+				moderatorRoleIds: ['r-mod', 'r-helper'],
+			}),
+		);
+
+		expect(response.status).toBe(200);
+		expect(getServerSettings('g1').adminRoleIds).toEqual(['r-admin']);
+	});
+
+	it('asks Discord afresh whether the sender may change the admins, so one who lost Administrator is refused', async () => {
+		const members: Record<string, boolean | 'timed out'> = { 'u-administrator': true };
+		// Still an admin by role once Administrator goes, so it's the right to change the admins that's lost.
+		const roles = { 'u-administrator': ['r-admin'] };
+		const guild = fakeGuild('g1', 'Shrimp Hall', members, {}, { ownerId: 'u-owner', roles, serverRoles });
+		const app = createApp({ auth, client: fakeClient([guild]), now: () => NOW });
+		expect(await (await app.request(path, { headers: signedIn('u-administrator') })).json()).toMatchObject({
+			canChangeAdmins: true,
+		});
+
+		members['u-administrator'] = false;
+		const response = await app.request(
+			path,
+			post('u-administrator', {
+				manageServerIsAdmin: false,
+				adminRoleIds: ['r-admin', 'r-helper'],
+				moderatorRoleIds: ['r-mod'],
+			}),
+		);
+
+		expect(response.status).toBe(403);
+		expect(await response.json()).toEqual({ error: 'admins-not-yours' });
+		expect(getServerSettings('g1').adminRoleIds).toEqual(['r-admin']);
+	});
+
 	it('asks Discord afresh before saving, so an admin who lost the role within the 30 s answer is refused', async () => {
 		const members: Record<string, boolean | 'timed out'> = { 'u-admin': false };
 		const roles: Record<string, string[]> = { 'u-admin': ['r-admin'] };
