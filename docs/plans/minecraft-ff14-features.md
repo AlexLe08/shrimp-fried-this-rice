@@ -888,10 +888,47 @@ One rule, in the conventions below: **command files stay thin.** Validation, per
 
 - **D0. Decisions**, each a decision record: the hostname and HTTPS route (free tiers, plus the owner's domain), proxy or tunnel, web framework or none. Decided 2026-11-23 as two records, since a tunnel brings its own hostname and certificate: [0008](../decisions/0008-dashboard-hostname-and-https.md) (`shrimp-fried-rice.alexle.dev` through a Cloudflare Tunnel) and [0009](../decisions/0009-dashboard-on-hono.md) (Hono in the bot, long-polling for the helper).
 - **D1. Read-only site**: login, server picker, and pages that only display. With D1 now ahead of Track B, the first page is a server's reminders (they exist today), and the Minecraft bridge's pages follow in A8f. The collection grid (members by items) joins when Track B lands; it restores the spreadsheet view the group is used to.
-- **D2. Editing**: reminders, Lodestone subscriptions and modes, collection catalog and entries.
+- **D2. Editing**: reminders, Lodestone subscriptions and modes, collection catalog and entries. It starts with [D2a](#d2a-server-settings), a server settings page every feature reads (the owner's call, 2026-12-07).
 - **D3. Minecraft**: two-way chat and linking ([A8](#discord-to-minecraft-chat-a8), A8d to A8i): the helper's endpoint, pairing, bridge settings, My Minecraft accounts. The bridge then reports to the bot, which gives the status and recent events page.
 
 Security work (CSRF protection, session expiry, rate limiting) belongs in D1, not after.
+
+### D2a. Server settings
+
+Asked for by the owner on 2026-12-07, before B8 (moderators' actions on the collections page): one settings page per server that every feature reads, as other bots' dashboards have ([decision 0025](../decisions/0025-server-settings-admin-and-moderator-roles.md), proposed). The owner's calls that day: two tiers, **admins** and **moderators**; the admin commands keep Discord's Manage Server default, and the page **shows which roles can't use them yet**, linking to Integrations; the owner and Administrators change the admin roles; the bridges' allowed role is **folded into the admin roles**.
+
+Who is who:
+
+| Tier | Members | Changes |
+|---|---|---|
+| Owner | The server's owner | Everything below, and 0021's usernames setting |
+| Admin | The owner; Administrator; Manage Server, while "Manage Server counts as admin" is on (the default); an admin role. None in timeout | The server's settings and every feature's: reminders, Minecraft bridges, the collections' catalog; the moderator roles and the notices channel. The owner and Administrators alone change the admin roles and the switch |
+| Moderator | Admins, and a moderator role. None in timeout | A feature's actions on other members, named by each feature (first B8's) |
+| Member | Anyone in the server | Their own: Minecraft accounts (decision 0014), collection ticks |
+
+The page, at `/app/servers/:guildId/settings`, in sections as other bots' general settings are:
+
+- **Permissions**: admin roles and moderator roles, each a list of the server's roles to add and remove (not `@everyone`, nor a role held by an integration); the switch "Members with Manage Server are admins"; who may change each, said beside it. Each Save checks the changer afresh (decision 0012).
+- **Notices channel**: a choice of the server's text and announcement channels, naming one the bot can't view or send in.
+- **Command access**: for `/reminder`, `/recruit` and `/collectionadmin`, the admin and moderator roles that can't use it in Discord, with the step in Server Settings → Integrations; read with the bot's own token if Discord allows it (a probe first), else the step alone.
+- A **sidebar** for the server: Settings, Collections, Minecraft, Reminders, each shown to those who may open it. The Hono pages (reminders, Minecraft) are linked as they are until they move to React.
+
+On the bot:
+
+- A `src/settings/` area: `storage.ts` with `server_settings` (`guild_id`, `manage_server_is_admin` default 1, `notices_channel_id`) and `server_roles` (`guild_id`, `role_id`, `tier` of `admin` or `moderator`), the migration copying each `minecraft_guild_settings.allowed_role_id` into an admin role and dropping the column (the owner's OK, as it isn't additive; else a reset, pre-release), its `roleDelete` and `guildDelete` events, and the live update for the page (decision 0020).
+- `ServerRights` gains `admin`, `moderator` and `changeAdmins` (owner or Administrator) from the guard's one fetch; `manageServer` and `manageBridges` go, and `canManageBridges` in `minecraft/pairing.ts` becomes the admin check. `ROUTE_ACCESS`'s `server` and `bridges` become `admin`, `moderator` is added for B8, and the route-access test tries each level with every other.
+- `GET`/`POST /api/servers/:guildId/settings` (`admin`; the admin roles and switch refused to an admin who isn't the owner or an Administrator), and `GET /api/servers/:guildId/settings/command-access` (`admin`).
+- `/collectionadmin` checks the tier per subcommand: its catalog for admins, `entry` and `member` for moderators, so a moderator role granted the command in Integrations can't change the catalog.
+
+The series, each tried on the live dashboard before the next:
+
+- **D2a-1. Decision 0025 and this plan.** Docs only.
+- **D2a-2. The roles, on the bot**: the area, the migration, `ServerRights`' tiers, the new access levels, the bridges following admins, the Minecraft role page removed (its role now in the admin roles), and the routes. Restarts the bot. The README's dashboard section and decision 0012's and 0013's statuses (if 0025 is accepted by then).
+- **D2a-3. The settings page and sidebar**, without command access. Publishes the site.
+- **D2a-4. Command access**, after a probe on the dev bot (with the owner's OK) of reading a server's command permissions with the bot's token; and `/collectionadmin`'s per-subcommand tiers. Restarts the bot and publishes the site.
+- Then **B8**, with moderators and this page's notices channel (decision 0024, changed with this one).
+
+Not tried yet: reading a server's command permissions with the bot's token.
 
 ---
 

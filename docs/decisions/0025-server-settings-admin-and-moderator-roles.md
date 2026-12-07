@@ -1,0 +1,141 @@
+# 0025: A server settings page shared by every feature: admin and moderator roles, and a notices channel
+
+Status: Proposed · 2026-12-07
+
+## Context
+
+Who may do what on the dashboard is decided feature by feature today:
+
+- A server's settings pages (its reminders) are for **Manage Server**,
+  not in timeout ([decision 0012](0012-dashboard-checks-server-access-itself.md)).
+- Its Minecraft bridges are for the **owner and one allowed role**
+  (`minecraft_guild_settings.allowed_role_id`, set on the owner's Hono
+  page `/servers/:guildId/minecraft/role`;
+  [decision 0013](0013-bridge-pages-by-owner-or-allowed-role.md)), and
+  deliberately not for Manage Server: 0013's Why asks for the owner to
+  choose roles "rather than solely relying on a blanket permission
+  check".
+- Members' usernames on the collections page are for the owner, the
+  roles they choose, and Manage Server if they allow it
+  ([decision 0021](0021-who-sees-usernames-on-the-collections-page.md)).
+- The admin commands (`/reminder`, `/recruit`, `/collectionadmin`)
+  default to Manage Server, which a server widens in Server Settings →
+  Integrations.
+
+B8 (moderators' actions on the dashboard, decision 0024, proposed in
+#142) would have added Manage Server for collections' moderator
+actions and a collections-only notices channel. Before it, the owner
+asked (2026-12-07) for one settings page shared by every feature, as
+other well-known bots have, so a role is made "admin" once and each
+feature reads it, beginning with which roles count as admins beside the
+owner and Manage Server.
+
+What other bots do (Dyno's docs, read 2026-12-07): General Settings has
+**Manager roles**, who change every setting and use every command, and
+which only the owner or an Administrator may add; the Moderation module
+has **Moderator roles** for its moderation commands; each command can
+also have allowed roles. Carl-bot's own docs weren't found.
+
+What Discord allows (its docs, read 2026-12-07): a bot can't change who
+may use its slash commands. Editing command permissions takes a user's
+OAuth2 Bearer token with the `applications.commands.permissions.update`
+scope; a bot token is refused (error 20001). A command's default member
+permissions are set when it's registered, for every server. Whether the
+bot's own token may **read** a server's command permissions isn't
+stated (discord.js's `fetch` takes no token); not checked yet.
+
+Weighed with the owner:
+
+| Question | Options | Chosen |
+|---|---|---|
+| How dashboard roles reach the admin commands | Commands keep Manage Server by default, the settings page shows which admin or moderator roles can't use them yet and links to Integrations; the commands lose their default permission so every member sees them and the bot refuses at run time (Dyno-like, against CLAUDE.md's rule for settings commands); the owner grants the extra OAuth2 scope and the dashboard writes the command permissions for them (token handling, and it overwrites Integrations) | The first |
+| Tiers | One (admin); two (admin and moderator) | Two |
+| Who changes the admin roles | The owner and Administrator, as Dyno; the owner alone, as 0013 and 0021 | The owner and Administrator |
+| The bridges' allowed role | Kept beside admins; folded into the admin roles; left as is | Folded into the admin roles |
+
+## Decision
+
+A **Server settings** page in `/app`, read by every feature, holding:
+
+- **Admin roles.** A server's admins are its owner, members with the
+  Administrator permission, members with Manage Server (while "Manage
+  Server counts as admin" is on, as it is by default), and members with
+  an admin role; none in timeout. Admins have every right the dashboard
+  gives by server: its settings, reminders, Minecraft bridges, the
+  collections' catalog, and everything moderators may do. Only the
+  owner and Administrators change the admin roles and the Manage Server
+  switch.
+- **Moderator roles.** A server's moderators are its admins and members
+  with a moderator role, not in timeout. They may do a feature's
+  day-to-day actions on other members, which each feature names (first
+  B8's: editing a member's collection entries and taking a member out).
+  Admins change the moderator roles.
+- **Notices channel.** The one channel where the bot tells members of a
+  change made to their data from the dashboard (first B8's notices,
+  decision 0024). Admins choose it.
+- **Command access.** For each admin and moderator command, whether
+  each admin and moderator role may use it in Discord, with a link to
+  Server Settings → Integrations where one can't, as the bot can't
+  change it itself. The commands keep Manage Server as their default.
+
+The bridges' allowed role becomes an admin role: the bridges follow the
+admins, and the owner's Minecraft role page goes, replaced by this one.
+
+**Why:**
+
+TODO(Alex)
+
+## Consequences
+
+- Decision 0012 is superseded in part: the dashboard's server rights are
+  the admins' and moderators', not Manage Server alone, though Manage
+  Server stays an admin by default. Its fresh fetch of the member with
+  Discord, its 30 s answer and a write checking afresh stand: the same
+  fetch carries the member's roles and permissions, so the tiers cost no
+  extra call.
+- Decision 0013 is superseded: a bridge's managers are the admins.
+  Turning "Manage Server counts as admin" off gives back 0013's rule
+  that a blanket permission alone doesn't manage bridges (the owner,
+  Administrators and the chosen roles do), now for every admin right at
+  once. Administrators manage bridges either way, which 0013 didn't
+  allow; an Administrator can give themselves any role below theirs, so
+  excluding them protected little.
+- Decision 0024 (proposed) changes with this one: its moderator actions
+  are the moderators', and its notices channel is this page's. Decision
+  0021 doesn't change: who sees usernames stays its own setting, as it's
+  about privacy, not who acts; whether its "Manage Server" becomes
+  "admins" is for later.
+- When this record is accepted, 0012's status becomes "superseded in
+  part by 0025 (admin and moderator roles)", 0013's "superseded by
+  0025", and the index's rows with them.
+- Schema: tables for the server's settings (the switch and the notices
+  channel) and its roles (a role and its tier), owned by a `settings/`
+  area's storage, with a role Discord reports deleted taken off and a
+  server's rows gone when the bot leaves it. The allowed role is copied
+  into the admin roles and its column dropped: not additive, so it
+  needs the owner's OK; pre-release (README's Status), a reset is the
+  other way (decision 0003).
+- The dashboard's access levels in `ROUTE_ACCESS` change: `server` and
+  `bridges` become `admin`, a new `moderator` is added, and `owner`
+  stays for the owner's own settings (0021's); the test trying each
+  route with each other right covers the new levels.
+- Two gates for a command: Discord's, per command (default Manage
+  Server, widened in Integrations), and the bot's, per subcommand where
+  one command mixes tiers (`/collectionadmin`'s catalog for admins, its
+  `entry` and `member` for moderators). A role must pass both, which the
+  command access section makes visible; without it a moderator role
+  granted `/collectionadmin` in Integrations could change the catalog.
+  Commands that are one tier throughout (`/reminder`, `/recruit`) keep
+  Discord's gate alone.
+- Command access depends on the bot reading command permissions with
+  its own token, tried on the dev bot first. If Discord refuses it, the
+  section explains the Integrations step instead of checking it.
+- Administrators are told apart by their permission, from the same
+  fetch; a member gaining a role or the permission is an admin within
+  the 30 s answer, as a lost Manage Server applies within it today.
+- The page is the first of a server's settings shared by features, so
+  it's also where the dashboard's per-server navigation starts (a
+  sidebar of the server's features, as other bots' dashboards have).
+- Not covered: per-command allowed roles (Dyno has them), protected
+  roles, and logging channels for anything but the notices; each waits
+  for a feature that needs it.
