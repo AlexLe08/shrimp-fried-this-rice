@@ -1486,7 +1486,10 @@ Later item), not a follow-up.
   privately, told where the roles are chosen. A member with Manage
   Server alone, who could use the whole command before, is refused it
   until the server makes them an admin or moderator (by role, or the
-  Manage Server switch). Not tried live.
+  Manage Server switch); decision 0025's Consequence now says so (the
+  owner's call, 2026-12-07). `export` is the admins' alone, as it hands
+  over every member's progress with their IDs (the owner's call,
+  2026-12-07). Not tried live.
 
 ## Next up
 

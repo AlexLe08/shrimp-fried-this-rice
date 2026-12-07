@@ -147,7 +147,10 @@ Server owner and Administrators have rights to all the features by default simpl
   (without Administrator or an admin role) loses the dashboard's
   reminders page, which 0012 gave it, until an admin role is given or
   the switch turned on. The admin commands keep Discord's Manage Server
-  default, so in Discord nothing changes for them.
+  default, so `/reminder` and `/recruit` don't change in Discord; but
+  `/collectionadmin`, checked by tier per subcommand (below), is refused
+  to Manage Server alone, as its admin and moderator subcommands are,
+  until the same role or switch.
 - Decision 0024 (proposed) changes with this one: its moderator actions
   are the moderators', and its notices channel is this page's. Decision
   0021 doesn't change: who sees usernames stays its own setting, as it's
