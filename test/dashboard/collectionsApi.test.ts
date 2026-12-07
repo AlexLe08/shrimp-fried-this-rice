@@ -678,7 +678,7 @@ describe('/api/servers/:guildId/collection-settings', () => {
 		const guild = fakeGuild(
 			'g1',
 			'Shrimp Hall',
-			{ ...members(), 'id-mod-6666': false, 'id-manager-7777': true },
+			{ ...members(), 'id-mod-6666': false, 'id-manager-7777': 'manage server' },
 			{},
 			{
 				ownerId: 'id-owner-1111',

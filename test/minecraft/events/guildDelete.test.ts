@@ -4,10 +4,8 @@ import guildDeleteEvent from '../../../src/minecraft/events/guildDelete.ts';
 import {
 	getBridgeLinks,
 	getGuildBridges,
-	getMinecraftGuildSettings,
 	getPlayerPictures,
 	saveLink,
-	setAllowedRole,
 	setPlayerPicture,
 } from '../../../src/minecraft/storage.ts';
 import { testBridge } from '../testBridge.ts';
@@ -31,7 +29,6 @@ describe('guildDelete event (Minecraft)', () => {
 			uuid: '069a79f4-44e9-4726-a5be-fca90e38aaf5',
 			now: 1,
 		});
-		setAllowedRole('g1', 'role1');
 		const other = bridgeIn('g2');
 
 		guildDeleteEvent.execute({ id: 'g1' } as never);
@@ -39,7 +36,6 @@ describe('guildDelete event (Minecraft)', () => {
 		expect(getGuildBridges('g1')).toEqual([]);
 		expect(getPlayerPictures(bridge.id)).toEqual([]);
 		expect(getBridgeLinks(bridge.id)).toEqual([]);
-		expect(getMinecraftGuildSettings('g1')).toBeUndefined();
 		expect(getGuildBridges('g2').map((b) => b.id)).toEqual([other.id]);
 	});
 });

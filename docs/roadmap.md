@@ -1431,6 +1431,25 @@ Later item), not a follow-up.
   live: the page itself, in a browser against the running bot (the tests
   fake the bot and the stream), a browser's `EventSource`, ticks sent as
   a tab closes, and the sticky columns on a phone.
+- **Admin and moderator roles, on the bot** (2026-12-07, D2a-2 of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings),
+  decision 0025). A `settings/` area holds a server's settings every
+  feature reads: whether Manage Server counts as admin (off by default,
+  the owner's call), the notices channel, and its admin and moderator
+  roles, one tier a role. The migration to version 10 copies each bridge's allowed role
+  in as an admin role and drops `minecraft_guild_settings`. The
+  dashboard's rights are tiers from the guard's one fetch: admins (the
+  owner, Administrators, admin roles, Manage Server if counted) have the
+  reminders and Minecraft pages, which were Manage Server's and the
+  bridges' owner and allowed role's; the owner and Administrators change
+  the admin role, on the Minecraft role page until D2a-3's settings page
+  replaces it. One choice made in building it: the `/api/` settings
+  routes moved to D2a-3, with the page that uses them. Tests: the route
+  access tests were filtering by the levels that went (`server`,
+  `bridges`), so they'd have passed testing nothing; `tsc` caught it,
+  and they now cover the new levels, each tried with a user who has
+  another right. Not tried live: the migration on production's
+  database, and the pages with a real member's roles.
 
 ## Next up
 
@@ -1495,8 +1514,9 @@ them ahead of items 5 and 6.
    [D2a](plans/minecraft-ff14-features.md#d2a-server-settings), a
    server settings page every feature reads (decision 0025):
    admin and moderator roles, a notices channel, and which roles can't
-   use the admin commands yet. The bridges' allowed role becomes an
-   admin role.
+   use the admin commands yet. The roles on the bot (D2a-2) are done
+   (Done above); next the settings page and its routes (D2a-3), then
+   command access (D2a-4).
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), the catalog imported

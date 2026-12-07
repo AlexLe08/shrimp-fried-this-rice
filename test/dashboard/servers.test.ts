@@ -5,7 +5,7 @@ import { discordError } from '../mocks.ts';
 import { ROUTE_ACCESS, createApp } from '../../src/dashboard/app.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
-import { __resetForTests } from '../../src/core/database.ts';
+import { __resetForTests, db } from '../../src/core/database.ts';
 import {
 	createGuildReminder,
 	setGuildMasterEnabled,
@@ -17,16 +17,15 @@ import {
 	MAX_PICTURES_PER_BRIDGE,
 	deleteBridge,
 	getBridge,
-	getMinecraftGuildSettings,
 	getPlayerPictures,
 	getBridgeLinks,
 	markBridgeAnnounced,
 	saveLink,
-	setAllowedRole,
 	setPlayerPicture,
 	updateBridgeSettings,
 } from '../../src/minecraft/storage.ts';
 import { addItem, createCollection, joinCollection } from '../../src/collections/storage.ts';
+import { getServerSettings, setAdminRoles } from '../../src/settings/storage.ts';
 import { fakeClient, fakeGuild, type FakeGuildPeople } from './fakeGuilds.ts';
 import { fakePairing } from './fakePairing.ts';
 import type { BridgePairing, PairAnswer } from '../../src/minecraft/dashboardPairing.ts';
@@ -112,13 +111,23 @@ describe('servers', () => {
 		expect(new Set(bodies).size).toBe(1);
 	});
 
-	it('lists a server where the user manages only Minecraft bridges, linking its Minecraft page', async () => {
-		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: false }, {}, { ownerId: 'u1' })]);
+	it('lists a server where the user is an admin by its settings alone, linking its reminders and Minecraft pages', async () => {
+		setAdminRoles('g1', ['r-admin']);
+		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: false }, {}, { roles: { u1: ['r-admin'] } })]);
 
 		const text = await (await app.request('/servers', { headers: signedIn() })).text();
 
-		expect(text).toContain('<a href="/servers/g1/minecraft">Shrimp Hall</a> (Minecraft servers)');
-		expect(text).not.toContain('href="/servers/g1"');
+		expect(text).toContain('<a href="/servers/g1">Shrimp Hall</a>');
+		expect(text).toContain('<a href="/servers/g1/minecraft">Minecraft servers</a>');
+	});
+
+	it('leaves out a server where the user has Manage Server alone, which it does not count as admin', async () => {
+		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: 'manage server' })]);
+
+		const text = await (await app.request('/servers', { headers: signedIn() })).text();
+
+		expect(text).toContain('No servers to show');
+		expect((await app.request('/servers/g1', { headers: signedIn() })).status).toBe(404);
 	});
 
 	it("lists a server with a collection for a plain member, linking /app's collections page", async () => {
@@ -155,8 +164,8 @@ describe('servers', () => {
 		expect(manager).not.toContain('collection-settings');
 	});
 
-	it('links both pages of a server where the user has both rights', async () => {
-		setAllowedRole('g1', 'r-mc');
+	it('links both pages of a server to an Administrator who also has the admin role', async () => {
+		setAdminRoles('g1', ['r-mc']);
 		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: true }, {}, { roles: { u1: ['r-mc'] } })]);
 
 		const text = await (await app.request('/servers', { headers: signedIn() })).text();
@@ -597,7 +606,7 @@ describe('adding a Minecraft server', () => {
 			pairing,
 			now: () => NOW,
 		});
-		setAllowedRole('g1', 'r-mc');
+		setAdminRoles('g1', ['r-mc']);
 
 		const none = await app.request('/servers/g1/minecraft/new', form(filled));
 		const forged = await app.request('/servers/g1/minecraft/new', form({ ...filled, form: 'made-up' }));
@@ -617,7 +626,7 @@ describe('adding a Minecraft server', () => {
 			pairing,
 			now: () => NOW,
 		});
-		setAllowedRole('g1', 'r-mc');
+		setAdminRoles('g1', ['r-mc']);
 		const theirs = await formToken(app, 'u2');
 
 		const response = await app.request('/servers/g1/minecraft/new', form({ ...filled, form: theirs }));
@@ -1025,7 +1034,7 @@ describe("a Minecraft server's settings", () => {
 		hub = new HelperHub(() => NOW);
 		for (const key of Object.keys(members)) delete members[key];
 		Object.assign(members, { u1: false, u2: false });
-		setAllowedRole('g1', 'r-mc');
+		setAdminRoles('g1', ['r-mc']);
 	});
 
 	function settingsApp(cached: FakeGuildPeople['cached'] = {}) {
@@ -1794,7 +1803,8 @@ describe('who may manage Minecraft servers', () => {
 		g1: '@everyone',
 	};
 
-	function roleApp(members: Record<string, boolean | 'timed out'> = { u1: false, u2: false }) {
+	// u3 is an Administrator who doesn't own the server.
+	function roleApp(members: Record<string, boolean | 'timed out'> = { u1: false, u2: false, u3: true }) {
 		return createApp({
 			auth,
 			client: fakeClient([
@@ -1813,33 +1823,52 @@ describe('who may manage Minecraft servers', () => {
 	const minecraftPageOf = async (app: ReturnType<typeof roleApp>, userId = 'u1') =>
 		(await app.request('/servers/g1/minecraft', { headers: signedIn(userId) })).text();
 
-	it('says only the owner manages them while no role is allowed, and offers the owner the change', async () => {
+	it('says the owner and Administrators manage them while there is no admin role, and offers the owner the change', async () => {
 		const text = await minecraftPageOf(roleApp());
 
-		expect(text).toContain('Only the server&#39;s owner manages them.');
-		expect(text).toContain('<a href="/servers/g1/minecraft/role">Change who may manage them</a>');
+		expect(text).toContain("The server's admins manage them: its owner, Administrators.");
+		expect(text).toContain('<a href="/servers/g1/minecraft/role">Change the admin role</a>');
 	});
 
-	it('names the allowed role, escaped, and offers the change to the owner alone', async () => {
-		setAllowedRole('g1', 'r-mc');
+	it('names the admin role, escaped, and offers the change to the owner and Administrators, not the role', async () => {
+		setAdminRoles('g1', ['r-mc']);
 		const app = roleApp();
 
 		const owners = await minecraftPageOf(app);
+		const administrators = await minecraftPageOf(app, 'u3');
 		const theirs = await minecraftPageOf(app, 'u2');
 
-		expect(owners).toContain('and members with the role @&lt;b&gt;Minecraft&lt;/b&gt;.');
-		expect(theirs).toContain('and members with the role @&lt;b&gt;Minecraft&lt;/b&gt;.');
+		expect(owners).toContain('its owner, Administrators, and members with @&lt;b&gt;Minecraft&lt;/b&gt;.');
+		expect(theirs).toContain('its owner, Administrators, and members with @&lt;b&gt;Minecraft&lt;/b&gt;.');
+		expect(administrators).toContain('/minecraft/role');
 		expect(theirs).not.toContain('/minecraft/role');
 	});
 
-	it('says so when the allowed role is no longer in the server', async () => {
-		setAllowedRole('g1', 'r-gone');
+	it('leaves out an admin role no longer in the server, which makes nobody an admin', async () => {
+		setAdminRoles('g1', ['r-gone']);
 
-		expect(await minecraftPageOf(roleApp())).toContain("a role that's no longer in the server (ID r-gone)");
+		const text = await minecraftPageOf(roleApp());
+
+		expect(text).toContain("The server's admins manage them: its owner, Administrators.");
+		expect(text).not.toContain('r-gone');
+	});
+
+	it('lets an Administrator change the admin role, and not a member who is an admin by that role', async () => {
+		setAdminRoles('g1', ['r-mc']);
+		const app = roleApp();
+
+		expect((await app.request('/servers/g1/minecraft/role', { headers: signedIn('u2') })).status).toBe(404);
+		expect((await app.request('/servers/g1/minecraft/role', save('', 'u2'))).status).toBe(404);
+		expect(getServerSettings('g1').adminRoleIds).toEqual(['r-mc']);
+
+		const response = await app.request('/servers/g1/minecraft/role', save('r-mods', 'u3'));
+
+		expect(response.status).toBe(303);
+		expect(getServerSettings('g1').adminRoleIds).toEqual(['r-mods']);
 	});
 
 	it("offers the server's roles but @everyone and integrations', highest first, with the current one chosen", async () => {
-		setAllowedRole('g1', 'r-mc');
+		setAdminRoles('g1', ['r-mc']);
 
 		const response = await roleApp().request('/servers/g1/minecraft/role', { headers: signedIn() });
 		const text = await response.text();
@@ -1859,17 +1888,17 @@ describe('who may manage Minecraft servers', () => {
 
 		expect(response.status).toBe(303);
 		expect(response.headers.get('location')).toBe('/servers/g1/minecraft');
-		expect(getMinecraftGuildSettings('g1')?.allowed_role_id).toBe('r-mc');
+		expect(getServerSettings('g1').adminRoleIds).toEqual(['r-mc']);
 		expect((await app.request('/servers/g1/minecraft', { headers: signedIn('u2') })).status).toBe(200);
 	});
 
-	it('clears the role, leaving bridges to the owner', async () => {
-		setAllowedRole('g1', 'r-mc');
+	it('clears the role, leaving bridges to the owner and Administrators', async () => {
+		setAdminRoles('g1', ['r-mc']);
 
 		const response = await roleApp().request('/servers/g1/minecraft/role', save(''));
 
 		expect(response.status).toBe(303);
-		expect(getMinecraftGuildSettings('g1')?.allowed_role_id).toBeNull();
+		expect(getServerSettings('g1').adminRoleIds).toEqual([]);
 	});
 
 	it.each([
@@ -1877,13 +1906,13 @@ describe('who may manage Minecraft servers', () => {
 		["an integration's role", 'r-bot'],
 		['a role not in the server', 'r-gone'],
 	])('refuses %s, changing nothing', async (_what, role) => {
-		setAllowedRole('g1', 'r-mods');
+		setAdminRoles('g1', ['r-mods']);
 
 		const response = await roleApp().request('/servers/g1/minecraft/role', save(role));
 
 		expect(response.status).toBe(400);
 		expect(await response.text()).toContain("That role can't be chosen.");
-		expect(getMinecraftGuildSettings('g1')?.allowed_role_id).toBe('r-mods');
+		expect(getServerSettings('g1').adminRoleIds).toEqual(['r-mods']);
 	});
 
 	it('asks Discord afresh before saving, so a former owner is refused once the server changes hands', async () => {
@@ -1895,7 +1924,7 @@ describe('who may manage Minecraft servers', () => {
 		const response = await app.request('/servers/g1/minecraft/role', save('r-mc'));
 
 		expect(response.status).toBe(404);
-		expect(getMinecraftGuildSettings('g1')).toBeUndefined();
+		expect(getServerSettings('g1').adminRoleIds).toEqual([]);
 	});
 
 	it('refuses an owner in timeout, asking Discord afresh', async () => {
@@ -1907,11 +1936,11 @@ describe('who may manage Minecraft servers', () => {
 		const response = await app.request('/servers/g1/minecraft/role', save('r-mc'));
 
 		expect(response.status).toBe(404);
-		expect(getMinecraftGuildSettings('g1')).toBeUndefined();
+		expect(getServerSettings('g1').adminRoleIds).toEqual([]);
 	});
 
 	it('says when the role saved is no longer in the server, offering none chosen', async () => {
-		setAllowedRole('g1', 'r-gone');
+		setAdminRoles('g1', ['r-gone']);
 
 		const text = await (await roleApp().request('/servers/g1/minecraft/role', { headers: signedIn() })).text();
 
@@ -1928,7 +1957,7 @@ describe('who may manage Minecraft servers', () => {
 		});
 
 		expect(response.status).toBe(403);
-		expect(getMinecraftGuildSettings('g1')).toBeUndefined();
+		expect(getServerSettings('g1').adminRoleIds).toEqual([]);
 	});
 });
 
@@ -1970,7 +1999,7 @@ describe('route access', () => {
 
 	it('keeps every server route under /servers/:guildId, where the guard runs', () => {
 		for (const [route, access] of declared) {
-			if (access === 'server') expect(route.split(' ')[1]).toMatch(/^\/servers\/:guildId(\/|$)/);
+			if (access === 'admin') expect(route.split(' ')[1]).toMatch(/^\/servers\/:guildId(\/|$)/);
 		}
 	});
 
@@ -2027,7 +2056,7 @@ describe('route access', () => {
 		}
 	});
 
-	it.each(declared.filter(([, access]) => access === 'signed-in' || access === 'server').map(([route]) => route))(
+	it.each(declared.filter(([, access]) => access === 'signed-in' || access === 'admin').map(([route]) => route))(
 		'sends a signed-out visitor of %s back to the home page',
 		async (route) => {
 			const { method, path } = withGuild(route);
@@ -2054,7 +2083,7 @@ describe('route access', () => {
 		},
 	);
 
-	it.each(declared.filter(([, access]) => access === 'server').map(([route]) => route))(
+	it.each(declared.filter(([, access]) => access === 'admin').map(([route]) => route))(
 		'answers 404 for %s to a user who manages only another server',
 		async (route) => {
 			const { method, path } = withGuild(route);
@@ -2065,16 +2094,16 @@ describe('route access', () => {
 		},
 	);
 
-	const underGuard = (access: string) => access === 'bridges' || access === 'owner' || access === 'member';
+	const underGuard = (access: string) => access === 'change-admins' || access === 'owner' || access === 'member';
 
-	it('keeps every bridges, owner and member route under /servers/:guildId or /api/servers/:guildId, where the guard runs', () => {
+	it('keeps every change-admins, owner and member route under /servers/:guildId or /api/servers/:guildId, where the guard runs', () => {
 		for (const [route, access] of declared) {
 			if (underGuard(access)) expect(route.split(' ')[1]).toMatch(/^(\/api)?\/servers\/:guildId\//);
 		}
 	});
 
 	// So no /api/ route escapes the server guard by being declared signed-in or public.
-	it('declares every /api/ route bridges, owner or member', () => {
+	it('declares every /api/ route change-admins, owner or member', () => {
 		const api = declared.filter(([route]) => isApiPath(route.split(' ')[1]!));
 
 		expect(api.length).toBeGreaterThan(0);
@@ -2170,10 +2199,12 @@ describe('route access', () => {
 		);
 	});
 
-	// Decision 0013: requireServer lets in either right, so each route must
-	// check its own. u-server has Manage Server only, u-bridges the allowed
-	// role only; each is refused the other's routes with the same 404, and
-	// u-none, a member with neither, is refused them all.
+	// requireServer lets in any member, so each route must check its own right
+	// (decisions 0013, 0014, 0025). u-admin is an admin by role, u-changer an
+	// Administrator who doesn't own the server, u-owner its owner, u-mod a
+	// moderator by role. Each level's route answers its user, and the same 404
+	// to someone with another right but not this one; u-none, a member with
+	// no right, is refused them all.
 	describe('by right', () => {
 		// A new app for each case: its clock stands still, so one shared app's
 		// per-account limit would fill up across the cases as routes are added.
@@ -2185,19 +2216,18 @@ describe('route access', () => {
 					fakeGuild(
 						'g1',
 						'Shrimp Hall',
-						{ 'u-server': true, 'u-bridges': false, 'u-none': false, 'u-owner': false },
+						{ 'u-admin': false, 'u-changer': true, 'u-mod': false, 'u-none': false, 'u-owner': false },
 						{},
-						{ ownerId: 'u-owner', roles: { 'u-bridges': ['r-mc'] } },
+						{ ownerId: 'u-owner', roles: { 'u-admin': ['r-mc'], 'u-mod': ['r-mod'] } },
 					),
 				]),
 				pairing: fakePairing(),
 				now: () => NOW,
 			});
 		});
-		const levels = { server: 'u-server', bridges: 'u-bridges', owner: 'u-owner' } as const;
-		// Someone with a right, but not this one: owner routes are refused to a
-		// bridge manager who isn't the owner.
-		const other = { server: 'bridges', bridges: 'server', owner: 'bridges' } as const;
+		const levels = { admin: 'u-admin', 'change-admins': 'u-changer', owner: 'u-owner' } as const;
+		// Someone with a right, but not this one.
+		const other = { admin: 'u-mod', 'change-admins': 'u-admin', owner: 'u-changer' } as const;
 		// What a route answers when it's done: the role, settings, pictures and links forms save, then redirect.
 		const success: Record<string, number> = {
 			'POST /servers/:guildId/minecraft/role': 303,
@@ -2209,14 +2239,15 @@ describe('route access', () => {
 		const guarded = declared.filter((entry): entry is [string, keyof typeof levels] => entry[1] in levels);
 
 		it.each(guarded)('answers %s only to a user with its right (%s)', async (route, level) => {
-			setAllowedRole('g1', 'r-mc');
+			setAdminRoles('g1', ['r-mc']);
+			// Moderator roles are set from D2a-3's settings page, so by hand until then.
+			db.prepare(`INSERT INTO server_roles (guild_id, role_id, tier) VALUES ('g1', 'r-mod', 'moderator')`).run();
 			const bridge = testBridge({
 				now: NOW,
 				chat: { channelId: 'c1', webhookId: 'w1', token: 't' },
 				alerts: { channelId: 'c1', webhookId: 'w2', token: 't' },
 			});
 			const { method, path } = withGuild(route, bridge.id);
-			const otherLevel = other[level];
 
 			// A form's POST carries the token its page gave this user (formTokens.ts).
 			const page =
@@ -2225,7 +2256,7 @@ describe('route access', () => {
 					: await (await rightsApp.request(path, send('GET', signedIn(levels[level])))).text();
 			const token = /name="form" value="([^"]+)"/.exec(page)?.[1] ?? '';
 			const theirs = await rightsApp.request(path, requestTo(path, method, signedIn(levels[level]), token));
-			const others = await rightsApp.request(path, requestTo(path, method, signedIn(levels[otherLevel])));
+			const others = await rightsApp.request(path, requestTo(path, method, signedIn(other[level])));
 
 			const none = await rightsApp.request(path, requestTo(path, method, signedIn('u-none')));
 

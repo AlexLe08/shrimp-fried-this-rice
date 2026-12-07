@@ -3,6 +3,7 @@ import { ChannelType, PermissionFlagsBits, RESTJSONErrorCodes, type Guild, type 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __resetForTests, db } from '../../src/core/database.ts';
 import { parseConfig } from '../../src/minecraft/bridge/config.ts';
+import { setAdminRoles, setManageServerIsAdmin } from '../../src/settings/storage.ts';
 import { deriveKeys } from '../../src/minecraft/bridge/seal.ts';
 import {
 	canManageBridges,
@@ -23,7 +24,6 @@ import {
 	MAX_BRIDGES_PER_GUILD,
 	replaceBridgeConnection,
 	saveLink,
-	setAllowedRole,
 	setPlayerPicture,
 } from '../../src/minecraft/storage.ts';
 
@@ -39,10 +39,11 @@ interface FakeMember extends PairingMember {
 	timedOut: boolean;
 }
 
-function fakeMember(id: string, roles: string[] = []): FakeMember {
+function fakeMember(id: string, roles: string[] = [], permissions: bigint[] = []): FakeMember {
 	return {
 		id,
 		roles: { cache: new Set(roles) },
+		permissions: { has: (permission: bigint) => permissions.includes(permission) },
 		timedOut: false,
 		isCommunicationDisabled() {
 			return this.timedOut;
@@ -163,12 +164,13 @@ afterEach(() => {
 });
 
 describe('canManageBridges', () => {
-	it("lets the server's owner and the allowed role manage bridges, and nobody in timeout", () => {
+	it("lets the server's admins manage bridges, and nobody in timeout (decision 0025)", () => {
 		const moderator = fakeMember('mod', ['mods']);
 		expect(canManageBridges(guild, owner)).toBe(true);
+		expect(canManageBridges(guild, fakeMember('a', [], [PermissionFlagsBits.Administrator]))).toBe(true);
 		expect(canManageBridges(guild, moderator)).toBe(false);
 
-		setAllowedRole('g1', 'mods');
+		setAdminRoles('g1', ['mods']);
 		expect(canManageBridges(guild, moderator)).toBe(true);
 		expect(canManageBridges(guild, fakeMember('someone', ['other']))).toBe(false);
 
@@ -178,8 +180,22 @@ describe('canManageBridges', () => {
 		expect(canManageBridges(guild, owner)).toBe(false);
 	});
 
-	it("doesn't carry an allowed role over to another server", () => {
-		setAllowedRole('g2', 'mods');
+	it('leaves Manage Server out until the server counts it as admin', () => {
+		const manager = fakeMember('m', [], [PermissionFlagsBits.ManageGuild]);
+		expect(canManageBridges(guild, manager)).toBe(false);
+
+		setManageServerIsAdmin('g1', true);
+		expect(canManageBridges(guild, manager)).toBe(true);
+	});
+
+	it("doesn't let a moderator role manage bridges", () => {
+		// By hand: moderator roles are set from D2a-3's settings page, not yet.
+		db.prepare(`INSERT INTO server_roles (guild_id, role_id, tier) VALUES ('g1', 'mods', 'moderator')`).run();
+		expect(canManageBridges(guild, fakeMember('mod', ['mods']))).toBe(false);
+	});
+
+	it("doesn't carry an admin role over to another server", () => {
+		setAdminRoles('g2', ['mods']);
 		expect(canManageBridges(guild, fakeMember('mod', ['mods']))).toBe(false);
 	});
 });
@@ -277,7 +293,7 @@ describe('pairBridge', () => {
 	});
 
 	it("refuses a channel where the member can't see or manage webhooks, so no webhook URL reaches them", async () => {
-		setAllowedRole('g1', 'mods');
+		setAdminRoles('g1', ['mods']);
 		const moderator = fakeMember('mod', ['mods']);
 		for (const lacking of [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ManageWebhooks]) {
 			alerts = fakeChannel('alerts', { allows: (id, permission) => id !== 'mod' || permission !== lacking });
@@ -521,7 +537,7 @@ describe('regenerateBridge', () => {
 
 	it("refuses a manager who can't manage the bridge's channel's webhooks", async () => {
 		const { bridge } = await paired();
-		setAllowedRole('g1', 'mods');
+		setAdminRoles('g1', ['mods']);
 		chat.permissionsFor = (member) => ({
 			has: (permission) => member.id !== 'mod' || permission !== PermissionFlagsBits.ManageWebhooks,
 		});
@@ -713,7 +729,7 @@ describe('removeBridge', () => {
 
 	it('lets an allowed-role manager remove a bridge whose channels they can no longer see', async () => {
 		const { bridge } = await paired();
-		setAllowedRole('g1', 'mods');
+		setAdminRoles('g1', ['mods']);
 		chat.permissionsFor = () => ({ has: () => false });
 
 		expect(await remove(bridge.id, fakeMember('mod', ['mods']))).toMatchObject({ ok: true });
