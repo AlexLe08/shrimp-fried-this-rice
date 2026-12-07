@@ -923,8 +923,8 @@ On the bot:
 The series, each tried on the live dashboard before the next:
 
 - **D2a-1. Decision 0025 and this plan.** Docs only.
-- **D2a-2. The roles, on the bot**: the area, the migration, `ServerRights`' tiers, the new access levels, the bridges following admins, and the routes; the Minecraft role page stays, writing the server's admin roles until D2a-3 replaces it, so the roles can be changed between the two deploys. Restarts the bot. CLAUDE.md's architecture rules (the access levels, `requires('bridges')`, the areas with `settings/`), the `ROUTE_ACCESS` comment, the README's dashboard section, and decision 0012's and 0013's statuses (if 0025 is accepted by then).
-- **D2a-3. The settings page and sidebar**, without command access, and the Minecraft role page removed. Publishes the site and restarts the bot.
+- **D2a-2. The roles, on the bot** (done 2026-12-07, without the routes, which went to D2a-3): the area, the migration, `ServerRights`' tiers, the new access levels, the bridges following admins, and the routes; the Minecraft role page stays, writing the server's admin roles until D2a-3 replaces it, so the roles can be changed between the two deploys. Restarts the bot. CLAUDE.md's architecture rules (the access levels, `requires('bridges')`, the areas with `settings/`), the `ROUTE_ACCESS` comment, the README's dashboard section, and decision 0012's and 0013's statuses (if 0025 is accepted by then).
+- **D2a-3. The settings page and sidebar**, with the `GET`/`POST /api/servers/:guildId/settings` routes (moved here from D2a-2, the page being their only user) and the moderator roles' storage, without command access, and the Minecraft role page removed. Publishes the site and restarts the bot.
 - **D2a-4. Command access**, after a probe on the dev bot (with the owner's OK) of reading a server's command permissions with the bot's token; and `/collectionadmin`'s per-subcommand tiers. Restarts the bot and publishes the site.
 - Then **B8**, with moderators and this page's notices channel (decision 0024, changed with this one).
 
