@@ -186,6 +186,7 @@ export const ROUTE_ACCESS = {
 	'POST /servers/:guildId/minecraft/accounts/code': 'member',
 	'POST /servers/:guildId/minecraft/accounts/unlink': 'member',
 	'POST /servers/:guildId/minecraft/accounts/picture': 'member',
+	'GET /api/servers/:guildId': 'member',
 	'GET /api/servers/:guildId/collections': 'member',
 	'GET /api/servers/:guildId/collections/:collectionId': 'member',
 	'POST /api/servers/:guildId/collections/:collectionId/entries': 'member',
@@ -478,6 +479,25 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// covers the server's page and everything under it.
 	app.use('/servers/:guildId/*', requireSession, requireServer);
 	app.use('/api/servers/:guildId/*', requireSession, requireServer);
+
+	// The server's name and which of its pages the viewer may open, for /app's
+	// navigation, as /servers links them: from the guard's own answer, so it
+	// costs no Discord call of its own.
+	app.get('/api/servers/:guildId', requires('member'), (c) => {
+		const server = c.get('server');
+		const hasBridges = getGuildBridges(server.id).length > 0;
+		return c.json({
+			name: server.name,
+			pages: {
+				settings: server.admin,
+				reminders: server.admin,
+				minecraft: server.admin,
+				minecraftAccounts: hasBridges,
+				collections: getCollections(server.id).length > 0,
+				collectionSettings: server.owner,
+			},
+		});
+	});
 
 	app.get('/api/servers/:guildId/collections', requires('member'), (c) =>
 		c.json({ collections: collectionList(c.get('server').id) }),

@@ -114,6 +114,36 @@ describe('the shell page', () => {
 		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/settings', { cache: 'no-store' });
 	});
 
+	it("puts the server's pages beside one about a server, and none beside the home page", async () => {
+		const pages = {
+			settings: true,
+			reminders: true,
+			minecraft: true,
+			minecraftAccounts: false,
+			collections: true,
+			collectionSettings: false,
+		};
+		const fetchFn = vi.fn((url: string) =>
+			Promise.resolve(
+				url === '/health'
+					? new Response('ok')
+					: url === '/api/servers/123456789012345678'
+						? new Response(JSON.stringify({ name: 'Shrimp Hall', pages }))
+						: new Response(JSON.stringify({ collections: [] })),
+			),
+		) as unknown as typeof fetch;
+		render(<App fetchFn={fetchFn} path="/app/servers/123456789012345678/collections" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		const nav = screen.getByRole('navigation', { name: 'Shrimp Hall' });
+		expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('Collections');
+		cleanup();
+
+		render(<App fetchFn={fetchFn} path="/app" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+		expect(screen.queryByRole('navigation')).toBeNull();
+	});
+
 	it('says a path it has no page for is not found', async () => {
 		render(<App fetchFn={healthAnswers({ version: 'v1' })} path="/app/nothing-here" />);
 		await act(() => vi.advanceTimersByTimeAsync(0));

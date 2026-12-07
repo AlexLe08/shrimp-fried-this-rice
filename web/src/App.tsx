@@ -3,6 +3,8 @@ import { CollectionSettingsPage } from './CollectionSettingsPage.tsx';
 import { CollectionsListPage } from './CollectionsListPage.tsx';
 import { ServerSettingsPage } from './ServerSettingsPage.tsx';
 import { routeOf, type Route } from './routes.ts';
+import { ServerNav } from './ServerNav.tsx';
+import type { ServerPages } from './serverNav.ts';
 import { useBotStatus, type BotStatus } from './useBotStatus.ts';
 
 const STATUS_TEXT: Record<Exclude<BotStatus, 'updated'>, string> = {
@@ -58,14 +60,39 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 	}
 }
 
+// Which of the server's pages a route is, for its navigation; none for a page not about one server.
+function serverPageOf(route: Route): { guildId: string; current: keyof ServerPages } | null {
+	switch (route.page) {
+		case 'settings':
+			return { guildId: route.guildId, current: 'settings' };
+		case 'collection-settings':
+			return { guildId: route.guildId, current: 'collectionSettings' };
+		case 'collections':
+		case 'collection':
+			return { guildId: route.guildId, current: 'collections' };
+		default:
+			return null;
+	}
+}
+
 export function App({ fetchFn, path = window.location.pathname }: { fetchFn?: typeof fetch; path?: string }) {
 	const status = useBotStatus(fetchFn);
 	const route = routeOf(path);
+	const server = serverPageOf(route);
+	const page = <Page route={route} fetchFn={fetchFn} />;
 
+	// The grid needs the width; prose pages keep a readable measure, with room beside them for the navigation.
+	const className = [route.page === 'collection' ? 'wide' : '', server ? 'has-nav' : ''].filter(Boolean).join(' ');
 	return (
-		// The grid needs the width; prose pages keep a readable measure.
-		<main className={route.page === 'collection' ? 'wide' : undefined}>
-			<Page route={route} fetchFn={fetchFn} />
+		<main className={className || undefined}>
+			{server ? (
+				<div className="with-nav">
+					<ServerNav guildId={server.guildId} current={server.current} {...(fetchFn && { fetchFn })} />
+					<div className="page">{page}</div>
+				</div>
+			) : (
+				page
+			)}
 			<section aria-live="polite" className={`status status-${status}`}>
 				{status === 'updated' ? (
 					<p>
