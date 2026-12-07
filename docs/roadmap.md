@@ -1479,6 +1479,17 @@ Later item), not a follow-up.
   a phone), the one open marked. The bot's own pages (reminders,
   Minecraft) are linked, and keep their own links until they move to
   React. Not tried live, nor on a phone.
+- **`/collectionadmin` by the server's tiers** (2026-12-07, D2a-4a of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings),
+  decision 0025). Its catalog subcommands are the admins', `entry` and
+  `member` the moderators'; anyone else Discord lets run it is refused
+  privately, told where the roles are chosen. A member with Manage
+  Server alone, who could use the whole command before, is refused it
+  until the server makes them an admin or moderator (by role, or the
+  Manage Server switch); decision 0025's Consequence now says so (the
+  owner's call, 2026-12-07). `export` is the admins' alone, as it hands
+  over every member's progress with their IDs (the owner's call,
+  2026-12-07). Not tried live.
 
 ## Next up
 
@@ -1545,7 +1556,8 @@ them ahead of items 5 and 6.
    admin and moderator roles, a notices channel, and which roles can't
    use the admin commands yet. The roles on the bot (D2a-2), the
    settings' routes (D2a-3a), the settings page (D2a-3b) and the sidebar
-   (D2a-3c) are done (Done above); next command access (D2a-4).
+   (D2a-3c) and `/collectionadmin`'s tiers (D2a-4a) are done (Done
+   above); next command access on the settings page (D2a-4b).
    The notices channel's setting moved to B8, which first uses it.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
