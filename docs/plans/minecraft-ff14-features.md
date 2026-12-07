@@ -895,7 +895,7 @@ Security work (CSRF protection, session expiry, rate limiting) belongs in D1, no
 
 ### D2a. Server settings
 
-Asked for by the owner on 2026-12-07, before B8 (moderators' actions on the collections page, planned in #142, with decision 0024): one settings page per server that every feature reads, as other bots' dashboards have ([decision 0025](../decisions/0025-server-settings-admin-and-moderator-roles.md), proposed). The owner's calls that day: Manage Server **not** an admin unless the owner or an Administrator turns the switch on; the allowed role copied as an **admin** role; two tiers, **admins** and **moderators**; the admin commands keep Discord's Manage Server default, and the page **shows which roles can't use them yet**, linking to Integrations; the owner and Administrators change the admin roles; the bridges' allowed role is **folded into the admin roles**.
+Asked for by the owner on 2026-12-07, before B8 (moderators' actions on the collections page, planned in #142, with decision 0024): one settings page per server that every feature reads, as other bots' dashboards have ([decision 0025](../decisions/0025-server-settings-admin-and-moderator-roles.md), accepted 2026-12-07). The owner's calls that day: Manage Server **not** an admin unless the owner or an Administrator turns the switch on; the allowed role copied as an **admin** role; two tiers, **admins** and **moderators**; the admin commands keep Discord's Manage Server default, and the page **shows which roles can't use them yet**, linking to Integrations; the owner and Administrators change the admin roles; the bridges' allowed role is **folded into the admin roles**.
 
 Who is who:
 

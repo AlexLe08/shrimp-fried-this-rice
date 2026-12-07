@@ -1493,7 +1493,7 @@ them ahead of items 5 and 6.
    the owner's ask of 2026-12-07 and before the collections' moderator
    actions (B8, planned in #142 with decision 0024):
    [D2a](plans/minecraft-ff14-features.md#d2a-server-settings), a
-   server settings page every feature reads (decision 0025, proposed):
+   server settings page every feature reads (decision 0025):
    admin and moderator roles, a notices channel, and which roles can't
    use the admin commands yet. The bridges' allowed role becomes an
    admin role.

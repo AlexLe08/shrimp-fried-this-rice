@@ -1,6 +1,6 @@
 # 0025: A server settings page shared by every feature: admin and moderator roles, and a notices channel
 
-Status: Proposed · 2026-12-07
+Status: Accepted · 2026-12-07
 
 ## Context
 
@@ -119,7 +119,9 @@ overrides of the commands are shown here, not followed.
 
 **Why:**
 
-TODO(Alex)
+After using the dashboard as it is, I found friction in the settings being hidden in each feature or unclear on who can or cannot do what. This will surely be resolved with more detailed frontend design which will occur later in the roadmap, but for now I believe the bot needs to start unifying commonly shared settings together in one place before moving on the further feature work.
+
+Server owner and Administrators have rights to all the features by default simply by nature of how Discord treats those positions permissions. While it is normal for those with manage server permission to also be included by default, I elected to go with off by default, for cases where someone might have the permission relevant role for server related tasks or for different bot features, but may not be wanted for this bot.
 
 ## Consequences
 

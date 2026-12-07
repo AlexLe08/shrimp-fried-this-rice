@@ -1,6 +1,6 @@
 # 0012: The dashboard asks Discord which servers a user may manage, through the bot
 
-Status: Accepted · 2026-11-24
+Status: Accepted · 2026-11-24; superseded in part by [0025](0025-server-settings-admin-and-moderator-roles.md) (admin and moderator roles)
 
 ## Context
 
