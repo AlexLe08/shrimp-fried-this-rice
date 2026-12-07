@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { __resetForTests } from '../../src/core/database.ts';
-import { setRoles } from './roles.ts';
 import {
 	MAX_ROLES_PER_TIER,
 	deleteGuildSettings,
@@ -9,6 +8,7 @@ import {
 	saveRoleSettings,
 	setManageServerIsAdmin,
 } from '../../src/settings/storage.ts';
+import { setRoles } from './roles.ts';
 
 beforeEach(() => {
 	__resetForTests();

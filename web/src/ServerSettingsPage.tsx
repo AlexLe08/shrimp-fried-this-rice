@@ -12,7 +12,9 @@ type Loaded =
 	| { state: 'problem'; problem: ServerSettingsProblem }
 	| { state: 'ready'; saved: ServerSettings };
 
-type Notice = 'saved' | ServerSettingsProblem;
+// `admins-changed`: refused as `admins-not-yours`, though they never could
+// change the admins, because someone who can did meanwhile.
+type Notice = 'saved' | 'admins-changed' | ServerSettingsProblem;
 
 type Tier = 'none' | 'moderator' | 'admin';
 
@@ -29,7 +31,7 @@ function problemText(problem: ServerSettingsProblem, maxRoles: number): string {
 		case 'role-in-both':
 			return 'A role can be an admin role or a moderator role, not both.';
 		case 'admins-not-yours':
-			return "Only the server's owner and Administrators can change the admins. The page is up to date now: your other changes are undone, so make them again if you still want them.";
+			return "Only the server's owner and Administrators can change the admins, and you no longer can. The page shows the admins as they are now, with your changes to the moderators kept: check them and save again.";
 		case 'too-many-requests':
 			return 'Too many requests. Wait a minute, then try again.';
 		case 'unreachable':
@@ -44,6 +46,38 @@ const changeOf = (settings: ServerSettings): ServerSettingsChange => ({
 	adminRoleIds: settings.adminRoleIds,
 	moderatorRoleIds: settings.moderatorRoleIds,
 });
+
+/**
+ * Their changes laid over settings loaded again, for saving once more; roles
+ * gone from the server go. Whoever may change the admins keeps the whole
+ * form. Whoever may not takes the switch and the admin roles as they now are,
+ * as the bot refuses any difference, and the moderators as they now are with
+ * their own changes since loading on top: what someone else changed meanwhile
+ * stays, and a role they tried to make an admin keeps the tier it has.
+ */
+function rebase(form: ServerSettingsChange, loaded: ServerSettings, fresh: ServerSettings): ServerSettingsChange {
+	const offered = new Set(fresh.choices.map((choice) => choice.id));
+	if (fresh.canChangeAdmins) {
+		return {
+			manageServerIsAdmin: form.manageServerIsAdmin,
+			adminRoleIds: form.adminRoleIds.filter((id) => offered.has(id)),
+			moderatorRoleIds: form.moderatorRoleIds.filter((id) => offered.has(id)),
+		};
+	}
+	const admins = new Set(fresh.adminRoleIds);
+	const before = new Set(loaded.moderatorRoleIds);
+	const after = new Set(form.moderatorRoleIds);
+	const added = form.moderatorRoleIds.filter((id) => !before.has(id));
+	// Removed means set to no access; one they tried to make an admin wasn't.
+	const triedAdmin = new Set(form.adminRoleIds);
+	const removed = (id: string) => before.has(id) && !after.has(id) && !triedAdmin.has(id);
+	const moderators = [...fresh.moderatorRoleIds.filter((id) => !removed(id)), ...added];
+	return {
+		manageServerIsAdmin: fresh.manageServerIsAdmin,
+		adminRoleIds: fresh.adminRoleIds,
+		moderatorRoleIds: [...new Set(moderators)].filter((id) => offered.has(id) && !admins.has(id)),
+	};
+}
 
 // In order: the bot counts a reordering of the admin roles as a change to them.
 function sameChange(a: ServerSettingsChange, b: ServerSettingsChange): boolean {
@@ -71,7 +105,7 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 	});
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<Notice | null>(null);
-	// Bumped by "Try again", to load once more.
+	// An effect's dependency, so "Try again" loads afresh without a reload.
 	const [attempt, setAttempt] = useState(0);
 
 	useEffect(() => {
@@ -137,12 +171,12 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 		edit({ ...form, adminRoleIds, moderatorRoleIds });
 	};
 
-	const reload = async (problem: ServerSettingsProblem, keep: (fresh: ServerSettings) => ServerSettingsChange) => {
+	const reload = async (notice: (fresh: ServerSettings) => Notice) => {
 		const fresh = await loadServerSettings(guildId, fetchFn);
 		if (fresh.ok) {
 			setLoaded({ state: 'ready', saved: fresh.settings });
-			setForm(keep(fresh.settings));
-			setNotice(problem);
+			setForm(rebase(form, saved, fresh.settings));
+			setNotice(notice(fresh.settings));
 		} else {
 			// Not refreshed, so saying it's up to date would send them into the same refusal.
 			setNotice(fresh.problem);
@@ -159,19 +193,11 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 			setForm(changeOf(answer.settings));
 			setNotice('saved');
 		} else if (answer.problem === 'unknown-role') {
-			// Their other choices stay; only the roles gone from the server go.
-			await reload('unknown-role', (fresh) => {
-				const offered = new Set(fresh.choices.map((choice) => choice.id));
-				return {
-					manageServerIsAdmin: form.manageServerIsAdmin,
-					adminRoleIds: form.adminRoleIds.filter((id) => offered.has(id)),
-					moderatorRoleIds: form.moderatorRoleIds.filter((id) => offered.has(id)),
-				};
-			});
+			await reload(() => 'unknown-role');
 		} else if (answer.problem === 'admins-not-yours') {
-			// They may no longer change the admins (Administrator taken away since
-			// loading): the page starts again from what's saved, the admins greyed out.
-			await reload('admins-not-yours', changeOf);
+			// Either they lost the right since loading (Administrator taken away),
+			// or they never had it and the admins changed under them.
+			await reload(() => (saved.canChangeAdmins ? 'admins-not-yours' : 'admins-changed'));
 		} else {
 			setNotice(answer.problem);
 		}
@@ -217,6 +243,8 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 									<label>
 										{choice.name}{' '}
 										<select
+											aria-label={choice.name}
+											aria-describedby="roles-hint"
 											value={tier}
 											// An admin role is the owner's and Administrators' to move.
 											disabled={!canChangeAdmins && tier === 'admin'}
@@ -242,7 +270,7 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 						})}
 					</ul>
 				)}
-				<p className="hint">
+				<p className="hint" id="roles-hint">
 					Anyone who can give one of these roles can make themselves, or anyone else, an admin or moderator. @everyone
 					and roles an integration holds aren't offered.
 				</p>
@@ -254,7 +282,13 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 				{notice === 'saved' && (
 					<p className="notice notice-saved">Saved. Members see the change on the dashboard within 30 seconds.</p>
 				)}
-				{notice !== null && notice !== 'saved' && (
+				{notice === 'admins-changed' && (
+					<p className="notice notice-problem">
+						Someone changed the admins since you opened this page. It shows them as they are now, with your changes to
+						the moderators kept: check them and save again.
+					</p>
+				)}
+				{notice !== null && notice !== 'saved' && notice !== 'admins-changed' && (
 					<p className="notice notice-problem">{problemText(notice, maxRoles)}</p>
 				)}
 			</div>

@@ -45,7 +45,7 @@ async function renderPage(fetchFn: ReturnType<typeof bot>) {
 	await screen.findByRole('button', { name: 'Save' });
 }
 
-const tier = (role: string) => screen.getByRole<HTMLSelectElement>('combobox', { name: new RegExp(`^${role}`) });
+const tier = (role: string) => screen.getByRole<HTMLSelectElement>('combobox', { name: role });
 const option = (role: string, value: string) =>
 	[...tier(role).options].find((candidate) => candidate.value === value) as HTMLOptionElement;
 const manageServer = () =>
@@ -131,9 +131,68 @@ describe('the server settings page (decision 0025)', () => {
 		fireEvent.change(tier('Mods'), { target: { value: 'admin' } });
 		fireEvent.click(save());
 
-		expect(await screen.findByText(/Only the server's owner and Administrators can change the admins\./)).toBeTruthy();
+		expect(
+			await screen.findByText(
+				/Only the server's owner and Administrators can change the admins, and you no longer can/,
+			),
+		).toBeTruthy();
 		expect(tier('Mods').value).toBe('moderator');
 		expect(tier('Admins').disabled).toBe(true);
+	});
+
+	it("keeps a non-changer's moderator changes when the admins changed meanwhile, taking the admins and others' changes as they are now", async () => {
+		const settings = { ...SETTINGS, canChangeAdmins: false };
+		// Meanwhile the owner turned the switch on and someone took Mods off the moderators.
+		const now = { ...settings, manageServerIsAdmin: true, moderatorRoleIds: [] };
+		const fetchFn = bot(
+			[ok(settings), ok(now)],
+			[{ status: 403, body: { error: 'admins-not-yours' } }, ok({ ...now, moderatorRoleIds: ['3'] })],
+		);
+		await renderPage(fetchFn);
+
+		fireEvent.change(tier('Helpers'), { target: { value: 'moderator' } });
+		fireEvent.click(save());
+
+		expect(await screen.findByText(/Someone changed the admins since you opened this page/)).toBeTruthy();
+		expect(tier('Helpers').value).toBe('moderator');
+		expect(tier('Mods').value).toBe('none');
+		expect(manageServer().checked).toBe(true);
+
+		fireEvent.click(save());
+		await screen.findByText(/^Saved\./);
+		expect(posted(fetchFn)[1]).toEqual({ manageServerIsAdmin: true, adminRoleIds: ['1'], moderatorRoleIds: ['3'] });
+	});
+
+	it("sends the admins as they are now after a role went, for one who can't change them", async () => {
+		const settings = { ...SETTINGS, canChangeAdmins: false };
+		const now = {
+			...settings,
+			manageServerIsAdmin: true,
+			choices: settings.choices.filter((choice) => choice.id !== '3'),
+		};
+		const fetchFn = bot([ok(settings), ok(now)], [{ status: 400, body: { error: 'unknown-role' } }, ok(now)]);
+		await renderPage(fetchFn);
+
+		fireEvent.change(tier('Mods'), { target: { value: 'none' } });
+		fireEvent.change(tier('Helpers'), { target: { value: 'moderator' } });
+		fireEvent.click(save());
+		await screen.findByText(/A role you chose is no longer in the server/);
+		fireEvent.click(save());
+
+		await screen.findByText(/^Saved\./);
+		expect(posted(fetchFn)[1]).toEqual({ manageServerIsAdmin: true, adminRoleIds: ['1'], moderatorRoleIds: [] });
+	});
+
+	it("keeps the admin roles' order in a non-changer's save", async () => {
+		const settings = { ...SETTINGS, adminRoleIds: ['3', '1'], canChangeAdmins: false };
+		const fetchFn = bot([ok(settings)], [ok(settings)]);
+		await renderPage(fetchFn);
+
+		fireEvent.change(tier('Mods'), { target: { value: 'none' } });
+		fireEvent.click(save());
+
+		await screen.findByText(/^Saved\./);
+		expect(posted(fetchFn)).toEqual([{ manageServerIsAdmin: false, adminRoleIds: ['3', '1'], moderatorRoleIds: [] }]);
 	});
 
 	it('keeps the other choices when a chosen role has gone, taking only it off', async () => {
@@ -146,7 +205,7 @@ describe('the server settings page (decision 0025)', () => {
 		fireEvent.click(save());
 
 		expect(await screen.findByText(/A role you chose is no longer in the server/)).toBeTruthy();
-		expect(screen.queryByRole('combobox', { name: /^Helpers/ })).toBeNull();
+		expect(screen.queryByRole('combobox', { name: 'Helpers' })).toBeNull();
 		expect(manageServer().checked).toBe(true);
 	});
 

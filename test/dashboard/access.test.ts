@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setRoles } from '../settings/roles.ts';
 import { RESTJSONErrorCodes } from 'discord.js';
 import { ACCESS_CACHE_MS, serverAccess } from '../../src/dashboard/access.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import { setManageServerIsAdmin } from '../../src/settings/storage.ts';
 import { setUsernameSettings } from '../../src/collections/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
+import { setRoles } from '../settings/roles.ts';
 
 // The fake's displayAvatarURL, at the 128 px the access check asks for.
 const avatar = (userId: string) => `https://cdn.discordapp.com/avatars/${userId}/a.webp?size=128`;

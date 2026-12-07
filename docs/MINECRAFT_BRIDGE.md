@@ -233,7 +233,7 @@ WantedBy=multi-user.target
 
 With two-way chat, messages posted in the bridge's chat channel also show in game, as `[Discord] Name: text`. It goes through the bot: `mcbridge` connects out to it over HTTPS, so still nothing is opened in a firewall, and puts each message into the game with `tellraw` over the server's RCON ([decision 0006](decisions/0006-discord-to-minecraft-chat.md)). Players can also link their Minecraft name to their Discord account and choose the picture shown with their chat. Minecraft to Discord works as above, straight through the webhooks, even while the bot is away.
 
-It needs the bot in the Discord server, and one of the Discord server's admins, who manage its Minecraft servers: its owner, an Administrator, or a member with its admin role (or with Manage Server, if the server counts it).
+It needs the bot in the Discord server, and one of the Discord server's admins, who manage its Minecraft servers: its owner, an Administrator, or a member with one of its admin roles (or with Manage Server, if the server counts it), chosen on the dashboard's server settings page.
 
 ### 1. Pair the server in the dashboard
 

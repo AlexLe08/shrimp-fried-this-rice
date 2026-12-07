@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setRoles } from '../settings/roles.ts';
 import { PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
 import { __resetDownMarksForTests, markIfDown } from '../../src/minecraft/downMark.ts';
 import { discordError } from '../mocks.ts';
@@ -31,6 +30,7 @@ import { fakePairing } from './fakePairing.ts';
 import type { BridgePairing, PairAnswer } from '../../src/minecraft/dashboardPairing.ts';
 import { HelperHub, LEASE_MS, MAX_HELD_MESSAGES } from '../../src/minecraft/helperHub.ts';
 import { testBridge } from '../minecraft/testBridge.ts';
+import { setRoles } from '../settings/roles.ts';
 
 const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
 const NOW = 1_000_000;
@@ -1852,6 +1852,11 @@ describe('who may manage Minecraft servers', () => {
 		expect((await app.request('/servers/g1/minecraft/role', { headers: signedIn('u1') })).status).toBe(404);
 	});
 });
+
+// Decision 0009: deny by default. A route missing from ROUTE_ACCESS, or one
+// listed but not served, fails here, and every route behind a login is tried
+// signed out and, for a server's routes, as a manager of another server. The
+// Minecraft helper's routes have no login: they're tried without a seal.
 describe('route access', () => {
 	const app = createApp({ auth, client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u2: true })]), now: () => NOW });
 	const served = [...new Set(app.routes.filter((r) => r.method !== 'ALL').map((r) => `${r.method} ${r.path}`))];

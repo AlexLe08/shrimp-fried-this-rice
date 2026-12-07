@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { setRoles } from './roles.ts';
 import { PermissionFlagsBits } from 'discord.js';
 import { __resetForTests } from '../../src/core/database.ts';
 import { setManageServerIsAdmin } from '../../src/settings/storage.ts';
 import { tiersOf, type TierMember } from '../../src/settings/tiers.ts';
+import { setRoles } from './roles.ts';
 
 const guild = { id: 'g1', ownerId: 'owner' };
 

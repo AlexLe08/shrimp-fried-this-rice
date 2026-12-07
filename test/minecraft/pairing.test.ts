@@ -1,7 +1,6 @@
 import { format } from 'node:util';
 import { ChannelType, PermissionFlagsBits, RESTJSONErrorCodes, type Guild, type GuildMember } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setRoles } from '../settings/roles.ts';
 import { __resetForTests, db } from '../../src/core/database.ts';
 import { parseConfig } from '../../src/minecraft/bridge/config.ts';
 import { setManageServerIsAdmin } from '../../src/settings/storage.ts';
@@ -27,6 +26,7 @@ import {
 	saveLink,
 	setPlayerPicture,
 } from '../../src/minecraft/storage.ts';
+import { setRoles } from '../settings/roles.ts';
 
 // The dashboard passes discord.js's own objects (through dashboardPairing.ts);
 // checked here by tsc.

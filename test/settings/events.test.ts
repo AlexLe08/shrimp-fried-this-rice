@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { setRoles } from './roles.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import guildDeleteEvent from '../../src/settings/events/guildDelete.ts';
 import roleDeleteEvent from '../../src/settings/events/roleDelete.ts';
 import { getServerSettings, setManageServerIsAdmin } from '../../src/settings/storage.ts';
+import { setRoles } from './roles.ts';
 
 beforeEach(() => {
 	__resetForTests();
