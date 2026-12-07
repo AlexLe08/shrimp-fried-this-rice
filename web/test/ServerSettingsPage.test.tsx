@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ServerSettingsPage } from '../src/ServerSettingsPage.tsx';
 import type { ServerSettings } from '../src/serverSettings.ts';
+import type { CommandAccessReport } from '../src/commandAccess.ts';
 
 const GUILD = '123456789012345678';
 
@@ -22,10 +23,18 @@ type Answer = { status: number; body: unknown } | 'down';
 
 const ok = (body: unknown): Answer => ({ status: 200, body });
 
-/** A fetch answering GETs and POSTs each with their answers in turn, the last from then on. */
-function bot(gets: Answer[], posts: Answer[] = []) {
+/**
+ * A fetch answering the settings' GETs and POSTs each with their answers in
+ * turn, the last from then on, and the command access section's GETs with
+ * `access` (the bot unable to read Discord, unless given).
+ */
+function bot(gets: Answer[], posts: Answer[] = [], access: Answer = { status: 503, body: { error: 'unavailable' } }) {
 	const counts = { GET: 0, POST: 0 };
-	return vi.fn((_url: string, init?: RequestInit) => {
+	return vi.fn((url: string, init?: RequestInit) => {
+		if (url.endsWith('/command-access')) {
+			if (access === 'down') return Promise.reject(new TypeError('Failed to fetch'));
+			return Promise.resolve(new Response(JSON.stringify(access.body), { status: access.status }));
+		}
 		const method = init?.method === 'POST' ? 'POST' : 'GET';
 		const answers = method === 'POST' ? posts : gets;
 		const answer = answers[Math.min(counts[method]++, answers.length - 1)];
@@ -225,5 +234,91 @@ describe('the server settings page (decision 0025)', () => {
 		fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
 
 		await waitFor(() => expect(tier('Admins').value).toBe('admin'));
+	});
+});
+
+describe("the settings page's command access (decision 0025)", () => {
+	afterEach(() => {
+		cleanup();
+	});
+
+	const REPORT: CommandAccessReport = {
+		botName: 'Shrimp',
+		commands: [
+			{ name: 'reminder', tier: 'admin', registered: true, blocked: [], limitedToChannels: false },
+			{
+				name: 'recruit',
+				tier: 'moderator',
+				registered: true,
+				blocked: [{ id: '2', name: 'Mods', reason: 'not-allowed' }],
+				limitedToChannels: true,
+			},
+			{
+				name: 'collectionadmin',
+				tier: 'moderator',
+				registered: true,
+				blocked: [{ id: '1', name: 'Admins', reason: 'denied' }],
+				limitedToChannels: false,
+			},
+		],
+	};
+	const accessCalls = (fetchFn: ReturnType<typeof bot>) =>
+		fetchFn.mock.calls.filter(([url]) => url.endsWith('/command-access')).length;
+	const section = () => screen.getByRole('region', { name: 'Command access' });
+
+	it("names the roles of each command's tier that can't use it, and the step in Integrations", async () => {
+		await renderPage(bot([ok(SETTINGS)], [], ok(REPORT)));
+
+		await screen.findByText(/Every one of the admin roles can use it\./);
+		const text = section().textContent ?? '';
+		expect(text).toMatch(
+			/\/recruit, for moderators and admins\. These admin and moderator roles can't use it yet:Mods/,
+		);
+		expect(text).toMatch(/Discord also turns it off in some channels/);
+		expect(text).toMatch(/\/collectionadmin.*Admins \(turned off in Discord\)/);
+		expect(text).toMatch(/Server Settings → Integrations, choose Manage beside Shrimp/);
+	});
+
+	it('gives no step when every role can use every command', async () => {
+		const allowed = { ...REPORT, commands: REPORT.commands.map((command) => ({ ...command, blocked: [] })) };
+		await renderPage(bot([ok(SETTINGS)], [], ok(allowed)));
+
+		await screen.findAllByText(/Every one of the/);
+		expect(section().textContent).not.toMatch(/Integrations/);
+	});
+
+	it("says when no roles of a command's tier are chosen, or Discord doesn't have the command", async () => {
+		const none = { ...SETTINGS, adminRoleIds: [], moderatorRoleIds: [] };
+		const report = { ...REPORT, commands: [{ ...REPORT.commands[0]!, registered: false }, REPORT.commands[1]!] };
+		await renderPage(bot([ok(none)], [], ok(report)));
+
+		expect(await screen.findByText(/Discord doesn't have this command on the bot yet\./)).toBeTruthy();
+		expect(screen.getByText(/No admin and moderator roles are chosen yet\./)).toBeTruthy();
+	});
+
+	it("gives the step alone when the bot can't read Discord, and checks again when asked", async () => {
+		const fetchFn = bot([ok(SETTINGS)]);
+		await renderPage(fetchFn);
+
+		expect(await screen.findByText(/couldn't read the commands' permissions from Discord/)).toBeTruthy();
+		expect(section().textContent).toMatch(/choose Manage beside the bot/);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+
+		await waitFor(() => expect(accessCalls(fetchFn)).toBe(2));
+	});
+
+	it('checks again after the roles are saved, not while they are only changed', async () => {
+		const after = { ...SETTINGS, moderatorRoleIds: ['2', '3'] };
+		const fetchFn = bot([ok(SETTINGS)], [ok(after)], ok(REPORT));
+		await renderPage(fetchFn);
+		await screen.findByText(/Every one of the admin roles can use it\./);
+
+		fireEvent.change(tier('Helpers'), { target: { value: 'moderator' } });
+		expect(accessCalls(fetchFn)).toBe(1);
+		fireEvent.click(save());
+
+		await screen.findByText(/^Saved\./);
+		await waitFor(() => expect(accessCalls(fetchFn)).toBe(2));
 	});
 });

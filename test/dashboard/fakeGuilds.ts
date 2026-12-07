@@ -6,8 +6,8 @@ import type { DashboardClient, DashboardGuild } from '../../src/dashboard/access
 export interface FakeGuildPeople {
 	ownerId?: string;
 	roles?: Record<string, string[]>;
-	/** The server's roles in its cache, by id: a name, or a name and whether an integration manages it. */
-	serverRoles?: Record<string, string | { name: string; managed: boolean }>;
+	/** The server's roles in its cache, by id: a name, or a name, whether an integration manages it, and its permissions (none if not given). */
+	serverRoles?: Record<string, string | { name: string; managed?: boolean; permissions?: bigint }>;
 	/** Members in the bot's cache, by id: their display name and username. */
 	cached?: Record<string, { displayName: string; username: string }>;
 	/** Members' names as Discord answers a request by ID, where they differ from `cached`; else `Member <id>`. */
@@ -79,8 +79,17 @@ export function fakeGuild(
 	const roleEntries = Object.entries(people.serverRoles ?? {});
 	const roleCache = new Map(
 		roleEntries.map(([roleId, role], index) => {
-			const { name: roleName, managed } = typeof role === 'string' ? { name: role, managed: false } : role;
-			return [roleId, { id: roleId, name: roleName, managed, position: roleEntries.length - index }];
+			const { name: roleName, managed = false, permissions = 0n } = typeof role === 'string' ? { name: role } : role;
+			return [
+				roleId,
+				{
+					id: roleId,
+					name: roleName,
+					managed,
+					position: roleEntries.length - index,
+					permissions: { bitfield: permissions },
+				},
+			];
 		}),
 	);
 	const memberCache = new Map(

@@ -11,6 +11,7 @@ import { authConfigFromEnv } from './dashboard/auth.ts';
 import { createAnnouncer, postWithWebhook } from './minecraft/announcement.ts';
 import { bridgePairing } from './minecraft/dashboardPairing.ts';
 import { readBotVersion } from './core/version.ts';
+import { commandOverridesReader } from './settings/commandAccess.ts';
 
 const client = new Client(clientOptions);
 
@@ -55,6 +56,7 @@ if (dashboardPort !== null)
 		pairing: bridgePairing<GuildMember>(client, { notify: postWithWebhook }),
 		announcer: createAnnouncer({ post: postWithWebhook }),
 		version: readBotVersion(),
+		commandOverrides: commandOverridesReader(client),
 	});
 
 // A failed login (bad token, Discord down) exits nonzero; systemd restarts it.

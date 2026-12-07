@@ -186,16 +186,27 @@ Server owner and Administrators have rights to all the features by default simpl
 - Command access reads the server's command permissions with the bot's
   own token, which the dev bot's probes showed Discord answers, with
   the overrides as set (Context). It works out per role, at the server
-  level, whether the role may use the command: the role's own entry,
-  else `@everyone`'s, else the application-wide entry, else the
-  command's default permission against the role's permissions; and it
-  says when channel entries narrow that further, rather than judging
-  each channel. Every kind of entry was seen in the probes: a role,
+  level, whether the role may use the command, by Discord's flowchart
+  for command permissions (`images/new-permissions-flowchart.svg` in
+  Discord's docs repository; the docs page's text doesn't say how the
+  levels combine): a role with Administrator always may; else the
+  command's own entry for the role decides, else the command's
+  `@everyone` entry; else an application-wide entry for the role, else
+  for `@everyone`, refuses if it says no, but one that says yes only
+  goes on to the next step, so allowing a role for the bot as a whole
+  doesn't get it past the command's default; last, the command's
+  default permission against the role's and `@everyone`'s permissions.
+  So the step it gives is to allow the role on the command itself. It
+  says when channel entries narrow that further (the command's entry
+  for a channel, then its "All Channels", then the application's), rather
+  than judging each channel. Every kind of entry was seen in the probes: a role,
   `@everyone`, a channel and "All Channels" on a command, and a role
   for the application as a whole (keyed by the application's id). How
-  the two levels combine is from Discord's docs, not a probe. As a read took up to 2.6 s, the section loads on its
-  own after the rest of the page. Each read is one REST
-  call, so the page asks only when opened, not on every load of others.
+  the two levels combine is from the flowchart, not a probe. As a read took up to 2.6 s, the section loads on its
+  own after the rest of the page. Each check is two REST calls (the
+  bot's commands and the server's command permissions), so the page
+  asks only when opened, after a save, or when asked again, not on
+  every load of others.
 - Administrators are told apart by their permission, from the same
   fetch; a member gaining a role or the permission is an admin within
   the 30 s answer, as a lost Manage Server applies within it today.

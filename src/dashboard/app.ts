@@ -75,6 +75,7 @@ import {
 } from '../collections/storage.ts';
 import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings } from '../settings/storage.ts';
 import { readRoleSettings } from './settingsApi.ts';
+import { commandAccessIn, type AccessRole, type CommandOverridesReader } from '../settings/commandAccess.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
 import { bridgeSettings, checkPictureChange, checkSettingsChange, hiddenPostsOf } from '../minecraft/bridgeSettings.ts';
@@ -134,6 +135,8 @@ export interface AppOptions {
 	version?: string | null;
 	/** The open live-update streams, which shutdown ends; a new set if not given. */
 	streams?: LiveStreams;
+	/** Reads a server's command permissions for the settings page; without it, the page gives the step alone. */
+	commandOverrides?: CommandOverridesReader;
 }
 
 type Env = {
@@ -196,6 +199,7 @@ export const ROUTE_ACCESS = {
 	'POST /api/servers/:guildId/collection-settings': 'owner',
 	'GET /api/servers/:guildId/settings': 'admin',
 	'POST /api/servers/:guildId/settings': 'admin',
+	'GET /api/servers/:guildId/settings/command-access': 'admin',
 	'POST /minecraft/connect': 'helper',
 	'POST /minecraft/poll': 'helper',
 	'POST /minecraft/link': 'helper',
@@ -793,6 +797,33 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const saved = saveRoleSettings(server.id, sent);
 		if (!saved.ok) return c.json({ error: saved.error }, 400);
 		return c.json(settingsPageOf(server.id, fresh.changeAdmins));
+	});
+
+	// Which admin and moderator roles can't use the admin commands in Discord
+	// yet (decision 0025). Asked of Discord on each request, as the page asks
+	// only when opened or told to check again, and its whole point is to show
+	// a change just made in Integrations. 503 if Discord can't be read, so the
+	// page gives the step alone.
+	app.get('/api/servers/:guildId/settings/command-access', requires('admin'), async (c) => {
+		const server = c.get('server');
+		const guild = guildIn(server.id);
+		// Read before Discord is asked: its answer may come after shutdown has
+		// closed the database (a read took up to 2.6 s, past CLOSE_GRACE_MS).
+		const { adminRoleIds, moderatorRoleIds } = roleSettingsOf(server.id);
+		const overrides = guild && options.commandOverrides ? await options.commandOverrides(server.id) : null;
+		if (!guild || !overrides) return c.json({ error: 'unavailable' }, 503);
+		const roleOf = (id: string): AccessRole[] => {
+			const role = guild.roles.cache.get(id);
+			return role ? [{ id, name: role.name, permissions: role.permissions.bitfield }] : [];
+		};
+		const everyone = guild.roles.cache.get(server.id)?.permissions.bitfield ?? 0n;
+		return c.json({
+			botName: overrides.botName,
+			commands: commandAccessIn(server.id, overrides, everyone, {
+				admin: adminRoleIds.flatMap(roleOf),
+				moderator: moderatorRoleIds.flatMap(roleOf),
+			}),
+		});
 	});
 
 	const pairingOff = (c: Context) =>

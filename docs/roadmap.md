@@ -1490,6 +1490,19 @@ Later item), not a follow-up.
   owner's call, 2026-12-07). `export` is the admins' alone, as it hands
   over every member's progress with their IDs (the owner's call,
   2026-12-07). Not tried live.
+- **Command access on the settings page** (2026-12-07, D2a-4b of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings),
+  decision 0025). For `/reminder` (the admin roles), `/recruit` and
+  `/collectionadmin` (the admin and moderator roles), the roles that
+  can't use it in Discord yet, read with the bot's own token and judged
+  by Discord's flowchart for command permissions (in its docs repo,
+  `images/new-permissions-flowchart.svg`; the docs' text doesn't say how
+  the levels combine): a role allowed for the bot as a whole still
+  needs Manage Server, so the step says to allow it on the command
+  itself. Loads after the rest of the page, again after a save and on
+  "Check again"; the step alone when Discord can't be read. Not tried
+  live: in particular, the flowchart's rule that a bot-wide allow
+  doesn't get past the default permission, which no probe tried.
 
 ## Next up
 
@@ -1556,9 +1569,9 @@ them ahead of items 5 and 6.
    admin and moderator roles, a notices channel, and which roles can't
    use the admin commands yet. The roles on the bot (D2a-2), the
    settings' routes (D2a-3a), the settings page (D2a-3b) and the sidebar
-   (D2a-3c) and `/collectionadmin`'s tiers (D2a-4a) are done (Done
-   above); next command access on the settings page (D2a-4b).
-   The notices channel's setting moved to B8, which first uses it.
+   (D2a-3c), `/collectionadmin`'s tiers (D2a-4a) and command access on
+   the settings page (D2a-4b) are done (Done above), which finishes
+   D2a. The notices channel's setting moved to B8, which first uses it.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), the catalog imported
