@@ -5,6 +5,7 @@ import {
 	deleteGuildSettings,
 	getServerSettings,
 	removeServerRole,
+	saveRoleSettings,
 	setAdminRoles,
 	setManageServerIsAdmin,
 } from '../../src/settings/storage.ts';
@@ -51,6 +52,35 @@ describe('server settings', () => {
 		setAdminRoles('g1', ['r-mod']);
 
 		expect(getServerSettings('g1')).toMatchObject({ adminRoleIds: ['r-mod'], moderatorRoleIds: ['r-helper'] });
+	});
+
+	it('replaces the switch and both tiers whole, in the order given, once each', () => {
+		setAdminRoles('g1', ['r-old']);
+		addModeratorRole('g1', 'r-gone');
+
+		const saved = saveRoleSettings('g1', {
+			manageServerIsAdmin: true,
+			adminRoleIds: ['r2', 'r1', 'r2'],
+			moderatorRoleIds: ['r4', 'r3'],
+		});
+
+		const value = { manageServerIsAdmin: true, adminRoleIds: ['r2', 'r1'], moderatorRoleIds: ['r4', 'r3'] };
+		expect(saved).toEqual({ ok: true, value });
+		expect(getServerSettings('g1')).toEqual({ ...value, noticesChannelId: null });
+	});
+
+	it.each([
+		['a role in both tiers', { adminRoleIds: ['r1'], moderatorRoleIds: ['r1'] }, 'role-in-both'],
+		[
+			'more moderator roles than a tier holds',
+			{ adminRoleIds: [], moderatorRoleIds: Array.from({ length: MAX_ROLES_PER_TIER + 1 }, (_, i) => `r${i}`) },
+			'too-many-roles',
+		],
+	])('refuses %s, changing nothing', (_case, roles, error) => {
+		setAdminRoles('g1', ['r-keep']);
+
+		expect(saveRoleSettings('g1', { manageServerIsAdmin: true, ...roles })).toEqual({ ok: false, error });
+		expect(getServerSettings('g1')).toMatchObject({ manageServerIsAdmin: false, adminRoleIds: ['r-keep'] });
 	});
 
 	it('turns Manage Server counting as admin on and off, keeping the roles', () => {

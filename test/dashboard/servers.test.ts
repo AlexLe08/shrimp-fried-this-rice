@@ -1999,7 +1999,7 @@ describe('route access', () => {
 
 	it('keeps every server route under /servers/:guildId, where the guard runs', () => {
 		for (const [route, access] of declared) {
-			if (access === 'admin') expect(route.split(' ')[1]).toMatch(/^\/servers\/:guildId(\/|$)/);
+			if (access === 'admin') expect(route.split(' ')[1]).toMatch(/^(\/api)?\/servers\/:guildId(\/|$)/);
 		}
 	});
 
@@ -2030,12 +2030,15 @@ describe('route access', () => {
 	// /app's data (decision 0019) shares the pages' access levels and guards,
 	// which answer there in JSON: these tests tell the two apart by the path.
 	const isApiPath = (path: string) => path.startsWith('/api/');
-	// What /app sends each /api/ write: who sees usernames to its settings, a
-	// batch of ticks (of the item with that id) to a collection.
+	// What /app sends each /api/ write: who sees usernames to its settings, the
+	// roles as they are to the server's settings (so any admin may send them),
+	// a batch of ticks (of the item with that id) to a collection.
 	const apiBody = (path: string, itemId = 1) =>
 		path.endsWith('/collection-settings')
 			? JSON.stringify({ manageServer: true, roleIds: [] })
-			: JSON.stringify({ obtained: [itemId], missing: [] });
+			: path.endsWith('/settings')
+				? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
+				: JSON.stringify({ obtained: [itemId], missing: [] });
 	const json = (method: string, headers: Record<string, string> = {}, body = '{"obtained":[1],"missing":[]}') =>
 		method === 'GET'
 			? { method, headers }
@@ -2056,17 +2059,19 @@ describe('route access', () => {
 		}
 	});
 
-	it.each(declared.filter(([, access]) => access === 'signed-in' || access === 'admin').map(([route]) => route))(
-		'sends a signed-out visitor of %s back to the home page',
-		async (route) => {
-			const { method, path } = withGuild(route);
+	// /api/'s admin routes answer in JSON, below with the other /api/ routes.
+	it.each(
+		declared
+			.filter(([route, access]) => (access === 'signed-in' || access === 'admin') && !isApiPath(route.split(' ')[1]!))
+			.map(([route]) => route),
+	)('sends a signed-out visitor of %s back to the home page', async (route) => {
+		const { method, path } = withGuild(route);
 
-			const response = await app.request(path, send(method));
+		const response = await app.request(path, send(method));
 
-			expect(response.status).toBe(302);
-			expect(response.headers.get('location')).toBe('/');
-		},
-	);
+		expect(response.status).toBe(302);
+		expect(response.headers.get('location')).toBe('/');
+	});
 
 	it.each(declared.filter(([, access]) => access === 'helper').map(([route]) => route))(
 		'refuses %s without a sealed body, even from a signed-in visitor',
@@ -2103,14 +2108,18 @@ describe('route access', () => {
 	});
 
 	// So no /api/ route escapes the server guard by being declared signed-in or public.
-	it('declares every /api/ route change-admins, owner or member', () => {
+	it('declares every /api/ route admin, change-admins, owner or member', () => {
 		const api = declared.filter(([route]) => isApiPath(route.split(' ')[1]!));
 
 		expect(api.length).toBeGreaterThan(0);
-		for (const [, access] of api) expect(underGuard(access)).toBe(true);
+		for (const [, access] of api) expect(access === 'admin' || underGuard(access)).toBe(true);
 	});
 
-	it.each(declared.filter(([, access]) => underGuard(access)).map(([route]) => route))(
+	// Every route behind the server guard but a page's admin routes, tried above.
+	const guardedJsonOrSub = ([route, access]: [string, string]) =>
+		underGuard(access) || (access === 'admin' && isApiPath(route.split(' ')[1]!));
+
+	it.each(declared.filter(guardedJsonOrSub).map(([route]) => route))(
 		'sends a signed-out visitor of %s back to the home page (/api/: 401), and answers 404 to a manager of another server',
 		async (route) => {
 			const { method, path } = withGuild(route);
