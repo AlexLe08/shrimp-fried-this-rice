@@ -27,8 +27,19 @@ export function onChange(topic: string, listener: Listener): () => void {
 	};
 }
 
+// Counted whether anyone listens or not, so a read can tell whether it's
+// still current. One number a topic ever changed, which for collections is
+// at most one a collection.
+const changes = new Map<string, number>();
+
+/** How many times `topic` has changed since the bot started: a read made at the same count is current. */
+export function changeCount(topic: string): number {
+	return changes.get(topic) ?? 0;
+}
+
 /** Tells everyone listening to `topic`. A listener that throws is logged, never the write's problem. */
 export function notifyChange(topic: string): void {
+	changes.set(topic, changeCount(topic) + 1);
 	const set = listeners.get(topic);
 	if (!set) return;
 	for (const listener of [...set]) {

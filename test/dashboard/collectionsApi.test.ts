@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type AppOptions } from '../../src/dashboard/app.ts';
 import { LOOKUP_WAIT_MS, type MemberNames } from '../../src/core/memberNames.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
-import { readEntryChanges, readUsernameSettings } from '../../src/dashboard/collectionsApi.ts';
+import { encodeTicks, readEntryChanges, readUsernameSettings } from '../../src/dashboard/collectionsApi.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
 import { USER_REQUESTS_PER_MINUTE } from '../../src/dashboard/rateLimit.ts';
 import { __resetForTests } from '../../src/core/database.ts';
@@ -102,6 +102,24 @@ function discordUsers() {
 	};
 }
 
+interface SentPage {
+	items: { id: number }[];
+	members: { obtained: string }[];
+}
+
+/**
+ * The page as sent, each member's `obtained` bitset read back as item ids,
+ * decoded here rather than with the app's own code, so a test states what a
+ * member has as plainly as before the bitsets.
+ */
+function decoded<T extends SentPage>(page: T) {
+	const idsIn = (obtained: string) => {
+		const bytes = Buffer.from(obtained, 'base64');
+		return page.items.filter((_, i) => ((bytes[i >> 3] ?? 0) >> (i & 7)) & 1).map((item) => item.id);
+	};
+	return { ...page, members: page.members.map((member) => ({ ...member, obtained: idsIn(member.obtained) })) };
+}
+
 function post(userId: string, body: unknown, headers: Record<string, string> = {}) {
 	return {
 		method: 'POST',
@@ -156,7 +174,7 @@ describe('GET /api/servers/:guildId/collections/:collectionId', () => {
 		const text = await response.text();
 
 		expect(response.status).toBe(200);
-		expect(JSON.parse(text)).toEqual({
+		expect(decoded(JSON.parse(text))).toEqual({
 			collection: { id: c.id, name: 'FF14 Mounts' },
 			categories: ['Trials', 'Hunts'],
 			items: [
@@ -183,7 +201,7 @@ describe('GET /api/servers/:guildId/collections/:collectionId', () => {
 			headers: signedIn('id-owner-1111'),
 		});
 		const text = await response.text();
-		const page = JSON.parse(text) as { members: unknown[]; you: number };
+		const page = decoded(JSON.parse(text) as SentPage & { you: number });
 
 		expect(page.members).toEqual([
 			{ name: 'Alex', username: 'handle-owner', obtained: [] },
@@ -204,7 +222,7 @@ describe('GET /api/servers/:guildId/collections/:collectionId', () => {
 		});
 		const text = await owner.text();
 
-		expect(JSON.parse(text).members).toEqual([
+		expect(decoded(JSON.parse(text)).members).toEqual([
 			{ name: 'Alex', username: 'handle-owner', obtained: [] },
 			{ name: 'Bea', username: 'handle-plain', obtained: expect.any(Array) },
 			{ name: null, obtained: [fox.id] },
@@ -224,7 +242,7 @@ describe('GET /api/servers/:guildId/collections/:collectionId', () => {
 		});
 		const text = await response.text();
 
-		expect(JSON.parse(text).members[2]).toEqual({ name: null, username: 'handle-gone', obtained: [fox.id] });
+		expect(decoded(JSON.parse(text)).members[2]).toEqual({ name: null, username: 'handle-gone', obtained: [fox.id] });
 		expect(users.fetch.mock.calls).toEqual([['id-gone-3333', { cache: false, force: false }]]);
 		expect(text).not.toMatch(/id-(owner|plain|gone|new|uncached)/);
 	});
@@ -238,7 +256,7 @@ describe('GET /api/servers/:guildId/collections/:collectionId', () => {
 			headers: signedIn('id-owner-1111'),
 		});
 
-		const page = (await response.json()) as { members: unknown[] };
+		const page = decoded((await response.json()) as SentPage);
 		expect(page.members[2]).toEqual({ name: null, obtained: [fox.id] });
 	});
 
@@ -281,7 +299,7 @@ describe('GET /api/servers/:guildId/collections/:collectionId', () => {
 					app.request(`/api/servers/g1/collections/${c.id}`, { headers: signedIn('id-owner-1111') }),
 				).then(async (r) => {
 					state.done = true;
-					return ((await r.json()) as { members: unknown[] }).members[2];
+					return decoded((await r.json()) as SentPage).members[2];
 				});
 				return { state, response };
 			};
@@ -327,7 +345,7 @@ describe('GET /api/servers/:guildId/collections/:collectionId', () => {
 		});
 		const text = await response.text();
 
-		expect(JSON.parse(text).members[3]).toEqual({ name: 'Cy', obtained: [] });
+		expect(decoded(JSON.parse(text)).members[3]).toEqual({ name: 'Cy', obtained: [] });
 		expect(text).not.toContain('handle-');
 		expect(text).not.toMatch(/id-(owner|plain|gone|new|uncached)/);
 	});
@@ -503,7 +521,7 @@ describe('a member in timeout', () => {
 		const text = await response.text();
 
 		expect(response.status).toBe(200);
-		expect(JSON.parse(text).members).toEqual([{ name: 'Alex', obtained: [] }]);
+		expect(decoded(JSON.parse(text)).members).toEqual([{ name: 'Alex', obtained: [] }]);
 		expect(text).not.toContain('handle-');
 	});
 
@@ -758,5 +776,23 @@ describe('readEntryChanges', () => {
 	it('refuses null and ids beyond a safe integer', () => {
 		expect(readEntryChanges(null)).toBeNull();
 		expect(readEntryChanges({ obtained: [2 ** 53], missing: [] })).toBeNull();
+	});
+});
+
+// The page decodes it (web/src/collections.ts), so the format is pinned here.
+describe('encodeTicks', () => {
+	it('sets bit i % 8 of byte i / 8 for item i, in base64', () => {
+		expect(encodeTicks([0, 1], 3)).toBe(Buffer.from([0b11]).toString('base64'));
+		expect(encodeTicks([7, 8], 9)).toBe(Buffer.from([0b1000_0000, 0b1]).toString('base64'));
+	});
+
+	it('is ceil(count / 8) bytes whatever is ticked, and empty for no items', () => {
+		expect(Buffer.from(encodeTicks([], 9), 'base64')).toEqual(Buffer.from([0, 0]));
+		expect(encodeTicks([], 0)).toBe('');
+	});
+
+	it(`is 84 characters a member for a collection of ${MAX_ITEMS_PER_COLLECTION} items`, () => {
+		const all = Array.from({ length: MAX_ITEMS_PER_COLLECTION }, (_, i) => i);
+		expect(encodeTicks(all, MAX_ITEMS_PER_COLLECTION)).toHaveLength(84);
 	});
 });

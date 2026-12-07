@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { __listenerCountForTests, notifyChange, onChange } from '../../src/core/liveUpdates.ts';
+import { __listenerCountForTests, changeCount, notifyChange, onChange } from '../../src/core/liveUpdates.ts';
 
 const stops: (() => void)[] = [];
 const listen = (topic: string, listener: () => void) => {
@@ -64,5 +64,19 @@ describe('live updates', () => {
 
 		expect(later).toHaveBeenCalledOnce();
 		expect(__listenerCountForTests('collection:1')).toBe(1);
+	});
+});
+
+describe('changeCount', () => {
+	it('counts each change to a topic, whether anyone listens or not, and no other topic', () => {
+		const before = changeCount('collection:counted');
+		const other = changeCount('collection:other');
+
+		notifyChange('collection:counted');
+		listen('collection:counted', () => {});
+		notifyChange('collection:counted');
+
+		expect(changeCount('collection:counted')).toBe(before + 2);
+		expect(changeCount('collection:other')).toBe(other);
 	});
 });

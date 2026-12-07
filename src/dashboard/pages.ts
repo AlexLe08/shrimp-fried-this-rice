@@ -54,26 +54,40 @@ export function homePage(signedInAs: string | null, loginAvailable: boolean): Pa
 	);
 }
 
-/** A server in the list: the user's rights there, and whether it has a Minecraft server to link. */
-export type ServerListItem = ServerRights & { hasBridges: boolean };
+/** A server in the list: the user's rights there, and whether it has a Minecraft server to link or a collection. */
+export type ServerListItem = ServerRights & { hasBridges: boolean; hasCollections: boolean };
 
 // The server's name links its first page the user may open, as the others
-// would answer 404: reminders, then Minecraft servers, then their own accounts.
+// would answer 404: reminders, then Minecraft servers, then their own
+// accounts, then collections. Collections and their settings are `/app`'s
+// pages, served by Cloudflare on this hostname (decision 0019).
 function serverItem(server: ServerListItem): Page {
 	const minecraft = `/servers/${server.id}/minecraft`;
 	const accounts = server.hasBridges ? `${minecraft}/accounts` : null;
+	const collections = `/app/servers/${server.id}/collections`;
 	const accountsLink = accounts ? html` · <a href="${accounts}">My Minecraft accounts</a>` : '';
+	const settingsLink = server.owner
+		? html` · <a href="/app/servers/${server.id}/collection-settings">Who sees usernames</a>`
+		: '';
+	const collectionsLinks = html`${
+		server.hasCollections ? html` · <a href="${collections}">Collections</a>` : ''
+	}${settingsLink}`;
 	if (server.manageServer) {
 		return html`<li>
 			<a href="/servers/${server.id}">${server.name}</a>${
 				server.manageBridges ? html` · <a href="${minecraft}">Minecraft servers</a>` : ''
-			}${accountsLink}
+			}${accountsLink}${collectionsLinks}
 		</li>`;
 	}
 	if (server.manageBridges) {
-		return html`<li><a href="${minecraft}">${server.name}</a> (Minecraft servers)${accountsLink}</li>`;
+		return html`<li>
+			<a href="${minecraft}">${server.name}</a> (Minecraft servers)${accountsLink}${collectionsLinks}
+		</li>`;
 	}
-	return html`<li><a href="${accounts}">${server.name}</a> (My Minecraft accounts)</li>`;
+	if (accounts) {
+		return html`<li><a href="${accounts}">${server.name}</a> (My Minecraft accounts)${collectionsLinks}</li>`;
+	}
+	return html`<li><a href="${collections}">${server.name}</a> (Collections)${settingsLink}</li>`;
 }
 
 export function serversPage(servers: ServerListItem[]): Page {
@@ -84,8 +98,8 @@ export function serversPage(servers: ServerListItem[]): Page {
 				servers.length === 0
 					? html`<p>
 							No servers to show. This lists the servers the bot is in where you have Manage Server, may manage its
-							Minecraft servers (the server's owner, or members with the role they allow), or can link your Minecraft
-							account to a Minecraft server it has.
+							Minecraft servers (the server's owner, or members with the role they allow), can link your Minecraft
+							account to a Minecraft server it has, or can open a collection it has.
 						</p>`
 					: html`<ul>
 							${servers.map(serverItem)}

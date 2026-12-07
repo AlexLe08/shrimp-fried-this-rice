@@ -121,6 +121,40 @@ describe('servers', () => {
 		expect(text).not.toContain('href="/servers/g1"');
 	});
 
+	it("lists a server with a collection for a plain member, linking /app's collections page", async () => {
+		createCollection('g1', 'FF14 Mounts', NOW);
+		createCollection('g2', 'Minions', NOW);
+
+		const text = await (await serversApp().request('/servers', { headers: signedIn('u2') })).text();
+
+		expect(text).toContain('<a href="/app/servers/g1/collections">Shrimp Hall</a> (Collections)');
+		expect(text).not.toContain('Who sees usernames');
+		// u2 manages g2, so it's listed as before, with its collections beside its reminders.
+		expect(text).toContain('<a href="/app/servers/g2/collections">Collections</a>');
+	});
+
+	it("doesn't list a server for a plain member where the only collection is another server's", async () => {
+		createCollection('g2', 'Minions', NOW);
+
+		const text = await (await serversApp([shrimp()]).request('/servers', { headers: signedIn('u2') })).text();
+
+		expect(text).toContain('No servers to show');
+	});
+
+	it("links the owner's choice of who sees usernames, and only for the owner", async () => {
+		createCollection('g1', 'FF14 Mounts', NOW);
+		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: true, u2: true }, {}, { ownerId: 'u1' })]);
+
+		const owner = await (await app.request('/servers', { headers: signedIn('u1') })).text();
+		const manager = await (await app.request('/servers', { headers: signedIn('u2') })).text();
+
+		expect(owner).toContain(
+			'<a href="/app/servers/g1/collections">Collections</a> · <a href="/app/servers/g1/collection-settings">Who sees usernames</a>',
+		);
+		expect(manager).toContain('<a href="/app/servers/g1/collections">Collections</a>');
+		expect(manager).not.toContain('collection-settings');
+	});
+
 	it('links both pages of a server where the user has both rights', async () => {
 		setAllowedRole('g1', 'r-mc');
 		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: true }, {}, { roles: { u1: ['r-mc'] } })]);

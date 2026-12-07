@@ -46,8 +46,14 @@ export interface PageMember {
 	 * the account (core/usernames.ts), absent until it has answered.
 	 */
 	username?: string;
-	/** The ids of the items they have, in the items' order. */
-	obtained: number[];
+	/**
+	 * The items they have, as a bitset in base64 (`encodeTicks`): bit `i` is
+	 * `items[i]`. A list of ids would be about 190 KB a page for 150 members
+	 * of a 500-item collection, sent again on each live update; this is 84
+	 * characters a member (the owner's call, 2026-12-06, for a server of up
+	 * to 3000 members).
+	 */
+	obtained: string;
 }
 
 export interface CollectionPage {
@@ -75,46 +81,101 @@ export function collectionMemberIds(guildId: string, collectionId: number): stri
 }
 
 /**
- * The page's data, or undefined if the collection isn't in the server.
- * `memberOf` names each member: from Discord by ID (core/memberNames.ts),
- * else the bot's cache. `usernameOf` gives the username of one it doesn't
- * name, for a viewer who may see usernames (core/usernames.ts).
+ * Item `i` of `count` is bit `i % 8` of byte `i / 8`, in base64; always
+ * `ceil(count / 8)` bytes, so a member with nothing is all zeros.
  */
-export function collectionPage(
-	guildId: string,
-	collectionId: number,
-	viewer: PageViewer,
-	memberOf: (userId: string) => CachedMember | null | undefined,
-	usernameOf: (userId: string) => string | undefined = () => undefined,
-): CollectionPage | undefined {
+export function encodeTicks(indexes: Iterable<number>, count: number): string {
+	const bytes = new Uint8Array(Math.ceil(count / 8));
+	for (const index of indexes) bytes[index >> 3]! |= 1 << (index & 7);
+	return Buffer.from(bytes).toString('base64');
+}
+
+/**
+ * What a collection's page shows, read from the database at once, before
+ * anything is awaited: a page shared between streams (`sharedPage`) is put
+ * together after the wait for names, which may outlast the streams, and
+ * nothing may touch the database once shutdown has closed it.
+ */
+export interface CollectionSnapshot {
+	collection: { id: number; name: string };
+	categories: string[];
+	items: { id: number; name: string; category: string }[];
+	/** Longest-standing first. */
+	memberIds: string[];
+	/** Each member's ticks (`encodeTicks`), in `memberIds`' order. */
+	obtained: string[];
+}
+
+/** Undefined if the collection isn't in the server. */
+export function collectionSnapshot(guildId: string, collectionId: number): CollectionSnapshot | undefined {
 	const collection = getCollection(guildId, collectionId);
 	if (!collection) return undefined;
 	const items = getItems(collection.id);
-	const order = new Map(items.map((item, index) => [item.id, index]));
-	const obtainedBy = new Map<string, number[]>();
+	const place = new Map(items.map((item, index) => [item.id, index]));
+	const placesBy = new Map<string, number[]>();
 	for (const entry of getCollectionEntries(collection.id)) {
-		const list = obtainedBy.get(entry.user_id) ?? [];
-		list.push(entry.item_id);
-		obtainedBy.set(entry.user_id, list);
+		const index = place.get(entry.item_id);
+		if (index === undefined) continue;
+		const list = placesBy.get(entry.user_id) ?? [];
+		list.push(index);
+		placesBy.set(entry.user_id, list);
 	}
-	const members = getMembers(collection.id);
-	const you = members.findIndex((member) => member.user_id === viewer.userId);
+	const memberIds = getMembers(collection.id).map((member) => member.user_id);
 	return {
 		collection: { id: collection.id, name: collection.name },
 		categories: getCategories(collection.id),
 		items: items.map(({ id, name, category }) => ({ id, name, category })),
-		members: members.map(({ user_id: userId }) => {
-			const known = memberOf(userId);
-			const obtained = (obtainedBy.get(userId) ?? []).sort((a, b) => order.get(a)! - order.get(b)!);
-			const username = viewer.showUsernames ? (known?.user.username ?? usernameOf(userId)) : undefined;
-			return {
-				name: known?.displayName ?? null,
-				...(username !== undefined && { username }),
-				obtained,
-			};
-		}),
-		you: you < 0 ? null : you,
+		memberIds,
+		obtained: memberIds.map((userId) => encodeTicks(placesBy.get(userId) ?? [], items.length)),
 	};
+}
+
+/**
+ * A page as every viewer sees it alike, but for `you`: built once and shared
+ * by the streams of viewers who see the same thing (usernames or not), so a
+ * change to a busy collection is a build or two, not one per stream.
+ */
+export interface SharedPage {
+	page: Omit<CollectionPage, 'you'>;
+	/** Never sent: for each viewer's `you`. */
+	memberIds: readonly string[];
+}
+
+/**
+ * `memberOf` names each member: from Discord by ID (core/memberNames.ts),
+ * else the bot's cache. `usernameOf` gives the username of one it doesn't
+ * name, for a viewer who may see usernames (core/usernames.ts).
+ */
+export function sharedPage(
+	snapshot: CollectionSnapshot,
+	showUsernames: boolean,
+	memberOf: (userId: string) => CachedMember | null | undefined,
+	usernameOf: (userId: string) => string | undefined = () => undefined,
+): SharedPage {
+	const { collection, categories, items, memberIds, obtained } = snapshot;
+	return {
+		page: {
+			collection,
+			categories,
+			items,
+			members: memberIds.map((userId, index) => {
+				const known = memberOf(userId);
+				const username = showUsernames ? (known?.user.username ?? usernameOf(userId)) : undefined;
+				return {
+					name: known?.displayName ?? null,
+					...(username !== undefined && { username }),
+					obtained: obtained[index]!,
+				};
+			}),
+		},
+		memberIds,
+	};
+}
+
+/** The page for one viewer: the shared one with their place. */
+export function pageFor(shared: SharedPage, userId: string): CollectionPage {
+	const you = shared.memberIds.indexOf(userId);
+	return { ...shared.page, you: you < 0 ? null : you };
 }
 
 export interface EntryBatch {

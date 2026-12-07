@@ -11,12 +11,13 @@ import {
 	RETRY_MIN_MS,
 	RETRY_SPREAD_MS,
 	SEND_DELAY_MS,
+	type LiveSource,
 } from '../../src/dashboard/liveStreams.ts';
 import { ACCESS_CACHE_MS } from '../../src/dashboard/access.ts';
 import { endSession, startSession } from '../../src/dashboard/sessions.ts';
 import { USER_REQUESTS_PER_MINUTE } from '../../src/dashboard/rateLimit.ts';
 import { __resetForTests, db } from '../../src/core/database.ts';
-import { __listenerCountForTests } from '../../src/core/liveUpdates.ts';
+import { __listenerCountForTests, notifyChange } from '../../src/core/liveUpdates.ts';
 import {
 	addItem,
 	collectionTopic,
@@ -165,8 +166,15 @@ const pageOf = (event: SseEvent | 'closed') => {
 	if (event === 'closed' || event.event !== 'page') throw new Error(`not a page: ${JSON.stringify(event)}`);
 	return JSON.parse(event.data) as {
 		collection: { name: string };
-		members: { obtained: number[]; username?: string }[];
+		items: { id: number }[];
+		members: { obtained: string; username?: string }[];
 	};
+};
+
+/** A member's `obtained` bitset as item ids, decoded here rather than with the app's own code. */
+const obtainedIds = (page: ReturnType<typeof pageOf>, member: number) => {
+	const bytes = Buffer.from(page.members[member]!.obtained, 'base64');
+	return page.items.filter((_, i) => ((bytes[i >> 3] ?? 0) >> (i & 7)) & 1).map((item) => item.id);
 };
 
 describe('GET /api/servers/:guildId/collections/:collectionId/events', () => {
@@ -207,7 +215,7 @@ describe('GET /api/servers/:guildId/collections/:collectionId/events', () => {
 		await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
 
 		const page = pageOf(await events.next());
-		expect(page.members[0]!.obtained).toContain(fox.id);
+		expect(obtainedIds(page, 0)).toContain(fox.id);
 	});
 
 	it('sends one page for a burst of changes', async () => {
@@ -492,6 +500,105 @@ describe('closeAll', () => {
 		expect(await events.next()).toEqual({ event: 'restarting', data: '' });
 		expect(await events.next()).toBe('closed');
 		expect(prepare).not.toHaveBeenCalled();
+	});
+});
+
+// Each build asks for the members' names once, so the lookups count builds.
+describe('one build a change, shared by the streams reading after it', () => {
+	function counted() {
+		const owner = { displayName: 'Alex', user: { username: 'handle-owner' } } as never;
+		const lookup = vi.fn<MemberNames['lookup']>(
+			async () => (userId) => (userId === 'id-owner-1111' ? owner : undefined),
+		);
+		const members = { 'id-owner-1111': false, 'id-plain-2222': false, 'id-new-4444': false } as const;
+		return { lookup, ...setUp({ memberNames: { lookup }, members }) };
+	}
+
+	it('builds once for those who see no usernames and once for those who do, each stream with its own place', async () => {
+		const { app, c, lookup } = counted();
+		const plain = (await openStream(app, c, session('id-plain-2222'))).events!;
+		const other = (await openStream(app, c, session('id-new-4444'))).events!;
+		const owner = (await openStream(app, c, session('id-owner-1111'))).events!;
+		for (const events of [plain, other, owner]) await events.next();
+		// Each stream's opening read is its own.
+		expect(lookup).toHaveBeenCalledTimes(3);
+
+		// Joining after the plain member, so the owner is second.
+		markObtained('g1', item(c, 'Fox').id, 'id-owner-1111', 'id-owner-1111', NOW + 1);
+		await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
+		const [plainPage, otherPage, ownerPage] = [
+			JSON.parse(((await plain.next()) as SseEvent).data),
+			JSON.parse(((await other.next()) as SseEvent).data),
+			JSON.parse(((await owner.next()) as SseEvent).data),
+		];
+
+		expect(lookup).toHaveBeenCalledTimes(5);
+		expect(plainPage.you).toBe(0);
+		expect(otherPage.you).toBeNull();
+		expect(ownerPage.you).toBe(1);
+		expect({ ...plainPage, you: null }).toEqual(otherPage);
+		expect(JSON.stringify(ownerPage)).toContain('handle-owner');
+		expect(JSON.stringify(plainPage)).not.toContain('handle-');
+	});
+
+	it("reads afresh for a stream that opens after a change, rather than reusing that change's build", async () => {
+		const { app, c, lookup } = counted();
+		const first = (await openStream(app, c, session('id-plain-2222'))).events!;
+		await first.next();
+		markObtained('g1', item(c, 'Fox').id, 'id-plain-2222', 'id-plain-2222', NOW);
+		await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
+		await first.next();
+		expect(lookup).toHaveBeenCalledTimes(2);
+
+		const second = (await openStream(app, c, session('id-new-4444'))).events!;
+		await second.next();
+
+		expect(lookup).toHaveBeenCalledTimes(3);
+	});
+
+	it('builds again for a change made while the last build waited on names', async () => {
+		let answer!: () => void;
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		const lookup = vi.fn<MemberNames['lookup']>(async () => {
+			if (lookup.mock.calls.length === 2) await held;
+			return () => undefined;
+		});
+		const { app, c } = setUp({ memberNames: { lookup } });
+		const events = (await openStream(app, c, session('id-plain-2222'))).events!;
+		await events.next();
+
+		const fox = item(c, 'Fox');
+		await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
+		markObtained('g1', fox.id, 'id-plain-2222', 'id-plain-2222', NOW);
+		answer();
+		await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
+		await events.next();
+		const latest = pageOf(await events.next());
+
+		expect(lookup).toHaveBeenCalledTimes(3);
+		expect(obtainedIds(latest, 0)).toContain(fox.id);
+	});
+});
+
+describe("a read's `afterChange`", () => {
+	it('is false when the stream opens and when its viewer may see more or less, true after a change', async () => {
+		const read = vi.fn<LiveSource['read']>(async () => ({ data: '{}' }));
+		const recheck = vi.fn<LiveSource['recheck']>(async () => null);
+		// The first re-check at once (offset 0), then a minute later.
+		const streams = new LiveStreams(() => 0);
+		const app = new Hono().get('/s', (c) => streams.open(c, 'account', { topic: 'test:shares', read, recheck }));
+		const events = eventsOf(await app.request('/s'));
+		await events.next();
+
+		notifyChange('test:shares');
+		await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
+		await events.next();
+		recheck.mockResolvedValueOnce('reread');
+		await vi.advanceTimersByTimeAsync(RECHECK_MS);
+		await events.nextEvent();
+
+		expect(read.mock.calls.map(([, afterChange]) => afterChange)).toEqual([false, true, false]);
+		streams.closeAll();
 	});
 });
 
