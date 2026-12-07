@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { setRoles } from './roles.ts';
 import { PermissionFlagsBits } from 'discord.js';
-import { __resetForTests, db } from '../../src/core/database.ts';
-import { setAdminRoles, setManageServerIsAdmin } from '../../src/settings/storage.ts';
+import { __resetForTests } from '../../src/core/database.ts';
+import { setManageServerIsAdmin } from '../../src/settings/storage.ts';
 import { tiersOf, type TierMember } from '../../src/settings/tiers.ts';
 
 const guild = { id: 'g1', ownerId: 'owner' };
@@ -21,9 +22,8 @@ function member(
 
 beforeEach(() => {
 	__resetForTests();
-	setAdminRoles('g1', ['r-admin']);
-	// Moderator roles are set from D2a-3's settings page, so by hand until then.
-	db.prepare(`INSERT INTO server_roles (guild_id, role_id, tier) VALUES ('g1', 'r-mod', 'moderator')`).run();
+	setRoles('g1', { admin: ['r-admin'] });
+	setRoles('g1', { moderator: ['r-mod'] });
 });
 
 describe('tiersOf (decision 0025)', () => {

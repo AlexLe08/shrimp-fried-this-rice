@@ -33,7 +33,6 @@ import {
 	regeneratePage,
 	regeneratedPage,
 	removePage,
-	rolePage,
 	serverPage,
 	serversPage,
 	type AccountsCode,
@@ -74,7 +73,7 @@ import {
 	joinCollection,
 	setUsernameSettings,
 } from '../collections/storage.ts';
-import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings, setAdminRoles } from '../settings/storage.ts';
+import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings } from '../settings/storage.ts';
 import { readRoleSettings } from './settingsApi.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
@@ -149,14 +148,14 @@ type Env = {
 /**
  * Who may reach each route, which a test checks against the app's routes, so
  * a new route can't be added without saying (decision 0009: deny by default).
- * `signed-in` routes go through requireSession. `admin`, `change-admins`,
- * `owner` and `member` routes are under /servers/:guildId, or
- * /api/servers/:guildId for `/app`'s data (decision 0019), where requireServer
- * checks the user is a member of that server before any handler runs, then
- * the route's own `requires` checks the right it needs: the server's admins
- * for `admin` (its settings, reminders and Minecraft bridges), the owner and
- * Administrators for `change-admins` (who the admins are), both decision 0025;
- * the owner alone for `owner`, and nothing more for `member` (a member's own
+ * `signed-in` routes go through requireSession. `admin`, `owner` and
+ * `member` routes are under /servers/:guildId, or /api/servers/:guildId for
+ * `/app`'s data (decision 0019), where requireServer checks the user is a
+ * member of that server before any handler runs, then the route's own
+ * `requires` checks the right it needs: the server's admins for `admin` (its
+ * settings, reminders and Minecraft bridges, decision 0025; who the admins are
+ * is checked within the settings route, for the owner and Administrators), the
+ * owner alone for `owner`, and nothing more for `member` (a member's own
  * Minecraft accounts, decision 0014). `helper`
  * routes are the Minecraft helper's, which open only with a bridge's keys
  * (minecraft/helperRoutes.ts). Under /api/ the guards answer in JSON (a 401
@@ -175,8 +174,6 @@ export const ROUTE_ACCESS = {
 	'GET /servers/:guildId/minecraft': 'admin',
 	'GET /servers/:guildId/minecraft/new': 'admin',
 	'POST /servers/:guildId/minecraft/new': 'admin',
-	'GET /servers/:guildId/minecraft/role': 'change-admins',
-	'POST /servers/:guildId/minecraft/role': 'change-admins',
 	'GET /servers/:guildId/minecraft/bridges/:bridgeId': 'admin',
 	'POST /servers/:guildId/minecraft/bridges/:bridgeId': 'admin',
 	'POST /servers/:guildId/minecraft/bridges/:bridgeId/pictures': 'admin',
@@ -470,7 +467,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// Each server route names the right it needs, after requireServer has
 	// found the user's rights; the same 404 for one they lack, as for a
 	// server they're not in. `member` needs no more than the guard's check.
-	const RIGHT_OF = { admin: 'admin', 'change-admins': 'changeAdmins', owner: 'owner' } as const;
+	const RIGHT_OF = { admin: 'admin', owner: 'owner' } as const;
 	const requires =
 		(level: keyof typeof RIGHT_OF | 'member'): MiddlewareHandler<Env> =>
 		async (c, next) =>
@@ -674,7 +671,6 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 				bridges,
 				max: MAX_BRIDGES_PER_GUILD,
 				adminRoles,
-				canChangeAdmins: server.changeAdmins,
 			}),
 		);
 	});
@@ -690,33 +686,6 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			.sort((a, b) => b.position - a.position)
 			.map(({ id, name }) => ({ id, name }));
 	};
-	const rolePageFor = (server: ServerRights, problem?: 'unknown-role') =>
-		rolePage(server, {
-			choices: roleChoices(server.id),
-			current: getServerSettings(server.id).adminRoleIds[0] ?? null,
-			...(problem && { problem }),
-		});
-
-	app.get('/servers/:guildId/minecraft/role', requires('change-admins'), (c) => c.html(rolePageFor(c.get('server'))));
-
-	app.post('/servers/:guildId/minecraft/role', requires('change-admins'), smallForm, async (c) => {
-		const server = c.get('server');
-		// After the server changes hands, or Administrator is taken away, the
-		// cached answer still says they may for up to 30 s.
-		const fresh = await freshRights(c);
-		if (!fresh?.changeAdmins) return notFound(c);
-		const role = formText(await c.req.parseBody(), 'role');
-		if (role !== '' && !roleChoices(server.id).some((choice) => choice.id === role)) {
-			return c.html(rolePageFor(server, 'unknown-role'), 400);
-		}
-		// One admin role until D2a-3b's settings page, which this page stands in
-		// for (decision 0025); the migration brought over at most one. Saving
-		// here replaces any others set through the settings' route meanwhile.
-		setAdminRoles(server.id, role === '' ? [] : [role]);
-		// Nothing secret in the answer, so back to the list: a reload doesn't send it again.
-		return c.redirect(`/servers/${server.id}/minecraft`, 303);
-	});
-
 	// Who sees members' usernames on the collections page (decision 0021), for
 	// the owner's page in /app. A chosen role the server no longer has (deleted
 	// while the bot was down) isn't shown, and goes at the next save.

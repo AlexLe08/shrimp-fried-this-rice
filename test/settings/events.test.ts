@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { setRoles } from './roles.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import guildDeleteEvent from '../../src/settings/events/guildDelete.ts';
 import roleDeleteEvent from '../../src/settings/events/roleDelete.ts';
-import { getServerSettings, setAdminRoles, setManageServerIsAdmin } from '../../src/settings/storage.ts';
+import { getServerSettings, setManageServerIsAdmin } from '../../src/settings/storage.ts';
 
 beforeEach(() => {
 	__resetForTests();
@@ -10,7 +11,7 @@ beforeEach(() => {
 
 describe('roleDelete event (settings)', () => {
 	it('takes a deleted role off the admin roles, leaving the others', () => {
-		setAdminRoles('g1', ['r1', 'r2']);
+		setRoles('g1', { admin: ['r1', 'r2'] });
 
 		roleDeleteEvent.execute({ id: 'r1', guild: { id: 'g1' } } as never);
 
@@ -20,9 +21,9 @@ describe('roleDelete event (settings)', () => {
 
 describe('guildDelete event (settings)', () => {
 	it("deletes the server's settings when the bot leaves it, and nothing of another server's", () => {
-		setAdminRoles('g1', ['r1']);
+		setRoles('g1', { admin: ['r1'] });
 		setManageServerIsAdmin('g1', true);
-		setAdminRoles('g2', ['r2']);
+		setRoles('g2', { admin: ['r2'] });
 
 		guildDeleteEvent.execute({ id: 'g1' } as never);
 

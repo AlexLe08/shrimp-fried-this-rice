@@ -74,8 +74,8 @@ function serverItem(server: ServerListItem): Page {
 	}${settingsLink}`;
 	if (server.admin) {
 		return html`<li>
-			<a href="/servers/${server.id}">${server.name}</a> ·
-			<a href="${minecraft}">Minecraft servers</a>${accountsLink}${collectionsLinks}
+			<a href="/servers/${server.id}">${server.name}</a> · <a href="${minecraft}">Minecraft servers</a> ·
+			<a href="/app/servers/${server.id}/settings">Settings</a>${accountsLink}${collectionsLinks}
 		</li>`;
 	}
 	if (accounts) {
@@ -297,11 +297,11 @@ function minecraftTabs(server: { id: string; admin: boolean }, current: Minecraf
 
 export function minecraftPage(
 	server: { id: string; name: string; admin: boolean },
-	view: { bridges: BridgeView[]; max: number; adminRoles: AdminRoleView[]; canChangeAdmins: boolean },
+	view: { bridges: BridgeView[]; max: number; adminRoles: AdminRoleView[] },
 ): Page {
 	const managers = html`<p>
 		${managersText(view.adminRoles)}
-		${view.canChangeAdmins ? html`<a href="/servers/${server.id}/minecraft/role">Change the admin role</a>` : ''}
+		<a href="/app/servers/${server.id}/settings">Server settings</a>
 	</p>`;
 	return layout(
 		`${server.name}: Minecraft servers`,
@@ -508,60 +508,10 @@ export function messagePage(title: string, message: string): Page {
 	);
 }
 
-/** A role the owner may allow to manage the server's bridges. */
+/** A role offered for a setting: not @everyone, nor one an integration holds. */
 export interface RoleChoice {
 	id: string;
 	name: string;
-}
-
-/** Who may manage the bridges besides the owner: one role, or nobody. For the owner alone. */
-export function rolePage(
-	server: { id: string; name: string },
-	view: { choices: RoleChoice[]; current: string | null; problem?: 'unknown-role' },
-): Page {
-	const title = `${server.name}: the admin role`;
-	return layout(
-		title,
-		html`<h1>${title}</h1>
-			${view.problem ? html`<p role="alert">That role can't be chosen. Pick one from the list.</p>` : ''}
-			<p>
-				The server's owner and Administrators are always its admins. Members with the role you choose here are too: they
-				manage its Minecraft servers and its reminders on this dashboard, and whatever else is an admin's. A server
-				settings page, with more than one admin role and moderator roles, comes next.
-			</p>
-			<p>
-				Anyone who can give members that role (Manage Roles, with a higher role of their own) can make themselves an
-				admin, so choose one only trusted members can give.
-			</p>
-			${
-				view.current !== null && !view.choices.some((choice) => choice.id === view.current)
-					? html`<p>
-							The role chosen before is no longer in the server (ID ${view.current}), so it makes nobody an admin.
-							Saving without picking another clears it.
-						</p>`
-					: ''
-			}
-			<form method="post" action="/servers/${server.id}/minecraft/role">
-				<p>
-					<label
-						>Role
-						<select name="role">
-							<option value="" ${view.current === null ? 'selected' : ''}>
-								None: the owner and Administrators only
-							</option>
-							${view.choices.map(
-								(choice) =>
-									html`<option value="${choice.id}" ${choice.id === view.current ? 'selected' : ''}>
-										@${choice.name}
-									</option>`,
-							)}
-						</select></label
-					>
-				</p>
-				<p><button type="submit">Save</button></p>
-			</form>
-			<p><a href="/servers/${server.id}/minecraft">Back to its Minecraft servers</a></p>`,
-	);
 }
 
 /** An old webhook Discord wouldn't delete; `channel.name` is null for a channel the bot can't see. */

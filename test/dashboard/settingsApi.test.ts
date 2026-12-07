@@ -4,7 +4,7 @@ import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { readRoleSettings } from '../../src/dashboard/settingsApi.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
-import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings, setAdminRoles } from '../../src/settings/storage.ts';
+import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings } from '../../src/settings/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 
 const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
@@ -339,7 +339,7 @@ describe('POST /api/servers/:guildId/settings (decision 0025)', () => {
 	});
 
 	it('makes a member whose role was just made the admin role an admin at their next check', async () => {
-		setAdminRoles('g1', []);
+		setRoles([], ['r-mod']);
 		const app = settingsApp();
 		await app.request(
 			path,
