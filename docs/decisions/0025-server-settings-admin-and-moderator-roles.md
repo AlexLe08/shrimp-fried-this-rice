@@ -60,26 +60,37 @@ A **Server settings** page in `/app`, read by every feature, holding:
 - **Admin roles.** A server's admins are its owner, members with the
   Administrator permission, members with Manage Server (while "Manage
   Server counts as admin" is on, as it is by default), and members with
-  an admin role; none in timeout. Admins have every right the dashboard
+  an admin role, those by permission or role not in timeout (Discord
+  can't time out the owner or an Administrator). Admins have every right the dashboard
   gives by server: its settings, reminders, Minecraft bridges, the
   collections' catalog, and everything moderators may do. Only the
   owner and Administrators change the admin roles and the Manage Server
   switch.
 - **Moderator roles.** A server's moderators are its admins and members
-  with a moderator role, not in timeout. They may do a feature's
+  with a moderator role, not in timeout. A role is in one tier at most;
+  making a role an admin role, or taking it out of the admin roles
+  (moving it to the moderator roles included), is the owner's and
+  Administrators' alone. They may do a feature's
   day-to-day actions on other members, which each feature names (first
   B8's: editing a member's collection entries and taking a member out).
   Admins change the moderator roles.
 - **Notices channel.** The one channel where the bot tells members of a
   change made to their data from the dashboard (first B8's notices,
-  decision 0024). Admins choose it.
-- **Command access.** For each admin and moderator command, whether
-  each admin and moderator role may use it in Discord, with a link to
+  decision 0024). Admins choose it, among the channels they can view and
+  send in themselves, so no one points the bot's pings where they
+  couldn't post.
+- **Command access.** Each admin command has a tier: `/reminder` the
+  admins', `/recruit` and `/collectionadmin` the moderators' (with
+  `/collectionadmin`'s catalog the admins', below). For each, whether
+  each role of its tier (admin roles for an admin command, admin and
+  moderator roles for a moderators' one) may use it in Discord, with a link to
   Server Settings → Integrations where one can't, as the bot can't
   change it itself. The commands keep Manage Server as their default.
 
 The bridges' allowed role becomes an admin role: the bridges follow the
 admins, and the owner's Minecraft role page goes, replaced by this one.
+This settles what 0012's last Consequence left for D2: Integrations'
+overrides of the commands are shown here, not followed.
 
 **Why:**
 
@@ -93,26 +104,38 @@ TODO(Alex)
   Discord, its 30 s answer and a write checking afresh stand: the same
   fetch carries the member's roles and permissions, so the tiers cost no
   extra call.
-- Decision 0013 is superseded: a bridge's managers are the admins.
+- Decision 0013 is superseded in who manages bridges: they're the
+  admins. Its one guard admitting any right, then a check per route,
+  stands, as 0014 continued it.
   Turning "Manage Server counts as admin" off gives back 0013's rule
   that a blanket permission alone doesn't manage bridges (the owner,
   Administrators and the chosen roles do), now for every admin right at
   once. Administrators manage bridges either way, which 0013 didn't
   allow; an Administrator can give themselves any role below theirs, so
   excluding them protected little.
+- **Two widenings on deploy, for the owner to confirm**: with the
+  switch on by default, Manage Server gains the bridges (regenerating a
+  bridge's keys and removing it among them) in every server; and the
+  allowed role, copied into the admin roles, gains every admin right
+  (reminders, the collections' catalog, the moderator roles, the
+  notices channel), not the bridges alone. The other way is for the
+  migration to turn the switch off, and copy the role as a moderator
+  role, where a server had an allowed role; but bridges are an admin
+  right, so its holders would then lose them.
 - Decision 0024 (proposed) changes with this one: its moderator actions
   are the moderators', and its notices channel is this page's. Decision
   0021 doesn't change: who sees usernames stays its own setting, as it's
   about privacy, not who acts; whether its "Manage Server" becomes
   "admins" is for later.
-- When this record is accepted, 0012's status becomes "superseded in
-  part by 0025 (admin and moderator roles)", 0013's "superseded by
-  0025", and the index's rows with them.
+- When this record is accepted, 0012's status becomes "extended by
+  0013; superseded in part by 0025 (admin and moderator roles)", 0013's
+  "superseded in part by 0025 (who manages bridges)", and the index's rows with them.
 - Schema: tables for the server's settings (the switch and the notices
   channel) and its roles (a role and its tier), owned by a `settings/`
   area's storage, with a role Discord reports deleted taken off and a
   server's rows gone when the bot leaves it. The allowed role is copied
-  into the admin roles and its column dropped: not additive, so it
+  into the admin roles and `minecraft_guild_settings`, which holds
+  nothing else, dropped: not additive, so it
   needs the owner's OK; pre-release (README's Status), a reset is the
   other way (decision 0003).
 - The dashboard's access levels in `ROUTE_ACCESS` change: `server` and
@@ -127,6 +150,10 @@ TODO(Alex)
   granted `/collectionadmin` in Integrations could change the catalog.
   Commands that are one tier throughout (`/reminder`, `/recruit`) keep
   Discord's gate alone.
+- That bot gate changes `/collectionadmin` for a server that followed
+  the plan's advice to grant it to a mod role in Integrations: that
+  role's members are refused its subcommands until the role is made a
+  moderator (or admin) role here. The refusal names the settings page.
 - Command access depends on the bot reading command permissions with
   its own token, tried on the dev bot first. If Discord refuses it, the
   section explains the Integrations step instead of checking it.
