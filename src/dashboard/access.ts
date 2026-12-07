@@ -60,6 +60,8 @@ export interface DashboardRole {
 	/** Held by an integration (a bot's own role, a booster role): it can't be given to members. */
 	managed: boolean;
 	position: number;
+	/** For whether its holders pass a command's default permission (settings/commandAccess.ts). */
+	permissions: { bitfield: bigint };
 }
 
 /** What the dashboard uses of the client; discord.js's Client fits it. */

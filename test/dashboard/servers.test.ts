@@ -2124,6 +2124,8 @@ describe('route access', () => {
 					),
 				]),
 				pairing: fakePairing(),
+				commandOverrides: () =>
+					Promise.resolve({ applicationId: 'app-1', botName: 'Shrimp', commands: [], permissions: new Map() }),
 				now: () => NOW,
 			});
 		});

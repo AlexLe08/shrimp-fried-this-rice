@@ -1,3 +1,4 @@
+import { PermissionFlagsBits } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/dashboard/app.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
@@ -8,6 +9,7 @@ import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings } from '../../s
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 import { createCollection } from '../../src/collections/storage.ts';
 import { testBridge } from '../minecraft/testBridge.ts';
+import type { CommandOverrides, CommandOverridesReader } from '../../src/settings/commandAccess.ts';
 
 const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
 const NOW = 1_000_000;
@@ -52,7 +54,10 @@ const choices = [
 	{ id: 'r-helper', name: 'Helpers' },
 ];
 
-function settingsApp(people: Record<string, boolean | 'manage server' | 'timed out'> = {}) {
+function settingsApp(
+	people: Record<string, boolean | 'manage server' | 'timed out'> = {},
+	commandOverrides?: CommandOverridesReader,
+) {
 	const members = {
 		'u-owner': false,
 		'u-administrator': true,
@@ -73,7 +78,12 @@ function settingsApp(people: Record<string, boolean | 'manage server' | 'timed o
 			serverRoles,
 		},
 	);
-	return createApp({ auth, client: fakeClient([guild]), now: () => NOW });
+	return createApp({
+		auth,
+		client: fakeClient([guild]),
+		now: () => NOW,
+		...(commandOverrides && { commandOverrides }),
+	});
 }
 
 function saveRoles(adminRoleIds: string[], moderatorRoleIds: string[], manageServerIsAdmin = false) {
@@ -350,6 +360,127 @@ describe('POST /api/servers/:guildId/settings (decision 0025)', () => {
 
 		// u-mod hasn't been checked before, so this is a fresh answer.
 		expect((await app.request('/servers/g1', { headers: signedIn('u-mod') })).status).toBe(200);
+	});
+});
+
+describe('GET /api/servers/:guildId/settings/command-access (decision 0025)', () => {
+	const accessPath = '/api/servers/g1/settings/command-access';
+	const role = (id: string, permission: boolean) => ({ id, type: 1, permission });
+	// /reminder allows the moderator role, which isn't its tier; /recruit
+	// allows it; /collectionadmin denies the admin role.
+	const overrides: CommandOverrides = {
+		applicationId: 'app-1',
+		botName: 'Shrimp',
+		commands: ['reminder', 'recruit', 'collectionadmin'].map((name) => ({
+			id: `c-${name}`,
+			name,
+			defaultMemberPermissions: PermissionFlagsBits.ManageGuild,
+		})),
+		permissions: new Map([
+			['c-reminder', [role('r-mod', true)]],
+			['c-recruit', [role('r-mod', true)]],
+			['c-collectionadmin', [role('r-admin', false)]],
+		]),
+	};
+	const reader = () => vi.fn<CommandOverridesReader>(() => Promise.resolve(overrides));
+
+	beforeEach(() => saveRoles(['r-admin'], ['r-mod']));
+
+	it("gives an admin each admin command's roles of its tier that can't use it, asking Discord once", async () => {
+		const read = reader();
+
+		const response = await settingsApp({}, read).request(accessPath, { headers: signedIn('u-admin') });
+
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({
+			botName: 'Shrimp',
+			commands: [
+				{
+					name: 'reminder',
+					tier: 'admin',
+					registered: true,
+					blocked: [{ id: 'r-admin', name: 'Admins', reason: 'not-allowed' }],
+					limitedToChannels: false,
+				},
+				{
+					name: 'recruit',
+					tier: 'moderator',
+					registered: true,
+					blocked: [{ id: 'r-admin', name: 'Admins', reason: 'not-allowed' }],
+					limitedToChannels: false,
+				},
+				{
+					name: 'collectionadmin',
+					tier: 'moderator',
+					registered: true,
+					blocked: [
+						{ id: 'r-admin', name: 'Admins', reason: 'denied' },
+						{ id: 'r-mod', name: 'Moderators', reason: 'not-allowed' },
+					],
+					limitedToChannels: false,
+				},
+			],
+		});
+		expect(read).toHaveBeenCalledExactlyOnceWith('g1');
+	});
+
+	it("counts @everyone's permissions and a role's own toward the default", async () => {
+		const guild = fakeGuild(
+			'g1',
+			'Shrimp Hall',
+			{ 'u-owner': false },
+			{},
+			{
+				ownerId: 'u-owner',
+				serverRoles: {
+					'r-admin': { name: 'Admins', permissions: PermissionFlagsBits.ManageGuild },
+					'r-mod': 'Moderators',
+					g1: { name: '@everyone', permissions: 0n },
+				},
+			},
+		);
+		const app = createApp({ auth, client: fakeClient([guild]), now: () => NOW, commandOverrides: reader() });
+
+		const response = await app.request(accessPath, { headers: signedIn('u-owner') });
+
+		const { commands } = (await response.json()) as { commands: { blocked: { id: string }[] }[] };
+		expect(commands.map((command) => command.blocked.map((blocked) => blocked.id))).toEqual([
+			[],
+			[],
+			['r-admin', 'r-mod'],
+		]);
+	});
+
+	it('leaves out a role the server no longer has', async () => {
+		saveRoles(['r-admin', 'r-gone'], ['r-mod']);
+
+		const response = await settingsApp({}, reader()).request(accessPath, { headers: signedIn('u-owner') });
+
+		const { commands } = (await response.json()) as { commands: { blocked: { id: string }[] }[] };
+		expect(commands[0]?.blocked.map((blocked) => blocked.id)).toEqual(['r-admin']);
+	});
+
+	it.each(['u-mod', 'u-manager', 'u-plain'])(
+		'answers 404 to %s, who is no admin, asking Discord nothing',
+		async (userId) => {
+			const read = reader();
+
+			const response = await settingsApp({}, read).request(accessPath, { headers: signedIn(userId) });
+
+			expect(response.status).toBe(404);
+			expect(read).not.toHaveBeenCalled();
+		},
+	);
+
+	it("answers 503 when Discord's command permissions can't be read, or there's no reader", async () => {
+		const failed = await settingsApp({}, () => Promise.resolve(null)).request(accessPath, {
+			headers: signedIn('u-owner'),
+		});
+		const none = await settingsApp().request(accessPath, { headers: signedIn('u-owner') });
+
+		expect(failed.status).toBe(503);
+		expect(await failed.json()).toEqual({ error: 'unavailable' });
+		expect(none.status).toBe(503);
 	});
 });
 
