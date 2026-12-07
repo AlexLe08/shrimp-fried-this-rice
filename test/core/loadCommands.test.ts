@@ -22,16 +22,18 @@ describe('findAreaModules', () => {
 			'minecraft/events/guildDelete.ts',
 			'minecraft/events/messageCreate.ts',
 			'minecraft/events/ready.ts',
+			'settings/events/guildDelete.ts',
+			'settings/events/roleDelete.ts',
 		]);
 	});
 
-	// index.ts adds a listener per file, so an event two areas handle runs
-	// both handlers: each must be found, not one in place of the other.
-	it('finds an event handled in two areas once per area', async () => {
+	// index.ts adds a listener per file, so an event several areas handle runs
+	// every handler: each must be found, not one in place of another.
+	it('finds an event handled in several areas once per area', async () => {
 		const names = await Promise.all(
 			findAreaModules('events').map(async (fileUrl) => ((await import(fileUrl)) as { default: Event }).default.name),
 		);
-		expect(names.filter((name) => name === Events.GuildDelete)).toHaveLength(2);
+		expect(names.filter((name) => name === Events.GuildDelete)).toHaveLength(3);
 	});
 
 	it('finds every command module in an area commands folder', () => {

@@ -11,14 +11,12 @@ import {
 	getGuildBridges,
 	getLink,
 	getMemberLinks,
-	getMinecraftGuildSettings,
 	MAX_PICTURES_PER_BRIDGE,
 	getPlayerPictures,
 	markBridgeAnnounced,
 	recordRelayedMessage,
 	replaceBridgeConnection,
 	saveLink,
-	setAllowedRole,
 	setLinkPicture,
 	setPlayerPicture,
 	updateBridgeSettings,
@@ -174,18 +172,6 @@ describe('minecraft bridge storage', () => {
 		});
 	});
 
-	describe('who may manage bridges', () => {
-		it('has no settings until a role is set, and can clear it', () => {
-			expect(getMinecraftGuildSettings('g1')).toBeUndefined();
-
-			setAllowedRole('g1', 'role1');
-			expect(getMinecraftGuildSettings('g1')).toEqual({ guild_id: 'g1', allowed_role_id: 'role1' });
-
-			setAllowedRole('g1', null);
-			expect(getMinecraftGuildSettings('g1')).toEqual({ guild_id: 'g1', allowed_role_id: null });
-		});
-	});
-
 	describe("pictures set by a bridge's managers", () => {
 		it('keeps one per name whatever its case, and null removes it', () => {
 			const bridge = newBridge();
@@ -334,7 +320,6 @@ describe('minecraft bridge storage', () => {
 			const bridge = newBridge(guildId);
 			setPlayerPicture(bridge.id, 'Steve', 'skin');
 			saveLink({ bridgeId: bridge.id, name: 'Steve', userId: 'u1', uuid: STEVE_UUID, now: 1 });
-			setAllowedRole(guildId, 'role1');
 			return bridge;
 		}
 
@@ -347,7 +332,6 @@ describe('minecraft bridge storage', () => {
 			expect(getBridge(bridge.id)).toBeUndefined();
 			expect(getPlayerPictures(bridge.id)).toEqual([]);
 			expect(getBridgeLinks(bridge.id)).toEqual([]);
-			expect(getMinecraftGuildSettings('g1')).toBeDefined();
 			expect(getBridge(other.id)).toBeDefined();
 			expect(getPlayerPictures(other.id)).toHaveLength(1);
 			expect(getBridgeLinks(other.id)).toHaveLength(1);
@@ -361,12 +345,10 @@ describe('minecraft bridge storage', () => {
 			deleteGuildMinecraftData('g1');
 
 			expect(getGuildBridges('g1')).toEqual([]);
-			expect(getMinecraftGuildSettings('g1')).toBeUndefined();
 			expect(count('minecraft_bridges')).toBe(1);
 			expect(count('minecraft_bridge_pictures')).toBe(1);
 			expect(count('minecraft_links')).toBe(1);
 			expect(getBridgeLinks(other.id)).toHaveLength(1);
-			expect(getMinecraftGuildSettings('g2')).toBeDefined();
 		});
 	});
 });
