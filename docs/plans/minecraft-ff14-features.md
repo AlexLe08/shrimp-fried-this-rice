@@ -928,7 +928,7 @@ The series, each tried on the live dashboard before the next:
 - **D2a-4. Command access**, after a probe on the dev bot (with the owner's OK) of reading a server's command permissions with the bot's token; and `/collectionadmin`'s per-subcommand tiers. Restarts the bot and publishes the site.
 - Then **B8**, with moderators and this page's notices channel (decision 0024, changed with this one).
 
-Probed on the dev bot (2026-12-07, decision 0025's Context): the bot's token reads a server's command permissions (200, an empty list with no overrides; 404 code 10066 for a command without one). Again with an override set in Integrations on a dev server (`/reminder`: a role allowed, `#requests` allowed): 200 with both entries, the channel by its own id. Not seen yet: a denied `@everyone`, an "All Channels" entry, an application-wide entry; D2a-4's tests cover them from Discord's docs.
+Probed on the dev bot (2026-12-07, decision 0025's Context): the bot's token reads a server's command permissions (200, an empty list with no overrides; 404 code 10066 for a command without one). Again with an override set in Integrations on a dev server (`/reminder`: a role allowed, `#requests` allowed): 200 with both entries, the channel by its own id. A third time with `@everyone` denied and "All Channels" set: `@everyone` as a role entry with the server's id (`false`), "All Channels" as a channel entry with the server's id minus one; those reads took 2.0 and 2.6 s, so command access loads after the rest of the page. Not seen yet: the application-wide entries (Integrations' settings for the bot as a whole); D2a-4's tests cover them from Discord's docs.
 
 ---
 
