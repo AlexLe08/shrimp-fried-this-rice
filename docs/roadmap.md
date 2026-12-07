@@ -1471,6 +1471,14 @@ Later item), not a follow-up.
   the `change-admins` route level; the Minecraft page and `/servers` link
   it. One choice made in building it: the sidebar split off as D2a-3c,
   as it needs a route of its own. Not tried live.
+- **A server's pages beside each `/app` page** (2026-12-07, D2a-3c of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings)).
+  `GET /api/servers/:guildId`, any member's, answers the server's name
+  and which of its pages the viewer may open, from the guard's own
+  answer; `/app`'s server pages list them beside the page (above it on
+  a phone), the one open marked. The bot's own pages (reminders,
+  Minecraft) are linked, and keep their own links until they move to
+  React. Not tried live, nor on a phone.
 
 ## Next up
 
@@ -1536,8 +1544,8 @@ them ahead of items 5 and 6.
    server settings page every feature reads (decision 0025):
    admin and moderator roles, a notices channel, and which roles can't
    use the admin commands yet. The roles on the bot (D2a-2), the
-   settings' routes (D2a-3a) and the settings page (D2a-3b) are done
-   (Done above); next the sidebar (D2a-3c), then command access (D2a-4).
+   settings' routes (D2a-3a), the settings page (D2a-3b) and the sidebar
+   (D2a-3c) are done (Done above); next command access (D2a-4).
    The notices channel's setting moved to B8, which first uses it.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
