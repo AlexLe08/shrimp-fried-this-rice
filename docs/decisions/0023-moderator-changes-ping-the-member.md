@@ -1,6 +1,6 @@
 # 0023: A moderator's change to a member's collection pings that member, in a channel they can see
 
-Status: Accepted · 2026-12-06
+Status: Accepted · 2026-12-06; superseded in part by [0024](0024-dashboard-moderator-edits-saved-and-noticed-once.md) (on the dashboard, one notice per Save in the server's notices channel)
 
 ## Context
 

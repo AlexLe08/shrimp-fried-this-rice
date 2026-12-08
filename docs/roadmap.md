@@ -1460,7 +1460,7 @@ Later item), not a follow-up.
   otherwise), asked afresh. The route access tests now handle `admin`
   routes under `/api/`, answering in JSON. Two choices made in building
   it: D2a-3 split in two, the routes before the page; and the notices
-  channel's setting moved to B8 (B8c in #142), its first user. Not tried live.
+  channel's setting moved to B8, its first user. Not tried live.
 - **The server settings page** (2026-12-07, D2a-3b of
   [Track D](plans/minecraft-ff14-features.md#d2a-server-settings),
   decision 0025). `/app/servers/<id>/settings`, an admin's: each of the
@@ -1565,7 +1565,7 @@ them ahead of items 5 and 6.
    RCON failing with the server up: both done (Done above). Track A's
    two-way chat has nothing left in Next up. Next for the dashboard, at
    the owner's ask of 2026-12-07 and before the collections' moderator
-   actions (B8, planned in #142 with decision 0024):
+   actions (B8, item 3, with decision 0024):
    [D2a](plans/minecraft-ff14-features.md#d2a-server-settings), a
    server settings page every feature reads (decision 0025):
    admin and moderator roles, a notices channel, and which roles can't
@@ -1585,7 +1585,15 @@ them ahead of items 5 and 6.
    decisions 0019 to 0021): B6a to B6f (Done above), B6f in one PR at
    the owner's call of 2026-12-07, and B7, a moderator's change pinging
    the member (Done above). Left: trying the page live (its Done entry
-   lists what wasn't). Track B has nothing else in Next up.
+   lists what wasn't), then
+   [B8](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+   moderators' actions on the dashboard (the owner's ask of 2026-12-07,
+   after D2a's server settings page (item 2) and ahead of the rest of
+   Track D's D2; decision 0024, accepted 2026-12-07): editing a member's entries
+   with a Save that pings them once in the server's notices channel
+   (B8c, after B8b, choosing that channel on the settings page), taking
+   a member out (B8d), then the catalog's actions, planned when B8d is
+   done.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding
