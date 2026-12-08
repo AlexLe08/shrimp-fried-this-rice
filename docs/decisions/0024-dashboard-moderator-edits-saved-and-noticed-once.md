@@ -1,6 +1,6 @@
 # 0024: A moderator's changes to a member's collection on the dashboard are saved together and ping the member once, in the server's notices channel
 
-Status: Proposed · 2026-12-07
+Status: Accepted · 2026-12-07
 
 ## Context
 
@@ -76,7 +76,7 @@ channel (0023).
 
 **Why:**
 
-TODO(Alex)
+Editing via dashboard should help those that are allowed to see the whole picture of what they're editing so that ideally mistakes aren't made compared to having to remember what to input as part of the slash command. In my experience some users are best interacting with a dashboard UI over slash commands in Discord. The same behavior of notifying the server member when an admin/moderator edits their data applies here as well for consistency and transparency. Changes wait for a save and members get one ping per save. This is in response to a case where a moderator fixing several collection items for the user won't ping that member just as many times. Pings go to a fixed notice channel. This is essentially to ensure as much from the bot side as it can to notify users when their data is affected. An edit ideally never goes by in silence. It's possible in the future that there may be requests from real users to allow the ability to choose which channel the notification goes through but for simplicity, one channel should do.
 
 ## Consequences
 

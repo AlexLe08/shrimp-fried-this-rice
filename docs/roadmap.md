@@ -1589,7 +1589,7 @@ them ahead of items 5 and 6.
    [B8](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
    moderators' actions on the dashboard (the owner's ask of 2026-12-07,
    after D2a's server settings page (item 2) and ahead of the rest of
-   Track D's D2; decision 0024, proposed): editing a member's entries
+   Track D's D2; decision 0024, accepted 2026-12-07): editing a member's entries
    with a Save that pings them once in the server's notices channel
    (B8c, after B8b, choosing that channel on the settings page), taking
    a member out (B8d), then the catalog's actions, planned when B8d is
