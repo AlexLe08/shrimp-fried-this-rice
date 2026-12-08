@@ -479,16 +479,59 @@ export interface EntryChanges {
 	skipped: number;
 }
 
+/** The ids a batch changed, apart from those already as asked. */
+export interface ChangedEntries {
+	obtained: number[];
+	missing: number[];
+	/** Ids not in this collection: deleted since the page loaded, or never its own. */
+	skipped: number;
+}
+
+// A batch from the dashboard, the member's own or a moderator's, in one
+// transaction: only the items named change, so a change made meanwhile
+// elsewhere (a command, another tab) to an item the batch doesn't name
+// stays. Each id is checked against this collection, as the page's ids are
+// only what it sent. An id in both lists ends missing. It never joins
+// anyone: 'not-joined' for someone not in the collection.
+function changeEntries(
+	guildId: string,
+	collectionId: number,
+	userId: string,
+	updatedBy: string,
+	obtained: readonly number[],
+	missing: readonly number[],
+	now: number,
+): ChangedEntries | 'not-joined' | undefined {
+	const result = db.transaction((): ChangedEntries | 'not-joined' | undefined => {
+		if (!getCollection(guildId, collectionId)) return undefined;
+		if (!isCollectionMember(collectionId, userId)) return 'not-joined';
+		const inCollection = db.prepare('SELECT 1 FROM collection_items WHERE collection_id = ? AND id = ?');
+		const add = db.prepare(
+			'INSERT OR IGNORE INTO collection_entries (item_id, user_id, obtained_at, updated_by) VALUES (?, ?, ?, ?)',
+		);
+		const remove = db.prepare('DELETE FROM collection_entries WHERE item_id = ? AND user_id = ?');
+		const result: ChangedEntries = { obtained: [], missing: [], skipped: 0 };
+		const apply = (itemId: number, changed: number[], write: () => number) => {
+			if (inCollection.get(collectionId, itemId) === undefined) result.skipped++;
+			else if (write() > 0) changed.push(itemId);
+		};
+		for (const itemId of obtained) {
+			apply(itemId, result.obtained, () => add.run(itemId, userId, now, updatedBy).changes);
+		}
+		for (const itemId of missing) apply(itemId, result.missing, () => remove.run(itemId, userId).changes);
+		return result;
+	})();
+	const changed = typeof result === 'object' && result.obtained.length + result.missing.length > 0;
+	return told(changed ? collectionId : undefined, result);
+}
+
 /**
- * A batch of the member's own ticks from the dashboard, in one transaction:
- * only the items named change, so a change made meanwhile elsewhere (a
- * command, another tab) to an item the batch doesn't name stays. Each id is
- * checked against this collection, as the page's ids are only what it sent.
- * An id in both lists ends missing. Only for a member who has joined: the
- * page's Join button joins them, rather than their first tick, so no one has
- * rows they didn't opt into (the owner's call, 2026-12-06; the commands
- * still join on use, as typing one is the member's own act). Undefined if
- * the collection isn't in the server.
+ * A batch of the member's own ticks from the dashboard (`changeEntries`).
+ * Only for a member who has joined: the page's Join button joins them,
+ * rather than their first tick, so no one has rows they didn't opt into
+ * (the owner's call, 2026-12-06; the commands still join on use, as typing
+ * one is the member's own act). Undefined if the collection isn't in the
+ * server.
  */
 export function applyEntryChanges(
 	guildId: string,
@@ -498,27 +541,29 @@ export function applyEntryChanges(
 	missing: readonly number[],
 	now: number,
 ): EntryChanges | 'not-joined' | undefined {
-	const result = db.transaction((): EntryChanges | 'not-joined' | undefined => {
-		if (!getCollection(guildId, collectionId)) return undefined;
-		const member = db
-			.prepare('SELECT 1 FROM collection_members WHERE collection_id = ? AND user_id = ?')
-			.get(collectionId, userId);
-		if (member === undefined) return 'not-joined';
-		const inCollection = db.prepare('SELECT 1 FROM collection_items WHERE collection_id = ? AND id = ?');
-		const add = db.prepare(
-			'INSERT OR IGNORE INTO collection_entries (item_id, user_id, obtained_at, updated_by) VALUES (?, ?, ?, ?)',
-		);
-		const remove = db.prepare('DELETE FROM collection_entries WHERE item_id = ? AND user_id = ?');
-		const result: EntryChanges = { changed: 0, skipped: 0 };
-		const apply = (itemId: number, write: () => number) => {
-			if (inCollection.get(collectionId, itemId) === undefined) result.skipped++;
-			else result.changed += write();
-		};
-		for (const itemId of obtained) apply(itemId, () => add.run(itemId, userId, now, userId).changes);
-		for (const itemId of missing) apply(itemId, () => remove.run(itemId, userId).changes);
-		return result;
-	})();
-	return told(typeof result === 'object' && result.changed > 0 ? collectionId : undefined, result);
+	const result = changeEntries(guildId, collectionId, userId, userId, obtained, missing, now);
+	if (typeof result !== 'object') return result;
+	return { changed: result.obtained.length + result.missing.length, skipped: result.skipped };
+}
+
+/**
+ * A moderator's Save of another member's entries on the dashboard
+ * (`changeEntries`, decision 0024), recording the moderator in `updated_by`
+ * on items marked obtained: the ids it changed, for the notice to name.
+ * 'not-joined' if the member has left the collection since the page named
+ * them: the dashboard edits only those who joined. Undefined if the
+ * collection isn't in the server.
+ */
+export function applyModeratorEntryChanges(
+	guildId: string,
+	collectionId: number,
+	userId: string,
+	moderatorId: string,
+	obtained: readonly number[],
+	missing: readonly number[],
+	now: number,
+): ChangedEntries | 'not-joined' | undefined {
+	return changeEntries(guildId, collectionId, userId, moderatorId, obtained, missing, now);
 }
 
 /** The ids of the items in the collection the member has. */

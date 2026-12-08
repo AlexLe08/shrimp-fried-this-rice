@@ -1522,6 +1522,24 @@ Later item), not a follow-up.
   took one account past its 30 requests a minute. Not tried live: the
   bot's and the admin's permissions from `permissionsFor` on a real
   server.
+- **A moderator's Save, the bot's half** (2026-12-08, B8c of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decision 0024). `POST /api/servers/:guildId/collections/:collectionId/members/entries`,
+  a new `moderator` access level: a batch of another member's entries,
+  the member named by place and joining time, every check before the
+  write (the moderator afresh, the member list unchanged, the notices
+  channel set and the bot able to post there, the member in the server
+  and able to see it), then one transaction recording the moderator in
+  `updated_by`, and one message in the notices channel pinging only the
+  member and naming every item, fitted to 2000 characters. The page's
+  data gains `canModerate` and, for a moderator, `joinedAt`. Two choices
+  made in building it: `joinedAt` goes beside the shared page, not in
+  its members, so a moderator's page adds no build (the plan's question
+  about shared builds); and the Save's answer names no channel, as the
+  moderator may not see it. B8c split in two at the plan's leave, the
+  page's edit mode next. Not tried live: a ping in a message the bot
+  sends reaching the member, and the bot's and the member's permissions
+  from `permissionsFor` on a real server.
 
 ## Next up
 
@@ -1608,8 +1626,9 @@ them ahead of items 5 and 6.
    after D2a's server settings page (item 2) and ahead of the rest of
    Track D's D2; decision 0024, accepted 2026-12-07): editing a member's entries
    with a Save that pings them once in the server's notices channel
-   (B8c; B8b, choosing that channel on the settings page, is done, Done
-   above), taking a member out (B8d), then the catalog's actions, planned when B8d is
+   (B8c; B8b, choosing that channel on the settings page, and B8c's
+   bot half, the Save's route, are done, Done above; the page's edit
+   mode is next), taking a member out (B8d), then the catalog's actions, planned when B8d is
    done.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),

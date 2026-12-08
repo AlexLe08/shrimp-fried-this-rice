@@ -8,6 +8,7 @@ import {
 	MAX_USERNAME_ROLES,
 	addItem,
 	applyEntryChanges,
+	applyModeratorEntryChanges,
 	cleanName,
 	collectionTopic,
 	createCollection,
@@ -517,6 +518,49 @@ describe('applyEntryChanges', () => {
 		deleteCollection('g1', c.id);
 		expect(applyEntryChanges('g1', c.id, 'u1', [kirin.id], [], 1)).toBeUndefined();
 		expect(rowCount('collection_members')).toBe(0);
+		expect(rowCount('collection_entries')).toBe(0);
+	});
+});
+
+// Decision 0024: a moderator's Save on the dashboard.
+describe('applyModeratorEntryChanges', () => {
+	it('records the moderator on items marked obtained, and gives the ids it changed', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		const ixion = item(c, 'Ixion');
+		const fox = item(c, 'Fox');
+		const gone = item(c, 'Lynx');
+		deleteItem('g1', gone.id);
+		markObtained('g1', ixion.id, 'u1', 'u1', 1);
+		markObtained('g1', fox.id, 'u1', 'u1', 1);
+
+		expect(applyModeratorEntryChanges('g1', c.id, 'u1', 'mod1', [kirin.id, fox.id, gone.id], [ixion.id], 7)).toEqual({
+			obtained: [kirin.id],
+			missing: [ixion.id],
+			skipped: 1,
+		});
+		expect(getCollectionEntries(c.id)).toEqual([
+			{ item_id: kirin.id, user_id: 'u1', obtained_at: 7, updated_by: 'mod1' },
+			{ item_id: fox.id, user_id: 'u1', obtained_at: 1, updated_by: 'u1' },
+		]);
+	});
+
+	// The dashboard edits only members who joined; joining stays the member's act.
+	it("refuses someone who isn't in the collection, writing nothing and joining no one", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+
+		expect(applyModeratorEntryChanges('g1', c.id, 'u2', 'mod1', [kirin.id], [], 9)).toBe('not-joined');
+		expect(rowCount('collection_members')).toBe(0);
+		expect(rowCount('collection_entries')).toBe(0);
+	});
+
+	it('writes nothing for a collection in another server', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		joinCollection('g1', c.id, 'u1', 1);
+
+		expect(applyModeratorEntryChanges('g2', c.id, 'u1', 'mod1', [kirin.id], [], 2)).toBeUndefined();
 		expect(rowCount('collection_entries')).toBe(0);
 	});
 });

@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type AppOptions } from '../../src/dashboard/app.ts';
 import { LOOKUP_WAIT_MS, type MemberNames } from '../../src/core/memberNames.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
-import { encodeTicks, readEntryChanges, readUsernameSettings } from '../../src/dashboard/collectionsApi.ts';
+import {
+	encodeTicks,
+	readEntryChanges,
+	readMemberEntryChanges,
+	readUsernameSettings,
+} from '../../src/dashboard/collectionsApi.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
 import { USER_REQUESTS_PER_MINUTE } from '../../src/dashboard/rateLimit.ts';
 import { __resetForTests } from '../../src/core/database.ts';
@@ -868,6 +873,20 @@ describe('readEntryChanges', () => {
 	it('refuses null and ids beyond a safe integer', () => {
 		expect(readEntryChanges(null)).toBeNull();
 		expect(readEntryChanges({ obtained: [2 ** 53], missing: [] })).toBeNull();
+	});
+});
+
+describe('readMemberEntryChanges', () => {
+	it('reads a Save as sent, the member by place and joining time', () => {
+		expect(
+			readMemberEntryChanges({ member: { place: 0, joinedAt: 1_700_000_000_000 }, obtained: [3], missing: [] }),
+		).toEqual({ member: { place: 0, joinedAt: 1_700_000_000_000 }, obtained: [3], missing: [] });
+	});
+
+	it('refuses a member beyond a safe integer, or a batch that readEntryChanges refuses', () => {
+		expect(readMemberEntryChanges({ member: { place: 2 ** 53, joinedAt: 1 }, obtained: [3], missing: [] })).toBeNull();
+		expect(readMemberEntryChanges({ member: { place: 0, joinedAt: 1 }, obtained: [3, 3], missing: [] })).toBeNull();
+		expect(readMemberEntryChanges(null)).toBeNull();
 	});
 });
 

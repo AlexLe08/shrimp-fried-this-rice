@@ -15,6 +15,8 @@ export interface NoticesChannelCandidate {
 	name: string;
 	type: ChannelType;
 	permissionsFor?(member: object): ChannelPermissions | null;
+	/** Text and announcement channels have it. */
+	send?(options: { content: string; allowedMentions: { users: string[] } }): Promise<unknown>;
 }
 
 /** What this uses of a server; discord.js's Guild fits it. */
@@ -90,4 +92,31 @@ export function noticesChannelState(guild: NoticesGuild, admin: object, channelI
 	if (!channel || !isNoticesChannelType(channel.type)) return { state: 'missing' };
 	if (!channel.permissionsFor?.(admin)?.has(PermissionFlagsBits.ViewChannel)) return { state: 'hidden' };
 	return { state: 'set', id: channel.id, name: channel.name, botCanPost: botCanPostIn(guild, channel) };
+}
+
+/** Why the bot can't post a notice in the server's notices channel now. */
+export type NoticesChannelProblem = 'no-notices-channel' | 'notices-channel-missing' | 'bot-cannot-post';
+
+export type PostableChannel = NoticesChannelCandidate & Required<Pick<NoticesChannelCandidate, 'send'>>;
+
+const hasSend = (channel: NoticesChannelCandidate): channel is PostableChannel => typeof channel.send === 'function';
+
+/**
+ * The notices channel a moderator's Save posts in (decision 0024), or why
+ * it can't: checked at each Save, as the channel may have been deleted or
+ * the bot's permissions there changed since an admin chose it.
+ */
+export function noticesChannelToPost(
+	guild: NoticesGuild,
+	channelId: string | null,
+): PostableChannel | NoticesChannelProblem {
+	if (channelId === null) return 'no-notices-channel';
+	const channel = guild.channels.cache.get(channelId);
+	if (!channel || !isNoticesChannelType(channel.type) || !hasSend(channel)) return 'notices-channel-missing';
+	return botCanPostIn(guild, channel) ? channel : 'bot-cannot-post';
+}
+
+/** Whether a member fetched afresh can view the channel, so a ping there reaches them (decision 0023). */
+export function memberCanView(channel: NoticesChannelCandidate, member: object): boolean {
+	return channel.permissionsFor?.(member)?.has(PermissionFlagsBits.ViewChannel) === true;
 }
