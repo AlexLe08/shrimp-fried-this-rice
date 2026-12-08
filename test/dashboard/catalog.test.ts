@@ -95,6 +95,19 @@ describe('the collections list for an admin', () => {
 		expect((await list('id-admin-1111')).canAdmin).toBe(true);
 		expect((await list('id-mod-2222')).canAdmin).toBe(false);
 	});
+
+	it("offers an admin the collections page before there's one, and a plain member not", async () => {
+		const { app } = setUp();
+		const pages = async (userId: string) =>
+			(
+				(await (await app.request('/api/servers/g1', { headers: signedIn(userId) })).json()) as {
+					pages: { collections: boolean };
+				}
+			).pages.collections;
+
+		expect(await pages('id-admin-1111')).toBe(true);
+		expect(await pages('id-plain-3333')).toBe(false);
+	});
 });
 
 describe('POST /api/servers/:guildId/collections', () => {

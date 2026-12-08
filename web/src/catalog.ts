@@ -1,0 +1,169 @@
+import { collectionsUrl, collectionUrl, type CollectionItem } from './collections.ts';
+
+// The catalog's actions for a server's admins (B8e, decision 0025), as
+// /collectionadmin's catalog subcommands: none pings anyone, so each applies
+// at once, a delete after a confirmation.
+
+/** As the bot's `MAX_COLLECTION_NAME_LENGTH`, so the form stops where the bot would refuse. */
+export const MAX_COLLECTION_NAME_LENGTH = 50;
+
+/** `GET …/collections/<id>/catalog`: the items without anyone's entries. */
+export interface Catalog {
+	collection: { id: number; name: string };
+	/** In the items' order. */
+	categories: string[];
+	/** In the collection's order. */
+	items: CollectionItem[];
+	/** How many members, for the delete's confirmation. */
+	members: number;
+}
+
+/** The Catalog page of a collection in `/app`, which its page links for an admin. */
+export function catalogPagePath(guildId: string, collectionId: number): string {
+	return `/app/servers/${guildId}/collections/${collectionId}/catalog`;
+}
+
+/**
+ * Why a load or a change didn't work, nothing changed: the bot's error codes
+ * (the catalog's routes in the README's Design notes), and those of any request.
+ */
+export type CatalogProblem =
+	| 'signed-out'
+	| 'not-found'
+	| 'too-many-requests'
+	| 'timed-out'
+	| 'not-admin'
+	| 'invalid'
+	| 'duplicate'
+	| 'limit'
+	| 'unreachable'
+	| 'failed';
+
+const NAMED_ERRORS = new Set<string>(['timed-out', 'not-admin', 'invalid', 'duplicate', 'limit']);
+
+export type CatalogAnswer<T> = { ok: true; value: T } | { ok: false; problem: CatalogProblem };
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+
+async function ask<T>(
+	fetchFn: typeof fetch,
+	url: string,
+	init: RequestInit,
+	isResult: (body: unknown) => body is T,
+): Promise<CatalogAnswer<T>> {
+	let response: Response;
+	let answer: unknown;
+	try {
+		response = await fetchFn(url, init);
+		answer = await response.json();
+	} catch {
+		// Not the bot's JSON: Cloudflare's page while the bot restarts, or no answer at all.
+		return { ok: false, problem: 'unreachable' };
+	}
+	if (response.ok) return isResult(answer) ? { ok: true, value: answer } : { ok: false, problem: 'failed' };
+	if (response.status === 401) return { ok: false, problem: 'signed-out' };
+	if (response.status === 404) return { ok: false, problem: 'not-found' };
+	if (response.status === 429) return { ok: false, problem: 'too-many-requests' };
+	const error = isObject(answer) ? answer['error'] : undefined;
+	return {
+		ok: false,
+		problem: typeof error === 'string' && NAMED_ERRORS.has(error) ? (error as CatalogProblem) : 'failed',
+	};
+}
+
+const post = (body?: object): RequestInit => ({
+	method: 'POST',
+	...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+});
+
+function isCatalog(body: unknown): body is Catalog {
+	if (!isObject(body) || !isObject(body['collection'])) return false;
+	const { collection, categories, items, members } = body;
+	return (
+		typeof collection['id'] === 'number' &&
+		typeof collection['name'] === 'string' &&
+		Array.isArray(categories) &&
+		categories.every((category) => typeof category === 'string') &&
+		Array.isArray(items) &&
+		items.every(
+			(item: unknown) =>
+				isObject(item) &&
+				typeof item['id'] === 'number' &&
+				typeof item['name'] === 'string' &&
+				typeof item['category'] === 'string',
+		) &&
+		typeof members === 'number'
+	);
+}
+
+export function loadCatalog(
+	guildId: string,
+	collectionId: number,
+	fetchFn: typeof fetch = fetch,
+): Promise<CatalogAnswer<Catalog>> {
+	return ask(fetchFn, `${collectionUrl(guildId, collectionId)}/catalog`, { cache: 'no-store' }, isCatalog);
+}
+
+function isCreated(body: unknown): body is { id: number; name: string } {
+	return isObject(body) && typeof body['id'] === 'number' && typeof body['name'] === 'string';
+}
+
+export function createCollection(
+	guildId: string,
+	name: string,
+	fetchFn: typeof fetch = fetch,
+): Promise<CatalogAnswer<{ id: number; name: string }>> {
+	return ask(fetchFn, collectionsUrl(guildId), post({ name }), isCreated);
+}
+
+function isRenamed(body: unknown): body is { name: string } {
+	return isObject(body) && typeof body['name'] === 'string';
+}
+
+export function renameCollection(
+	guildId: string,
+	collectionId: number,
+	name: string,
+	fetchFn: typeof fetch = fetch,
+): Promise<CatalogAnswer<{ name: string }>> {
+	return ask(fetchFn, `${collectionUrl(guildId, collectionId)}/rename`, post({ name }), isRenamed);
+}
+
+function isDeleted(body: unknown): body is { deleted: boolean } {
+	return isObject(body) && typeof body['deleted'] === 'boolean';
+}
+
+/** `deleted` is false if it had gone already: another admin may have deleted it meanwhile. */
+export function deleteCollection(
+	guildId: string,
+	collectionId: number,
+	fetchFn: typeof fetch = fetch,
+): Promise<CatalogAnswer<{ deleted: boolean }>> {
+	return ask(fetchFn, `${collectionUrl(guildId, collectionId)}/delete`, post(), isDeleted);
+}
+
+/** A refused load or change in words; `name` is the name the admin asked for, where it matters. */
+export function catalogProblemText(problem: CatalogProblem, name = ''): string {
+	switch (problem) {
+		case 'signed-out':
+			return "You're signed out, so nothing changed. Sign in on the dashboard, then open this page again.";
+		case 'not-found':
+			return "Not found: the collection may have been deleted, or this page is for the server's admins. If that's you, Discord may not have answered: try again in a minute.";
+		case 'too-many-requests':
+			return 'Too many requests, so nothing changed. Wait a minute, then try again.';
+		case 'timed-out':
+			return "You're in timeout in this server, so nothing changed. Try again when it ends.";
+		case 'not-admin':
+			return "You're no longer one of the server's admins, so nothing changed.";
+		case 'invalid':
+			return `A collection's name needs 1 to ${MAX_COLLECTION_NAME_LENGTH} characters.`;
+		case 'duplicate':
+			return `This server already has a collection named “${name.trim()}”.`;
+		case 'limit':
+			return 'This server has as many collections as it can have. Delete one to make room.';
+		case 'unreachable':
+			return "The bot didn't answer, so nothing may have changed. It may be restarting: try again in a moment.";
+		case 'failed':
+			return 'Something went wrong. Please try again.';
+	}
+}

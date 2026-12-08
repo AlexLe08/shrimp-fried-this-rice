@@ -149,6 +149,13 @@ describe('the shell page', () => {
 		expect(back.getAttribute('aria-current')).toBe('location');
 		cleanup();
 
+		// A collection's catalog (B8e) is within Collections too.
+		render(<App fetchFn={fetchFn} path="/app/servers/123456789012345678/collections/7/catalog" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+		expect(screen.getByRole('link', { name: 'Collections' }).getAttribute('aria-current')).toBe('location');
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Catalog');
+		cleanup();
+
 		vi.unstubAllGlobals();
 		render(<App fetchFn={fetchFn} path="/app" />);
 		await act(() => vi.advanceTimersByTimeAsync(0));

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { catalogPagePath } from './catalog.ts';
 import { CollectionGrid } from './CollectionGrid.tsx';
 import { MemberSummary } from './MemberSummary.tsx';
 import {
@@ -438,6 +439,11 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 	return (
 		<>
 			<h1>{page.collection.name}</h1>
+			{data.canAdmin && (
+				<p>
+					<a href={catalogPagePath(guildId, collectionId)}>Edit the catalog</a>
+				</p>
+			)}
 			<p aria-live="polite" className={`status status-${status === 'live' ? 'up' : 'down'}`}>
 				{LIVE_TEXT[status]}
 			</p>
