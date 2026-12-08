@@ -133,15 +133,6 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 		};
 	}, [queue]);
 
-	// Closing the page or going elsewhere would lose them (decision 0024).
-	const unsaved = edit !== null && !edit.saved && edit.pending.size > 0;
-	useEffect(() => {
-		if (!unsaved) return;
-		const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-		window.addEventListener('beforeunload', warn);
-		return () => window.removeEventListener('beforeunload', warn);
-	}, [unsaved]);
-
 	// Decoded once per data, not per render: a filter typed in shouldn't decode 3000 members again.
 	const decoded = useMemo(() => {
 		if (!data) return null;
@@ -152,6 +143,29 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 			ticks: data.page.members.map((member) => decodeTicks(member.obtained, itemCount)),
 		};
 	}, [data]);
+
+	// A moderator's edit (decision 0024), worked out afresh from each data:
+	// the member followed by when they joined (null once they've left, or
+	// once the viewer is no longer a moderator, whose data has no times), and
+	// only the changes that still differ from what they have.
+	const editView = useMemo(() => {
+		if (!data || !decoded || !edit) return null;
+		const { items } = data.page;
+		const target = data.joinedAt ? followTarget(edit.target, data.joinedAt) : null;
+		const base = target ? decoded.ticks[target.place]! : [];
+		const editTicks = items.map((item, row) => edit.pending.get(item.id) ?? base[row] ?? false);
+		const pendingRows = new Set(target ? items.map((_, row) => row).filter((row) => editTicks[row] !== base[row]) : []);
+		return { target, base, editTicks, pendingRows };
+	}, [data, decoded, edit]);
+
+	// Closing the page or going elsewhere would lose them (decision 0024).
+	const unsaved = edit !== null && !edit.saved && (editView?.pendingRows.size ?? 0) > 0;
+	useEffect(() => {
+		if (!unsaved) return;
+		const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+		window.addEventListener('beforeunload', warn);
+		return () => window.removeEventListener('beforeunload', warn);
+	}, [unsaved]);
 
 	// Over every member and item (3000 by 500 at most): again only when the
 	// data or the viewer's own ticks change, not as a filter is typed in.
@@ -194,15 +208,14 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 	const final = status === 'signed-out' || status === 'not-found';
 	const canTick = you !== null && !ticks.closed && !final;
 
-	// A moderator's edit (decision 0024), worked out afresh from each data.
 	const moderator = data.canModerate && data.joinedAt !== undefined;
-	const target = edit && data.joinedAt ? followTarget(edit.target, data.joinedAt) : null;
-	const editBase = target ? decoded.ticks[target.place]! : [];
-	const editTicks = items.map((item, row) => edit?.pending.get(item.id) ?? editBase[row] ?? false);
-	const pendingRows = new Set(
-		target ? items.map((_, row) => row).filter((row) => editTicks[row] !== editBase[row]) : [],
-	);
-	const locked = pendingRows.size > 0 && !edit?.saved;
+	const target = editView?.target ?? null;
+	const editBase = editView?.base ?? [];
+	const editTicks = editView?.editTicks ?? [];
+	const pendingRows = editView?.pendingRows ?? new Set<number>();
+	// No other member opens while a Save is under way either: its answer,
+	// which waits on Discord, may come after the stream has brought the change.
+	const locked = edit !== null && (edit.saving || (pendingRows.size > 0 && !edit.saved));
 	const gridColumnsShown = target && !columns.includes(target.place) ? [...columns, target.place] : columns;
 
 	const openEdit = (index: number) => {
@@ -230,8 +243,10 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 		setEdit({ ...edit, saving: true });
 		setEditMessage(null);
 		const answer = await saveMemberEntries(guildId, collectionId, target, batch, fetchFn);
+		// Only the edit this Save was for: one discarded meanwhile stays gone.
+		const same = (current: MemberEdit | null) => current?.target.joinedAt === edit.target.joinedAt;
 		if (!answer.ok) {
-			setEdit((current) => current && { ...current, saving: false });
+			setEdit((current) => (same(current) ? { ...current!, saving: false } : current));
 			setEditMessage({
 				text: saveProblemText(answer.problem, label),
 				ok: false,
@@ -247,7 +262,10 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 		const has = followed ? decodeTicks(now!.page.members[followed.place]!.obtained, now!.page.items.length) : [];
 		const arrived = pendingBatch(now?.page.items ?? [], has, edit.pending);
 		const done = answer.value.changed === 0 || arrived.obtained.length + arrived.missing.length === 0;
-		setEdit((current) => (done ? null : current && { ...current, saving: false, saved: true }));
+		setEdit((current) => {
+			if (!same(current)) return current;
+			return done ? null : { ...current!, saving: false, saved: true };
+		});
 	};
 
 	const togglePin = (index: number) => {
@@ -349,33 +367,38 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 						<div aria-live="polite">
 							{ticks.notice && <p className="notice notice-problem">{noticeText(ticks.notice)}</p>}
 						</div>
+						{/* Outside the live region, so a tick doesn't read the bar out again: each box's label says it isn't saved. */}
+						{edit && !edit.saved && (
+							<section aria-label="Editing a member" className="notice edit-bar">
+								{!data.canModerate ? (
+									<p>You're no longer a moderator here, so you can't save these changes.</p>
+								) : target ? (
+									<p>
+										Editing {edit.label}'s entries:{' '}
+										{pendingRows.size === 0
+											? 'tick or untick their items, then Save.'
+											: `${pendingRows.size} change${pendingRows.size === 1 ? '' : 's'} not saved yet.`}{' '}
+										Saving pings {edit.label} once in the server's notices channel.
+									</p>
+								) : (
+									<p>{edit.label} has left the collection meanwhile, so these changes can't be saved.</p>
+								)}
+								{locked && !edit.saving && (
+									<p className="hint">Save or Discard these changes before editing someone else.</p>
+								)}
+								<button
+									type="button"
+									disabled={!target || pendingRows.size === 0 || edit.saving || !data.canModerate || final}
+									onClick={() => void save()}
+								>
+									{edit.saving ? 'Saving…' : 'Save'}
+								</button>{' '}
+								<button type="button" disabled={edit.saving} onClick={discard}>
+									Discard
+								</button>
+							</section>
+						)}
 						<div aria-live="polite">
-							{edit && !edit.saved && (
-								<section aria-label="Editing a member" className="notice edit-bar">
-									{target ? (
-										<p>
-											Editing {edit.label}'s entries:{' '}
-											{pendingRows.size === 0
-												? 'tick or untick their items, then Save.'
-												: `${pendingRows.size} change${pendingRows.size === 1 ? '' : 's'} not saved yet.`}{' '}
-											Saving pings {edit.label} once in the server's notices channel.
-										</p>
-									) : (
-										<p>{edit.label} has left the collection meanwhile, so these changes can't be saved.</p>
-									)}
-									{!data.canModerate && <p>You're no longer a moderator here, so you can't save.</p>}
-									<button
-										type="button"
-										disabled={!target || pendingRows.size === 0 || edit.saving || !data.canModerate || final}
-										onClick={() => void save()}
-									>
-										{edit.saving ? 'Saving…' : 'Save'}
-									</button>{' '}
-									<button type="button" disabled={edit.saving} onClick={discard}>
-										Discard
-									</button>
-								</section>
-							)}
 							{editMessage && (
 								<p className={editMessage.ok ? 'notice notice-saved' : 'notice notice-problem'}>
 									{editMessage.text}

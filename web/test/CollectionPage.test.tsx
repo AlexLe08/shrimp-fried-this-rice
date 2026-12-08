@@ -68,10 +68,13 @@ function renderPage({
 	entries = { status: 200, body: { changed: 1, skipped: 0 } },
 	join = { status: 200, body: { joined: true } },
 	storage = memoryStorage(),
-}: { entries?: Answer; join?: Answer; storage?: Storage } = {}) {
-	const fetchFn = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>((url) => {
+	hold,
+}: { entries?: Answer; join?: Answer; storage?: Storage; hold?: Promise<unknown> } = {}) {
+	const fetchFn = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) => {
 		const answer = url.endsWith('/join') ? join : entries;
-		return Promise.resolve(new Response(JSON.stringify(answer.body), { status: answer.status }));
+		// Held back, as an answer that waits on Discord, until the test lets it go.
+		if (hold && !url.endsWith('/join')) await hold;
+		return new Response(JSON.stringify(answer.body), { status: answer.status });
 	});
 	render(
 		<CollectionPage
@@ -494,6 +497,58 @@ describe('a moderator', () => {
 		expect(gridHeader()).toContain('Member 3 (editing)');
 	});
 
+	// The Save's answer waits on Discord for the notice; the stream's data often comes first.
+	it('ends the edit at the answer when the stream brought the change first, opening no one else meanwhile', async () => {
+		let answer: () => void = () => {};
+		renderPage({ entries: saved, hold: new Promise<void>((resolve) => (answer = resolve)) });
+		send(moderatorPage());
+		fireEvent.click(screen.getAllByRole('button', { name: "Edit Alex's entries" })[0]!);
+		fireEvent.click(theirs('Kirin'));
+		fireEvent.click(within(editBar()).getByRole('button', { name: 'Save' }));
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		const members = viewerPage().page.members;
+		send(moderatorPage([members[0]!, { name: 'Alex', obtained: bits(1, 2) }, members[2]!]));
+		for (const button of screen.getAllByRole<HTMLButtonElement>('button', {
+			name: "Edit Unknown member 3's entries",
+		})) {
+			expect(button.disabled).toBe(true);
+		}
+
+		answer();
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		expect(screen.queryByRole('region', { name: 'Editing a member' })).toBeNull();
+		expect(screen.queryByRole('checkbox', { name: /Alex has it/ })).toBeNull();
+		expect(screen.getByText("Saved, and Alex was told in the server's notices channel.")).toBeTruthy();
+	});
+
+	it('ends the edit at once for a Save that changed nothing, and says so', async () => {
+		renderPage({ entries: { status: 200, body: { changed: 0, skipped: 0, told: false } } });
+		send(moderatorPage());
+		fireEvent.click(screen.getAllByRole('button', { name: "Edit Alex's entries" })[0]!);
+		fireEvent.click(theirs('Kirin'));
+
+		fireEvent.click(within(editBar()).getByRole('button', { name: 'Save' }));
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		expect(screen.queryByRole('region', { name: 'Editing a member' })).toBeNull();
+		expect(screen.getByText("Nothing to save: Alex's entries were already so.")).toBeTruthy();
+	});
+
+	it('says a moderator who lost the role can no longer save, not that the member left', () => {
+		renderPage();
+		send(moderatorPage());
+		fireEvent.click(screen.getAllByRole('button', { name: "Edit Alex's entries" })[0]!);
+		fireEvent.click(theirs('Kirin'));
+
+		send(viewerPage());
+
+		expect(within(editBar()).getByText(/no longer a moderator here/)).toBeTruthy();
+		expect(within(editBar()).queryByText(/left the collection/)).toBeNull();
+		expect(within(editBar()).getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true);
+	});
+
 	it('asks before the page is left with changes not saved', () => {
 		renderPage();
 		send(moderatorPage());
@@ -506,7 +561,10 @@ describe('a moderator', () => {
 		expect(leave()).toBe(false);
 
 		fireEvent.click(theirs('Kirin'));
-
 		expect(leave()).toBe(true);
+
+		// Ticked back: nothing would be lost.
+		fireEvent.click(theirs('Kirin'));
+		expect(leave()).toBe(false);
 	});
 });
