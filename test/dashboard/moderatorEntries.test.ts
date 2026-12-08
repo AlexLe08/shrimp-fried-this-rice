@@ -436,7 +436,8 @@ describe("a moderator's view of the page", () => {
 			await app.request(`/api/servers/g1/collections/${c.id}`, { headers: signedIn('id-plain-4444') })
 		).json();
 
-		expect(moderator).toMatchObject({ you: null, canModerate: true, joinedAt: [10, 20] });
-		expect(plain).toEqual({ you: null, canModerate: false, page: moderator.page });
+		// A moderator by role isn't an admin, who edits the catalog (B8e).
+		expect(moderator).toMatchObject({ you: null, canModerate: true, joinedAt: [10, 20], canAdmin: false });
+		expect(plain).toEqual({ you: null, canModerate: false, canAdmin: false, page: moderator.page });
 	});
 });

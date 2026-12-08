@@ -446,6 +446,15 @@ export function isCollectionMember(collectionId: number, userId: string): boolea
 }
 
 /** The collection's members, longest-standing first. */
+export function getMemberCount(collectionId: number): number {
+	const row = db
+		.prepare('SELECT COUNT(*) AS count FROM collection_members WHERE collection_id = ?')
+		.get(collectionId) as {
+		count: number;
+	};
+	return row.count;
+}
+
 export function getMembers(collectionId: number): CollectionMember[] {
 	return db
 		.prepare('SELECT * FROM collection_members WHERE collection_id = ? ORDER BY joined_at, user_id')

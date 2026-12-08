@@ -576,7 +576,7 @@ describe('one build a change, shared by the streams reading after it', () => {
 
 		expect(lookup).toHaveBeenCalledTimes(3);
 		expect(moderatorPage).toMatchObject({ you: 0, canModerate: true, joinedAt: [NOW] });
-		expect(otherPage).toEqual({ you: null, canModerate: false, page: moderatorPage.page });
+		expect(otherPage).toEqual({ you: null, canModerate: false, canAdmin: false, page: moderatorPage.page });
 	});
 
 	it("reads afresh for a stream that opens after a change, rather than reusing that change's build", async () => {
