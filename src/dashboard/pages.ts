@@ -70,7 +70,8 @@ function serverItem(server: ServerListItem): Page {
 		? html` · <a href="/app/servers/${server.id}/collection-settings">Who sees usernames</a>`
 		: '';
 	const collectionsLinks = html`${
-		server.hasCollections ? html` · <a href="${collections}">Collections</a>` : ''
+		// An admin's way to create the first (B8e).
+		server.hasCollections || server.admin ? html` · <a href="${collections}">Collections</a>` : ''
 	}${settingsLink}`;
 	if (server.admin) {
 		return html`<li>

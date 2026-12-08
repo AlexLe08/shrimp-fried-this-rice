@@ -528,7 +528,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 				reminders: server.admin,
 				minecraft: server.admin,
 				minecraftAccounts: hasBridges,
-				collections: getCollections(server.id).length > 0,
+				// An admin's way to create the first (B8e).
+				collections: server.admin || getCollections(server.id).length > 0,
 				collectionSettings: server.owner,
 			},
 		});

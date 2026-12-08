@@ -311,6 +311,17 @@ describe('a collection page', () => {
 		expect(screen.getByRole('button', { name: "Copy Alex's username" }).textContent).toBe('Copied');
 	});
 
+	it("links the collection's catalog for an admin only (B8e)", () => {
+		renderPage();
+		send(viewerPage());
+		expect(screen.queryByRole('link', { name: 'Edit the catalog' })).toBeNull();
+
+		send({ ...viewerPage(), canAdmin: true });
+		expect(screen.getByRole('link', { name: 'Edit the catalog' }).getAttribute('href')).toBe(
+			`/app/servers/${GUILD}/collections/7/catalog`,
+		);
+	});
+
 	it('shows no username column to anyone else', () => {
 		renderPage();
 		send(viewerPage());

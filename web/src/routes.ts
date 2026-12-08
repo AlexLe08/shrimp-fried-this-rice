@@ -5,6 +5,7 @@ export type Route =
 	| { page: 'settings'; guildId: string }
 	| { page: 'collections'; guildId: string }
 	| { page: 'collection'; guildId: string; collectionId: number }
+	| { page: 'catalog'; guildId: string; collectionId: number }
 	| { page: 'not-found' };
 
 // A Discord ID: digits only, so it can go into an /api/ path as it is.
@@ -21,13 +22,22 @@ export function routeOf(pathname: string): Route {
 	if (parts[0] !== 'app') return { page: 'not-found' };
 	const [, ...rest] = parts;
 	if (rest.length === 0) return { page: 'home' };
-	const [servers, guildId, page, collectionId] = rest;
+	const [servers, guildId, page, collectionId, sub] = rest;
 	if (servers !== 'servers' || guildId === undefined || !SNOWFLAKE.test(guildId)) return { page: 'not-found' };
 	if (rest.length === 3 && page === 'collection-settings') return { page: 'collection-settings', guildId };
 	if (rest.length === 3 && page === 'collections') return { page: 'collections', guildId };
 	if (rest.length === 3 && page === 'settings') return { page: 'settings', guildId };
 	if (rest.length === 4 && page === 'collections' && collectionId !== undefined && COLLECTION_ID.test(collectionId)) {
 		return { page: 'collection', guildId, collectionId: Number(collectionId) };
+	}
+	if (
+		rest.length === 5 &&
+		page === 'collections' &&
+		sub === 'catalog' &&
+		collectionId !== undefined &&
+		COLLECTION_ID.test(collectionId)
+	) {
+		return { page: 'catalog', guildId, collectionId: Number(collectionId) };
 	}
 	return { page: 'not-found' };
 }

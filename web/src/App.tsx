@@ -1,3 +1,4 @@
+import { CatalogPage } from './CatalogPage.tsx';
 import { CollectionPage } from './CollectionPage.tsx';
 import { CollectionSettingsPage } from './CollectionSettingsPage.tsx';
 import { CollectionsListPage } from './CollectionsListPage.tsx';
@@ -48,6 +49,8 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 			);
 		case 'collection':
 			return <CollectionPage guildId={route.guildId} collectionId={route.collectionId} {...(fetchFn && { fetchFn })} />;
+		case 'catalog':
+			return <CatalogPage guildId={route.guildId} collectionId={route.collectionId} {...(fetchFn && { fetchFn })} />;
 		case 'not-found':
 			return (
 				<>
@@ -70,6 +73,7 @@ function serverPageOf(route: Route): { guildId: string; current: keyof ServerPag
 		case 'collections':
 			return { guildId: route.guildId, current: 'collections' };
 		case 'collection':
+		case 'catalog':
 			return { guildId: route.guildId, current: 'collections', within: true };
 		default:
 			return null;
