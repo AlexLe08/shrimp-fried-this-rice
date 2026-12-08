@@ -1540,6 +1540,19 @@ Later item), not a follow-up.
   page's edit mode next. Not tried live: a ping in a message the bot
   sends reaching the member, and the bot's and the member's permissions
   from `permissionsFor` on a real server.
+- **A moderator's edit on the collections page** (2026-12-08, B8c of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decision 0024), which finishes B8c. Edit beside each other member, in
+  the summary and on each grid column, for a moderator: their column
+  becomes tickable (added to the grid if not pinned), changes marked
+  until Save or Discard, one member at a time, and `beforeunload` while
+  changes wait. The page says what a Save did or, naming the member,
+  why nothing was saved, linking the settings page for the notices
+  channel's refusals. One choice made in building it: opening another
+  member with changes pending disables their Edit rather than asking
+  in a dialog, as the plan put it. Not tried live: the whole edit on the
+  live dashboard, and so the notice in Discord (the bot's half's list
+  above).
 
 ## Next up
 
@@ -1626,10 +1639,10 @@ them ahead of items 5 and 6.
    after D2a's server settings page (item 2) and ahead of the rest of
    Track D's D2; decision 0024, accepted 2026-12-07): editing a member's entries
    with a Save that pings them once in the server's notices channel
-   (B8c; B8b, choosing that channel on the settings page, and B8c's
-   bot half, the Save's route, are done, Done above; the page's edit
-   mode is next), taking a member out (B8d), then the catalog's actions, planned when B8d is
-   done.
+   (B8b, choosing that channel on the settings page, and B8c, the
+   Save's route and the page's edit mode, are done, Done above). Left:
+   trying B8c on the live dashboard, then taking a member out (B8d),
+   then the catalog's actions, planned when B8d is done.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding
