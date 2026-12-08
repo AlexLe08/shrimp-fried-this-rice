@@ -1537,9 +1537,10 @@ Later item), not a follow-up.
   its members, so a moderator's page adds no build (the plan's question
   about shared builds); and the Save's answer names no channel, as the
   moderator may not see it. B8c split in two at the plan's leave, the
-  page's edit mode next. Not tried live: a ping in a message the bot
-  sends reaching the member, and the bot's and the member's permissions
-  from `permissionsFor` on a real server.
+  page's edit mode next. Tried live by the owner (2026-12-08), with the
+  page's edit mode below: a ping in a message the bot sends reaches the
+  member, and the bot's and the member's permissions from
+  `permissionsFor` hold on a real server.
 - **A moderator's edit on the collections page** (2026-12-08, B8c of
   [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
   decision 0024), which finishes B8c. Edit beside each other member, in
@@ -1550,9 +1551,9 @@ Later item), not a follow-up.
   why nothing was saved, linking the settings page for the notices
   channel's refusals. One choice made in building it: opening another
   member with changes pending disables their Edit rather than asking
-  in a dialog, as the plan put it. Not tried live: the whole edit on the
-  live dashboard, and so the notice in Discord (the bot's half's list
-  above).
+  in a dialog, as the plan put it. The owner tried a Save on the live
+  dashboard (2026-12-08): it works, the notice reaching the member in
+  Discord.
 - **Taking a member out on the collections page** (2026-12-08, B8d of
   [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
   decision 0024). `POST /api/servers/:guildId/collections/:collectionId/members/remove`
@@ -1567,9 +1568,11 @@ Later item), not a follow-up.
   building it: the button sits in the bar of the member being edited,
   offered only with no changes waiting, rather than beside every Edit
   as the plan put it, so the summary and grid don't double their
-  buttons. Not tried live: as for B8c, the notice in Discord and the
-  permissions from `permissionsFor`, and a member who has left the
-  server answered as Unknown Member by the fetch.
+  buttons. The owner tried it live (2026-12-08): the notice reached the
+  member in Discord, and the bot's and the member's permissions from
+  `permissionsFor` held. Not tried live: a member who has left the
+  server, answered as Unknown Member by the fetch and taken out without
+  a notice.
 
 ## Next up
 
@@ -1658,8 +1661,9 @@ them ahead of items 5 and 6.
    with a Save that pings them once in the server's notices channel
    (B8b, choosing that channel on the settings page, B8c, the Save's
    route and the page's edit mode, and B8d, taking a member out, are
-   done, Done above). Left: trying B8c and B8d on the live dashboard,
-   then the catalog's actions (B8e onwards), to plan with the owner.
+   done, Done above, and tried live). Left: trying B8d's Take out of a
+   member who has left the server live, then the catalog's actions
+   (B8e onwards), to plan with the owner.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding
