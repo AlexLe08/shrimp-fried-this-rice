@@ -156,6 +156,7 @@ describe('GET /api/servers/:guildId/collections', () => {
 				{ id: mounts.id, name: 'FF14 Mounts', items: 2, members: 1 },
 				{ id: expect.any(Number), name: 'Minions', items: 0, members: 0 },
 			],
+			canAdmin: false,
 		});
 	});
 });

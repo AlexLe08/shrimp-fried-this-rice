@@ -1573,6 +1573,20 @@ Later item), not a follow-up.
   `permissionsFor` held. Not tried live: a member who has left the
   server, answered as Unknown Member by the fetch and taken out without
   a notice.
+- **The catalog's collections, the bot's half** (2026-12-08, B8e of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decision 0025). For a server's admins, as `/collectionadmin create`,
+  `rename` and `delete`: `POST /api/servers/:guildId/collections`,
+  `…/:collectionId/rename` and `…/:collectionId/delete`, each checking
+  the admin afresh (decision 0012), and `GET …/:collectionId/catalog`,
+  the Catalog page's lean read (the items without anyone's entries, and
+  how many members). The list's and the collection page's data gain
+  `canAdmin`, and an admin is offered the collections page, on `/app`
+  and `/servers`, before there's a collection, to create the first. One
+  choice made in building it: deleting answers `{ deleted }`, false if
+  it had gone already, rather than 404, as another admin may have
+  deleted it while this one confirmed. B8e split in two as B8c was, the
+  page next.
 
 ## Next up
 
@@ -1664,7 +1678,8 @@ them ahead of items 5 and 6.
    done, Done above, and tried live). Left: trying B8d's Take out of a
    member who has left the server live, then the catalog's actions for
    admins, planned with the owner on 2026-12-08: on a Catalog page of
-   its own, B8e (creating, renaming and deleting a collection), B8f
+   its own, B8e (creating, renaming and deleting a collection; the
+   bot's half done, Done above, the page next), B8f
    (adding, editing and removing items, several at once) and B8g
    (importing a CSV, and the export without member IDs).
 4. **Lodestone news and scheduled events**

@@ -49,8 +49,10 @@ import {
 import {
 	collectionList,
 	collectionMemberIds,
+	catalogOf,
 	collectionSnapshot,
 	pageFor,
+	readCollectionName,
 	readEntryChanges,
 	readMemberEntryChanges,
 	readMemberRemoval,
@@ -71,12 +73,15 @@ import {
 	applyEntryChanges,
 	applyModeratorEntryChanges,
 	collectionTopic,
+	createCollection,
+	deleteCollection,
 	getCollection,
 	getCollections,
 	getItems,
 	getMembers,
 	getUsernameSettings,
 	joinCollection,
+	renameCollection,
 	setUsernameSettings,
 	takeOutMember,
 } from '../collections/storage.ts';
@@ -208,7 +213,11 @@ export const ROUTE_ACCESS = {
 	'POST /servers/:guildId/minecraft/accounts/picture': 'member',
 	'GET /api/servers/:guildId': 'member',
 	'GET /api/servers/:guildId/collections': 'member',
+	'POST /api/servers/:guildId/collections': 'admin',
 	'GET /api/servers/:guildId/collections/:collectionId': 'member',
+	'GET /api/servers/:guildId/collections/:collectionId/catalog': 'admin',
+	'POST /api/servers/:guildId/collections/:collectionId/rename': 'admin',
+	'POST /api/servers/:guildId/collections/:collectionId/delete': 'admin',
 	'POST /api/servers/:guildId/collections/:collectionId/entries': 'member',
 	'POST /api/servers/:guildId/collections/:collectionId/join': 'member',
 	'POST /api/servers/:guildId/collections/:collectionId/members/entries': 'moderator',
@@ -519,15 +528,17 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 				reminders: server.admin,
 				minecraft: server.admin,
 				minecraftAccounts: hasBridges,
-				collections: getCollections(server.id).length > 0,
+				// An admin's way to create the first (B8e).
+				collections: server.admin || getCollections(server.id).length > 0,
 				collectionSettings: server.owner,
 			},
 		});
 	});
 
-	app.get('/api/servers/:guildId/collections', requires('member'), (c) =>
-		c.json({ collections: collectionList(c.get('server').id) }),
-	);
+	app.get('/api/servers/:guildId/collections', requires('member'), (c) => {
+		const server = c.get('server');
+		return c.json({ collections: collectionList(server.id), canAdmin: server.admin });
+	});
 
 	// Bounded so a long run of digits can't become an imprecise number.
 	const collectionIdOf = (c: Context) => {
@@ -542,6 +553,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		userId,
 		showUsernames: rights.seeUsernames,
 		moderator: rights.moderator,
+		admin: rights.admin,
 	});
 
 	// A page as every viewer who sees the same thing sees it. The database is
@@ -618,7 +630,10 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 				if (!rights) return 'not-found';
 				const before = viewer;
 				viewer = viewerOf(userId, rights);
-				const same = viewer.showUsernames === before.showUsernames && viewer.moderator === before.moderator;
+				const same =
+					viewer.showUsernames === before.showUsernames &&
+					viewer.moderator === before.moderator &&
+					viewer.admin === before.admin;
 				return same ? null : 'reread';
 			},
 		});
@@ -819,6 +834,77 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			return c.json({ entries, notice: 'sent' });
 		},
 	);
+
+	// The catalog's writes (B8e), as /collectionadmin's catalog subcommands,
+	// for a server's admins (decision 0025). None pings anyone, so they apply
+	// at once, a delete after the page's confirmation. JSON only, as the other
+	// writes; refusals the admin can act on (a name taken, the limit) are 409s.
+	// The admin afresh first (decision 0012): a role taken away within the 30 s
+	// answer counts.
+	const freshAdmin = async (c: Context<Env>) => {
+		const fresh = await freshRights(c);
+		if (!fresh) return notFound(c);
+		if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
+		if (!fresh.admin) return c.json({ error: 'not-admin' }, 403);
+		return null;
+	};
+	const readNameBody = async (c: Context<Env>) =>
+		c.req.header('content-type')?.startsWith('application/json')
+			? readCollectionName(await c.req.json().catch(() => null))
+			: undefined;
+	const nameRefused = (c: Context<Env>, name: string | null | undefined) =>
+		name === undefined
+			? c.json({ error: 'unsupported-content-type' }, 415)
+			: name === null
+				? c.json({ error: 'invalid' }, 400)
+				: null;
+
+	app.post('/api/servers/:guildId/collections', requires('admin'), settingsLimit, async (c) => {
+		const name = await readNameBody(c);
+		const refused = nameRefused(c, name);
+		if (refused) return refused;
+		const notAdmin = await freshAdmin(c);
+		if (notAdmin) return notAdmin;
+		const result = createCollection(c.get('server').id, name!, now());
+		if (!result.ok) {
+			const { error } = result;
+			return error === 'invalid' ? c.json({ error }, 400) : c.json({ error }, 409);
+		}
+		return c.json({ id: result.value.id, name: result.value.name });
+	});
+
+	app.get('/api/servers/:guildId/collections/:collectionId/catalog', requires('admin'), (c) => {
+		const id = collectionIdOf(c);
+		const catalog = id === null ? undefined : catalogOf(c.get('server').id, id);
+		return catalog ? c.json(catalog) : notFound(c);
+	});
+
+	app.post('/api/servers/:guildId/collections/:collectionId/rename', requires('admin'), settingsLimit, async (c) => {
+		const id = collectionIdOf(c);
+		if (id === null) return notFound(c);
+		const name = await readNameBody(c);
+		const refused = nameRefused(c, name);
+		if (refused) return refused;
+		const notAdmin = await freshAdmin(c);
+		if (notAdmin) return notAdmin;
+		const result = renameCollection(c.get('server').id, id, name!);
+		if (!result.ok) {
+			const { error } = result;
+			if (error === 'not_found') return notFound(c);
+			return error === 'invalid' ? c.json({ error }, 400) : c.json({ error }, 409);
+		}
+		return c.json({ name: result.value.name });
+	});
+
+	// Deleting twice deletes once: `deleted` is false if it had gone already,
+	// as another admin may have deleted it while this one confirmed.
+	app.post('/api/servers/:guildId/collections/:collectionId/delete', requires('admin'), async (c) => {
+		const id = collectionIdOf(c);
+		if (id === null) return notFound(c);
+		const notAdmin = await freshAdmin(c);
+		if (notAdmin) return notAdmin;
+		return c.json({ deleted: deleteCollection(c.get('server').id, id) });
+	});
 
 	app.get('/servers', async (c) => {
 		// A plain member sees a server only where there's a Minecraft server to

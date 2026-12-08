@@ -120,6 +120,8 @@ describe('servers', () => {
 		expect(text).toContain('<a href="/servers/g1">Shrimp Hall</a>');
 		expect(text).toContain('<a href="/servers/g1/minecraft">Minecraft servers</a>');
 		expect(text).toContain('<a href="/app/servers/g1/settings">Settings</a>');
+		// With no collection yet, to create the first (B8e).
+		expect(text).toContain('<a href="/app/servers/g1/collections">Collections</a>');
 	});
 
 	it('leaves out a server where the user has Manage Server alone, which it does not count as admin', async () => {
@@ -1931,16 +1933,19 @@ describe('route access', () => {
 	const isApiPath = (path: string) => path.startsWith('/api/');
 	// What /app sends each /api/ write: who sees usernames to its settings, the
 	// roles as they are to the server's settings (so any admin may send them),
-	// no notices channel to its setting, a batch of ticks (of the item with
-	// that id) to a collection.
+	// no notices channel to its setting, the name the test's collection has
+	// to a new collection or a rename (B8e), a batch of ticks (of the item
+	// with that id) to a collection.
 	const apiBody = (path: string, itemId = 1) =>
-		path.endsWith('/collection-settings')
-			? JSON.stringify({ manageServer: true, roleIds: [] })
-			: path.endsWith('/settings')
-				? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
-				: path.endsWith('/notices-channel')
-					? JSON.stringify({ channelId: null })
-					: JSON.stringify({ obtained: [itemId], missing: [] });
+		path.endsWith('/collections') || path.endsWith('/rename')
+			? JSON.stringify({ name: 'Mounts' })
+			: path.endsWith('/collection-settings')
+				? JSON.stringify({ manageServer: true, roleIds: [] })
+				: path.endsWith('/settings')
+					? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
+					: path.endsWith('/notices-channel')
+						? JSON.stringify({ channelId: null })
+						: JSON.stringify({ obtained: [itemId], missing: [] });
 	const json = (method: string, headers: Record<string, string> = {}, body = '{"obtained":[1],"missing":[]}') =>
 		method === 'GET'
 			? { method, headers }
@@ -2107,7 +2112,9 @@ describe('route access', () => {
 	// own answer past the Origin check, not its 403. A moderator's Save names
 	// another member and needs a notices channel; collectionsApi.test.ts saves one.
 	// A Take out names a member too; moderatorRemove.test.ts takes one out.
+	// A new collection named as the test's own is refused as a duplicate.
 	const reachedStatus: Record<string, number> = {
+		'POST /api/servers/:guildId/collections': 409,
 		'POST /api/servers/:guildId/collections/:collectionId/members/entries': 400,
 		'POST /api/servers/:guildId/collections/:collectionId/members/remove': 400,
 	};
@@ -2154,6 +2161,8 @@ describe('route access', () => {
 			'POST /api/servers/:guildId/collections/:collectionId/members/entries': 400,
 			// Reached, not the guard's 404: the test's body names no member.
 			'POST /api/servers/:guildId/collections/:collectionId/members/remove': 400,
+			// Reached, not the guard's 404: the test's collection has that name.
+			'POST /api/servers/:guildId/collections': 409,
 		};
 		const guarded = declared.filter((entry): entry is [string, keyof typeof levels] => entry[1] in levels);
 
@@ -2165,7 +2174,10 @@ describe('route access', () => {
 				chat: { channelId: 'c1', webhookId: 'w1', token: 't' },
 				alerts: { channelId: 'c1', webhookId: 'w2', token: 't' },
 			});
-			const { method, path } = withGuild(route, bridge.id);
+			// For the catalog's routes (B8e) to read, rename and delete.
+			const collection = createCollection('g1', 'Mounts', NOW);
+			if (!collection.ok) throw new Error(collection.error);
+			const { method, path } = withGuild(route, bridge.id, collection.value.id);
 
 			// A form's POST carries the token its page gave this user (formTokens.ts).
 			const page =
