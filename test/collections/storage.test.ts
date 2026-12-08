@@ -15,6 +15,8 @@ import {
 	deleteCollection,
 	deleteGuildCollections,
 	deleteItem,
+	deleteItems,
+	getObtainedCounts,
 	getCategories,
 	getCollection,
 	getCollectionByName,
@@ -286,6 +288,10 @@ describe('items', () => {
 		expect(updateItem('g1', kirin.id, { name: 'KIRIN (GOLD)' }).ok).toBe(true);
 		expect(getObtainedItemIds(c.id, 'u1')).toEqual(new Set([kirin.id]));
 		expect(updateItem('g2', kirin.id, { name: 'Stolen' })).toEqual({ ok: false, error: 'not_found' });
+		// Named with its collection (the dashboard's edit, B8f), another collection's item isn't found.
+		const other = collection('Other');
+		expect(updateItem('g1', kirin.id, { name: 'Stolen' }, other.id)).toEqual({ ok: false, error: 'not_found' });
+		expect(updateItem('g1', kirin.id, { name: 'Kirin (Gold)' }, kirin.collection_id).ok).toBe(true);
 	});
 
 	it('deletes an item with everyone’s entry for it, and nothing else', () => {
@@ -302,6 +308,66 @@ describe('items', () => {
 		expect(getCollectionEntries(c.id)).toEqual([expect.objectContaining({ item_id: ixion.id, user_id: 'u1' })]);
 		expect(getMembers(c.id).map((m) => m.user_id)).toEqual(['u1', 'u2']);
 		expect(deleteItem('g1', kirin.id)).toBe(false);
+	});
+});
+
+describe('deleteItems', () => {
+	it("deletes several of one collection's items with everyone's entries, telling its pages once", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		const ixion = item(c, 'Ixion');
+		const fox = item(c, 'Fox');
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+		markObtained('g1', fox.id, 'u1', 'u1', 1);
+		let told = 0;
+		const stop = onChange(collectionTopic(c.id), () => told++);
+
+		expect(deleteItems('g1', c.id, [kirin.id, ixion.id])).toBe(2);
+		stop();
+
+		expect(getItems(c.id).map((i) => i.name)).toEqual(['Fox']);
+		expect(getCollectionEntries(c.id).map((e) => e.item_id)).toEqual([fox.id]);
+		expect(told).toBe(1);
+	});
+
+	it("skips another collection's items and those gone already, telling no one when nothing went", () => {
+		const c = collection();
+		const other = collection('Other');
+		const kirin = item(c, 'Kirin');
+		const theirs = item(other, 'Theirs');
+		deleteItem('g1', kirin.id);
+		let told = 0;
+		const stop = onChange(collectionTopic(c.id), () => told++);
+
+		expect(deleteItems('g1', c.id, [kirin.id, theirs.id])).toBe(0);
+		stop();
+
+		expect(getItems(other.id).map((i) => i.name)).toEqual(['Theirs']);
+		expect(told).toBe(0);
+	});
+
+	it("is undefined for a collection that isn't in the server", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+
+		expect(deleteItems('g2', c.id, [kirin.id])).toBeUndefined();
+		expect(getItems(c.id)).toHaveLength(1);
+	});
+});
+
+describe('getObtainedCounts', () => {
+	it("counts who has each of a collection's items, leaving out those no one has", () => {
+		const c = collection();
+		const other = collection('Other');
+		const kirin = item(c, 'Kirin');
+		const ixion = item(c, 'Ixion');
+		const theirs = item(other, 'Theirs');
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+		markObtained('g1', kirin.id, 'u2', 'u2', 1);
+		markObtained('g1', theirs.id, 'u1', 'u1', 1);
+
+		expect(getObtainedCounts(c.id)).toEqual(new Map([[kirin.id, 2]]));
+		expect(getObtainedCounts(c.id).get(ixion.id)).toBeUndefined();
 	});
 });
 

@@ -1602,6 +1602,16 @@ Later item), not a follow-up.
   before there's a collection (held back from the bot's half). The list
   page's empty state names admins rather than moderators, as decision
   0025 has it. Not tried live.
+- **The catalog's items, the bot's half** (2026-12-08, B8f of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decision 0025). For a server's admins, as `/collectionadmin item add`,
+  `edit` and `remove`: `POST …/collections/:collectionId/items`,
+  `…/items/edit` and `…/items/remove`, each checking the admin afresh
+  (decision 0012); removing takes several items at once, in one
+  transaction (`deleteItems`), skipping those gone meanwhile. The
+  catalog's read gains how many members have each item
+  (`getObtainedCounts`), for Remove's confirmation. Restarts the bot
+  only; the page next, as B8c and B8e were split. Not tried live.
 - **Agent handoff files** (2026-12-08, decision 0026, proposed). The
   agent instructions move from `CLAUDE.md` to `AGENTS.md`, which Codex
   CLI and Antigravity CLI read too; `CLAUDE.md` imports it. A "Handoff
@@ -1702,7 +1712,8 @@ them ahead of items 5 and 6.
    admins, planned with the owner on 2026-12-08: on a Catalog page of
    its own, B8e (creating, renaming and deleting a collection; done,
    Done above), B8f
-   (adding, editing and removing items, several at once) and B8g
+   (adding, editing and removing items, several at once; the bot's
+   half done, Done above, the page next) and B8g
    (importing a CSV, and the export without member IDs).
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
