@@ -42,8 +42,19 @@ describe('loadCollections', () => {
 		const collections = [{ id: 7, name: 'FF14 Mounts', items: 2, members: 1 }];
 		const fetchFn = answering(200, { collections });
 
-		expect(await loadCollections('123', fetchFn as never)).toEqual({ ok: true, value: collections });
+		expect(await loadCollections('123', fetchFn as never)).toEqual({
+			ok: true,
+			value: { collections, canAdmin: false },
+		});
 		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123/collections', { cache: 'no-store' });
+	});
+
+	it('says whether the viewer may edit the catalog, and not from anything but true (B8e)', async () => {
+		const admin = await loadCollections('123', answering(200, { collections: [], canAdmin: true }) as never);
+		const odd = await loadCollections('123', answering(200, { collections: [], canAdmin: 'yes' }) as never);
+
+		expect(admin).toEqual({ ok: true, value: { collections: [], canAdmin: true } });
+		expect(odd).toEqual({ ok: true, value: { collections: [], canAdmin: false } });
 	});
 
 	it.each([

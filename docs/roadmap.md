@@ -1589,6 +1589,19 @@ Later item), not a follow-up.
   page next, which also offers an admin the collections page before
   there's a collection, to create the first (held back from this half,
   whose list page would only point them to `/collectionadmin`).
+- **The Catalog page, and New collection** (2026-12-08, B8e of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decision 0025), which finishes B8e. For an admin, the collections
+  list offers **New collection**, opening the new one's Catalog page,
+  and no longer goes straight to the only collection; the collection
+  page links **Edit the catalog**. The Catalog page,
+  `/app/servers/<id>/collections/<collection>/catalog`, renames the
+  collection, deletes it after a confirmation naming how many items and
+  members go, and lists its items by category, read-only until B8f. An
+  admin is offered the collections page, on `/app` and `/servers`,
+  before there's a collection (held back from the bot's half). The list
+  page's empty state names admins rather than moderators, as decision
+  0025 has it. Not tried live.
 
 ## Next up
 
@@ -1680,8 +1693,8 @@ them ahead of items 5 and 6.
    done, Done above, and tried live). Left: trying B8d's Take out of a
    member who has left the server live, then the catalog's actions for
    admins, planned with the owner on 2026-12-08: on a Catalog page of
-   its own, B8e (creating, renaming and deleting a collection; the
-   bot's half done, Done above, the page next), B8f
+   its own, B8e (creating, renaming and deleting a collection; done,
+   Done above), B8f
    (adding, editing and removing items, several at once) and B8g
    (importing a CSV, and the export without member IDs).
 4. **Lodestone news and scheduled events**

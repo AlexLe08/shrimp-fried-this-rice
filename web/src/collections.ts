@@ -37,6 +37,8 @@ export interface ViewerPage {
 	you: number | null;
 	/** May edit other members' entries (decision 0024), from the bot's 30 s answer; each Save checks afresh. */
 	canModerate: boolean;
+	/** May edit the catalog (B8e, decision 0025), from the bot's 30 s answer; each change checks afresh. Absent from a bot before B8e. */
+	canAdmin?: boolean;
 	/** For a moderator only: when each member joined, in `page.members`' order, which a Save names them by. */
 	joinedAt?: number[];
 	page: CollectionPage;
@@ -130,12 +132,20 @@ function isCollectionList(body: unknown): body is { collections: CollectionSumma
 	);
 }
 
-export async function loadCollections(
-	guildId: string,
-	fetchFn: typeof fetch = fetch,
-): Promise<Answer<CollectionSummary[]>> {
+/** `GET /api/servers/<id>/collections`. */
+export interface CollectionList {
+	collections: CollectionSummary[];
+	/** May create and edit collections (B8e, decision 0025), from the bot's 30 s answer; each change checks afresh. */
+	canAdmin: boolean;
+}
+
+export async function loadCollections(guildId: string, fetchFn: typeof fetch = fetch): Promise<Answer<CollectionList>> {
 	const answer = await ask(fetchFn, collectionsUrl(guildId), { cache: 'no-store' }, isCollectionList);
-	return answer.ok ? { ok: true, value: answer.value.collections } : answer;
+	if (!answer.ok) return answer;
+	const { collections } = answer.value;
+	// A bot from before B8e doesn't say: no admin's tools, then.
+	const canAdmin = (answer.value as { canAdmin?: unknown }).canAdmin === true;
+	return { ok: true, value: { collections, canAdmin } };
 }
 
 function isJoinResult(body: unknown): body is { joined: boolean } {

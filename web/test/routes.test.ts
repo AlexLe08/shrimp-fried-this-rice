@@ -33,6 +33,16 @@ describe('routeOf', () => {
 		});
 	});
 
+	it("is a collection's catalog by its number (B8e)", () => {
+		expect(routeOf('/app/servers/123456789012345678/collections/42/catalog')).toEqual({
+			page: 'catalog',
+			guildId: '123456789012345678',
+			collectionId: 42,
+		});
+		expect(routeOf('/app/servers/123456789012345678/collections/abc/catalog')).toEqual({ page: 'not-found' });
+		expect(routeOf('/app/servers/123456789012345678/collections/42/catalog/more')).toEqual({ page: 'not-found' });
+	});
+
 	it("is not found for a collection that isn't a number the bot would read", () => {
 		expect(routeOf('/app/servers/123456789012345678/collections/abc')).toEqual({ page: 'not-found' });
 		expect(routeOf('/app/servers/123456789012345678/collections/1.5')).toEqual({ page: 'not-found' });
