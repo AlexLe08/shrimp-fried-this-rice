@@ -7,9 +7,47 @@ import {
 	getCollections,
 	getItemCount,
 	getItems,
+	getMemberCount,
 	getMembers,
 	type UsernameSettings,
 } from '../collections/storage.ts';
+
+/**
+ * A collection as its Catalog page edits it (B8e): its items without anyone's
+ * entries, so it's small whatever the members, and how many members there
+ * are, for the delete's confirmation.
+ */
+export interface CatalogPage {
+	collection: { id: number; name: string };
+	/** In the items' order. */
+	categories: string[];
+	/** In the collection's order. */
+	items: { id: number; name: string; category: string }[];
+	members: number;
+}
+
+/** Undefined if the collection isn't in the server. */
+export function catalogOf(guildId: string, collectionId: number): CatalogPage | undefined {
+	const collection = getCollection(guildId, collectionId);
+	if (!collection) return undefined;
+	return {
+		collection: { id: collection.id, name: collection.name },
+		categories: getCategories(collectionId),
+		items: getItems(collectionId).map(({ id, name, category }) => ({ id, name, category })),
+		members: getMemberCount(collectionId),
+	};
+}
+
+/**
+ * A collection's name as the Catalog page and New collection send it,
+ * `{ name }`; null if it isn't a string. Its length and whether it clashes
+ * are the storage's to check, as for `/collectionadmin create`.
+ */
+export function readCollectionName(body: unknown): string | null {
+	if (typeof body !== 'object' || body === null) return null;
+	const { name } = body as Record<string, unknown>;
+	return typeof name === 'string' ? name : null;
+}
 
 /** A server's collections, for `/app`'s list of them. */
 export interface CollectionSummary {
@@ -76,6 +114,8 @@ export interface ViewerPage {
 	you: number | null;
 	/** May edit other members' entries (decision 0024), from the 30 s answer; each Save checks afresh. */
 	canModerate: boolean;
+	/** May edit the catalog (decision 0025), from the 30 s answer; each write checks afresh. */
+	canAdmin: boolean;
 	/**
 	 * For a moderator only: when each member joined, in `members`' order, in
 	 * ms. A Save names its member by place and this (decision 0024), never an
@@ -93,6 +133,8 @@ export interface PageViewer {
 	showUsernames: boolean;
 	/** Decision 0025: `ServerRights.moderator`. */
 	moderator: boolean;
+	/** Decision 0025: `ServerRights.admin`. */
+	admin: boolean;
 }
 
 /** The members to name for a collection's page, or undefined if it isn't in the server. */
@@ -199,10 +241,10 @@ export function sharedPage(
 }
 
 /** The `ViewerPage` for one viewer, as JSON: the shared page, unparsed, with their place and rights. */
-export function pageFor(shared: SharedPage, viewer: Pick<PageViewer, 'userId' | 'moderator'>): string {
+export function pageFor(shared: SharedPage, viewer: Pick<PageViewer, 'userId' | 'moderator' | 'admin'>): string {
 	const you = shared.memberIds.indexOf(viewer.userId);
 	const rights = viewer.moderator ? `"canModerate":true,"joinedAt":${shared.joinedAtJson}` : '"canModerate":false';
-	return `{"you":${you < 0 ? 'null' : you},${rights},"page":${shared.json}}`;
+	return `{"you":${you < 0 ? 'null' : you},${rights},"canAdmin":${viewer.admin},"page":${shared.json}}`;
 }
 
 export interface EntryBatch {
