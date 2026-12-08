@@ -11,8 +11,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   from `CLAUDE.md` to `AGENTS.md` and adds this file, so other agents can
   pick up work here. Docs only, but merging restarts the bot (a change
   outside `web/`).
-- Done: taking a member out on the collections page (B8d, #155) and
-  its live check (#156), the last changes on `main`.
+- Done: the plan for B8e to B8g, the catalog's actions for admins on a
+  Catalog page of its own (#157), the last change on `main`.
 - Next: nothing picked. The roadmap's Next up holds the order; item 1 is
   what's left of the Minecraft bridge (Track A).
 - Open questions: decision 0026 waits on the owner's Why to be accepted.
