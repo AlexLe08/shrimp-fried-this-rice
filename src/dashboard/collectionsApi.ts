@@ -9,6 +9,7 @@ import {
 	getItems,
 	getMemberCount,
 	getMembers,
+	getObtainedCounts,
 	type UsernameSettings,
 } from '../collections/storage.ts';
 
@@ -21,8 +22,11 @@ export interface CatalogPage {
 	collection: { id: number; name: string };
 	/** In the items' order. */
 	categories: string[];
-	/** In the collection's order. */
-	items: { id: number; name: string; category: string }[];
+	/**
+	 * In the collection's order, each with how many members have it, for
+	 * Remove's confirmation (B8f): what goes with it.
+	 */
+	items: { id: number; name: string; category: string; obtained: number }[];
 	members: number;
 }
 
@@ -30,10 +34,16 @@ export interface CatalogPage {
 export function catalogOf(guildId: string, collectionId: number): CatalogPage | undefined {
 	const collection = getCollection(guildId, collectionId);
 	if (!collection) return undefined;
+	const obtained = getObtainedCounts(collectionId);
 	return {
 		collection: { id: collection.id, name: collection.name },
 		categories: getCategories(collectionId),
-		items: getItems(collectionId).map(({ id, name, category }) => ({ id, name, category })),
+		items: getItems(collectionId).map(({ id, name, category }) => ({
+			id,
+			name,
+			category,
+			obtained: obtained.get(id) ?? 0,
+		})),
 		members: getMemberCount(collectionId),
 	};
 }
@@ -47,6 +57,37 @@ export function readCollectionName(body: unknown): string | null {
 	if (typeof body !== 'object' || body === null) return null;
 	const { name } = body as Record<string, unknown>;
 	return typeof name === 'string' ? name : null;
+}
+
+/** An item as the Catalog page adds it, `{ name, category }`; null if either isn't text. Their lengths are the storage's to check. */
+export function readNewItem(body: unknown): { name: string; category: string } | null {
+	if (typeof body !== 'object' || body === null) return null;
+	const { name, category } = body as Record<string, unknown>;
+	return typeof name === 'string' && typeof category === 'string' ? { name, category } : null;
+}
+
+/**
+ * An item's edit as the Catalog page sends it, `{ item, name?, category? }`:
+ * the item's id (an item's, not a member's: decision 0021 is about members)
+ * and at least one change; null otherwise.
+ */
+export function readItemEdit(body: unknown): { item: number; name?: string; category?: string } | null {
+	if (typeof body !== 'object' || body === null) return null;
+	const { item, name, category } = body as Record<string, unknown>;
+	if (!isItemId(item)) return null;
+	if (name !== undefined && typeof name !== 'string') return null;
+	if (category !== undefined && typeof category !== 'string') return null;
+	if (name === undefined && category === undefined) return null;
+	return { item, ...(name !== undefined && { name }), ...(category !== undefined && { category }) };
+}
+
+/** Items to remove as the Catalog page sends them, `{ items: [ids] }`: 1 to a collection's most, each once; null otherwise. */
+export function readItemIds(body: unknown): number[] | null {
+	if (typeof body !== 'object' || body === null) return null;
+	const { items } = body as Record<string, unknown>;
+	if (!Array.isArray(items) || items.length === 0 || items.length > MAX_ITEMS_PER_COLLECTION) return null;
+	if (!items.every(isItemId) || new Set(items).size !== items.length) return null;
+	return items;
 }
 
 /** A server's collections, for `/app`'s list of them. */
