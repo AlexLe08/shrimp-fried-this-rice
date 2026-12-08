@@ -53,6 +53,7 @@ import {
 	pageFor,
 	readEntryChanges,
 	readMemberEntryChanges,
+	readMemberRemoval,
 	readUsernameSettings,
 	sharedPage,
 	type PageViewer,
@@ -77,6 +78,7 @@ import {
 	getUsernameSettings,
 	joinCollection,
 	setUsernameSettings,
+	takeOutMember,
 } from '../collections/storage.ts';
 import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings, setNoticesChannel } from '../settings/storage.ts';
 import { readNoticesChannel, readRoleSettings } from './settingsApi.ts';
@@ -86,8 +88,9 @@ import {
 	noticesChannelChoices,
 	noticesChannelState,
 	noticesChannelToPost,
+	type PostableChannel,
 } from '../settings/noticesChannel.ts';
-import { dashboardEntriesNotice } from '../collections/admin/helpers.ts';
+import { dashboardEntriesNotice, memberRemovedNotice } from '../collections/admin/helpers.ts';
 import { isNoLongerMember } from '../core/discord.ts';
 import { commandAccessIn, type AccessRole, type CommandOverridesReader } from '../settings/commandAccess.ts';
 import { reminderState } from '../reminders/reminderState.ts';
@@ -209,6 +212,7 @@ export const ROUTE_ACCESS = {
 	'POST /api/servers/:guildId/collections/:collectionId/entries': 'member',
 	'POST /api/servers/:guildId/collections/:collectionId/join': 'member',
 	'POST /api/servers/:guildId/collections/:collectionId/members/entries': 'moderator',
+	'POST /api/servers/:guildId/collections/:collectionId/members/remove': 'moderator',
 	'GET /api/servers/:guildId/collections/:collectionId/events': 'member',
 	'GET /api/servers/:guildId/collection-settings': 'owner',
 	'POST /api/servers/:guildId/collection-settings': 'owner',
@@ -747,6 +751,70 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 				console.error(`Dashboard: couldn't tell ${target.user_id} of a moderator's change to their entries:`, error);
 			}
 			return c.json({ changed, skipped: result.skipped, told });
+		},
+	);
+
+	// A moderator taking a member out of a collection with their entries
+	// (decision 0024): the Save's checks, except that a member who has left
+	// the server is taken out without a notice, as no channel can reach them
+	// and the rule would keep their entries for good (decision 0023's one
+	// exception). `notice` says which: 'sent', 'refused' by Discord after the
+	// change (the page asks the moderator to tell them), or 'left-server'.
+	app.post(
+		'/api/servers/:guildId/collections/:collectionId/members/remove',
+		requires('moderator'),
+		settingsLimit,
+		async (c) => {
+			const server = c.get('server');
+			const id = collectionIdOf(c);
+			if (id === null) return notFound(c);
+			if (!c.req.header('content-type')?.startsWith('application/json')) {
+				return c.json({ error: 'unsupported-content-type' }, 415);
+			}
+			const removal = readMemberRemoval(await c.req.json().catch(() => null));
+			if (!removal) return c.json({ error: 'invalid' }, 400);
+			const fresh = await freshRights(c);
+			if (!fresh) return notFound(c);
+			if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
+			if (!fresh.moderator) return c.json({ error: 'not-moderator' }, 403);
+			const collection = getCollection(server.id, id);
+			const guild = guildIn(server.id);
+			if (!collection || !guild) return notFound(c);
+			const { place, joinedAt } = removal.member;
+			const target = getMembers(id)[place];
+			if (target?.joined_at !== joinedAt) return c.json({ error: 'members-changed' }, 409);
+			const moderatorId = c.get('session').user_id;
+			// Leaving is the member's own to do, with /collection leave.
+			if (target.user_id === moderatorId) return c.json({ error: 'yourself' }, 400);
+			const member = await memberToNotify(guild, target.user_id);
+			if (!member) return c.json({ error: 'unavailable' }, 503);
+			let channel: PostableChannel | null = null;
+			if (member !== 'left') {
+				const found = noticesChannelToPost(guild, getServerSettings(server.id).noticesChannelId);
+				if (typeof found === 'string') return c.json({ error: found }, 409);
+				if (!memberCanView(found, member)) return c.json({ error: 'member-cannot-see' }, 409);
+				channel = found;
+			}
+			// By when they joined too: they may have left, or left and joined
+			// again, while Discord was asked.
+			const entries = takeOutMember(server.id, id, target.user_id, joinedAt);
+			if (entries === undefined) return notFound(c);
+			if (entries === 'not-member') return c.json({ error: 'members-changed' }, 409);
+			if (!channel) return c.json({ entries, notice: 'left-server' });
+			const content = memberRemovedNotice({
+				memberId: target.user_id,
+				moderatorId,
+				collectionName: collection.name,
+				entries,
+				onDashboard: true,
+			});
+			try {
+				await channel.send({ content, allowedMentions: { users: [target.user_id] } });
+			} catch (error) {
+				console.error(`Dashboard: couldn't tell ${target.user_id} they were taken out of collection ${id}:`, error);
+				return c.json({ entries, notice: 'refused' });
+			}
+			return c.json({ entries, notice: 'sent' });
 		},
 	);
 

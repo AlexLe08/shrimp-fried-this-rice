@@ -249,12 +249,21 @@ const isWhole = (value: unknown): value is number =>
  */
 export function readMemberEntryChanges(body: unknown): MemberEntryBatch | null {
 	const batch = readEntryChanges(body);
-	if (!batch) return null;
+	const member = batch && readMemberRemoval(body);
+	return member ? { ...batch, ...member } : null;
+}
+
+/**
+ * A moderator's Take out as the page sends it, `{ member: { place, joinedAt } }`;
+ * null if it isn't one. Whether they match a member is the route's to check.
+ */
+export function readMemberRemoval(body: unknown): { member: PageMemberRef } | null {
+	if (typeof body !== 'object' || body === null) return null;
 	const { member } = body as Record<string, unknown>;
 	if (typeof member !== 'object' || member === null) return null;
 	const { place, joinedAt } = member as Record<string, unknown>;
 	if (!isWhole(place) || !isWhole(joinedAt)) return null;
-	return { ...batch, member: { place, joinedAt } };
+	return { member: { place, joinedAt } };
 }
 
 // Bounded only: the route checks each against the server's roles.
