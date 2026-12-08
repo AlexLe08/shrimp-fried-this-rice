@@ -311,16 +311,24 @@ export function importItems(
 	return told(result?.added ? collectionId : undefined, result);
 }
 
-/** Renames an item or moves it to another category, keeping everyone's entries. */
+/**
+ * Renames an item or moves it to another category, keeping everyone's
+ * entries. With `collectionId`, an item of another collection is not_found:
+ * the dashboard names the collection in its path and the item by an id the
+ * page sent (B8f).
+ */
 export function updateItem(
 	guildId: string,
 	itemId: number,
 	updates: { name?: string; category?: string },
+	collectionId?: number,
 ): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate'> {
 	let unchanged = false;
 	const result = db.transaction((): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate'> => {
 		const existing = getItem(guildId, itemId);
-		if (!existing) return { ok: false, error: 'not_found' };
+		if (!existing || (collectionId !== undefined && existing.collection_id !== collectionId)) {
+			return { ok: false, error: 'not_found' };
+		}
 		if (
 			(updates.name !== undefined && !validName(updates.name, MAX_ITEM_NAME_LENGTH)) ||
 			(updates.category !== undefined && !validCategory(updates.category))

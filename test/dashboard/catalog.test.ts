@@ -581,7 +581,7 @@ describe("a collection's items", () => {
 
 	describe('POST …/items/remove', () => {
 		it("removes several in one go with everyone's entries, counting only those still there", async () => {
-			const { app, c, kirin, ixion, fox } = withItems();
+			const { app, c, kirin, ixion } = withItems();
 			let told = 0;
 			const stop = onChange(collectionTopic(c.id), () => told++);
 
@@ -596,7 +596,6 @@ describe("a collection's items", () => {
 			expect(await response.json()).toEqual({ removed: 2 });
 			expect(itemNames(c)).toEqual(['Fox (Hunts)']);
 			expect(getCollectionEntries(c.id)).toEqual([]);
-			expect(fox.id).toBeGreaterThan(0);
 			expect(told).toBe(1);
 		});
 

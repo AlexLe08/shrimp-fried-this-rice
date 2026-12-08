@@ -81,7 +81,6 @@ import {
 	deleteCollection,
 	deleteItems,
 	getCollection,
-	getItem,
 	getCollections,
 	getItems,
 	getMembers,
@@ -954,11 +953,9 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			if (!edit) return c.json({ error: 'invalid' }, 400);
 			const notAdmin = await freshAdmin(c);
 			if (notAdmin) return notAdmin;
-			const server = c.get('server');
-			// The item's id is only what the page sent: it must be this collection's.
-			if (getItem(server.id, edit.item)?.collection_id !== id) return notFound(c);
 			const { item, ...changes } = edit;
-			const result = updateItem(server.id, item, changes);
+			// The item's id is only what the page sent: it must be this collection's.
+			const result = updateItem(c.get('server').id, item, changes, id);
 			if (!result.ok) {
 				const { error } = result;
 				if (error === 'not_found') return notFound(c);

@@ -1936,8 +1936,10 @@ describe('route access', () => {
 	// no notices channel to its setting, the name the test's collection has
 	// to a new collection or a rename (B8e), a batch of ticks (of the item
 	// with that id) to a collection.
-	// An item's routes (B8f) get Kirin, by the id of the test's item: added
-	// again it's refused as a duplicate, renamed to itself it's saved.
+	// An item's routes (B8f) get Kirin, by the id of the test's item. In the
+	// Origin walk that item is Kirin, so adding it again is refused as a
+	// duplicate and the edit renames it to itself; in the by-right walk it's
+	// Fox, so Kirin is added and Fox renamed to it.
 	const apiBody = (path: string, itemId = 1) =>
 		path.endsWith('/items')
 			? JSON.stringify({ name: 'Kirin', category: 'Trials' })

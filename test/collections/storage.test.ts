@@ -288,6 +288,10 @@ describe('items', () => {
 		expect(updateItem('g1', kirin.id, { name: 'KIRIN (GOLD)' }).ok).toBe(true);
 		expect(getObtainedItemIds(c.id, 'u1')).toEqual(new Set([kirin.id]));
 		expect(updateItem('g2', kirin.id, { name: 'Stolen' })).toEqual({ ok: false, error: 'not_found' });
+		// Named with its collection (the dashboard's edit, B8f), another collection's item isn't found.
+		const other = collection('Other');
+		expect(updateItem('g1', kirin.id, { name: 'Stolen' }, other.id)).toEqual({ ok: false, error: 'not_found' });
+		expect(updateItem('g1', kirin.id, { name: 'Kirin (Gold)' }, kirin.collection_id).ok).toBe(true);
 	});
 
 	it('deletes an item with everyone’s entry for it, and nothing else', () => {
