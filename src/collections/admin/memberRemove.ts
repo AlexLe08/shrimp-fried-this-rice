@@ -7,6 +7,7 @@ import {
 	findCollection,
 	itemCount,
 	memberOption,
+	memberRemovedNotice,
 	noticeToMember,
 	shown,
 	unseenBy,
@@ -64,7 +65,13 @@ export default {
 			clicked,
 			'followUp',
 			member.id,
-			`<@${member.id}>, <@${interaction.user.id}> took you out of ${shown(collection.name)}, with your entries (${itemCount(entries)} obtained). If that was a mistake, \`/collection join\` puts you back, though your entries need adding again.`,
+			memberRemovedNotice({
+				memberId: member.id,
+				moderatorId: interaction.user.id,
+				collectionName: collection.name,
+				entries,
+				onDashboard: false,
+			}),
 		);
 	},
 } satisfies AdminSubcommand;
