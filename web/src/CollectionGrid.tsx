@@ -16,6 +16,23 @@ export interface GridProps {
 	needs: readonly number[];
 	canTick: boolean;
 	onTick(itemId: number, has: boolean): void;
+	/** A moderator's edit of a member's column (decision 0024); absent for anyone else. */
+	moderation?: GridModeration;
+}
+
+export interface GridModeration {
+	/** The place of the member being edited, whose column is tickable; null when none is. */
+	edited: number | null;
+	/** Their ticks as edited, by item place: what they have, with the changes not saved yet. */
+	editTicks: readonly boolean[];
+	/** Item places changed and not saved yet. */
+	pendingRows: ReadonlySet<number>;
+	/** False while a Save is under way, or once the page has stopped updating. */
+	canEdit: boolean;
+	/** Another member has changes not saved, so no other column may be opened. */
+	locked: boolean;
+	onEdit(index: number): void;
+	onEditTick(itemId: number, has: boolean): void;
 }
 
 /**
@@ -36,6 +53,7 @@ export function CollectionGrid({
 	needs,
 	canTick,
 	onTick,
+	moderation,
 }: GridProps) {
 	const span = columns.length + 3;
 	return (
@@ -50,8 +68,24 @@ export function CollectionGrid({
 							You
 						</th>
 						{columns.map((index) => (
-							<th scope="col" key={index}>
+							<th scope="col" key={index} className={index === moderation?.edited ? 'editing' : undefined}>
 								{labels[index]}
+								{moderation &&
+									(index === moderation.edited ? (
+										<span className="hint"> (editing)</span>
+									) : (
+										<>
+											{' '}
+											<button
+												type="button"
+												aria-label={`Edit ${labels[index]}'s entries`}
+												disabled={moderation.locked}
+												onClick={() => moderation.onEdit(index)}
+											>
+												Edit
+											</button>
+										</>
+									))}
 							</th>
 						))}
 						<th scope="col">Still need it</th>
@@ -83,15 +117,27 @@ export function CollectionGrid({
 												onChange={(event) => onTick(item.id, event.target.checked)}
 											/>
 										</td>
-										{columns.map((index) => (
-											<td key={index}>
-												{ticks[index]![row] ? (
-													<span title={`${labels[index]} has it`}>✓</span>
-												) : (
-													<span className="visually-hidden">missing</span>
-												)}
-											</td>
-										))}
+										{columns.map((index) =>
+											moderation && index === moderation.edited ? (
+												<td key={index} className={moderation.pendingRows.has(row) ? 'editing pending' : 'editing'}>
+													<input
+														type="checkbox"
+														aria-label={`${item.name}: ${labels[index]} has it${moderation.pendingRows.has(row) ? ', not saved' : ''}`}
+														checked={moderation.editTicks[row]}
+														disabled={!moderation.canEdit}
+														onChange={(event) => moderation.onEditTick(item.id, event.target.checked)}
+													/>
+												</td>
+											) : (
+												<td key={index}>
+													{ticks[index]![row] ? (
+														<span title={`${labels[index]} has it`}>✓</span>
+													) : (
+														<span className="visually-hidden">missing</span>
+													)}
+												</td>
+											),
+										)}
 										<td>{needs[row]}</td>
 									</tr>
 								);

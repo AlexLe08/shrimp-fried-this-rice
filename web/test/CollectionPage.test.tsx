@@ -21,6 +21,7 @@ function bits(...places: number[]): string {
 function viewerPage(you: number | null = 0, changes: Partial<PageData> = {}): ViewerPage {
 	return {
 		you,
+		canModerate: false,
 		page: {
 			collection: { id: 7, name: 'FF14 Mounts' },
 			categories: ['Trials', 'Hunts'],
@@ -351,5 +352,161 @@ describe('a collection page', () => {
 
 		expect(screen.getByText(/You're signed out/)).toBeTruthy();
 		expect(screen.getByRole('link', { name: 'Go to your servers' })).toBeTruthy();
+	});
+});
+
+// Decision 0024: a moderator edits another member's column, saved together.
+describe('a moderator', () => {
+	const moderatorPage = (members = viewerPage().page.members, joinedAt = [10, 20, 30], you: number | null = 0) => ({
+		...viewerPage(you, { members }),
+		canModerate: true,
+		joinedAt,
+	});
+	const theirs = (item: string, member = 'Alex') =>
+		screen.getByRole<HTMLInputElement>('checkbox', { name: new RegExp(`^${item}: ${member} has it`) });
+	const editBar = () => screen.getByRole('region', { name: 'Editing a member' });
+	const saved = { status: 200, body: { changed: 2, skipped: 0, told: true } };
+
+	it("gets Edit beside every other member, in the summary and the grid's columns; a plain member none", () => {
+		renderPage();
+		send(viewerPage());
+		expect(screen.queryByRole('button', { name: /^Edit / })).toBeNull();
+
+		send(moderatorPage());
+
+		expect(screen.getAllByRole('button', { name: "Edit Alex's entries" })).toHaveLength(2);
+		expect(screen.getAllByRole('button', { name: "Edit Unknown member 3's entries" })).toHaveLength(2);
+		expect(screen.queryByRole('button', { name: "Edit Bea's entries" })).toBeNull();
+	});
+
+	it('marks changes as not saved, then saves them in one request naming the member by place and joining time', async () => {
+		const { fetchFn } = renderPage({ entries: saved });
+		send(moderatorPage());
+
+		fireEvent.click(screen.getAllByRole('button', { name: "Edit Alex's entries" })[0]!);
+		expect(theirs('Kirin').checked).toBe(true);
+		fireEvent.click(theirs('Kirin'));
+		fireEvent.click(theirs('Ixion'));
+
+		expect(theirs('Kirin').checked).toBe(false);
+		expect(screen.getByRole('checkbox', { name: 'Kirin: Alex has it, not saved' })).toBeTruthy();
+		expect(within(editBar()).getByText(/2 changes not saved yet/)).toBeTruthy();
+		expect(fetchFn).not.toHaveBeenCalled();
+
+		fireEvent.click(within(editBar()).getByRole('button', { name: 'Save' }));
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		expect(posted(fetchFn)).toEqual([
+			[
+				`/api/servers/${GUILD}/collections/7/members/entries`,
+				{ member: { place: 1, joinedAt: 20 }, obtained: [], missing: [11, 12] },
+			],
+		]);
+		expect(screen.getByText("Saved, and Alex was told in the server's notices channel.")).toBeTruthy();
+		// Shown as saved until the stream's data has the change.
+		expect(theirs('Kirin').checked).toBe(false);
+		expect(theirs('Kirin').disabled).toBe(true);
+
+		const members = viewerPage().page.members;
+		send(moderatorPage([members[0]!, { name: 'Alex', obtained: bits(2) }, members[2]!]));
+
+		expect(screen.queryByRole('region', { name: 'Editing a member' })).toBeNull();
+		expect(screen.queryByRole('checkbox', { name: /Alex has it/ })).toBeNull();
+	});
+
+	it('says why a Save was refused, keeping the changes, and links the settings for a notices channel', async () => {
+		renderPage({ entries: { status: 409, body: { error: 'no-notices-channel' } } });
+		send(moderatorPage());
+		fireEvent.click(screen.getAllByRole('button', { name: "Edit Alex's entries" })[0]!);
+		fireEvent.click(theirs('Kirin'));
+
+		fireEvent.click(within(editBar()).getByRole('button', { name: 'Save' }));
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		expect(screen.getByText(/this server has no notices channel/)).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'Server settings' }).getAttribute('href')).toBe(
+			`/app/servers/${GUILD}/settings`,
+		);
+		expect(theirs('Kirin').checked).toBe(false);
+		expect(within(editBar()).getByRole('button', { name: 'Save' })).toBeTruthy();
+	});
+
+	it("opens no other member's column while changes wait, and Discard drops them", () => {
+		renderPage();
+		send(moderatorPage());
+		fireEvent.click(screen.getAllByRole('button', { name: "Edit Alex's entries" })[0]!);
+		fireEvent.click(theirs('Kirin'));
+
+		for (const button of screen.getAllByRole<HTMLButtonElement>('button', {
+			name: "Edit Unknown member 3's entries",
+		})) {
+			expect(button.disabled).toBe(true);
+		}
+
+		fireEvent.click(within(editBar()).getByRole('button', { name: 'Discard' }));
+
+		expect(screen.queryByRole('region', { name: 'Editing a member' })).toBeNull();
+		expect(screen.queryByRole('checkbox', { name: /Alex has it/ })).toBeNull();
+	});
+
+	it('follows the member when someone before them leaves', async () => {
+		const { fetchFn } = renderPage({ entries: saved });
+		const [bea, , gone] = viewerPage().page.members;
+		send(moderatorPage());
+		fireEvent.click(screen.getAllByRole('button', { name: "Edit Unknown member 3's entries" })[0]!);
+		fireEvent.click(theirs('Kirin', 'Unknown member 3'));
+
+		// Alex left: the member is second now, and "Unknown member 2".
+		send(moderatorPage([bea!, gone!], [10, 30]));
+		fireEvent.click(within(editBar()).getByRole('button', { name: 'Save' }));
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		expect(posted(fetchFn)[0]![1]).toMatchObject({ member: { place: 1, joinedAt: 30 } });
+	});
+
+	it("can't save changes to a member who has left the collection", () => {
+		renderPage();
+		const [bea, alex] = viewerPage().page.members;
+		send(moderatorPage());
+		fireEvent.click(screen.getAllByRole('button', { name: "Edit Unknown member 3's entries" })[0]!);
+		fireEvent.click(theirs('Kirin', 'Unknown member 3'));
+
+		send(moderatorPage([bea!, alex!], [10, 20]));
+
+		expect(within(editBar()).getByText(/has left the collection meanwhile/)).toBeTruthy();
+		expect(within(editBar()).getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true);
+	});
+
+	it('adds the column of a member it edits who is not pinned, past MAX_PINS members', () => {
+		renderPage();
+		const members = crowd(MAX_PINS + 2);
+		send(
+			moderatorPage(
+				members,
+				members.map((_, i) => i + 1),
+				null,
+			),
+		);
+		expect(gridHeader().some((cell) => cell?.startsWith('Member 3'))).toBe(false);
+
+		fireEvent.click(screen.getByRole('button', { name: "Edit Member 3's entries" }));
+
+		expect(gridHeader()).toContain('Member 3 (editing)');
+	});
+
+	it('asks before the page is left with changes not saved', () => {
+		renderPage();
+		send(moderatorPage());
+		const leave = () => {
+			const event = new Event('beforeunload', { cancelable: true });
+			window.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+		fireEvent.click(screen.getAllByRole('button', { name: "Edit Alex's entries" })[0]!);
+		expect(leave()).toBe(false);
+
+		fireEvent.click(theirs('Kirin'));
+
+		expect(leave()).toBe(true);
 	});
 });

@@ -35,6 +35,10 @@ export interface CollectionPage {
 export interface ViewerPage {
 	/** The viewer's place in `page.members`; null until they join. */
 	you: number | null;
+	/** May edit other members' entries (decision 0024), from the bot's 30 s answer; each Save checks afresh. */
+	canModerate: boolean;
+	/** For a moderator only: when each member joined, in `page.members`' order, which a Save names them by. */
+	joinedAt?: number[];
 	page: CollectionPage;
 }
 

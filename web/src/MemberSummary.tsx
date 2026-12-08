@@ -20,6 +20,14 @@ export interface SummaryProps {
 	/** No more may be pinned. */
 	full: boolean;
 	onTogglePin(index: number): void;
+	/** For a moderator (decision 0024): Edit on each other member's row. */
+	moderation?: {
+		/** The member being edited, if any. */
+		edited: number | null;
+		/** Another member has changes not saved, so no other may be opened. */
+		locked: boolean;
+		onEdit(index: number): void;
+	};
 }
 
 /** A row per member with their count and share, most complete first, and pins for the grid. */
@@ -34,6 +42,7 @@ export function MemberSummary({
 	pinned,
 	full,
 	onTogglePin,
+	moderation,
 }: SummaryProps) {
 	const [search, setSearch] = useState('');
 	const [rows, setRows] = useState(SUMMARY_ROWS);
@@ -77,6 +86,7 @@ export function MemberSummary({
 									<th scope="col">Items</th>
 									<th scope="col">Share</th>
 									{pinning && <th scope="col">Grid</th>}
+									{moderation && <th scope="col">Entries</th>}
 								</tr>
 							</thead>
 							<tbody>
@@ -124,6 +134,24 @@ export function MemberSummary({
 															onClick={() => onTogglePin(index)}
 														>
 															{isPinned ? 'Unpin' : 'Pin'}
+														</button>
+													)}
+												</td>
+											)}
+											{moderation && (
+												<td>
+													{index === you ? (
+														''
+													) : index === moderation.edited ? (
+														'Editing'
+													) : (
+														<button
+															type="button"
+															aria-label={`Edit ${label}'s entries`}
+															disabled={moderation.locked}
+															onClick={() => moderation.onEdit(index)}
+														>
+															Edit
 														</button>
 													)}
 												</td>
