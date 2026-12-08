@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { catalogProblemText, createCollection, deleteCollection, loadCatalog } from '../src/catalog.ts';
+import {
+	addItem,
+	catalogProblemText,
+	createCollection,
+	deleteCollection,
+	editItem,
+	itemProblemText,
+	loadCatalog,
+	removeItems,
+} from '../src/catalog.ts';
 
 const answering = (status: number, body: unknown) =>
 	vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status })));
@@ -9,7 +18,7 @@ describe('the catalog client (B8e)', () => {
 		const catalog = {
 			collection: { id: 7, name: 'FF14 Mounts' },
 			categories: ['Trials'],
-			items: [{ id: 11, name: 'Kirin', category: 'Trials' }],
+			items: [{ id: 11, name: 'Kirin', category: 'Trials', obtained: 1 }],
 			members: 2,
 		};
 
@@ -45,5 +54,34 @@ describe('the catalog client (B8e)', () => {
 
 	it('names the refused name, trimmed', () => {
 		expect(catalogProblemText('duplicate', ' Minions ')).toBe('This server already has a collection named “Minions”.');
+	});
+});
+
+describe("the catalog client's items (B8f)", () => {
+	it('sends each change to its route, as JSON', async () => {
+		const added = answering(200, { id: 14, name: 'Bismarck', category: 'Trials' });
+		const edited = answering(200, { id: 11, name: 'Kirin', category: 'Hunts' });
+		const removed = answering(200, { removed: 2 });
+
+		expect(await addItem('123', 7, { name: 'Bismarck', category: '' }, added as never)).toEqual({
+			ok: true,
+			value: { id: 14, name: 'Bismarck', category: 'Trials' },
+		});
+		expect(await editItem('123', 7, { item: 11, category: 'hunts' }, edited as never)).toMatchObject({ ok: true });
+		expect(await removeItems('123', 7, [11, 12], removed as never)).toEqual({ ok: true, value: { removed: 2 } });
+		const sent = (fetchFn: ReturnType<typeof answering>) => {
+			const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+			return [url, JSON.parse(init.body as string)];
+		};
+		expect(sent(added)).toEqual(['/api/servers/123/collections/7/items', { name: 'Bismarck', category: '' }]);
+		expect(sent(edited)).toEqual(['/api/servers/123/collections/7/items/edit', { item: 11, category: 'hunts' }]);
+		expect(sent(removed)).toEqual(['/api/servers/123/collections/7/items/remove', { items: [11, 12] }]);
+	});
+
+	it("words an item's refusals as about an item, and the rest as the collection's", () => {
+		expect(itemProblemText('duplicate', ' Kirin ')).toBe('This collection already has an item named “Kirin”.');
+		expect(itemProblemText('limit')).toBe('This collection has 500 items, the most it can hold.');
+		expect(itemProblemText('invalid')).toBe("An item's name needs 1 to 80 characters, and its category at most 50.");
+		expect(itemProblemText('not-admin')).toBe(catalogProblemText('not-admin'));
 	});
 });
