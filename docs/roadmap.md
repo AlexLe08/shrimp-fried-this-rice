@@ -1669,8 +1669,11 @@ them ahead of items 5 and 6.
    (B8b, choosing that channel on the settings page, B8c, the Save's
    route and the page's edit mode, and B8d, taking a member out, are
    done, Done above, and tried live). Left: trying B8d's Take out of a
-   member who has left the server live, then the catalog's actions
-   (B8e onwards), to plan with the owner.
+   member who has left the server live, then the catalog's actions for
+   admins, planned with the owner on 2026-12-08: on a Catalog page of
+   its own, B8e (creating, renaming and deleting a collection), B8f
+   (adding, editing and removing items, several at once) and B8g
+   (importing a CSV, and the export without member IDs).
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding
