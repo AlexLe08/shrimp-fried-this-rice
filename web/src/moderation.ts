@@ -93,70 +93,116 @@ function isSaveResult(body: unknown): body is SaveResult {
 
 export type SaveAnswer = { ok: true; value: SaveResult } | { ok: false; problem: SaveProblem };
 
-export async function saveMemberEntries(
-	guildId: string,
-	collectionId: number,
-	member: EditTarget,
-	batch: { obtained: number[]; missing: number[] },
-	fetchFn: typeof fetch = fetch,
-): Promise<SaveAnswer> {
+/** What the bot made of a Take out (POST …/members/remove). */
+export interface TakeOutResult {
+	/** How many items the member had marked obtained, which went with them. */
+	entries: number;
+	/** 'refused' by Discord after the change, which stands; 'left-server': taken out without a notice. */
+	notice: 'sent' | 'refused' | 'left-server';
+}
+
+function isTakeOutResult(body: unknown): body is TakeOutResult {
+	return (
+		isObject(body) &&
+		typeof body['entries'] === 'number' &&
+		(body['notice'] === 'sent' || body['notice'] === 'refused' || body['notice'] === 'left-server')
+	);
+}
+
+export type TakeOutAnswer = { ok: true; value: TakeOutResult } | { ok: false; problem: SaveProblem };
+
+// A moderator's request about one member: a Save and a Take out are refused alike.
+async function postAboutMember<T>(
+	url: string,
+	body: object,
+	isResult: (body: unknown) => body is T,
+	fetchFn: typeof fetch,
+): Promise<{ ok: true; value: T } | { ok: false; problem: SaveProblem }> {
 	let response: Response;
-	let body: unknown;
+	let answer: unknown;
 	try {
-		response = await fetchFn(`${collectionUrl(guildId, collectionId)}/members/entries`, {
+		response = await fetchFn(url, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ member, ...batch }),
+			body: JSON.stringify(body),
 		});
-		body = await response.json();
+		answer = await response.json();
 	} catch {
 		// Not the bot's JSON: Cloudflare's page while the bot restarts, or no answer at all.
 		return { ok: false, problem: 'unreachable' };
 	}
-	if (response.ok) return isSaveResult(body) ? { ok: true, value: body } : { ok: false, problem: 'failed' };
+	if (response.ok) return isResult(answer) ? { ok: true, value: answer } : { ok: false, problem: 'failed' };
 	if (response.status === 401) return { ok: false, problem: 'signed-out' };
 	if (response.status === 404) return { ok: false, problem: 'not-found' };
 	if (response.status === 429) return { ok: false, problem: 'too-many-requests' };
-	const error = isObject(body) ? body['error'] : undefined;
+	const error = isObject(answer) ? answer['error'] : undefined;
 	return {
 		ok: false,
 		problem: typeof error === 'string' && NAMED_ERRORS.has(error) ? (error as SaveProblem) : 'failed',
 	};
 }
 
-/** A refused Save in words, naming the member. */
-export function saveProblemText(problem: SaveProblem, member: string): string {
+export function saveMemberEntries(
+	guildId: string,
+	collectionId: number,
+	member: EditTarget,
+	batch: { obtained: number[]; missing: number[] },
+	fetchFn: typeof fetch = fetch,
+): Promise<SaveAnswer> {
+	const url = `${collectionUrl(guildId, collectionId)}/members/entries`;
+	return postAboutMember(url, { member, ...batch }, isSaveResult, fetchFn);
+}
+
+/** Takes the member out of the collection with their entries, telling them in the notices channel (decision 0024). */
+export function takeOutMember(
+	guildId: string,
+	collectionId: number,
+	member: EditTarget,
+	fetchFn: typeof fetch = fetch,
+): Promise<TakeOutAnswer> {
+	const url = `${collectionUrl(guildId, collectionId)}/members/remove`;
+	return postAboutMember(url, { member }, isTakeOutResult, fetchFn);
+}
+
+/** A refused Save or Take out in words, naming the member. */
+export function saveProblemText(problem: SaveProblem, member: string, action: 'save' | 'take-out' = 'save'): string {
+	const saving = action === 'save';
+	const nothing = saving ? 'nothing was saved' : 'no one was taken out';
+	const Nothing = saving ? 'Nothing was saved' : 'No one was taken out';
+	const again = saving ? 'Save again' : 'try again';
 	switch (problem) {
 		case 'signed-out':
-			return "You're signed out, so nothing was saved. Sign in on the dashboard, then open this page again.";
+			return `You're signed out, so ${nothing}. Sign in on the dashboard, then open this page again.`;
 		case 'not-found':
-			return "Not found, so nothing was saved: the collection may be gone, or Discord didn't answer. Try again in a minute.";
+			return `Not found, so ${nothing}: the collection may be gone, or Discord didn't answer. Try again in a minute.`;
 		case 'too-many-requests':
-			return 'Too many requests, so nothing was saved. Wait a minute, then Save again.';
+			return `Too many requests, so ${nothing}. Wait a minute, then ${again}.`;
 		case 'timed-out':
-			return "You're in timeout in this server, so you can't change members' entries until it ends.";
+			return `You're in timeout in this server, so you can't change ${saving ? "members' entries" : "a collection's members"} until it ends.`;
 		case 'not-moderator':
-			return "You're no longer a moderator here, so nothing was saved.";
+			return `You're no longer a moderator here, so ${nothing}.`;
 		case 'members-changed':
-			return `The collection's members changed since the page loaded, so nothing was saved. Look again, and edit ${member} anew if needed.`;
+			return `The collection's members changed since the page loaded, so ${nothing}. Look again, and ${saving ? 'edit' : 'take'} ${member} ${saving ? 'anew' : 'out anew'} if needed.`;
 		case 'yourself':
-			return 'That column is yours: tick it as your own, without a Save.';
+			return saving
+				? 'That column is yours: tick it as your own, without a Save.'
+				: 'That column is yours: `/collection leave` takes you out.';
 		case 'no-notices-channel':
-			return `Nothing was saved: this server has no notices channel, where the bot tells ${member} of the change. An admin sets it on the server settings page.`;
+			return `${Nothing}: this server has no notices channel, where the bot tells ${member} of the change. An admin sets it on the server settings page.`;
 		case 'notices-channel-missing':
-			return `Nothing was saved: the server's notices channel is gone. An admin chooses another on the server settings page.`;
+			return `${Nothing}: the server's notices channel is gone. An admin chooses another on the server settings page.`;
 		case 'bot-cannot-post':
-			return `Nothing was saved: the bot can't post in the server's notices channel, to tell ${member}. An admin gives it View Channel and Send Messages there, or chooses another on the server settings page.`;
+			return `${Nothing}: the bot can't post in the server's notices channel, to tell ${member}. An admin gives it View Channel and Send Messages there, or chooses another on the server settings page.`;
 		case 'member-left':
-			return `${member} has left the server, so nothing was saved.`;
+			return `${member} has left the server, so ${nothing}.`;
 		case 'member-cannot-see':
-			return `${member} can't see the server's notices channel, so they couldn't be told, and nothing was saved. An admin chooses a channel every member can see on the server settings page.`;
+			return `${member} can't see the server's notices channel, so they couldn't be told, and ${nothing}. An admin chooses a channel every member can see on the server settings page.`;
 		case 'unavailable':
-			return "Discord didn't answer about the member, so nothing was saved. Try again in a moment.";
+			return `Discord didn't answer about the member, so ${nothing}. Try again in a moment.`;
 		case 'unreachable':
-			return "The bot didn't answer, so nothing was saved. It may be restarting: Save again in a moment.";
+			return `The bot didn't answer, so ${nothing}. It may be restarting: ${again} in a moment.`;
 		case 'failed':
-			return 'Something went wrong, so nothing was saved. Please try again.';
+			return `Something went wrong, so ${nothing}. Please try again.`;
 	}
 }
 
@@ -181,6 +227,18 @@ export function savedText(result: SaveResult, member: string): string {
 		? `and ${member} was told in the server's notices channel.`
 		: `but Discord refused the message telling ${member}, so please let them know.`;
 	return `Saved, ${told}${skipped}`;
+}
+
+/** A Take out that went through, in words. */
+export function takenOutText(result: TakeOutResult, member: string): string {
+	switch (result.notice) {
+		case 'sent':
+			return `Took ${member} out of the collection, and they were told in the server's notices channel.`;
+		case 'refused':
+			return `Took ${member} out of the collection, but Discord refused the message telling them, so please let them know.`;
+		case 'left-server':
+			return `Took ${member} out of the collection. They've left the server, so no one was told.`;
+	}
 }
 
 /** The settings page an admin sets the notices channel on. */

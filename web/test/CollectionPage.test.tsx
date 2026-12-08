@@ -67,11 +67,12 @@ type Answer = { status: number; body: unknown };
 function renderPage({
 	entries = { status: 200, body: { changed: 1, skipped: 0 } },
 	join = { status: 200, body: { joined: true } },
+	remove = { status: 200, body: { entries: 3, notice: 'sent' } },
 	storage = memoryStorage(),
 	hold,
-}: { entries?: Answer; join?: Answer; storage?: Storage; hold?: Promise<unknown> } = {}) {
+}: { entries?: Answer; join?: Answer; remove?: Answer; storage?: Storage; hold?: Promise<unknown> } = {}) {
 	const fetchFn = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) => {
-		const answer = url.endsWith('/join') ? join : entries;
+		const answer = url.endsWith('/join') ? join : url.endsWith('/members/remove') ? remove : entries;
 		// Held back, as an answer that waits on Discord, until the test lets it go.
 		if (hold && !url.endsWith('/join')) await hold;
 		return new Response(JSON.stringify(answer.body), { status: answer.status });
@@ -534,6 +535,159 @@ describe('a moderator', () => {
 
 		expect(screen.queryByRole('region', { name: 'Editing a member' })).toBeNull();
 		expect(screen.getByText("Nothing to save: Alex's entries were already so.")).toBeTruthy();
+	});
+
+	describe('taking a member out', () => {
+		const takeOutButton = () =>
+			within(editBar()).getByRole<HTMLButtonElement>('button', { name: 'Take out of this collection…' });
+
+		it('asks first, naming how many items they have, then takes them out by place and joining time', async () => {
+			const { fetchFn } = renderPage();
+			send(moderatorPage());
+			fireEvent.click(screen.getAllByRole('button', { name: "Edit Alex's entries" })[0]!);
+
+			fireEvent.click(takeOutButton());
+
+			expect(
+				within(editBar()).getByText(/Take Alex out of FF14 Mounts, with their entries \(3 items obtained\)\?/),
+			).toBeTruthy();
+			expect(theirs('Kirin').disabled).toBe(true);
+			expect(fetchFn).not.toHaveBeenCalled();
+
+			fireEvent.click(within(editBar()).getByRole('button', { name: 'Take out' }));
+			await act(() => vi.advanceTimersByTimeAsync(0));
+
+			expect(posted(fetchFn)).toEqual([
+				[`/api/servers/${GUILD}/collections/7/members/remove`, { member: { place: 1, joinedAt: 20 } }],
+			]);
+			expect(screen.queryByRole('region', { name: 'Editing a member' })).toBeNull();
+			expect(
+				screen.getByText("Took Alex out of the collection, and they were told in the server's notices channel."),
+			).toBeTruthy();
+		});
+
+		it('goes back to editing on Cancel, sending nothing', () => {
+			const { fetchFn } = renderPage();
+			send(moderatorPage());
+			fireEvent.click(screen.getAllByRole('button', { name: "Edit Alex's entries" })[0]!);
+			fireEvent.click(takeOutButton());
+
+			fireEvent.click(within(editBar()).getByRole('button', { name: 'Cancel' }));
+
+			expect(takeOutButton().disabled).toBe(false);
+			expect(theirs('Kirin').disabled).toBe(false);
+			expect(fetchFn).not.toHaveBeenCalled();
+		});
+
+		it('is not offered while changes wait for a Save', () => {
+			renderPage();
+			send(moderatorPage());
+			fireEvent.click(screen.getAllByRole('button', { name: "Edit Alex's entries" })[0]!);
+
+			fireEvent.click(theirs('Kirin'));
+
+			expect(takeOutButton().disabled).toBe(true);
+		});
+
+		it('says why it was refused, keeping the member open, and links the settings for a notices channel', async () => {
+			renderPage({ remove: { status: 409, body: { error: 'bot-cannot-post' } } });
+			send(moderatorPage());
+			fireEvent.click(screen.getAllByRole('button', { name: "Edit Alex's entries" })[0]!);
+			fireEvent.click(takeOutButton());
+
+			fireEvent.click(within(editBar()).getByRole('button', { name: 'Take out' }));
+			await act(() => vi.advanceTimersByTimeAsync(0));
+
+			expect(
+				screen.getByText(/^No one was taken out: the bot can't post in the server's notices channel/),
+			).toBeTruthy();
+			expect(screen.getByRole('link', { name: 'Server settings' })).toBeTruthy();
+			expect(takeOutButton().disabled).toBe(false);
+		});
+
+		it('moves focus to the question, and back to the button on Cancel', () => {
+			renderPage();
+			send(moderatorPage());
+			fireEvent.click(screen.getAllByRole('button', { name: "Edit Alex's entries" })[0]!);
+
+			fireEvent.click(takeOutButton());
+
+			const confirm = within(editBar()).getByRole('button', { name: 'Take out' });
+			expect(document.activeElement).toBe(confirm);
+			expect(confirm.getAttribute('aria-describedby')).toBe('take-out-question');
+			expect(document.getElementById('take-out-question')!.textContent).toMatch(/^Take Alex out of FF14 Mounts/);
+
+			fireEvent.click(within(editBar()).getByRole('button', { name: 'Cancel' }));
+
+			expect(document.activeElement).toBe(takeOutButton());
+		});
+
+		// Its answer waits on Discord for the notice; the stream's data often comes first.
+		it('opens no one else while it is sent, keeps saying so when the stream drops the member first, and ends at the answer', async () => {
+			let answer: () => void = () => {};
+			renderPage({
+				remove: { status: 200, body: { entries: 3, notice: 'refused' } },
+				hold: new Promise<void>((resolve) => (answer = resolve)),
+			});
+			send(moderatorPage());
+			fireEvent.click(screen.getAllByRole('button', { name: "Edit Alex's entries" })[0]!);
+			fireEvent.click(takeOutButton());
+			fireEvent.click(within(editBar()).getByRole('button', { name: 'Take out' }));
+			await act(() => vi.advanceTimersByTimeAsync(0));
+
+			expect(within(editBar()).getByText('Taking Alex out of the collection…')).toBeTruthy();
+			expect(document.activeElement).toBe(editBar());
+			expect(within(editBar()).getByRole<HTMLButtonElement>('button', { name: 'Discard' }).disabled).toBe(true);
+			for (const button of screen.getAllByRole<HTMLButtonElement>('button', {
+				name: "Edit Unknown member 3's entries",
+			})) {
+				expect(button.disabled).toBe(true);
+			}
+
+			const [bea, , gone] = viewerPage().page.members;
+			send(moderatorPage([bea!, gone!], [10, 30]));
+			expect(within(editBar()).getByText('Taking Alex out of the collection…')).toBeTruthy();
+
+			answer();
+			await act(() => vi.advanceTimersByTimeAsync(0));
+
+			expect(screen.queryByRole('region', { name: 'Editing a member' })).toBeNull();
+			expect(
+				screen.getByText(
+					'Took Alex out of the collection, but Discord refused the message telling them, so please let them know.',
+				),
+			).toBeTruthy();
+		});
+
+		it('is offered in a collection with no items', async () => {
+			const { fetchFn } = renderPage();
+			const page = moderatorPage();
+			send({ ...page, page: { ...page.page, categories: [], items: [] } });
+			fireEvent.click(screen.getByRole('button', { name: "Edit Alex's entries" }));
+
+			fireEvent.click(takeOutButton());
+			expect(within(editBar()).getByText(/with their entries \(0 items obtained\)/)).toBeTruthy();
+			fireEvent.click(within(editBar()).getByRole('button', { name: 'Take out' }));
+			await act(() => vi.advanceTimersByTimeAsync(0));
+
+			expect(posted(fetchFn)).toEqual([
+				[`/api/servers/${GUILD}/collections/7/members/remove`, { member: { place: 1, joinedAt: 20 } }],
+			]);
+		});
+
+		it('says no one was told of a member who had left the server', async () => {
+			renderPage({ remove: { status: 200, body: { entries: 3, notice: 'left-server' } } });
+			send(moderatorPage());
+			fireEvent.click(screen.getAllByRole('button', { name: "Edit Alex's entries" })[0]!);
+			fireEvent.click(takeOutButton());
+
+			fireEvent.click(within(editBar()).getByRole('button', { name: 'Take out' }));
+			await act(() => vi.advanceTimersByTimeAsync(0));
+
+			expect(
+				screen.getByText("Took Alex out of the collection. They've left the server, so no one was told."),
+			).toBeTruthy();
+		});
 	});
 
 	it('says a moderator who lost the role can no longer save, not that the member left', () => {

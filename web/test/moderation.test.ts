@@ -6,6 +6,8 @@ import {
 	saveMemberEntries,
 	saveProblemText,
 	savedText,
+	takeOutMember,
+	takenOutText,
 	type SaveProblem,
 } from '../src/moderation.ts';
 
@@ -112,6 +114,35 @@ describe('saveMemberEntries', () => {
 	});
 });
 
+describe('takeOutMember', () => {
+	const answer = (status: number, body: unknown) =>
+		vi.fn<typeof fetch>(() => Promise.resolve(new Response(JSON.stringify(body), { status })));
+
+	it('posts the member as JSON, and reads what the bot made of it', async () => {
+		const fetchFn = answer(200, { entries: 12, notice: 'left-server' });
+
+		const result = await takeOutMember(GUILD, 7, { place: 1, joinedAt: 20 }, fetchFn);
+
+		expect(result).toEqual({ ok: true, value: { entries: 12, notice: 'left-server' } });
+		const [url, init] = fetchFn.mock.calls[0]!;
+		expect(url).toBe(`/api/servers/${GUILD}/collections/7/members/remove`);
+		expect(init?.method).toBe('POST');
+		expect(JSON.parse(init?.body as string)).toEqual({ member: { place: 1, joinedAt: 20 } });
+	});
+
+	it.each<[number, unknown, SaveProblem]>([
+		[409, { error: 'members-changed' }, 'members-changed'],
+		[409, { error: 'bot-cannot-post' }, 'bot-cannot-post'],
+		[200, { entries: 1, notice: 'maybe' }, 'failed'],
+		[200, { changed: 1, skipped: 0, told: true }, 'failed'],
+	])('reads a %i answer of %j as %s', async (status, body, problem) => {
+		expect(await takeOutMember(GUILD, 7, { place: 0, joinedAt: 1 }, answer(status, body))).toEqual({
+			ok: false,
+			problem,
+		});
+	});
+});
+
 describe('the texts', () => {
 	it('says whether the member was told, and what was skipped', () => {
 		expect(savedText({ changed: 2, skipped: 0, told: true }, 'Bea')).toBe(
@@ -130,5 +161,32 @@ describe('the texts', () => {
 		expect(needsSettings('no-notices-channel')).toBe(true);
 		expect(needsSettings('bot-cannot-post')).toBe(true);
 		expect(needsSettings('members-changed')).toBe(false);
+	});
+
+	it('says whether a member taken out was told, or had left the server', () => {
+		expect(takenOutText({ entries: 2, notice: 'sent' }, 'Bea')).toBe(
+			"Took Bea out of the collection, and they were told in the server's notices channel.",
+		);
+		expect(takenOutText({ entries: 2, notice: 'refused' }, 'Bea')).toBe(
+			'Took Bea out of the collection, but Discord refused the message telling them, so please let them know.',
+		);
+		expect(takenOutText({ entries: 0, notice: 'left-server' }, 'Bea')).toBe(
+			"Took Bea out of the collection. They've left the server, so no one was told.",
+		);
+	});
+
+	it('words a refused Take out as such, the Save as before', () => {
+		expect(saveProblemText('members-changed', 'Bea', 'take-out')).toBe(
+			"The collection's members changed since the page loaded, so no one was taken out. Look again, and take Bea out anew if needed.",
+		);
+		expect(saveProblemText('no-notices-channel', 'Bea', 'take-out')).toBe(
+			'No one was taken out: this server has no notices channel, where the bot tells Bea of the change. An admin sets it on the server settings page.',
+		);
+		expect(saveProblemText('unreachable', 'Bea', 'take-out')).toBe(
+			"The bot didn't answer, so no one was taken out. It may be restarting: try again in a moment.",
+		);
+		expect(saveProblemText('unreachable', 'Bea')).toBe(
+			"The bot didn't answer, so nothing was saved. It may be restarting: Save again in a moment.",
+		);
 	});
 });

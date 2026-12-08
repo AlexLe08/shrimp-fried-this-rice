@@ -114,6 +114,24 @@ export async function noticeToMember(
 	}
 }
 
+export interface MemberRemovedNotice {
+	memberId: string;
+	moderatorId: string;
+	collectionName: string;
+	/** How many items they had marked obtained, which went with them. */
+	entries: number;
+	/** From the dashboard's Take out (decision 0024), rather than `/collectionadmin member remove`. */
+	onDashboard: boolean;
+}
+
+/** A moderator taking a member out of a collection, pinging the member, from the command or the dashboard. */
+export function memberRemovedNotice(notice: MemberRemovedNotice): string {
+	const { memberId, moderatorId, collectionName, entries, onDashboard } = notice;
+	const where = onDashboard ? ' on the dashboard' : '';
+	const back = onDashboard ? '`/collection join`, or Join on the collections page,' : '`/collection join`';
+	return `<@${memberId}>, <@${moderatorId}> took you out of ${shown(collectionName)}${where}, with your entries (${itemCount(entries)} obtained). If that was a mistake, ${back} puts you back, though your entries need adding again.`;
+}
+
 export interface DashboardEntriesNotice {
 	memberId: string;
 	moderatorId: string;

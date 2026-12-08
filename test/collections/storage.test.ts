@@ -33,6 +33,7 @@ import {
 	isCollectionMember,
 	joinCollection,
 	leaveCollection,
+	takeOutMember,
 	markMissing,
 	markObtained,
 	nameKey,
@@ -432,6 +433,56 @@ describe('members and entries', () => {
 	});
 });
 
+describe('takeOutMember', () => {
+	it('takes the member out with their entries in that collection only, counting the entries', () => {
+		const mounts = collection();
+		const minions = collection('Minions');
+		const kirin = item(mounts, 'Kirin');
+		const ixion = item(mounts, 'Ixion');
+		const wind = item(minions, 'Wind-up');
+		joinCollection('g1', mounts.id, 'u1', 5);
+		markObtained('g1', kirin.id, 'u1', 'u1', 6);
+		markObtained('g1', ixion.id, 'u1', 'mod1', 6);
+		markObtained('g1', kirin.id, 'u2', 'u2', 6);
+		markObtained('g1', wind.id, 'u1', 'u1', 6);
+
+		expect(takeOutMember('g1', mounts.id, 'u1', 5)).toBe(2);
+		expect(isCollectionMember(mounts.id, 'u1')).toBe(false);
+		expect(getCollectionEntries(mounts.id).map((e) => e.user_id)).toEqual(['u2']);
+		expect(getObtainedItemIds(minions.id, 'u1')).toEqual(new Set([wind.id]));
+	});
+
+	it('takes out a member with no entries, counting none', () => {
+		const c = collection();
+		joinCollection('g1', c.id, 'u1', 5);
+
+		expect(takeOutMember('g1', c.id, 'u1', 5)).toBe(0);
+		expect(isCollectionMember(c.id, 'u1')).toBe(false);
+	});
+
+	// The page named them by when they joined; one who left and joined again is someone else's column.
+	it('changes nothing for a member not in it, or in it since another time', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		markObtained('g1', kirin.id, 'u1', 'u1', 7);
+
+		expect(takeOutMember('g1', c.id, 'u1', 5)).toBe('not-member');
+		expect(takeOutMember('g1', c.id, 'u2', 5)).toBe('not-member');
+		expect(isCollectionMember(c.id, 'u1')).toBe(true);
+		expect(getCollectionEntries(c.id)).toHaveLength(1);
+	});
+
+	it("changes nothing for a collection that's gone or in another server", () => {
+		const c = collection();
+		joinCollection('g1', c.id, 'u1', 5);
+
+		expect(takeOutMember('g2', c.id, 'u1', 5)).toBeUndefined();
+		expect(isCollectionMember(c.id, 'u1')).toBe(true);
+		deleteCollection('g1', c.id);
+		expect(takeOutMember('g1', c.id, 'u1', 5)).toBeUndefined();
+	});
+});
+
 describe('applyEntryChanges', () => {
 	it("applies a batch of the member's ticks, with updated_by the member", () => {
 		const c = collection();
@@ -587,6 +638,7 @@ describe("telling a collection's open pages", () => {
 			['import', () => importItems('g1', c.id, [{ name: 'Ixion', category: 'Trials' }])],
 			['edit an item', () => updateItem('g1', kirin.id, { name: 'Kirin (Shinryu)' })],
 			['join', () => joinCollection('g1', c.id, 'u1', 1)],
+			['take out', () => takeOutMember('g1', c.id, 'u1', 1)],
 			['tick', () => markObtained('g1', kirin.id, 'u1', 'u1', 1)],
 			['untick', () => markMissing('g1', kirin.id, 'u1', 1)],
 			['tick from the page', () => applyEntryChanges('g1', c.id, 'u1', [kirin.id], [], 1)],
@@ -624,6 +676,7 @@ describe("telling a collection's open pages", () => {
 			['a batch of foreign ids', () => applyEntryChanges('g1', c.id, 'u2', [999], [], 2)],
 			['join again', () => joinCollection('g1', c.id, 'u1', 2)],
 			['leave when not in it', () => leaveCollection('g1', c.id, 'u2')],
+			['take out one in it since another time', () => takeOutMember('g1', c.id, 'u1', 99)],
 			['import only duplicates', () => importItems('g1', c.id, [{ name: 'Kirin', category: 'Trials' }])],
 			['a duplicate item', () => addItem('g1', c.id, { name: 'kirin', category: 'Trials' })],
 			['from another server', () => renameCollection('g2', c.id, 'Mine')],

@@ -27,7 +27,7 @@ export interface GridModeration {
 	editTicks: readonly boolean[];
 	/** Item places changed and not saved yet. */
 	pendingRows: ReadonlySet<number>;
-	/** False while a Save is under way, or once the page has stopped updating. */
+	/** False while a Save or a Take out is under way or asked, or once the page has stopped updating. */
 	canEdit: boolean;
 	/** Another member has changes not saved, so no other column may be opened. */
 	locked: boolean;

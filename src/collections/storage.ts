@@ -387,6 +387,20 @@ export function joinCollection(
 	return told(joined ? collectionId : undefined, joined);
 }
 
+// The member's entries and membership, in the caller's transaction.
+function deleteMember(collectionId: number, userId: string): { entries: number; member: number } {
+	const entries = db
+		.prepare(
+			`DELETE FROM collection_entries WHERE user_id = ?
+			 AND item_id IN (SELECT id FROM collection_items WHERE collection_id = ?)`,
+		)
+		.run(userId, collectionId).changes;
+	const member = db
+		.prepare('DELETE FROM collection_members WHERE collection_id = ? AND user_id = ?')
+		.run(collectionId, userId).changes;
+	return { entries, member };
+}
+
 /**
  * Takes the member out with all their entries: true if they were in it,
  * false if not, undefined if the collection isn't in the server.
@@ -394,18 +408,34 @@ export function joinCollection(
 export function leaveCollection(guildId: string, collectionId: number, userId: string): boolean | undefined {
 	const left = db.transaction(() => {
 		if (!getCollection(guildId, collectionId)) return undefined;
-		const entries = db
-			.prepare(
-				`DELETE FROM collection_entries WHERE user_id = ?
-				 AND item_id IN (SELECT id FROM collection_items WHERE collection_id = ?)`,
-			)
-			.run(userId, collectionId).changes;
-		const member = db
-			.prepare('DELETE FROM collection_members WHERE collection_id = ? AND user_id = ?')
-			.run(collectionId, userId).changes;
+		const { entries, member } = deleteMember(collectionId, userId);
 		return entries + member > 0;
 	})();
 	return told(left ? collectionId : undefined, left);
+}
+
+/**
+ * A moderator taking a member out on the dashboard (decision 0024): only if
+ * they're still in it with the joining time the page named them by, as they
+ * may have left, or left and joined again, while Discord was asked. How many
+ * entries went with them, for the notice; 'not-member' if they're not
+ * there so; undefined if the collection isn't in the server.
+ */
+export function takeOutMember(
+	guildId: string,
+	collectionId: number,
+	userId: string,
+	joinedAt: number,
+): number | 'not-member' | undefined {
+	const result = db.transaction((): number | 'not-member' | undefined => {
+		if (!getCollection(guildId, collectionId)) return undefined;
+		const member = db
+			.prepare('SELECT 1 FROM collection_members WHERE collection_id = ? AND user_id = ? AND joined_at = ?')
+			.get(collectionId, userId, joinedAt);
+		if (member === undefined) return 'not-member';
+		return deleteMember(collectionId, userId).entries;
+	})();
+	return told(typeof result === 'number' ? collectionId : undefined, result);
 }
 
 export function isCollectionMember(collectionId: number, userId: string): boolean {

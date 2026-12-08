@@ -1553,6 +1553,23 @@ Later item), not a follow-up.
   in a dialog, as the plan put it. Not tried live: the whole edit on the
   live dashboard, and so the notice in Discord (the bot's half's list
   above).
+- **Taking a member out on the collections page** (2026-12-08, B8d of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decision 0024). `POST /api/servers/:guildId/collections/:collectionId/members/remove`
+  (`moderator`), with the Save's checks, except that a member who has
+  left the server is taken out without a notice (decision 0023's
+  exception); `takeOutMember` checks the joining time again in its
+  transaction, so a member who left and joined again meanwhile isn't
+  taken out. The notice's text is shared with `/collectionadmin member
+  remove` (`memberRemovedNotice`), whose words don't change. On the
+  page, **Take out of this collection…** in the edit bar, with a
+  confirmation naming how many items the member has. One choice made in
+  building it: the button sits in the bar of the member being edited,
+  offered only with no changes waiting, rather than beside every Edit
+  as the plan put it, so the summary and grid don't double their
+  buttons. Not tried live: as for B8c, the notice in Discord and the
+  permissions from `permissionsFor`, and a member who has left the
+  server answered as Unknown Member by the fetch.
 
 ## Next up
 
@@ -1639,10 +1656,10 @@ them ahead of items 5 and 6.
    after D2a's server settings page (item 2) and ahead of the rest of
    Track D's D2; decision 0024, accepted 2026-12-07): editing a member's entries
    with a Save that pings them once in the server's notices channel
-   (B8b, choosing that channel on the settings page, and B8c, the
-   Save's route and the page's edit mode, are done, Done above). Left:
-   trying B8c on the live dashboard, then taking a member out (B8d),
-   then the catalog's actions, planned when B8d is done.
+   (B8b, choosing that channel on the settings page, B8c, the Save's
+   route and the page's edit mode, and B8d, taking a member out, are
+   done, Done above). Left: trying B8c and B8d on the live dashboard,
+   then the catalog's actions (B8e onwards), to plan with the owner.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding

@@ -2106,8 +2106,10 @@ describe('route access', () => {
 	// Routes whose success needs more than one member's ticks to send: their
 	// own answer past the Origin check, not its 403. A moderator's Save names
 	// another member and needs a notices channel; collectionsApi.test.ts saves one.
+	// A Take out names a member too; moderatorRemove.test.ts takes one out.
 	const reachedStatus: Record<string, number> = {
 		'POST /api/servers/:guildId/collections/:collectionId/members/entries': 400,
+		'POST /api/servers/:guildId/collections/:collectionId/members/remove': 400,
 	};
 
 	// requireServer lets in any member, so each route must check its own right
@@ -2150,6 +2152,8 @@ describe('route access', () => {
 			'POST /servers/:guildId/minecraft/bridges/:bridgeId/remove': 303,
 			// Reached, not the guard's 404: a batch of ticks names no member.
 			'POST /api/servers/:guildId/collections/:collectionId/members/entries': 400,
+			// Reached, not the guard's 404: the test's body names no member.
+			'POST /api/servers/:guildId/collections/:collectionId/members/remove': 400,
 		};
 		const guarded = declared.filter((entry): entry is [string, keyof typeof levels] => entry[1] in levels);
 
