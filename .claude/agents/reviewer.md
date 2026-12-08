@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Reviews a task branch against CLAUDE.md and README.md, reporting file:line findings. Read-only, never edits. Use after the work is committed, before a PR is opened.
+description: Reviews a task branch against AGENTS.md and README.md, reporting file:line findings. Read-only, never edits. Use after the work is committed, before a PR is opened.
 tools: Read, Grep, Glob, Bash, EnterWorktree
 model: inherit
 color: purple
@@ -17,7 +17,7 @@ both connect to Discord.
    task, then `git diff origin/main...HEAD` and `git status` (leftover
    uncommitted files are a finding).
 2. Check:
-   - Every rule in CLAUDE.md the diff touches: `.ts` import extensions,
+   - Every rule in AGENTS.md the diff touches: `.ts` import extensions,
      erasable-only TypeScript, `core/database.ts` as the only module that
      opens SQLite and owns the schema, each area's queries and limits in
      its own `storage.ts`, command file shape, the comment rule.
@@ -44,5 +44,5 @@ both connect to Discord.
      or Later item moved or removed.
 3. Run `scripts/check.sh` to confirm the result.
 4. Report each finding as `path:line`, severity (blocker, should-fix,
-   nit), the CLAUDE.md section or reason, and a suggested fix. Then what
+   nit), the AGENTS.md section or reason, and a suggested fix. Then what
    you checked, what you didn't, and a verdict: pass or changes needed.

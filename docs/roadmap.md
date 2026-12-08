@@ -1573,6 +1573,13 @@ Later item), not a follow-up.
   `permissionsFor` held. Not tried live: a member who has left the
   server, answered as Unknown Member by the fetch and taken out without
   a notice.
+- **Agent handoff files** (2026-12-08, decision 0026, proposed). The
+  agent instructions move from `CLAUDE.md` to `AGENTS.md`, which Codex
+  CLI and Antigravity CLI read too; `CLAUDE.md` imports it. A "Handoff
+  between agents" section, `docs/status.md` updated in every commit,
+  agents' branches named `<agent>/<type>-<what>`, and the
+  `agent:claude`, `agent:codex` and `agent:free` issue labels, as in the
+  owner's other repositories. No runtime change.
 
 ## Next up
 
