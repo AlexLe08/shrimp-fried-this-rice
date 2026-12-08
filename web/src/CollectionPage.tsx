@@ -99,6 +99,13 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 	const [itemSearch, setItemSearch] = useState('');
 	const [edit, setEdit] = useState<MemberEdit | null>(null);
 	const [editMessage, setEditMessage] = useState<EditMessage | null>(null);
+	// Each step of a Take out unmounts the focused button, so focus is moved
+	// on: to the question's Take out, back to the trigger on Cancel, and to
+	// the bar while it's sent (its answer is read out in the live region).
+	const editBarRef = useRef<HTMLElement>(null);
+	const takeOutTriggerRef = useRef<HTMLButtonElement>(null);
+	const takeOutConfirmRef = useRef<HTMLButtonElement>(null);
+	const takeOutStep = useRef<MemberEdit['takeOut'] | null>(null);
 	// The latest data, for a Save's answer arriving after it.
 	const latest = useRef<ViewerPage | null>(null);
 
@@ -161,6 +168,16 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 		const pendingRows = new Set(target ? items.map((_, row) => row).filter((row) => editTicks[row] !== base[row]) : []);
 		return { target, base, editTicks, pendingRows };
 	}, [data, decoded, edit]);
+
+	useEffect(() => {
+		const step = edit?.takeOut ?? null;
+		const before = takeOutStep.current;
+		takeOutStep.current = step;
+		if (step === before) return;
+		if (step === 'confirming') takeOutConfirmRef.current?.focus();
+		else if (step === 'taking') editBarRef.current?.focus();
+		else if (step === 'idle' && before === 'confirming') takeOutTriggerRef.current?.focus();
+	}, [edit?.takeOut]);
 
 	// Closing the page or going elsewhere would lose them (decision 0024).
 	const unsaved = edit !== null && !edit.saved && (editView?.pendingRows.size ?? 0) > 0;
@@ -273,8 +290,16 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 		});
 	};
 
+	// Changes that no longer differ may linger in `pending`; a Take out drops them all anyway.
 	const askTakeOut = (asking: boolean) =>
-		setEdit((current) => current && { ...current, takeOut: asking ? 'confirming' : 'idle' });
+		setEdit(
+			(current) =>
+				current && {
+					...current,
+					...(asking && { pending: new Map<number, boolean>() }),
+					takeOut: asking ? 'confirming' : 'idle',
+				},
+		);
 	const takeOut = async () => {
 		if (!edit || !target) return;
 		const label = edit.label;
@@ -296,6 +321,94 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 		setEditMessage({ text: takenOutText(answer.value, label), ok: true, settings: false });
 	};
 	const obtainedNow = editBase.filter(Boolean).length;
+
+	// Above the grid, or alone for a collection with no items, whose members may still be taken out.
+	const editSection = (
+		<>
+			{/* Outside the live region, so a tick doesn't read the bar out again: each box's label says it isn't saved. */}
+			{edit && !edit.saved && (
+				<section aria-label="Editing a member" className="notice edit-bar" ref={editBarRef} tabIndex={-1}>
+					{!data.canModerate ? (
+						<p>You're no longer a moderator here, so you can't save these changes.</p>
+					) : edit.takeOut === 'taking' ? (
+						<p>Taking {edit.label} out of the collection…</p>
+					) : target ? (
+						<p>
+							Editing {edit.label}'s entries:{' '}
+							{pendingRows.size === 0
+								? 'tick or untick their items, then Save.'
+								: `${pendingRows.size} change${pendingRows.size === 1 ? '' : 's'} not saved yet.`}{' '}
+							Saving pings {edit.label} once in the server's notices channel.
+						</p>
+					) : (
+						<p>{edit.label} has left the collection meanwhile, so these changes can't be saved.</p>
+					)}
+					{locked && !edit.saving && edit.takeOut !== 'taking' && (
+						<p className="hint">Save or Discard these changes before editing someone else.</p>
+					)}
+					<button
+						type="button"
+						disabled={
+							!target || pendingRows.size === 0 || edit.saving || edit.takeOut !== 'idle' || !data.canModerate || final
+						}
+						onClick={() => void save()}
+					>
+						{edit.saving ? 'Saving…' : 'Save'}
+					</button>{' '}
+					<button type="button" disabled={edit.saving || edit.takeOut === 'taking'} onClick={discard}>
+						Discard
+					</button>{' '}
+					{edit.takeOut === 'confirming' && target && data.canModerate && !final ? (
+						<p id="take-out-question">
+							Take {edit.label} out of {page.collection.name}, with their entries ({obtainedNow} item
+							{obtainedNow === 1 ? '' : 's'} obtained)? This can't be undone. Unless they've left the server, they're
+							told in the server's notices channel.{' '}
+							<button
+								type="button"
+								ref={takeOutConfirmRef}
+								aria-describedby="take-out-question"
+								onClick={() => void takeOut()}
+							>
+								Take out
+							</button>{' '}
+							<button type="button" onClick={() => askTakeOut(false)}>
+								Cancel
+							</button>
+						</p>
+					) : (
+						<button
+							type="button"
+							ref={takeOutTriggerRef}
+							disabled={
+								!target ||
+								pendingRows.size > 0 ||
+								edit.saving ||
+								edit.takeOut === 'taking' ||
+								!data.canModerate ||
+								final
+							}
+							onClick={() => askTakeOut(true)}
+						>
+							{edit.takeOut === 'taking' ? 'Taking out…' : 'Take out of this collection…'}
+						</button>
+					)}
+				</section>
+			)}
+			<div aria-live="polite">
+				{editMessage && (
+					<p className={editMessage.ok ? 'notice notice-saved' : 'notice notice-problem'}>
+						{editMessage.text}
+						{editMessage.settings && (
+							<>
+								{' '}
+								<a href={settingsPath(guildId)}>Server settings</a>
+							</>
+						)}
+					</p>
+				)}
+			</div>
+		</>
+	);
 
 	const togglePin = (index: number) => {
 		const label = decoded.labels[index]!;
@@ -359,7 +472,10 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 			<section aria-labelledby="items-heading">
 				<h2 id="items-heading">Items ({items.length})</h2>
 				{items.length === 0 ? (
-					<p>This collection has no items yet.</p>
+					<>
+						<p>This collection has no items yet.</p>
+						{editSection}
+					</>
 				) : (
 					<>
 						<p className="hint">
@@ -396,91 +512,7 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 						<div aria-live="polite">
 							{ticks.notice && <p className="notice notice-problem">{noticeText(ticks.notice)}</p>}
 						</div>
-						{/* Outside the live region, so a tick doesn't read the bar out again: each box's label says it isn't saved. */}
-						{edit && !edit.saved && (
-							<section aria-label="Editing a member" className="notice edit-bar">
-								{!data.canModerate ? (
-									<p>You're no longer a moderator here, so you can't save these changes.</p>
-								) : edit.takeOut === 'taking' ? (
-									<p>Taking {edit.label} out of the collection…</p>
-								) : target ? (
-									<p>
-										Editing {edit.label}'s entries:{' '}
-										{pendingRows.size === 0
-											? 'tick or untick their items, then Save.'
-											: `${pendingRows.size} change${pendingRows.size === 1 ? '' : 's'} not saved yet.`}{' '}
-										Saving pings {edit.label} once in the server's notices channel.
-									</p>
-								) : (
-									<p>{edit.label} has left the collection meanwhile, so these changes can't be saved.</p>
-								)}
-								{locked && !edit.saving && edit.takeOut !== 'taking' && (
-									<p className="hint">Save or Discard these changes before editing someone else.</p>
-								)}
-								<button
-									type="button"
-									disabled={
-										!target ||
-										pendingRows.size === 0 ||
-										edit.saving ||
-										edit.takeOut !== 'idle' ||
-										!data.canModerate ||
-										final
-									}
-									onClick={() => void save()}
-								>
-									{edit.saving ? 'Saving…' : 'Save'}
-								</button>{' '}
-								<button type="button" disabled={edit.saving || edit.takeOut === 'taking'} onClick={discard}>
-									Discard
-								</button>{' '}
-								{edit.takeOut === 'confirming' ? (
-									<p>
-										Take {edit.label} out of {page.collection.name}, with their entries ({obtainedNow} item
-										{obtainedNow === 1 ? '' : 's'} obtained)? This can't be undone. Unless they've left the server,
-										they're told in the server's notices channel.{' '}
-										<button
-											type="button"
-											disabled={!target || !data.canModerate || final}
-											onClick={() => void takeOut()}
-										>
-											Take out
-										</button>{' '}
-										<button type="button" onClick={() => askTakeOut(false)}>
-											Cancel
-										</button>
-									</p>
-								) : (
-									<button
-										type="button"
-										disabled={
-											!target ||
-											pendingRows.size > 0 ||
-											edit.saving ||
-											edit.takeOut === 'taking' ||
-											!data.canModerate ||
-											final
-										}
-										onClick={() => askTakeOut(true)}
-									>
-										{edit.takeOut === 'taking' ? 'Taking out…' : 'Take out of this collection…'}
-									</button>
-								)}
-							</section>
-						)}
-						<div aria-live="polite">
-							{editMessage && (
-								<p className={editMessage.ok ? 'notice notice-saved' : 'notice notice-problem'}>
-									{editMessage.text}
-									{editMessage.settings && (
-										<>
-											{' '}
-											<a href={settingsPath(guildId)}>Server settings</a>
-										</>
-									)}
-								</p>
-							)}
-						</div>
+						{editSection}
 						{rows.length === 0 ? (
 							<p>No item matches.</p>
 						) : (

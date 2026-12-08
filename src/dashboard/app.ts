@@ -786,11 +786,13 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			const moderatorId = c.get('session').user_id;
 			// Leaving is the member's own to do, with /collection leave.
 			if (target.user_id === moderatorId) return c.json({ error: 'yourself' }, 400);
+			// Read before Discord is asked, as shutdown may close the database meanwhile.
+			const { noticesChannelId } = getServerSettings(server.id);
 			const member = await memberToNotify(guild, target.user_id);
 			if (!member) return c.json({ error: 'unavailable' }, 503);
 			let channel: PostableChannel | null = null;
 			if (member !== 'left') {
-				const found = noticesChannelToPost(guild, getServerSettings(server.id).noticesChannelId);
+				const found = noticesChannelToPost(guild, noticesChannelId);
 				if (typeof found === 'string') return c.json({ error: found }, 409);
 				if (!memberCanView(found, member)) return c.json({ error: 'member-cannot-see' }, 409);
 				channel = found;
