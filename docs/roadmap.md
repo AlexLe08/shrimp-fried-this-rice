@@ -1500,8 +1500,9 @@ Later item), not a follow-up.
   the levels combine): a role allowed for the bot as a whole still
   needs Manage Server, so the step says to allow it on the command
   itself. Loads after the rest of the page, again after a save and on
-  "Check again"; the step alone when Discord can't be read. Seen on a
-  live server after the deploy; the flowchart's rule that a bot-wide
+  "Check again"; the step alone when Discord can't be read. The owner
+  saw the section working on a production server after the deploy
+  (2026-12-07); the flowchart's rule that a bot-wide
   allow doesn't get past the default permission was then tried on the
   dev server (decision 0025's Context, fifth probe): it holds.
 
