@@ -1,11 +1,16 @@
-import { PermissionFlagsBits } from 'discord.js';
+import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/dashboard/app.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
-import { readRoleSettings } from '../../src/dashboard/settingsApi.ts';
+import { readNoticesChannel, readRoleSettings } from '../../src/dashboard/settingsApi.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
-import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings } from '../../src/settings/storage.ts';
+import {
+	MAX_ROLES_PER_TIER,
+	getServerSettings,
+	saveRoleSettings,
+	setNoticesChannel,
+} from '../../src/settings/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 import { createCollection } from '../../src/collections/storage.ts';
 import { testBridge } from '../minecraft/testBridge.ts';
@@ -564,4 +569,248 @@ describe('GET /api/servers/:guildId', () => {
 
 		expect(response.status).toBe(404);
 	});
+});
+
+describe('the notices channel, /api/servers/:guildId/settings/notices-channel (decisions 0024 and 0025)', () => {
+	const noticesPath = '/api/servers/g1/settings/notices-channel';
+	const view = PermissionFlagsBits.ViewChannel;
+	const send = PermissionFlagsBits.SendMessages;
+	const GENERAL = '100000000000000001';
+	const BOT_NOTICES = '100000000000000002';
+	const MOD_ONLY = '100000000000000003';
+	const ANNOUNCEMENTS = '100000000000000004';
+	const VOICE = '100000000000000005';
+	const NEWS = '100000000000000006';
+
+	// u-admin (an admin by role) can view and send in #general, #bot-notices,
+	// #news and the voice channel, only view #announcements, and not view
+	// #mod-only; the bot can post everywhere but #bot-notices.
+	function noticesApp(roles: Record<string, string[]> = { 'u-admin': ['r-admin'] }) {
+		const guild = fakeGuild(
+			'g1',
+			'Shrimp Hall',
+			{ 'u-owner': false, 'u-administrator': true, 'u-admin': false, 'u-mod': false },
+			{
+				[GENERAL]: 'general',
+				[BOT_NOTICES]: 'bot-notices',
+				[MOD_ONLY]: 'mod-only',
+				[ANNOUNCEMENTS]: 'announcements',
+				[VOICE]: 'Lounge',
+				[NEWS]: 'news',
+			},
+			{
+				ownerId: 'u-owner',
+				roles: Object.assign(roles, { 'u-mod': ['r-mod'] }),
+				serverRoles,
+				channelTypes: {
+					[ANNOUNCEMENTS]: ChannelType.GuildAnnouncement,
+					[NEWS]: ChannelType.GuildAnnouncement,
+					[VOICE]: ChannelType.GuildVoice,
+				},
+				botCan: Object.fromEntries([GENERAL, MOD_ONLY, ANNOUNCEMENTS, VOICE, NEWS].map((id) => [id, [view, send]])),
+				memberCan: {
+					'u-admin': {
+						[GENERAL]: [view, send],
+						[BOT_NOTICES]: [view, send],
+						[NEWS]: [view, send],
+						[VOICE]: [view, send],
+						[ANNOUNCEMENTS]: [view],
+					},
+				},
+			},
+		);
+		saveRoles(['r-admin'], ['r-mod']);
+		return { guild, app: createApp({ auth, client: fakeClient([guild]), now: () => NOW }) };
+	}
+
+	const adminChoices = [
+		{ id: BOT_NOTICES, name: 'bot-notices', botCanPost: false },
+		{ id: GENERAL, name: 'general', botCanPost: true },
+		{ id: NEWS, name: 'news', botCanPost: true },
+	];
+
+	describe('GET', () => {
+		it('gives an admin the text and announcement channels they can view and send in, by name, and whether the bot can post in each', async () => {
+			const { app } = noticesApp();
+
+			const response = await app.request(noticesPath, { headers: signedIn('u-admin') });
+
+			expect(response.status).toBe(200);
+			expect(await response.json()).toEqual({ current: { state: 'unset' }, choices: adminChoices });
+		});
+
+		it('offers the owner and an Administrator every text and announcement channel, as Discord lets them post anywhere', async () => {
+			const { app } = noticesApp();
+			const everyChannel = [
+				{ id: ANNOUNCEMENTS, name: 'announcements', botCanPost: true },
+				{ id: BOT_NOTICES, name: 'bot-notices', botCanPost: false },
+				{ id: GENERAL, name: 'general', botCanPost: true },
+				{ id: MOD_ONLY, name: 'mod-only', botCanPost: true },
+				{ id: NEWS, name: 'news', botCanPost: true },
+			];
+
+			for (const userId of ['u-owner', 'u-administrator']) {
+				const response = await app.request(noticesPath, { headers: signedIn(userId) });
+				expect(await response.json()).toMatchObject({ choices: everyChannel });
+			}
+		});
+
+		it('names the channel set, and whether the bot can post there', async () => {
+			const { app } = noticesApp();
+			setNoticesChannel('g1', BOT_NOTICES);
+
+			const response = await app.request(noticesPath, { headers: signedIn('u-admin') });
+
+			expect(await response.json()).toMatchObject({
+				current: { state: 'set', id: BOT_NOTICES, name: 'bot-notices', botCanPost: false },
+			});
+		});
+
+		it("doesn't name a channel set that this admin can't view", async () => {
+			const { app } = noticesApp();
+			setNoticesChannel('g1', MOD_ONLY);
+
+			const response = await app.request(noticesPath, { headers: signedIn('u-admin') });
+
+			expect(await response.json()).toMatchObject({ current: { state: 'hidden' } });
+		});
+
+		it('says the channel set is missing once it is deleted, without clearing it', async () => {
+			const { app, guild } = noticesApp();
+			setNoticesChannel('g1', GENERAL);
+			guild.channels.cache.delete(GENERAL);
+
+			const response = await app.request(noticesPath, { headers: signedIn('u-admin') });
+
+			expect(await response.json()).toMatchObject({ current: { state: 'missing' } });
+			expect(getServerSettings('g1').noticesChannelId).toBe(GENERAL);
+		});
+
+		it('answers 404 to a moderator, who is no admin', async () => {
+			const { app } = noticesApp();
+
+			const response = await app.request(noticesPath, { headers: signedIn('u-mod') });
+
+			expect(response.status).toBe(404);
+		});
+
+		it("answers 404 when Discord can't give the admin's permissions, logging why", async () => {
+			const { app, guild } = noticesApp();
+			const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+			// The guard's fetch answers; the fresh one for the channels fails.
+			const answer = guild.members.fetch.getMockImplementation()!;
+			guild.members.fetch.mockImplementationOnce(answer).mockRejectedValueOnce(new Error('Discord is down'));
+
+			const response = await app.request(noticesPath, { headers: signedIn('u-admin') });
+
+			expect(response.status).toBe(404);
+			expect(error).toHaveBeenCalledWith("Dashboard: couldn't fetch member u-admin in g1:", expect.any(Error));
+		});
+	});
+
+	describe('POST', () => {
+		it('sets a channel the admin can post in, answering with the setting as GET gives it', async () => {
+			const { app } = noticesApp();
+
+			const response = await app.request(noticesPath, post('u-admin', { channelId: NEWS }));
+
+			expect(response.status).toBe(200);
+			expect(await response.json()).toEqual({
+				current: { state: 'set', id: NEWS, name: 'news', botCanPost: true },
+				choices: adminChoices,
+			});
+			expect(getServerSettings('g1').noticesChannelId).toBe(NEWS);
+		});
+
+		it("accepts a channel the bot can't post in yet, saying so, as the admin may grant it after", async () => {
+			const { app } = noticesApp();
+
+			const response = await app.request(noticesPath, post('u-admin', { channelId: BOT_NOTICES }));
+
+			expect(response.status).toBe(200);
+			expect(await response.json()).toMatchObject({ current: { state: 'set', botCanPost: false } });
+		});
+
+		it('clears the channel with null', async () => {
+			const { app } = noticesApp();
+			setNoticesChannel('g1', GENERAL);
+
+			const response = await app.request(noticesPath, post('u-admin', { channelId: null }));
+
+			expect(await response.json()).toMatchObject({ current: { state: 'unset' } });
+			expect(getServerSettings('g1').noticesChannelId).toBeNull();
+		});
+
+		it('keeps the roles and the switch as they are', async () => {
+			const { app } = noticesApp();
+			saveRoles(['r-admin'], ['r-mod'], true);
+
+			await app.request(noticesPath, post('u-admin', { channelId: GENERAL }));
+
+			expect(getServerSettings('g1')).toEqual({
+				manageServerIsAdmin: true,
+				noticesChannelId: GENERAL,
+				adminRoleIds: ['r-admin'],
+				moderatorRoleIds: ['r-mod'],
+			});
+		});
+
+		it.each([
+			["one they can't view", MOD_ONLY],
+			['one they can view but not send in', ANNOUNCEMENTS],
+			['a voice channel', VOICE],
+			["one the server doesn't have", '100000000000000099'],
+		])('refuses %s, changing nothing', async (_, channelId) => {
+			const { app } = noticesApp();
+			setNoticesChannel('g1', GENERAL);
+
+			const response = await app.request(noticesPath, post('u-admin', { channelId }));
+
+			expect(response.status).toBe(400);
+			expect(await response.json()).toEqual({ error: 'unusable-channel' });
+			expect(getServerSettings('g1').noticesChannelId).toBe(GENERAL);
+		});
+
+		it('refuses a body that is not the setting, and one that is not JSON', async () => {
+			const { app } = noticesApp();
+
+			for (const body of [{}, { channelId: 'general' }, { channelId: 5 }, 'not json']) {
+				const response = await app.request(noticesPath, post('u-admin', body));
+				expect(response.status).toBe(400);
+				expect(await response.json()).toEqual({ error: 'invalid' });
+			}
+			const form = await app.request(
+				noticesPath,
+				post('u-admin', `channelId=${GENERAL}`, { 'content-type': 'application/x-www-form-urlencoded' }),
+			);
+			expect(form.status).toBe(415);
+			expect(getServerSettings('g1').noticesChannelId).toBeNull();
+		});
+
+		it('asks Discord afresh before saving, so an admin who lost the role within the 30 s answer is refused', async () => {
+			const roles: Record<string, string[]> = { 'u-admin': ['r-admin'] };
+			const { app } = noticesApp(roles);
+			expect((await app.request(noticesPath, { headers: signedIn('u-admin') })).status).toBe(200);
+
+			roles['u-admin'] = [];
+			const response = await app.request(noticesPath, post('u-admin', { channelId: GENERAL }));
+
+			expect(response.status).toBe(404);
+			expect(getServerSettings('g1').noticesChannelId).toBeNull();
+		});
+	});
+});
+
+describe('readNoticesChannel', () => {
+	it('reads a channel id, or null for none', () => {
+		expect(readNoticesChannel({ channelId: '100000000000000001' })).toEqual({ channelId: '100000000000000001' });
+		expect(readNoticesChannel({ channelId: null })).toEqual({ channelId: null });
+	});
+
+	it.each([null, 'x', {}, { channelId: '' }, { channelId: '123' }, { channelId: '1'.repeat(21) }, { channelId: 1 }])(
+		'reads %j as nothing',
+		(body) => {
+			expect(readNoticesChannel(body)).toBeNull();
+		},
+	);
 });

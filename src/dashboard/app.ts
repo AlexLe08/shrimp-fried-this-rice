@@ -6,7 +6,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
 import { secureHeaders } from 'hono/secure-headers';
 import { DiscordRateLimitedError, authorizeUrl, discordUserFromCode, type AuthConfig, type Fetch } from './auth.ts';
-import { serverAccess, type DashboardClient, type ServerRights } from './access.ts';
+import { serverAccess, type DashboardClient, type DashboardGuild, type ServerRights } from './access.ts';
 import { createFormTokens } from './formTokens.ts';
 import { createLoginGate } from './loginGate.ts';
 import {
@@ -73,8 +73,10 @@ import {
 	joinCollection,
 	setUsernameSettings,
 } from '../collections/storage.ts';
-import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings } from '../settings/storage.ts';
-import { readRoleSettings } from './settingsApi.ts';
+import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings, setNoticesChannel } from '../settings/storage.ts';
+import { readNoticesChannel, readRoleSettings } from './settingsApi.ts';
+import { adminMayChoose, noticesChannelChoices, noticesChannelState } from '../settings/noticesChannel.ts';
+import { isNoLongerMember } from '../core/discord.ts';
 import { commandAccessIn, type AccessRole, type CommandOverridesReader } from '../settings/commandAccess.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
@@ -200,6 +202,8 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/settings': 'admin',
 	'POST /api/servers/:guildId/settings': 'admin',
 	'GET /api/servers/:guildId/settings/command-access': 'admin',
+	'GET /api/servers/:guildId/settings/notices-channel': 'admin',
+	'POST /api/servers/:guildId/settings/notices-channel': 'admin',
 	'POST /minecraft/connect': 'helper',
 	'POST /minecraft/poll': 'helper',
 	'POST /minecraft/link': 'helper',
@@ -270,7 +274,8 @@ const formLimit = (maxSize: number) =>
 const smallForm = formLimit(1024);
 // A batch of ticks names at most a collection's 500 items, each a few digits.
 const entriesLimit = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
-// Who sees usernames: a flag and at most 10 role ids of 20 digits.
+// Who sees usernames: a flag and at most 10 role ids of 20 digits. The
+// notices channel: one id.
 const settingsLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
 // The server's settings: a flag and at most 10 role ids a tier, of 20 digits.
 const roleSettingsLimit = bodyLimit({ maxSize: 2048, onError: (c) => c.json({ error: 'too-large' }, 413) });
@@ -824,6 +829,58 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 				moderator: moderatorRoleIds.flatMap(roleOf),
 			}),
 		});
+	});
+
+	// The notices channel (decisions 0024 and 0025). Which channels an admin
+	// may choose depends on their own permissions in each, which the 30 s
+	// answer doesn't hold, so they're fetched afresh; asked on its own, as
+	// command access is, so the rest of the page doesn't wait on Discord.
+	const freshMember = async (guild: DashboardGuild, userId: string) => {
+		try {
+			return await guild.members.fetch({ user: userId, force: true, cache: false });
+		} catch (error) {
+			if (!isNoLongerMember(error)) {
+				console.error(`Dashboard: couldn't fetch member ${userId} in ${guild.id}:`, error);
+			}
+			return null;
+		}
+	};
+	const noticesChannelOf = (guild: DashboardGuild, admin: object, channelId: string | null) => ({
+		current: noticesChannelState(guild, admin, channelId),
+		choices: noticesChannelChoices(guild, admin),
+	});
+
+	app.get('/api/servers/:guildId/settings/notices-channel', requires('admin'), async (c) => {
+		const server = c.get('server');
+		const guild = guildIn(server.id);
+		// Read before Discord is asked, which may answer after shutdown has
+		// closed the database.
+		const { noticesChannelId } = getServerSettings(server.id);
+		const admin = guild && (await freshMember(guild, c.get('session').user_id));
+		if (!guild || !admin) return notFound(c);
+		return c.json(noticesChannelOf(guild, admin, noticesChannelId));
+	});
+
+	app.post('/api/servers/:guildId/settings/notices-channel', requires('admin'), settingsLimit, async (c) => {
+		const server = c.get('server');
+		if (!c.req.header('content-type')?.startsWith('application/json')) {
+			return c.json({ error: 'unsupported-content-type' }, 415);
+		}
+		const sent = readNoticesChannel(await c.req.json().catch(() => null));
+		if (!sent) return c.json({ error: 'invalid' }, 400);
+		// Two calls to Discord: the rights afresh (decision 0012), then the
+		// member for their permissions in the channel, which the rights don't keep.
+		const fresh = await freshRights(c);
+		const guild = guildIn(server.id);
+		const admin = fresh?.admin && guild ? await freshMember(guild, c.get('session').user_id) : null;
+		if (!guild || !admin) return notFound(c);
+		// A channel the bot can't post in is accepted, and the page says so: the
+		// admin may grant the bot its permissions after choosing.
+		if (sent.channelId !== null && !adminMayChoose(guild, admin, sent.channelId)) {
+			return c.json({ error: 'unusable-channel' }, 400);
+		}
+		setNoticesChannel(server.id, sent.channelId);
+		return c.json(noticesChannelOf(guild, admin, sent.channelId));
 	});
 
 	const pairingOff = (c: Context) =>

@@ -1858,7 +1858,14 @@ describe('who may manage Minecraft servers', () => {
 // signed out and, for a server's routes, as a manager of another server. The
 // Minecraft helper's routes have no login: they're tried without a seal.
 describe('route access', () => {
-	const app = createApp({ auth, client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u2: true })]), now: () => NOW });
+	const newApp = () =>
+		createApp({ auth, client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u2: true })]), now: () => NOW });
+	let app = newApp();
+	// A new app a test, so the rate limits count that test's requests alone:
+	// one app for every route ran past the 30 a minute an account may make.
+	beforeEach(() => {
+		app = newApp();
+	});
 	const served = [...new Set(app.routes.filter((r) => r.method !== 'ALL').map((r) => `${r.method} ${r.path}`))];
 	const declared = Object.entries(ROUTE_ACCESS);
 
@@ -1924,13 +1931,16 @@ describe('route access', () => {
 	const isApiPath = (path: string) => path.startsWith('/api/');
 	// What /app sends each /api/ write: who sees usernames to its settings, the
 	// roles as they are to the server's settings (so any admin may send them),
-	// a batch of ticks (of the item with that id) to a collection.
+	// no notices channel to its setting, a batch of ticks (of the item with
+	// that id) to a collection.
 	const apiBody = (path: string, itemId = 1) =>
 		path.endsWith('/collection-settings')
 			? JSON.stringify({ manageServer: true, roleIds: [] })
 			: path.endsWith('/settings')
 				? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
-				: JSON.stringify({ obtained: [itemId], missing: [] });
+				: path.endsWith('/notices-channel')
+					? JSON.stringify({ channelId: null })
+					: JSON.stringify({ obtained: [itemId], missing: [] });
 	const json = (method: string, headers: Record<string, string> = {}, body = '{"obtained":[1],"missing":[]}') =>
 		method === 'GET'
 			? { method, headers }

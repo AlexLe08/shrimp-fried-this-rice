@@ -22,3 +22,18 @@ export function readRoleSettings(body: unknown): RoleSettings | null {
 	}
 	return { manageServerIsAdmin, adminRoleIds, moderatorRoleIds };
 }
+
+// A Discord snowflake: 17 to 20 digits.
+const isChannelId = (value: unknown): value is string => typeof value === 'string' && /^\d{17,20}$/.test(value);
+
+/**
+ * The notices channel as the settings page sends it, `{ channelId: id | null }`
+ * (null for none), or null if it isn't that. Whether the admin may choose the
+ * channel is the route's to check, with the channel's permissions.
+ */
+export function readNoticesChannel(body: unknown): { channelId: string | null } | null {
+	if (typeof body !== 'object' || body === null) return null;
+	const { channelId } = body as Record<string, unknown>;
+	if (channelId !== null && !isChannelId(channelId)) return null;
+	return { channelId };
+}
