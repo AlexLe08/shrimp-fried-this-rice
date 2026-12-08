@@ -64,7 +64,13 @@ and `/reminder`'s own overrides gone: the server's list held one entry
 keyed by the application's id, the role allowed, also answered for the
 application's id as the command (200, 99 to 113 ms), and `/reminder`
 answered 10066 again. A command with overrides of its own and the
-application-wide ones at once wasn't tried.
+application-wide ones at once wasn't tried. A fifth time (after
+D2a-4b, 2026-12-07), in the Discord client rather than REST: a role
+with neither Manage Server nor Administrator, `@everyone` without them
+either, allowed in Integrations for the bot as a whole and not on any
+command, didn't give a second account holding only that role
+`/reminder` or `/recruit` (both defaulting to Manage Server); once the
+role was allowed on `/reminder` itself, `/reminder` appeared for it.
 
 Weighed with the owner:
 
@@ -202,7 +208,9 @@ Server owner and Administrators have rights to all the features by default simpl
   than judging each channel. Every kind of entry was seen in the probes: a role,
   `@everyone`, a channel and "All Channels" on a command, and a role
   for the application as a whole (keyed by the application's id). How
-  the two levels combine is from the flowchart, not a probe. As a read took up to 2.6 s, the section loads on its
+  the two levels combine is from the flowchart; the fifth probe
+  (Context) bore out its rule that an application-wide allow doesn't
+  get past the default, where the command's own allow does. As a read took up to 2.6 s, the section loads on its
   own after the rest of the page. Each check is two REST calls (the
   bot's commands and the server's command permissions), so the page
   asks only when opened, after a save, or when asked again, not on
