@@ -52,6 +52,7 @@ import {
 	collectionSnapshot,
 	pageFor,
 	readEntryChanges,
+	readMemberEntryChanges,
 	readUsernameSettings,
 	sharedPage,
 	type PageViewer,
@@ -67,15 +68,26 @@ import { MAX_REMINDERS_PER_GUILD, getGuildReminders, isGuildMasterEnabled } from
 import {
 	MAX_USERNAME_ROLES,
 	applyEntryChanges,
+	applyModeratorEntryChanges,
 	collectionTopic,
+	getCollection,
 	getCollections,
+	getItems,
+	getMembers,
 	getUsernameSettings,
 	joinCollection,
 	setUsernameSettings,
 } from '../collections/storage.ts';
 import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings, setNoticesChannel } from '../settings/storage.ts';
 import { readNoticesChannel, readRoleSettings } from './settingsApi.ts';
-import { adminMayChoose, noticesChannelChoices, noticesChannelState } from '../settings/noticesChannel.ts';
+import {
+	adminMayChoose,
+	memberCanView,
+	noticesChannelChoices,
+	noticesChannelState,
+	noticesChannelToPost,
+} from '../settings/noticesChannel.ts';
+import { dashboardEntriesNotice } from '../collections/admin/helpers.ts';
 import { isNoLongerMember } from '../core/discord.ts';
 import { commandAccessIn, type AccessRole, type CommandOverridesReader } from '../settings/commandAccess.ts';
 import { reminderState } from '../reminders/reminderState.ts';
@@ -196,6 +208,7 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/collections/:collectionId': 'member',
 	'POST /api/servers/:guildId/collections/:collectionId/entries': 'member',
 	'POST /api/servers/:guildId/collections/:collectionId/join': 'member',
+	'POST /api/servers/:guildId/collections/:collectionId/members/entries': 'moderator',
 	'GET /api/servers/:guildId/collections/:collectionId/events': 'member',
 	'GET /api/servers/:guildId/collection-settings': 'owner',
 	'POST /api/servers/:guildId/collection-settings': 'owner',
@@ -477,7 +490,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// Each server route names the right it needs, after requireServer has
 	// found the user's rights; the same 404 for one they lack, as for a
 	// server they're not in. `member` needs no more than the guard's check.
-	const RIGHT_OF = { admin: 'admin', owner: 'owner' } as const;
+	const RIGHT_OF = { admin: 'admin', moderator: 'moderator', owner: 'owner' } as const;
 	const requires =
 		(level: keyof typeof RIGHT_OF | 'member'): MiddlewareHandler<Env> =>
 		async (c, next) =>
@@ -518,11 +531,13 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return /^\d{1,15}$/.test(id) ? Number(id) : null;
 	};
 
-	// Decision 0021. From the 30 s answer, so a change to who may see them
-	// reaches a page within it, and an open stream at its next re-check.
+	// Decisions 0021 and 0025. From the 30 s answer, so a change to who may see
+	// usernames or moderate reaches a page within it, and an open stream at
+	// its next re-check.
 	const viewerOf = (userId: string, rights: ServerRights): PageViewer => ({
 		userId,
 		showUsernames: rights.seeUsernames,
+		moderator: rights.moderator,
 	});
 
 	// A page as every viewer who sees the same thing sees it. The database is
@@ -560,7 +575,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			() => buildPage(guildId, id, showUsernames),
 			{ reuse },
 		);
-		return shared && pageFor(shared, viewer.userId);
+		return shared && pageFor(shared, viewer);
 	};
 
 	app.get('/api/servers/:guildId/collections/:collectionId', requires('member'), async (c) => {
@@ -599,7 +614,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 				if (!rights) return 'not-found';
 				const before = viewer;
 				viewer = viewerOf(userId, rights);
-				return viewer.showUsernames === before.showUsernames ? null : 'reread';
+				const same = viewer.showUsernames === before.showUsernames && viewer.moderator === before.moderator;
+				return same ? null : 'reread';
 			},
 		});
 	});
@@ -638,6 +654,101 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const joined = joinCollection(server.id, id, c.get('session').user_id, now());
 		return joined === undefined ? notFound(c) : c.json({ joined });
 	});
+
+	// The member a Save would tell, fetched afresh for their permissions in
+	// the notices channel; 'left' if Discord says they're not in the server,
+	// null if it couldn't answer.
+	const memberToNotify = async (guild: DashboardGuild, userId: string) => {
+		try {
+			return await guild.members.fetch({ user: userId, force: true, cache: false });
+		} catch (error) {
+			if (isNoLongerMember(error)) return 'left' as const;
+			console.error(`Dashboard: couldn't fetch member ${userId} in ${guild.id} for a notice:`, error);
+			return null;
+		}
+	};
+
+	// A moderator's Save of another member's entries (decision 0024). Every
+	// check comes before the write, so a refused Save changes nothing; then one
+	// transaction, and one message in the notices channel pinging only that
+	// member. Refusals are 409s the page explains, as the moderator can act on
+	// each (set a channel, pick a member again).
+	app.post(
+		'/api/servers/:guildId/collections/:collectionId/members/entries',
+		requires('moderator'),
+		entriesLimit,
+		async (c) => {
+			const server = c.get('server');
+			const id = collectionIdOf(c);
+			if (id === null) return notFound(c);
+			if (!c.req.header('content-type')?.startsWith('application/json')) {
+				return c.json({ error: 'unsupported-content-type' }, 415);
+			}
+			const batch = readMemberEntryChanges(await c.req.json().catch(() => null));
+			if (!batch) return c.json({ error: 'invalid' }, 400);
+			// A role taken away within the 30 s answer counts (decision 0012).
+			const fresh = await freshRights(c);
+			if (!fresh) return notFound(c);
+			if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
+			if (!fresh.moderator) return c.json({ error: 'not-moderator' }, 403);
+			const collection = getCollection(server.id, id);
+			const guild = guildIn(server.id);
+			if (!collection || !guild) return notFound(c);
+			// Named by place and when they joined, as the page has no IDs
+			// (decision 0021): a member who left or joined since the page read
+			// shifts the places, and the joining time tells.
+			const target = getMembers(id)[batch.member.place];
+			if (target?.joined_at !== batch.member.joinedAt) return c.json({ error: 'members-changed' }, 409);
+			const moderatorId = c.get('session').user_id;
+			// Their own column is ticked as a member's, with no one to tell.
+			if (target.user_id === moderatorId) return c.json({ error: 'yourself' }, 400);
+			const channel = noticesChannelToPost(guild, getServerSettings(server.id).noticesChannelId);
+			if (typeof channel === 'string') return c.json({ error: channel }, 409);
+			const member = await memberToNotify(guild, target.user_id);
+			if (member === 'left') return c.json({ error: 'member-left' }, 409);
+			if (!member) return c.json({ error: 'unavailable' }, 503);
+			if (!memberCanView(channel, member)) return c.json({ error: 'member-cannot-see' }, 409);
+			// Checked again in the transaction: the members may have changed
+			// while Discord was asked.
+			const result = applyModeratorEntryChanges(
+				server.id,
+				id,
+				target.user_id,
+				moderatorId,
+				batch.obtained,
+				batch.missing,
+				now(),
+			);
+			if (result === undefined) return notFound(c);
+			if (result === 'not-joined') return c.json({ error: 'members-changed' }, 409);
+			const changed = result.obtained.length + result.missing.length;
+			if (changed === 0) return c.json({ changed, skipped: result.skipped, told: false });
+			// Read before the message is sent, which may finish after shutdown
+			// has closed the database.
+			const items = getItems(id);
+			const namesOf = (ids: number[]) => {
+				const wanted = new Set(ids);
+				return items.filter((item) => wanted.has(item.id)).map((item) => item.name);
+			};
+			const content = dashboardEntriesNotice({
+				memberId: target.user_id,
+				moderatorId,
+				collectionName: collection.name,
+				obtained: namesOf(result.obtained),
+				missing: namesOf(result.missing),
+			});
+			// The change stands if Discord refuses the message; the page asks
+			// the moderator to tell the member (decisions 0023 and 0024).
+			let told = true;
+			try {
+				await channel.send({ content, allowedMentions: { users: [target.user_id] } });
+			} catch (error) {
+				told = false;
+				console.error(`Dashboard: couldn't tell ${target.user_id} of a moderator's change to their entries:`, error);
+			}
+			return c.json({ changed, skipped: result.skipped, told });
+		},
+	);
 
 	app.get('/servers', async (c) => {
 		// A plain member sees a server only where there's a Minecraft server to

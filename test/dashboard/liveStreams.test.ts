@@ -32,6 +32,7 @@ import {
 import { Hono } from 'hono';
 import type { MemberNames } from '../../src/core/memberNames.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
+import { setRoles } from '../settings/roles.ts';
 
 const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
 const NOW = 1_000_000;
@@ -281,6 +282,20 @@ describe('GET /api/servers/:guildId/collections/:collectionId/events', () => {
 		await vi.advanceTimersByTimeAsync(RECHECK_MS);
 
 		expect(pageOf(await events.nextEvent()).members.map((member) => member.username)).toEqual(['handle-plain']);
+	});
+
+	// Decision 0024: the page offers Edit from its data's `canModerate`.
+	it('sends the page again at its re-check once the viewer is made a moderator, with when members joined', async () => {
+		const { app, c } = setUp();
+		const events = (await openStream(app, c, session('id-plain-2222'))).events!;
+		expect(JSON.parse(((await events.next()) as SseEvent).data)).toMatchObject({ canModerate: false });
+
+		setRoles('g1', { moderator: ['r-mod'] });
+		clock += ACCESS_CACHE_MS;
+		await vi.advanceTimersByTimeAsync(RECHECK_MS);
+
+		const event = await events.nextEvent();
+		expect(JSON.parse((event as SseEvent).data)).toMatchObject({ canModerate: true, joinedAt: [NOW] });
 	});
 
 	it('sends the page again at its re-check without usernames once the role is no longer chosen', async () => {
@@ -543,6 +558,25 @@ describe('one build a change, shared by the streams reading after it', () => {
 		expect({ ...plainPage, you: null }).toEqual(otherPage);
 		expect(JSON.stringify(ownerPage)).toContain('handle-owner');
 		expect(JSON.stringify(plainPage)).not.toContain('handle-');
+	});
+
+	// B8's plan asked how many builds a moderator's page adds: none, as when
+	// members joined is sent beside the shared page.
+	it("shares a moderator's build with those who see the same names, adding when members joined beside it", async () => {
+		setRoles('g1', { moderator: ['r-mod'] });
+		const { app, c, lookup } = counted();
+		const moderator = (await openStream(app, c, session('id-plain-2222'))).events!;
+		const other = (await openStream(app, c, session('id-new-4444'))).events!;
+		for (const events of [moderator, other]) await events.next();
+
+		markObtained('g1', item(c, 'Fox').id, 'id-plain-2222', 'id-plain-2222', NOW);
+		await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
+		const moderatorPage = JSON.parse(((await moderator.next()) as SseEvent).data);
+		const otherPage = JSON.parse(((await other.next()) as SseEvent).data);
+
+		expect(lookup).toHaveBeenCalledTimes(3);
+		expect(moderatorPage).toMatchObject({ you: 0, canModerate: true, joinedAt: [NOW] });
+		expect(otherPage).toEqual({ you: null, canModerate: false, page: moderatorPage.page });
 	});
 
 	it("reads afresh for a stream that opens after a change, rather than reusing that change's build", async () => {

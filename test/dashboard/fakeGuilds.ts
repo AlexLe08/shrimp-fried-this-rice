@@ -18,6 +18,8 @@ export interface FakeGuildPeople {
 	memberCan?: Record<string, Record<string, bigint[]>>;
 	/** Cached channels' types where not a text channel, by channel id. */
 	channelTypes?: Record<string, ChannelType>;
+	/** What Discord answers a message sent in a cached channel with, by channel id, where it refuses it. */
+	sendFails?: Record<string, Error>;
 }
 
 /**
@@ -82,10 +84,17 @@ export function fakeGuild(
 				const everything = members[userId] === true || userId === people.ownerId;
 				return { has: (bit: bigint) => everything || allowed.includes(bit) };
 			};
+			const refusal = people.sendFails?.[channelId];
 			const channel = {
 				id: channelId,
 				name: channelName,
 				type: people.channelTypes?.[channelId] ?? ChannelType.GuildText,
+				send: vi.fn<(options: { content: string; allowedMentions: { users: string[] } }) => Promise<object>>(
+					async () => {
+						if (refusal) throw refusal;
+						return {};
+					},
+				),
 			};
 			return [channelId, people.botCan || people.memberCan ? { ...channel, permissionsFor } : channel];
 		}),

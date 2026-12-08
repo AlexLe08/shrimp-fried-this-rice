@@ -2001,9 +2001,9 @@ describe('route access', () => {
 		},
 	);
 
-	const underGuard = (access: string) => access === 'owner' || access === 'member';
+	const underGuard = (access: string) => access === 'owner' || access === 'moderator' || access === 'member';
 
-	it('keeps every owner and member route under /servers/:guildId or /api/servers/:guildId, where the guard runs', () => {
+	it('keeps every owner, moderator and member route under /servers/:guildId or /api/servers/:guildId, where the guard runs', () => {
 		for (const [route, access] of declared) {
 			// The guard's wildcard matches the server's own path too, as for its admin page.
 			if (underGuard(access)) expect(route.split(' ')[1]).toMatch(/^(\/api)?\/servers\/:guildId(\/|$)/);
@@ -2011,7 +2011,7 @@ describe('route access', () => {
 	});
 
 	// So no /api/ route escapes the server guard by being declared signed-in or public.
-	it('declares every /api/ route admin, owner or member', () => {
+	it('declares every /api/ route admin, owner, moderator or member', () => {
 		const api = declared.filter(([route]) => isApiPath(route.split(' ')[1]!));
 
 		expect(api.length).toBeGreaterThan(0);
@@ -2097,11 +2097,18 @@ describe('route access', () => {
 					json(method, { ...signedIn('u2'), 'sec-fetch-site': 'same-origin' }, body),
 				);
 
-				expect(byOrigin.status).toBe(200);
-				expect(byFetchSite.status).toBe(200);
+				expect(byOrigin.status).toBe(reachedStatus[route] ?? 200);
+				expect(byFetchSite.status).toBe(reachedStatus[route] ?? 200);
 			},
 		);
 	});
+
+	// Routes whose success needs more than one member's ticks to send: their
+	// own answer past the Origin check, not its 403. A moderator's Save names
+	// another member and needs a notices channel; collectionsApi.test.ts saves one.
+	const reachedStatus: Record<string, number> = {
+		'POST /api/servers/:guildId/collections/:collectionId/members/entries': 400,
+	};
 
 	// requireServer lets in any member, so each route must check its own right
 	// (decisions 0013, 0014, 0025). u-admin is an admin by role, u-changer an
@@ -2131,15 +2138,18 @@ describe('route access', () => {
 				now: () => NOW,
 			});
 		});
-		const levels = { admin: 'u-admin', owner: 'u-owner' } as const;
-		// Someone with a right, but not this one.
-		const other = { admin: 'u-mod', owner: 'u-changer' } as const;
+		const levels = { admin: 'u-admin', moderator: 'u-mod', owner: 'u-owner' } as const;
+		// Someone with a right, but not this one. Every right includes the
+		// moderators', so for theirs it's a member with none.
+		const other = { admin: 'u-mod', moderator: 'u-none', owner: 'u-changer' } as const;
 		// What a route answers when it's done: the role, settings, pictures and links forms save, then redirect.
 		const success: Record<string, number> = {
 			'POST /servers/:guildId/minecraft/bridges/:bridgeId': 303,
 			'POST /servers/:guildId/minecraft/bridges/:bridgeId/pictures': 303,
 			'POST /servers/:guildId/minecraft/bridges/:bridgeId/links/remove': 303,
 			'POST /servers/:guildId/minecraft/bridges/:bridgeId/remove': 303,
+			// Reached, not the guard's 404: a batch of ticks names no member.
+			'POST /api/servers/:guildId/collections/:collectionId/members/entries': 400,
 		};
 		const guarded = declared.filter((entry): entry is [string, keyof typeof levels] => entry[1] in levels);
 

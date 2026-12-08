@@ -74,6 +74,16 @@ export interface CollectionPage {
  */
 export interface ViewerPage {
 	you: number | null;
+	/** May edit other members' entries (decision 0024), from the 30 s answer; each Save checks afresh. */
+	canModerate: boolean;
+	/**
+	 * For a moderator only: when each member joined, in `members`' order, in
+	 * ms. A Save names its member by place and this (decision 0024), never an
+	 * ID (decision 0021), and the bot refuses one that no longer matches.
+	 * Beside the page rather than in it, so a moderator's page shares its
+	 * build with everyone else's.
+	 */
+	joinedAt?: number[];
 	page: CollectionPage;
 }
 
@@ -81,6 +91,8 @@ export interface PageViewer {
 	userId: string;
 	/** Decision 0021: the server's owner, and those the owner chose (`ServerRights.seeUsernames`). */
 	showUsernames: boolean;
+	/** Decision 0025: `ServerRights.moderator`. */
+	moderator: boolean;
 }
 
 /** The members to name for a collection's page, or undefined if it isn't in the server. */
@@ -111,6 +123,8 @@ export interface CollectionSnapshot {
 	items: { id: number; name: string; category: string }[];
 	/** Longest-standing first. */
 	memberIds: string[];
+	/** When each joined, in `memberIds`' order. */
+	joinedAt: number[];
 	/** Each member's ticks (`encodeTicks`), in `memberIds`' order. */
 	obtained: string[];
 }
@@ -129,12 +143,14 @@ export function collectionSnapshot(guildId: string, collectionId: number): Colle
 		list.push(index);
 		placesBy.set(entry.user_id, list);
 	}
-	const memberIds = getMembers(collection.id).map((member) => member.user_id);
+	const members = getMembers(collection.id);
+	const memberIds = members.map((member) => member.user_id);
 	return {
 		collection: { id: collection.id, name: collection.name },
 		categories: getCategories(collection.id),
 		items: items.map(({ id, name, category }) => ({ id, name, category })),
 		memberIds,
+		joinedAt: members.map((member) => member.joined_at),
 		obtained: memberIds.map((userId) => encodeTicks(placesBy.get(userId) ?? [], items.length)),
 	};
 }
@@ -149,6 +165,8 @@ export interface SharedPage {
 	json: string;
 	/** Never sent: for each viewer's `you`. */
 	memberIds: readonly string[];
+	/** `ViewerPage.joinedAt`, as JSON, for moderators. */
+	joinedAtJson: string;
 }
 
 /**
@@ -162,7 +180,7 @@ export function sharedPage(
 	memberOf: (userId: string) => CachedMember | null | undefined,
 	usernameOf: (userId: string) => string | undefined = () => undefined,
 ): SharedPage {
-	const { collection, categories, items, memberIds, obtained } = snapshot;
+	const { collection, categories, items, memberIds, joinedAt, obtained } = snapshot;
 	const page: CollectionPage = {
 		collection,
 		categories,
@@ -177,13 +195,14 @@ export function sharedPage(
 			};
 		}),
 	};
-	return { json: JSON.stringify(page), memberIds };
+	return { json: JSON.stringify(page), memberIds, joinedAtJson: JSON.stringify(joinedAt) };
 }
 
-/** The `ViewerPage` for one viewer, as JSON: the shared page, unparsed, with their place. */
-export function pageFor(shared: SharedPage, userId: string): string {
-	const you = shared.memberIds.indexOf(userId);
-	return `{"you":${you < 0 ? 'null' : you},"page":${shared.json}}`;
+/** The `ViewerPage` for one viewer, as JSON: the shared page, unparsed, with their place and rights. */
+export function pageFor(shared: SharedPage, viewer: Pick<PageViewer, 'userId' | 'moderator'>): string {
+	const you = shared.memberIds.indexOf(viewer.userId);
+	const rights = viewer.moderator ? `"canModerate":true,"joinedAt":${shared.joinedAtJson}` : '"canModerate":false';
+	return `{"you":${you < 0 ? 'null' : you},${rights},"page":${shared.json}}`;
 }
 
 export interface EntryBatch {
@@ -207,6 +226,35 @@ export function readEntryChanges(body: unknown): EntryBatch | null {
 	if (ids.length === 0 || ids.length > MAX_ITEMS_PER_COLLECTION) return null;
 	if (!ids.every(isItemId) || new Set(ids).size !== ids.length) return null;
 	return { obtained: obtained as number[], missing: missing as number[] };
+}
+
+/** The member a moderator's Save names: their place in the page's `members`, and when they joined. */
+export interface PageMemberRef {
+	place: number;
+	joinedAt: number;
+}
+
+export interface MemberEntryBatch extends EntryBatch {
+	member: PageMemberRef;
+}
+
+const isWhole = (value: unknown): value is number =>
+	typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+/**
+ * A moderator's Save as the page sends it, `{ member: { place, joinedAt },
+ * obtained: [ids], missing: [ids] }`, the ids read as `readEntryChanges`
+ * reads a member's own; null if it isn't one. Whether the place and time
+ * match a member is the route's to check.
+ */
+export function readMemberEntryChanges(body: unknown): MemberEntryBatch | null {
+	const batch = readEntryChanges(body);
+	if (!batch) return null;
+	const { member } = body as Record<string, unknown>;
+	if (typeof member !== 'object' || member === null) return null;
+	const { place, joinedAt } = member as Record<string, unknown>;
+	if (!isWhole(place) || !isWhole(joinedAt)) return null;
+	return { ...batch, member: { place, joinedAt } };
 }
 
 // Bounded only: the route checks each against the server's roles.
