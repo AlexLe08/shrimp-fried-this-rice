@@ -1567,9 +1567,11 @@ Later item), not a follow-up.
   building it: the button sits in the bar of the member being edited,
   offered only with no changes waiting, rather than beside every Edit
   as the plan put it, so the summary and grid don't double their
-  buttons. Not tried live: as for B8c, the notice in Discord and the
-  permissions from `permissionsFor`, and a member who has left the
-  server answered as Unknown Member by the fetch.
+  buttons. The owner tried it live (2026-12-08): the notice reached the
+  member in Discord, and the bot's and the member's permissions from
+  `permissionsFor` held. Not tried live: a member who has left the
+  server, answered as Unknown Member by the fetch and taken out without
+  a notice.
 
 ## Next up
 
@@ -1658,8 +1660,10 @@ them ahead of items 5 and 6.
    with a Save that pings them once in the server's notices channel
    (B8b, choosing that channel on the settings page, B8c, the Save's
    route and the page's edit mode, and B8d, taking a member out, are
-   done, Done above). Left: trying B8c and B8d on the live dashboard,
-   then the catalog's actions (B8e onwards), to plan with the owner.
+   done, Done above). Left: trying B8c's Save on the live dashboard,
+   and B8d's Take out of a member who has left the server (the rest of
+   B8d was tried live), then the catalog's actions (B8e onwards), to
+   plan with the owner.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding
