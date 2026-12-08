@@ -13,6 +13,14 @@ describe('routeOf', () => {
 		expect(routeOf('/app/servers/123456789012345678/collection-settings/')).toEqual(route);
 	});
 
+	it("is a server's settings by its ID", () => {
+		const route = { page: 'settings', guildId: '123456789012345678' };
+		expect(routeOf('/app/servers/123456789012345678/settings')).toEqual(route);
+		expect(routeOf('/app/servers/123456789012345678/settings/')).toEqual(route);
+		expect(routeOf('/app/servers/abc/settings')).toEqual({ page: 'not-found' });
+		expect(routeOf('/app/servers/123456789012345678/settings/more')).toEqual({ page: 'not-found' });
+	});
+
 	it("is a server's collections, and one collection by its number", () => {
 		expect(routeOf('/app/servers/123456789012345678/collections')).toEqual({
 			page: 'collections',

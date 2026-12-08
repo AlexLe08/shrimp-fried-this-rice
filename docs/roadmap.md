@@ -1431,6 +1431,80 @@ Later item), not a follow-up.
   live: the page itself, in a browser against the running bot (the tests
   fake the bot and the stream), a browser's `EventSource`, ticks sent as
   a tab closes, and the sticky columns on a phone.
+- **Admin and moderator roles, on the bot** (2026-12-07, D2a-2 of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings),
+  decision 0025). A `settings/` area holds a server's settings every
+  feature reads: whether Manage Server counts as admin (off by default,
+  the owner's call), the notices channel, and its admin and moderator
+  roles, one tier a role. The migration to version 10 copies each bridge's allowed role
+  in as an admin role and drops `minecraft_guild_settings`. The
+  dashboard's rights are tiers from the guard's one fetch: admins (the
+  owner, Administrators, admin roles, Manage Server if counted) have the
+  reminders and Minecraft pages, which were Manage Server's and the
+  bridges' owner and allowed role's; the owner and Administrators change
+  the admin role, on the Minecraft role page until D2a-3's settings page
+  replaces it. One choice made in building it: the `/api/` settings
+  routes moved to D2a-3, with the page that uses them. Tests: the route
+  access tests were filtering by the levels that went (`server`,
+  `bridges`), so they'd have passed testing nothing; `tsc` caught it,
+  and they now cover the new levels, each tried with a user who has
+  another right. Not tried live: the migration on production's
+  database, and the pages with a real member's roles.
+- **The server settings' routes** (2026-12-07, D2a-3a of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings),
+  decision 0025). `GET`/`POST /api/servers/:guildId/settings`, an
+  admin's: the Manage Server switch and the admin and moderator roles,
+  saved whole in the order sent, a role in one tier at most. An admin by
+  role or Manage Server changes the moderators only; a change to the
+  admins or the switch is the owner's and Administrators' (403
+  otherwise), asked afresh. The route access tests now handle `admin`
+  routes under `/api/`, answering in JSON. Two choices made in building
+  it: D2a-3 split in two, the routes before the page; and the notices
+  channel's setting moved to B8, its first user. Not tried live.
+- **The server settings page** (2026-12-07, D2a-3b of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings),
+  decision 0025). `/app/servers/<id>/settings`, an admin's: each of the
+  server's roles is no access, moderator or admin, and a switch makes
+  Manage Server admins; the owner and Administrators change the admins,
+  other admins see that part greyed out and change the moderators. It
+  replaces the Minecraft role page, which goes with `setAdminRoles` and
+  the `change-admins` route level; the Minecraft page and `/servers` link
+  it. One choice made in building it: the sidebar split off as D2a-3c,
+  as it needs a route of its own. Not tried live.
+- **A server's pages beside each `/app` page** (2026-12-07, D2a-3c of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings)).
+  `GET /api/servers/:guildId`, any member's, answers the server's name
+  and which of its pages the viewer may open, from the guard's own
+  answer; `/app`'s server pages list them beside the page (above it on
+  a phone), the one open marked. The bot's own pages (reminders,
+  Minecraft) are linked, and keep their own links until they move to
+  React. Not tried live, nor on a phone.
+- **`/collectionadmin` by the server's tiers** (2026-12-07, D2a-4a of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings),
+  decision 0025). Its catalog subcommands are the admins', `entry` and
+  `member` the moderators'; anyone else Discord lets run it is refused
+  privately, told where the roles are chosen. A member with Manage
+  Server alone, who could use the whole command before, is refused it
+  until the server makes them an admin or moderator (by role, or the
+  Manage Server switch); decision 0025's Consequence now says so (the
+  owner's call, 2026-12-07). `export` is the admins' alone, as it hands
+  over every member's progress with their IDs (the owner's call,
+  2026-12-07). Not tried live.
+- **Command access on the settings page** (2026-12-07, D2a-4b of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings),
+  decision 0025). For `/reminder` (the admin roles), `/recruit` and
+  `/collectionadmin` (the admin and moderator roles), the roles that
+  can't use it in Discord yet, read with the bot's own token and judged
+  by Discord's flowchart for command permissions (in its docs repo,
+  `images/new-permissions-flowchart.svg`; the docs' text doesn't say how
+  the levels combine): a role allowed for the bot as a whole still
+  needs Manage Server, so the step says to allow it on the command
+  itself. Loads after the rest of the page, again after a save and on
+  "Check again"; the step alone when Discord can't be read. The owner
+  saw the section working on a production server after the deploy
+  (2026-12-07); the flowchart's rule that a bot-wide
+  allow doesn't get past the default permission was then tried on the
+  dev server (decision 0025's Context, fifth probe): it holds.
 
 ## Next up
 
@@ -1493,10 +1567,13 @@ them ahead of items 5 and 6.
    the owner's ask of 2026-12-07 and before the collections' moderator
    actions (B8, item 3, with decision 0024):
    [D2a](plans/minecraft-ff14-features.md#d2a-server-settings), a
-   server settings page every feature reads (decision 0025, proposed):
+   server settings page every feature reads (decision 0025):
    admin and moderator roles, a notices channel, and which roles can't
-   use the admin commands yet. The bridges' allowed role becomes an
-   admin role.
+   use the admin commands yet. The roles on the bot (D2a-2), the
+   settings' routes (D2a-3a), the settings page (D2a-3b) and the sidebar
+   (D2a-3c), `/collectionadmin`'s tiers (D2a-4a) and command access on
+   the settings page (D2a-4b) are done (Done above), which finishes
+   D2a. The notices channel's setting moved to B8, which first uses it.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), the catalog imported
@@ -1514,8 +1591,9 @@ them ahead of items 5 and 6.
    after D2a's server settings page (item 2) and ahead of the rest of
    Track D's D2; decision 0024, proposed): editing a member's entries
    with a Save that pings them once in the server's notices channel
-   (B8c), taking a member out (B8d), then the catalog's actions,
-   planned when B8d is done.
+   (B8c, after B8b, choosing that channel on the settings page), taking
+   a member out (B8d), then the catalog's actions, planned when B8d is
+   done.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding

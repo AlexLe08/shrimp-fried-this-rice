@@ -11,7 +11,12 @@ export const realClientFits = (client: Client): PairingClient<GuildMember> => cl
 const OWNER = 'owner';
 
 function member(id: string): PairingMember {
-	return { id, roles: { cache: new Set<string>() }, isCommunicationDisabled: () => false };
+	return {
+		id,
+		roles: { cache: new Set<string>() },
+		permissions: { has: () => false },
+		isCommunicationDisabled: () => false,
+	};
 }
 
 /** `allows` says whether a member (by id) has a permission in the channel. */

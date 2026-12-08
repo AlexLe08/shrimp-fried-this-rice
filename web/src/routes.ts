@@ -2,6 +2,7 @@
 export type Route =
 	| { page: 'home' }
 	| { page: 'collection-settings'; guildId: string }
+	| { page: 'settings'; guildId: string }
 	| { page: 'collections'; guildId: string }
 	| { page: 'collection'; guildId: string; collectionId: number }
 	| { page: 'not-found' };
@@ -24,6 +25,7 @@ export function routeOf(pathname: string): Route {
 	if (servers !== 'servers' || guildId === undefined || !SNOWFLAKE.test(guildId)) return { page: 'not-found' };
 	if (rest.length === 3 && page === 'collection-settings') return { page: 'collection-settings', guildId };
 	if (rest.length === 3 && page === 'collections') return { page: 'collections', guildId };
+	if (rest.length === 3 && page === 'settings') return { page: 'settings', guildId };
 	if (rest.length === 4 && page === 'collections' && collectionId !== undefined && COLLECTION_ID.test(collectionId)) {
 		return { page: 'collection', guildId, collectionId: Number(collectionId) };
 	}

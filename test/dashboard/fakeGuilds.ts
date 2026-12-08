@@ -6,8 +6,8 @@ import type { DashboardClient, DashboardGuild } from '../../src/dashboard/access
 export interface FakeGuildPeople {
 	ownerId?: string;
 	roles?: Record<string, string[]>;
-	/** The server's roles in its cache, by id: a name, or a name and whether an integration manages it. */
-	serverRoles?: Record<string, string | { name: string; managed: boolean }>;
+	/** The server's roles in its cache, by id: a name, or a name, whether an integration manages it, and its permissions (none if not given). */
+	serverRoles?: Record<string, string | { name: string; managed?: boolean; permissions?: bigint }>;
 	/** Members in the bot's cache, by id: their display name and username. */
 	cached?: Record<string, { displayName: string; username: string }>;
 	/** Members' names as Discord answers a request by ID, where they differ from `cached`; else `Member <id>`. */
@@ -17,17 +17,20 @@ export interface FakeGuildPeople {
 }
 
 /**
- * A server the bot is in. `members` maps a user id to whether they have
- * Manage Server there, 'timed out' for one with it but in timeout, or an
+ * A server the bot is in. `members` maps a user id to whether they're an
+ * Administrator there (an admin of the dashboard's, decision 0025),
+ * 'manage server' for one with Manage Server alone (an admin only if the
+ * server counts it), 'timed out' for an Administrator in timeout, or an
  * error Discord answers with; anyone else isn't a member (discord.js
  * rejects with Unknown Member, as Discord answers). `channels` maps a
  * channel id to its name, for those in the bot's cache. `people` sets its
- * owner (else nobody here) and members' roles, for who may manage bridges.
+ * owner (else nobody here) and members' roles, for the admin and moderator
+ * roles.
  */
 export function fakeGuild(
 	id: string,
 	name: string,
-	members: Record<string, boolean | 'timed out' | Error> = {},
+	members: Record<string, boolean | 'manage server' | 'timed out' | Error> = {},
 	channels: Record<string, string> = {},
 	people: FakeGuildPeople = {},
 ) {
@@ -47,7 +50,11 @@ export function fakeGuild(
 		return {
 			id: user,
 			roles: { cache: { has: (roleId: string) => people.roles?.[user]?.includes(roleId) ?? false } },
-			permissions: { has: (permission: bigint) => entry !== false && permission === PermissionFlagsBits.ManageGuild },
+			// discord.js's `has` counts Administrator as every permission.
+			permissions: {
+				has: (permission: bigint) =>
+					entry === 'manage server' ? permission === PermissionFlagsBits.ManageGuild : entry !== false,
+			},
 			isCommunicationDisabled: () => entry === 'timed out',
 			displayAvatarURL: ({ size }: { size: number }) =>
 				`https://cdn.discordapp.com/avatars/${user}/a.webp?size=${size}`,
@@ -72,8 +79,17 @@ export function fakeGuild(
 	const roleEntries = Object.entries(people.serverRoles ?? {});
 	const roleCache = new Map(
 		roleEntries.map(([roleId, role], index) => {
-			const { name: roleName, managed } = typeof role === 'string' ? { name: role, managed: false } : role;
-			return [roleId, { id: roleId, name: roleName, managed, position: roleEntries.length - index }];
+			const { name: roleName, managed = false, permissions = 0n } = typeof role === 'string' ? { name: role } : role;
+			return [
+				roleId,
+				{
+					id: roleId,
+					name: roleName,
+					managed,
+					position: roleEntries.length - index,
+					permissions: { bitfield: permissions },
+				},
+			];
 		}),
 	);
 	const memberCache = new Map(

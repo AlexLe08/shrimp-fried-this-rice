@@ -33,7 +33,6 @@ import {
 	regeneratePage,
 	regeneratedPage,
 	removePage,
-	rolePage,
 	serverPage,
 	serversPage,
 	type AccountsCode,
@@ -74,6 +73,9 @@ import {
 	joinCollection,
 	setUsernameSettings,
 } from '../collections/storage.ts';
+import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings } from '../settings/storage.ts';
+import { readRoleSettings } from './settingsApi.ts';
+import { commandAccessIn, type AccessRole, type CommandOverridesReader } from '../settings/commandAccess.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
 import { bridgeSettings, checkPictureChange, checkSettingsChange, hiddenPostsOf } from '../minecraft/bridgeSettings.ts';
@@ -97,9 +99,7 @@ import {
 	getGuildBridges,
 	getMemberLinks,
 	downMarkSettingsOf,
-	getMinecraftGuildSettings,
 	getPlayerPictures,
-	setAllowedRole,
 	setLinkPicture,
 	setPlayerPicture,
 	updateBridgeSettings,
@@ -135,6 +135,8 @@ export interface AppOptions {
 	version?: string | null;
 	/** The open live-update streams, which shutdown ends; a new set if not given. */
 	streams?: LiveStreams;
+	/** Reads a server's command permissions for the settings page; without it, the page gives the step alone. */
+	commandOverrides?: CommandOverridesReader;
 }
 
 type Env = {
@@ -149,14 +151,15 @@ type Env = {
 /**
  * Who may reach each route, which a test checks against the app's routes, so
  * a new route can't be added without saying (decision 0009: deny by default).
- * `signed-in` routes go through requireSession. `server`, `bridges`, `owner`
- * and `member` routes are under /servers/:guildId, or /api/servers/:guildId
- * for `/app`'s data (decision 0019), where requireServer checks
- * the user is a member of that server before any handler runs, then the
- * route's own `requires` checks the right it needs: Manage Server for
- * `server` (decision 0012), the server's owner or allowed role for `bridges`
- * (decision 0013), the owner alone for `owner`, and nothing more for
- * `member` (a member's own Minecraft accounts, decision 0014). `helper`
+ * `signed-in` routes go through requireSession. `admin`, `owner` and
+ * `member` routes are under /servers/:guildId, or /api/servers/:guildId for
+ * `/app`'s data (decision 0019), where requireServer checks the user is a
+ * member of that server before any handler runs, then the route's own
+ * `requires` checks the right it needs: the server's admins for `admin` (its
+ * settings, reminders and Minecraft bridges, decision 0025; who the admins are
+ * is checked within the settings route, for the owner and Administrators), the
+ * owner alone for `owner`, and nothing more for `member` (a member's own
+ * Minecraft accounts, decision 0014). `helper`
  * routes are the Minecraft helper's, which open only with a bridge's keys
  * (minecraft/helperRoutes.ts). Under /api/ the guards answer in JSON (a 401
  * signed out, not a redirect), chosen by the path, not the level, so a right
@@ -170,24 +173,23 @@ export const ROUTE_ACCESS = {
 	'GET /auth/callback': 'public',
 	'POST /logout': 'public',
 	'GET /servers': 'signed-in',
-	'GET /servers/:guildId': 'server',
-	'GET /servers/:guildId/minecraft': 'bridges',
-	'GET /servers/:guildId/minecraft/new': 'bridges',
-	'POST /servers/:guildId/minecraft/new': 'bridges',
-	'GET /servers/:guildId/minecraft/role': 'owner',
-	'POST /servers/:guildId/minecraft/role': 'owner',
-	'GET /servers/:guildId/minecraft/bridges/:bridgeId': 'bridges',
-	'POST /servers/:guildId/minecraft/bridges/:bridgeId': 'bridges',
-	'POST /servers/:guildId/minecraft/bridges/:bridgeId/pictures': 'bridges',
-	'POST /servers/:guildId/minecraft/bridges/:bridgeId/links/remove': 'bridges',
-	'GET /servers/:guildId/minecraft/bridges/:bridgeId/regenerate': 'bridges',
-	'POST /servers/:guildId/minecraft/bridges/:bridgeId/regenerate': 'bridges',
-	'GET /servers/:guildId/minecraft/bridges/:bridgeId/remove': 'bridges',
-	'POST /servers/:guildId/minecraft/bridges/:bridgeId/remove': 'bridges',
+	'GET /servers/:guildId': 'admin',
+	'GET /servers/:guildId/minecraft': 'admin',
+	'GET /servers/:guildId/minecraft/new': 'admin',
+	'POST /servers/:guildId/minecraft/new': 'admin',
+	'GET /servers/:guildId/minecraft/bridges/:bridgeId': 'admin',
+	'POST /servers/:guildId/minecraft/bridges/:bridgeId': 'admin',
+	'POST /servers/:guildId/minecraft/bridges/:bridgeId/pictures': 'admin',
+	'POST /servers/:guildId/minecraft/bridges/:bridgeId/links/remove': 'admin',
+	'GET /servers/:guildId/minecraft/bridges/:bridgeId/regenerate': 'admin',
+	'POST /servers/:guildId/minecraft/bridges/:bridgeId/regenerate': 'admin',
+	'GET /servers/:guildId/minecraft/bridges/:bridgeId/remove': 'admin',
+	'POST /servers/:guildId/minecraft/bridges/:bridgeId/remove': 'admin',
 	'GET /servers/:guildId/minecraft/accounts': 'member',
 	'POST /servers/:guildId/minecraft/accounts/code': 'member',
 	'POST /servers/:guildId/minecraft/accounts/unlink': 'member',
 	'POST /servers/:guildId/minecraft/accounts/picture': 'member',
+	'GET /api/servers/:guildId': 'member',
 	'GET /api/servers/:guildId/collections': 'member',
 	'GET /api/servers/:guildId/collections/:collectionId': 'member',
 	'POST /api/servers/:guildId/collections/:collectionId/entries': 'member',
@@ -195,6 +197,9 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/collections/:collectionId/events': 'member',
 	'GET /api/servers/:guildId/collection-settings': 'owner',
 	'POST /api/servers/:guildId/collection-settings': 'owner',
+	'GET /api/servers/:guildId/settings': 'admin',
+	'POST /api/servers/:guildId/settings': 'admin',
+	'GET /api/servers/:guildId/settings/command-access': 'admin',
 	'POST /minecraft/connect': 'helper',
 	'POST /minecraft/poll': 'helper',
 	'POST /minecraft/link': 'helper',
@@ -267,6 +272,8 @@ const smallForm = formLimit(1024);
 const entriesLimit = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
 // Who sees usernames: a flag and at most 10 role ids of 20 digits.
 const settingsLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+// The server's settings: a flag and at most 10 role ids a tier, of 20 digits.
+const roleSettingsLimit = bodyLimit({ maxSize: 2048, onError: (c) => c.json({ error: 'too-large' }, 413) });
 
 // /app's data (decision 0019): its guards answer in JSON, which fetch can act on.
 const isApi = (c: Context) => c.req.path.startsWith('/api/');
@@ -465,7 +472,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// Each server route names the right it needs, after requireServer has
 	// found the user's rights; the same 404 for one they lack, as for a
 	// server they're not in. `member` needs no more than the guard's check.
-	const RIGHT_OF = { server: 'manageServer', bridges: 'manageBridges', owner: 'owner' } as const;
+	const RIGHT_OF = { admin: 'admin', owner: 'owner' } as const;
 	const requires =
 		(level: keyof typeof RIGHT_OF | 'member'): MiddlewareHandler<Env> =>
 		async (c, next) =>
@@ -476,6 +483,25 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// covers the server's page and everything under it.
 	app.use('/servers/:guildId/*', requireSession, requireServer);
 	app.use('/api/servers/:guildId/*', requireSession, requireServer);
+
+	// The server's name and which of its pages the viewer may open, for /app's
+	// navigation, as /servers links them: from the guard's own answer, so it
+	// costs no Discord call of its own.
+	app.get('/api/servers/:guildId', requires('member'), (c) => {
+		const server = c.get('server');
+		const hasBridges = getGuildBridges(server.id).length > 0;
+		return c.json({
+			name: server.name,
+			pages: {
+				settings: server.admin,
+				reminders: server.admin,
+				minecraft: server.admin,
+				minecraftAccounts: hasBridges,
+				collections: getCollections(server.id).length > 0,
+				collectionSettings: server.owner,
+			},
+		});
+	});
 
 	app.get('/api/servers/:guildId/collections', requires('member'), (c) =>
 		c.json({ collections: collectionList(c.get('server').id) }),
@@ -630,7 +656,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		);
 	});
 
-	app.get('/servers/:guildId', requires('server'), (c) => {
+	app.get('/servers/:guildId', requires('admin'), (c) => {
 		const server = c.get('server');
 		const time = now();
 		const masterEnabled = isGuildMasterEnabled(server.id);
@@ -647,7 +673,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return c.html(serverPage(server, { masterEnabled, reminders, max: MAX_REMINDERS_PER_GUILD, now: time }));
 	});
 
-	app.get('/servers/:guildId/minecraft', requires('bridges'), (c) => {
+	app.get('/servers/:guildId/minecraft', requires('admin'), (c) => {
 		const server = c.get('server');
 		const channels = guildIn(server.id)?.channels.cache;
 		const channel = (id: string) => ({ id, name: channels?.get(id)?.name ?? null });
@@ -659,14 +685,22 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			announced: bridge.announced_channel_id === bridge.chat_channel_id,
 			state: hub.stateOf(bridge.id),
 		}));
-		const roleId = getMinecraftGuildSettings(server.id)?.allowed_role_id ?? null;
 		const roles = guildIn(server.id)?.roles.cache;
-		const allowedRole = roleId === null ? null : { id: roleId, name: roles?.get(roleId)?.name ?? null };
-		return c.html(minecraftPage(server, { bridges, max: MAX_BRIDGES_PER_GUILD, allowedRole, isOwner: server.owner }));
+		const adminRoles = getServerSettings(server.id).adminRoleIds.map((id) => ({
+			id,
+			name: roles?.get(id)?.name ?? null,
+		}));
+		return c.html(
+			minecraftPage(server, {
+				bridges,
+				max: MAX_BRIDGES_PER_GUILD,
+				adminRoles,
+			}),
+		);
 	});
 
-	// Roles the owner may allow: not @everyone (its id is the server's), which
-	// would make every member a manager, nor one an integration holds, which
+	// Roles that may be chosen: not @everyone (its id is the server's), which
+	// would give every member the right, nor one an integration holds, which
 	// can't be given to members. Highest first, as Discord lists them.
 	const roleChoices = (guildId: string): RoleChoice[] => {
 		const roles = guildIn(guildId)?.roles.cache;
@@ -676,34 +710,6 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			.sort((a, b) => b.position - a.position)
 			.map(({ id, name }) => ({ id, name }));
 	};
-	const rolePageFor = (server: ServerRights, problem?: 'unknown-role') =>
-		rolePage(server, {
-			choices: roleChoices(server.id),
-			current: getMinecraftGuildSettings(server.id)?.allowed_role_id ?? null,
-			...(problem && { problem }),
-		});
-
-	app.get('/servers/:guildId/minecraft/role', requires('owner'), (c) => c.html(rolePageFor(c.get('server'))));
-
-	app.post('/servers/:guildId/minecraft/role', requires('owner'), smallForm, async (c) => {
-		const server = c.get('server');
-		// After the server changes hands, the cached answer still calls the
-		// former owner its owner for up to 30 s.
-		const fresh = await freshRights(c);
-		if (!fresh?.owner) return notFound(c);
-		const role = formText(await c.req.parseBody(), 'role');
-		if (role === '') {
-			setAllowedRole(server.id, null);
-		} else {
-			if (!roleChoices(server.id).some((choice) => choice.id === role)) {
-				return c.html(rolePageFor(server, 'unknown-role'), 400);
-			}
-			setAllowedRole(server.id, role);
-		}
-		// Nothing secret in the answer, so back to the list: a reload doesn't send it again.
-		return c.redirect(`/servers/${server.id}/minecraft`, 303);
-	});
-
 	// Who sees members' usernames on the collections page (decision 0021), for
 	// the owner's page in /app. A chosen role the server no longer has (deleted
 	// while the bot was down) isn't shown, and goes at the next save.
@@ -741,12 +747,91 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return c.json(usernameSettingsOf(server.id));
 	});
 
+	// The server's settings every feature reads (decision 0025), for /app's
+	// settings page: its admins' to see. A role the server no longer has
+	// (deleted while the bot was down) isn't shown, and goes at the next save.
+	const roleSettingsOf = (guildId: string) => {
+		const offered = new Set(roleChoices(guildId).map((choice) => choice.id));
+		const settings = getServerSettings(guildId);
+		return {
+			manageServerIsAdmin: settings.manageServerIsAdmin,
+			adminRoleIds: settings.adminRoleIds.filter((id) => offered.has(id)),
+			moderatorRoleIds: settings.moderatorRoleIds.filter((id) => offered.has(id)),
+		};
+	};
+	const settingsPageOf = (guildId: string, canChangeAdmins: boolean) => ({
+		...roleSettingsOf(guildId),
+		choices: roleChoices(guildId),
+		maxRoles: MAX_ROLES_PER_TIER,
+		canChangeAdmins,
+	});
+
+	app.get('/api/servers/:guildId/settings', requires('admin'), (c) => {
+		const server = c.get('server');
+		return c.json(settingsPageOf(server.id, server.changeAdmins));
+	});
+
+	app.post('/api/servers/:guildId/settings', requires('admin'), roleSettingsLimit, async (c) => {
+		const server = c.get('server');
+		if (!c.req.header('content-type')?.startsWith('application/json')) {
+			return c.json({ error: 'unsupported-content-type' }, 415);
+		}
+		const sent = readRoleSettings(await c.req.json().catch(() => null));
+		if (!sent) return c.json({ error: 'invalid' }, 400);
+		// Someone who lost a role or Administrator within the 30 s answer is
+		// refused (decision 0012).
+		const fresh = await freshRights(c);
+		if (!fresh?.admin) return notFound(c);
+		const offered = new Set(roleChoices(server.id).map((choice) => choice.id));
+		if (![...sent.adminRoleIds, ...sent.moderatorRoleIds].every((id) => offered.has(id))) {
+			return c.json({ error: 'unknown-role' }, 400);
+		}
+		// An admin by role or Manage Server changes the moderators only: who the
+		// admins are is the owner's and Administrators' (decision 0025). Sent
+		// back as the page received them, so the same order, or it's a change.
+		const current = roleSettingsOf(server.id);
+		const adminsChanged =
+			sent.manageServerIsAdmin !== current.manageServerIsAdmin ||
+			sent.adminRoleIds.join() !== current.adminRoleIds.join();
+		if (adminsChanged && !fresh.changeAdmins) return c.json({ error: 'admins-not-yours' }, 403);
+		const saved = saveRoleSettings(server.id, sent);
+		if (!saved.ok) return c.json({ error: saved.error }, 400);
+		return c.json(settingsPageOf(server.id, fresh.changeAdmins));
+	});
+
+	// Which admin and moderator roles can't use the admin commands in Discord
+	// yet (decision 0025). Asked of Discord on each request, as the page asks
+	// only when opened or told to check again, and its whole point is to show
+	// a change just made in Integrations. 503 if Discord can't be read, so the
+	// page gives the step alone.
+	app.get('/api/servers/:guildId/settings/command-access', requires('admin'), async (c) => {
+		const server = c.get('server');
+		const guild = guildIn(server.id);
+		// Read before Discord is asked: its answer may come after shutdown has
+		// closed the database (a read took up to 2.6 s, past CLOSE_GRACE_MS).
+		const { adminRoleIds, moderatorRoleIds } = roleSettingsOf(server.id);
+		const overrides = guild && options.commandOverrides ? await options.commandOverrides(server.id) : null;
+		if (!guild || !overrides) return c.json({ error: 'unavailable' }, 503);
+		const roleOf = (id: string): AccessRole[] => {
+			const role = guild.roles.cache.get(id);
+			return role ? [{ id, name: role.name, permissions: role.permissions.bitfield }] : [];
+		};
+		const everyone = guild.roles.cache.get(server.id)?.permissions.bitfield ?? 0n;
+		return c.json({
+			botName: overrides.botName,
+			commands: commandAccessIn(server.id, overrides, everyone, {
+				admin: adminRoleIds.flatMap(roleOf),
+				moderator: moderatorRoleIds.flatMap(roleOf),
+			}),
+		});
+	});
+
 	const pairingOff = (c: Context) =>
 		c.html(messagePage('Pairing unavailable', "Minecraft servers can't be paired on this bot."), 503);
 	const atLimit = (guildId: string) => getGuildBridges(guildId).length >= MAX_BRIDGES_PER_GUILD;
 	const pairForm = (guildId: string, userId: string) => `pair:${guildId}:${userId}`;
 
-	app.get('/servers/:guildId/minecraft/new', requires('bridges'), async (c) => {
+	app.get('/servers/:guildId/minecraft/new', requires('admin'), async (c) => {
 		const server = c.get('server');
 		if (!options.pairing) return pairingOff(c);
 		if (atLimit(server.id)) return c.html(addBridgePage(server, { kind: 'limit', max: MAX_BRIDGES_PER_GUILD }));
@@ -761,7 +846,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	app.post(
 		'/servers/:guildId/minecraft/new',
-		requires('bridges'),
+		requires('admin'),
 		// The form has three short fields; anything much larger isn't it.
 		formLimit(8 * 1024),
 		async (c) => {
@@ -886,7 +971,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		}
 	};
 
-	app.get('/servers/:guildId/minecraft/bridges/:bridgeId', requires('bridges'), (c) => {
+	app.get('/servers/:guildId/minecraft/bridges/:bridgeId', requires('admin'), (c) => {
 		const bridge = bridgeIn(c);
 		if (!bridge) return notFound(c);
 		return c.html(bridgeSettingsPage(c.get('server'), settingsView(bridge)));
@@ -896,14 +981,14 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// the answer holds nothing secret.
 	app.post(
 		'/servers/:guildId/minecraft/bridges/:bridgeId',
-		requires('bridges'),
+		requires('admin'),
 		// Four short fields, the post switches and the down section (an emoji is at most about 130 bytes
 		// percent-encoded); a name of 80 characters percent-encoded is under 1 KiB.
 		formLimit(4 * 1024),
 		async (c) => {
 			const server = c.get('server');
 			const fresh = await freshRights(c);
-			if (!fresh?.manageBridges) return notFound(c);
+			if (!fresh?.admin) return notFound(c);
 			// Looked up after that await, as it may have been removed meanwhile.
 			const bridge = bridgeIn(c);
 			if (!bridge) return notFound(c);
@@ -954,10 +1039,10 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	// One player's picture, set or removed (an empty picture). No token, as
 	// for the settings: sending it twice changes nothing.
-	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/pictures', requires('bridges'), smallForm, async (c) => {
+	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/pictures', requires('admin'), smallForm, async (c) => {
 		const server = c.get('server');
 		const fresh = await freshRights(c);
-		if (!fresh?.manageBridges) return notFound(c);
+		if (!fresh?.admin) return notFound(c);
 		const body = await c.req.parseBody();
 		// Looked up after the last await: a bridge removed meanwhile would get
 		// a picture row no remove deletes, and settings saved meanwhile would be
@@ -986,10 +1071,10 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// managers remove any, not only their own. No token or page that asks first: removing twice finds
 	// nothing, and the player can link again. A connected helper is told, so
 	// the player's chat stops showing the member's picture.
-	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/links/remove', requires('bridges'), smallForm, async (c) => {
+	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/links/remove', requires('admin'), smallForm, async (c) => {
 		const server = c.get('server');
 		const fresh = await freshRights(c);
-		if (!fresh?.manageBridges) return notFound(c);
+		if (!fresh?.admin) return notFound(c);
 		const body = await c.req.parseBody();
 		const bridge = bridgeIn(c);
 		if (!bridge) return notFound(c);
@@ -1139,7 +1224,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return c.redirect(`/servers/${server.id}/minecraft/accounts${showSkins ? '?skins=show' : ''}#pictures`, 303);
 	});
 
-	app.get('/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requires('bridges'), (c) => {
+	app.get('/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requires('admin'), (c) => {
 		const server = c.get('server');
 		// As its POST: the new config names the dashboard's public origin.
 		if (!options.pairing || !auth) return pairingOff(c);
@@ -1149,7 +1234,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return c.html(regeneratePage(server, { kind: 'confirm', bridge: bridgeRef(bridge), token }));
 	});
 
-	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requires('bridges'), smallForm, async (c) => {
+	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requires('admin'), smallForm, async (c) => {
 		const server = c.get('server');
 		const pairing = options.pairing;
 		if (!pairing || !auth) return pairingOff(c);
@@ -1198,7 +1283,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		);
 	});
 
-	app.get('/servers/:guildId/minecraft/bridges/:bridgeId/remove', requires('bridges'), (c) => {
+	app.get('/servers/:guildId/minecraft/bridges/:bridgeId/remove', requires('admin'), (c) => {
 		if (!options.pairing) return pairingOff(c);
 		const bridge = bridgeIn(c);
 		if (!bridge) return notFound(c);
@@ -1207,7 +1292,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	// No one-time token: nothing in the answer is secret, and removing twice
 	// finds nothing the second time.
-	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/remove', requires('bridges'), smallForm, async (c) => {
+	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/remove', requires('admin'), smallForm, async (c) => {
 		const server = c.get('server');
 		if (!options.pairing) return pairingOff(c);
 		const bridge = bridgeIn(c);

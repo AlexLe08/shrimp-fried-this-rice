@@ -12,8 +12,17 @@ let dbPath: string;
 // user_version once every migration has run: 0 added snoozed_until, 1 embed,
 // 2 the /recruit tables, 3 dashboard_sessions, 4 the Minecraft bridge tables,
 // 5 minecraft_bridges.hidden_posts, 6 the bridges' down-mark settings, 7 the
-// collection tables, 8 who sees usernames on the collections page.
-const LATEST_VERSION = 9;
+// collection tables, 8 who sees usernames on the collections page, 9 the
+// server's settings and roles (the bridges' allowed role becoming an admin role).
+const LATEST_VERSION = 10;
+
+// Takes a database built at the latest back to before version 9's server
+// settings, with the table that held the bridges' allowed role till then.
+const BEFORE_SERVER_SETTINGS = `
+	DROP TABLE server_settings;
+	DROP TABLE server_roles;
+	CREATE TABLE minecraft_guild_settings (guild_id TEXT PRIMARY KEY, allowed_role_id TEXT);
+`;
 
 function createPreMigrationDatabase(): void {
 	const db = new Database(dbPath);
@@ -297,6 +306,7 @@ describe('schema migrations', () => {
 		fresh.closeDatabase();
 		const db = new Database(dbPath);
 		db.exec(`
+			${BEFORE_SERVER_SETTINGS}
 			DROP TABLE collections;
 			DROP TABLE collection_items;
 			DROP TABLE collection_members;
@@ -327,6 +337,7 @@ describe('schema migrations', () => {
 		fresh.closeDatabase();
 		const db = new Database(dbPath);
 		db.exec(`
+			${BEFORE_SERVER_SETTINGS}
 			DROP TABLE collections;
 			DROP TABLE collection_items;
 			DROP TABLE collection_members;
@@ -361,6 +372,7 @@ describe('schema migrations', () => {
 		fresh.closeDatabase();
 		const db = new Database(dbPath);
 		db.exec(`
+			${BEFORE_SERVER_SETTINGS}
 			DROP TABLE collections;
 			DROP TABLE collection_items;
 			DROP TABLE collection_members;
@@ -389,6 +401,7 @@ describe('schema migrations', () => {
 		fresh.closeDatabase();
 		const db = new Database(dbPath);
 		db.exec(`
+			${BEFORE_SERVER_SETTINGS}
 			DROP TABLE collection_guild_settings;
 			DROP TABLE collection_username_roles;
 			INSERT INTO collections (guild_id, name, name_key, created_at) VALUES ('g1', 'FF14 Mounts', 'ff14 mounts', 1);
@@ -401,6 +414,34 @@ describe('schema migrations', () => {
 		expect(collections.getCollections('g1')).toMatchObject([{ name: 'FF14 Mounts' }]);
 		expect(collections.getUsernameSettings('g1')).toEqual({ manageServer: false, roleIds: [] });
 		storage.closeDatabase();
+		expect(inspect().version).toBe(LATEST_VERSION);
+	});
+
+	it("takes a database at version 9 to the latest, a server's allowed role becoming its admin role", async () => {
+		const fresh = await openStorage();
+		fresh.closeDatabase();
+		const db = new Database(dbPath);
+		db.exec(`
+			${BEFORE_SERVER_SETTINGS}
+			INSERT INTO minecraft_guild_settings (guild_id, allowed_role_id) VALUES ('g1', 'r-mc'), ('g2', NULL);
+		`);
+		db.pragma('user_version = 9');
+		db.close();
+
+		const storage = await openStorage();
+		const settings = await import('../../../src/settings/storage.ts');
+		expect(settings.getServerSettings('g1')).toEqual({
+			manageServerIsAdmin: false,
+			noticesChannelId: null,
+			adminRoleIds: ['r-mc'],
+			moderatorRoleIds: [],
+		});
+		expect(settings.getServerSettings('g2').adminRoleIds).toEqual([]);
+		storage.closeDatabase();
+		const after = new Database(dbPath, { readonly: true });
+		const table = after.prepare(`SELECT name FROM sqlite_master WHERE name = 'minecraft_guild_settings'`).get();
+		after.close();
+		expect(table).toBeUndefined();
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});
 });

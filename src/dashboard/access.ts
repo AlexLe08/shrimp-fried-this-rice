@@ -1,7 +1,7 @@
 import { PermissionFlagsBits } from 'discord.js';
 import { isNoLongerMember } from '../core/discord.ts';
 import type { UsersClient } from '../core/usernames.ts';
-import { canManageBridges } from '../minecraft/pairing.ts';
+import { tiersOf } from '../settings/tiers.ts';
 import { getUsernameSettings, type UsernameSettings } from '../collections/storage.ts';
 
 /** What the dashboard uses of a member; discord.js's GuildMember fits it. */
@@ -60,6 +60,8 @@ export interface DashboardRole {
 	/** Held by an integration (a bot's own role, a booster role): it can't be given to members. */
 	managed: boolean;
 	position: number;
+	/** For whether its holders pass a command's default permission (settings/commandAccess.ts). */
+	permissions: { bitfield: bigint };
 }
 
 /** What the dashboard uses of the client; discord.js's Client fits it. */
@@ -76,11 +78,17 @@ export interface ManagedServer {
 
 /** What a member may do in a server, from one fetch of them. */
 export interface ServerRights extends ManagedServer {
-	/** Manage Server, not in timeout: its settings, reminders among them (decision 0012). */
-	manageServer: boolean;
-	/** The server's owner or the role they allow, not in timeout: its Minecraft bridges (decision 0013). */
-	manageBridges: boolean;
-	/** The server's owner, not in timeout: who else may manage its bridges (the plan's A8). */
+	/**
+	 * The server's owner, Administrator, Manage Server if the server counts it,
+	 * or an admin role, none in timeout: its settings, reminders and Minecraft
+	 * bridges among them (decision 0025).
+	 */
+	admin: boolean;
+	/** An admin, or a moderator role, not in timeout: features' actions on other members (decision 0025). */
+	moderator: boolean;
+	/** The owner or Administrator, not in timeout: who may change the admin roles (decision 0025). */
+	changeAdmins: boolean;
+	/** The server's owner, not in timeout: their own settings, such as who sees usernames (decision 0021). */
 	owner: boolean;
 	/**
 	 * The server's owner, a role they chose, or Manage Server if they allow
@@ -95,9 +103,9 @@ export interface ServerRights extends ManagedServer {
 }
 
 export interface ServerAccess {
-	/** The server, if the bot is in it and the user may manage it there. */
+	/** The server, if the bot is in it and the user is an admin there. */
 	serverUserManages(guildId: string, userId: string): Promise<ManagedServer | null>;
-	/** Every server the bot is in that the user may manage, by name. */
+	/** Every server the bot is in where the user is an admin, by name. */
 	serversUserManages(userId: string): Promise<ManagedServer[]>;
 	/**
 	 * The user's rights in a server, if the bot is in it and they're a member.
@@ -106,7 +114,7 @@ export interface ServerAccess {
 	 */
 	rightsIn(guildId: string, userId: string, options?: { fresh?: boolean }): Promise<ServerRights | null>;
 	/**
-	 * Every server the bot is in where the user has either right, by name,
+	 * Every server the bot is in where the user is an admin, by name,
 	 * and those where they're only a member that `memberPagesIn` picks (one
 	 * with a Minecraft server, for My Minecraft accounts).
 	 */
@@ -127,28 +135,28 @@ function seesUsernamesBy(settings: UsernameSettings, manageServer: boolean, memb
 }
 
 /**
- * Manage Server decides a server's settings: the default permission of the commands that change
- * a server's settings (Administrator and the owner have it too). A member in
- * timeout is refused, as Discord refuses them commands too, though
- * discord.js's permissions ignore it. Asked of Discord, not taken from the
+ * A member's rights in a server: its tiers (settings/tiers.ts, decision 0025)
+ * and the owner's own settings. A member in timeout is refused, as Discord
+ * refuses them commands too, though discord.js's permissions ignore it.
+ * Asked of Discord, not taken from the
  * cache: without the privileged Server Members intent the bot doesn't hear of
  * a member's role changes, so a cached member could keep a permission they've
  * lost. Anything else, an error included, is no: the guard answers the same
  * 404 for all of them, so a manager sees "Not found" during a Discord outage
  * rather than a page that would say the bot is in that server. The same
- * fetch answers who may manage its Minecraft bridges, from the member's roles.
+ * fetch carries the member's roles and permissions, so every right is from it.
  */
 async function askDiscord(guild: DashboardGuild, userId: string): Promise<ServerRights | null> {
 	try {
 		const member = await guild.members.fetch({ user: userId, force: true, cache: false });
 		const inTimeout = member.isCommunicationDisabled();
+		// Still decision 0021's to count for usernames, whatever the server's admins are.
 		const manageServer = member.permissions.has(PermissionFlagsBits.ManageGuild) && !inTimeout;
 		const owner = member.id === guild.ownerId && !inTimeout;
 		return {
 			id: guild.id,
 			name: guild.name,
-			manageServer,
-			manageBridges: canManageBridges(guild, member),
+			...tiersOf(guild, member),
 			owner,
 			seeUsernames: owner || (!inTimeout && seesUsernamesBy(getUsernameSettings(guild.id), manageServer, member)),
 			inTimeout,
@@ -201,14 +209,14 @@ export function serverAccess(client: DashboardClient, now: () => number = Date.n
 	return {
 		async serverUserManages(guildId, userId) {
 			const rights = await rightsIn(guildId, userId);
-			return rights?.manageServer ? managed(rights) : null;
+			return rights?.admin ? managed(rights) : null;
 		},
 		async serversUserManages(userId) {
-			return (await everyServer(userId, (rights) => rights.manageServer)).map(managed);
+			return (await everyServer(userId, (rights) => rights.admin)).map(managed);
 		},
 		rightsIn,
 		serversWithRights(userId, memberPagesIn = () => false) {
-			return everyServer(userId, (rights) => rights.manageServer || rights.manageBridges || memberPagesIn(rights.id));
+			return everyServer(userId, (rights) => rights.admin || memberPagesIn(rights.id));
 		},
 	};
 }

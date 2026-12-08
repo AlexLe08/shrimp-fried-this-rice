@@ -3,12 +3,12 @@ import { describeDiscordFailure } from '../core/discord.ts';
 import type { AnnouncementPost } from './announcement.ts';
 import { serverNameProblem } from './bridge/config.ts';
 import { deriveKeys, newBridgeSecret } from './bridge/seal.ts';
+import { tiersOf, type TierMember } from '../settings/tiers.ts';
 import {
 	createBridge,
 	deleteBridge,
 	getBridge,
 	getGuildBridges,
-	getMinecraftGuildSettings,
 	MAX_BRIDGES_PER_GUILD,
 	replaceBridgeConnection,
 	type BridgeWebhook,
@@ -25,11 +25,7 @@ export interface Permissions {
 }
 
 /** What pairing uses of a member; discord.js's GuildMember fits it. */
-export interface PairingMember {
-	id: string;
-	roles: { cache: { has(roleId: string): boolean } };
-	isCommunicationDisabled(): boolean;
-}
+export type PairingMember = TierMember;
 
 /**
  * What pairing uses of a channel; discord.js's text and announcement channels
@@ -107,16 +103,12 @@ export const BOT_PERMISSIONS: Record<BotPermission, bigint> = {
 };
 
 /**
- * The server's owner, or a member with the role they allowed (plan A8,
- * "Who counts"), not Manage Server. A member in timeout is refused, which
- * discord.js's permissions ignore. The member should be fetched fresh, as
- * the bot isn't told of role changes (dashboard/access.ts).
+ * A server's admins (decision 0025, which folded in the role the owner
+ * allowed under 0013), none in timeout. The member should be fetched fresh,
+ * as the bot isn't told of role changes (dashboard/access.ts).
  */
 export function canManageBridges(guild: { id: string; ownerId: string }, member: PairingMember): boolean {
-	if (member.isCommunicationDisabled()) return false;
-	if (member.id === guild.ownerId) return true;
-	const role = getMinecraftGuildSettings(guild.id)?.allowed_role_id;
-	return role != null && member.roles.cache.has(role);
+	return tiersOf(guild, member).admin;
 }
 
 /**
