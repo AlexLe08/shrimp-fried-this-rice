@@ -461,7 +461,7 @@ describe('takeOutMember', () => {
 	});
 
 	// The page named them by when they joined; one who left and joined again is someone else's column.
-	it("changes nothing for a member not in it, or in it since another time", () => {
+	it('changes nothing for a member not in it, or in it since another time', () => {
 		const c = collection();
 		const kirin = item(c, 'Kirin');
 		markObtained('g1', kirin.id, 'u1', 'u1', 7);
