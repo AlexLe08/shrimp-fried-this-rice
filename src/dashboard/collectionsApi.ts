@@ -7,6 +7,7 @@ import {
 	getCollections,
 	getItemCount,
 	getItems,
+	getMemberCount,
 	getMembers,
 	type UsernameSettings,
 } from '../collections/storage.ts';
@@ -33,7 +34,7 @@ export function catalogOf(guildId: string, collectionId: number): CatalogPage | 
 		collection: { id: collection.id, name: collection.name },
 		categories: getCategories(collectionId),
 		items: getItems(collectionId).map(({ id, name, category }) => ({ id, name, category })),
-		members: getMembers(collectionId).length,
+		members: getMemberCount(collectionId),
 	};
 }
 

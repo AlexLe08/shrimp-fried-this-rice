@@ -1580,13 +1580,15 @@ Later item), not a follow-up.
   `…/:collectionId/rename` and `…/:collectionId/delete`, each checking
   the admin afresh (decision 0012), and `GET …/:collectionId/catalog`,
   the Catalog page's lean read (the items without anyone's entries, and
-  how many members). The list's and the collection page's data gain
-  `canAdmin`, and an admin is offered the collections page, on `/app`
-  and `/servers`, before there's a collection, to create the first. One
+  how many members; how many have each item comes with B8f, whose
+  confirmations need it). The list's and the collection page's data
+  gain `canAdmin`. One
   choice made in building it: deleting answers `{ deleted }`, false if
   it had gone already, rather than 404, as another admin may have
   deleted it while this one confirmed. B8e split in two as B8c was, the
-  page next.
+  page next, which also offers an admin the collections page before
+  there's a collection, to create the first (held back from this half,
+  whose list page would only point them to `/collectionadmin`).
 
 ## Next up
 

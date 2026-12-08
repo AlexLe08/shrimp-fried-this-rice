@@ -544,8 +544,7 @@ describe('GET /api/servers/:guildId', () => {
 			reminders: true,
 			minecraft: true,
 			minecraftAccounts: false,
-			// With none yet, to create the first (B8e).
-			collections: true,
+			collections: false,
 			collectionSettings: false,
 		});
 	});

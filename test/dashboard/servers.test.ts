@@ -120,8 +120,6 @@ describe('servers', () => {
 		expect(text).toContain('<a href="/servers/g1">Shrimp Hall</a>');
 		expect(text).toContain('<a href="/servers/g1/minecraft">Minecraft servers</a>');
 		expect(text).toContain('<a href="/app/servers/g1/settings">Settings</a>');
-		// With no collection yet, to create the first (B8e).
-		expect(text).toContain('<a href="/app/servers/g1/collections">Collections</a>');
 	});
 
 	it('leaves out a server where the user has Manage Server alone, which it does not count as admin', async () => {

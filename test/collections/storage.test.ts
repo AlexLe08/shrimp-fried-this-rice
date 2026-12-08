@@ -25,6 +25,7 @@ import {
 	getItemCount,
 	getItems,
 	getItemsByName,
+	getMemberCount,
 	getMembers,
 	getMembersMissing,
 	getObtainedItemIds,
@@ -353,6 +354,17 @@ describe('members and entries', () => {
 		expect(joinCollection('g1', c.id, 'u1', 9)).toBe(false);
 		expect(isCollectionMember(c.id, 'u1')).toBe(true);
 		expect(getMembers(c.id)).toEqual([{ collection_id: c.id, user_id: 'u1', joined_at: 5 }]);
+	});
+
+	it("counts a collection's members, and not another's", () => {
+		const c = collection();
+		const other = collection('Minions');
+		joinCollection('g1', c.id, 'u1', 1);
+		joinCollection('g1', c.id, 'u2', 2);
+		joinCollection('g1', other.id, 'u3', 3);
+
+		expect(getMemberCount(c.id)).toBe(2);
+		expect(getMemberCount(other.id)).toBe(1);
 	});
 
 	it('marks an item obtained once, joining the member, and records who changed it', () => {

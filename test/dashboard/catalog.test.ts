@@ -95,19 +95,6 @@ describe('the collections list for an admin', () => {
 		expect((await list('id-admin-1111')).canAdmin).toBe(true);
 		expect((await list('id-mod-2222')).canAdmin).toBe(false);
 	});
-
-	it("offers an admin the collections page before there's one, and a plain member not", async () => {
-		const { app } = setUp();
-		const pages = async (userId: string) =>
-			(
-				(await (await app.request('/api/servers/g1', { headers: signedIn(userId) })).json()) as {
-					pages: { collections: boolean };
-				}
-			).pages.collections;
-
-		expect(await pages('id-admin-1111')).toBe(true);
-		expect(await pages('id-plain-3333')).toBe(false);
-	});
 });
 
 describe('POST /api/servers/:guildId/collections', () => {
@@ -302,6 +289,35 @@ describe('POST /api/servers/:guildId/collections/:collectionId/rename', () => {
 			expect(response.status).toBe(404);
 		}
 		expect(names('g2')).toEqual(['Theirs']);
+	});
+
+	it('takes only JSON', async () => {
+		const { app } = setUp();
+		const c = collection();
+
+		const response = await app.request(
+			...post(`/api/servers/g1/collections/${c.id}/rename`, 'id-admin-1111', 'name=Mounts', {
+				'content-type': 'application/x-www-form-urlencoded',
+			}),
+		);
+
+		expect(response.status).toBe(415);
+		expect(getCollection('g1', c.id)?.name).toBe('FF14 Mounts');
+	});
+
+	it('refuses an admin put in timeout since the answer the guard kept', async () => {
+		const { app, memberList } = setUp();
+		const c = collection();
+		await app.request('/api/servers/g1/collections', { headers: signedIn('id-admin-1111') });
+		memberList['id-admin-1111'] = 'timed out';
+
+		const response = await app.request(
+			...post(`/api/servers/g1/collections/${c.id}/rename`, 'id-admin-1111', { name: 'Mounts' }),
+		);
+
+		expect(response.status).toBe(403);
+		expect(await response.json()).toEqual({ error: 'timed-out' });
+		expect(getCollection('g1', c.id)?.name).toBe('FF14 Mounts');
 	});
 
 	it('refuses an admin whose role was taken since the answer the guard kept', async () => {
