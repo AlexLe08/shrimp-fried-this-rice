@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
 	MAX_COLLECTION_NAME_LENGTH,
 	catalogProblemText,
@@ -25,8 +25,10 @@ function plural(count: number, unit: string): string {
 /**
  * A collection's catalog for the server's admins (B8e): its name, renamed or
  * deleted here, and its items. It reads the catalog again after each of its
- * own changes, not live: another admin's change meanwhile shows up as a
- * refusal, as the bot checks each one.
+ * own changes, refused or not, rather than live: another admin's change
+ * meanwhile shows up as a refusal and that read. A read after a change that
+ * fails keeps the page, as the change itself is answered; only the
+ * collection being gone (or the right) ends it.
  */
 export function CatalogPage({
 	guildId,
@@ -46,6 +48,31 @@ export function CatalogPage({
 	const [busy, setBusy] = useState(false);
 	const [confirmingDelete, setConfirmingDelete] = useState(false);
 	const [notice, setNotice] = useState<Notice | null>(null);
+
+	// Each step of a delete unmounts the focused button, so focus is moved
+	// to what replaces it, as CollectionPage does for a Take out.
+	const deleteTriggerRef = useRef<HTMLButtonElement>(null);
+	const deleteConfirmRef = useRef<HTMLButtonElement>(null);
+	const wasConfirming = useRef(false);
+	useEffect(() => {
+		if (confirmingDelete) deleteConfirmRef.current?.focus();
+		else if (wasConfirming.current) deleteTriggerRef.current?.focus();
+		wasConfirming.current = confirmingDelete;
+	}, [confirmingDelete]);
+
+	// The latest read after a change wins over an earlier one still under way.
+	const rereads = useRef(0);
+	const reread = async () => {
+		const mine = ++rereads.current;
+		const answer = await loadCatalog(guildId, collectionId, fetchFn);
+		if (mine !== rereads.current) return;
+		if (answer.ok) {
+			setLoaded({ state: 'ready', catalog: answer.value });
+			setName(answer.value.collection.name);
+		} else if (answer.problem === 'not-found' || answer.problem === 'signed-out') {
+			setLoaded({ state: 'problem', problem: answer.problem });
+		}
+	};
 
 	useEffect(() => {
 		let stale = false;
@@ -108,24 +135,37 @@ export function CatalogPage({
 		const answer = await renameCollection(guildId, collectionId, name, fetchFn);
 		setBusy(false);
 		if (!answer.ok) {
+			// Gone, or the right lost: the page's problem view says so, with the way out.
+			if (answer.problem === 'not-found' || answer.problem === 'signed-out') {
+				setLoaded({ state: 'problem', problem: answer.problem });
+				return;
+			}
 			setNotice({ kind: 'problem', text: catalogProblemText(answer.problem, name) });
+			void reread();
 			return;
 		}
+		// Shown at once: the rename stands whatever the read after it answers.
+		setLoaded({
+			state: 'ready',
+			catalog: { ...catalog, collection: { ...catalog.collection, name: answer.value.name } },
+		});
+		setName(answer.value.name);
 		setNotice({ kind: 'done', text: `Renamed to “${answer.value.name}”.` });
-		setAttempt((count) => count + 1);
+		void reread();
 	};
 
 	const remove = async () => {
 		setBusy(true);
 		setNotice(null);
 		const answer = await deleteCollection(guildId, collectionId, fetchFn);
-		setBusy(false);
-		setConfirmingDelete(false);
 		if (!answer.ok) {
+			setBusy(false);
+			setConfirmingDelete(false);
 			setNotice({ kind: 'problem', text: catalogProblemText(answer.problem) });
 			return;
 		}
-		// Deleted now or already: either way there's nothing left here.
+		// Deleted now or already: either way there's nothing left here. Still
+		// busy, so nothing is sent again while the browser leaves.
 		navigate(`/app/servers/${guildId}/collections`);
 	};
 
@@ -182,7 +222,7 @@ export function CatalogPage({
 						Delete “{current}” with its {plural(catalog.items.length, 'item')} and the entries of its{' '}
 						{plural(catalog.members, 'member')}? This can't be undone.
 					</p>
-					<button type="button" disabled={busy} onClick={() => void remove()}>
+					<button type="button" disabled={busy} onClick={() => void remove()} ref={deleteConfirmRef}>
 						Delete
 					</button>{' '}
 					<button type="button" disabled={busy} onClick={() => setConfirmingDelete(false)}>
@@ -190,7 +230,7 @@ export function CatalogPage({
 					</button>
 				</section>
 			) : (
-				<button type="button" disabled={busy} onClick={() => setConfirmingDelete(true)}>
+				<button type="button" disabled={busy} onClick={() => setConfirmingDelete(true)} ref={deleteTriggerRef}>
 					Delete this collection…
 				</button>
 			)}

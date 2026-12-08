@@ -113,6 +113,58 @@ describe("a collection's catalog (B8e)", () => {
 		expect(fetchFn).toHaveBeenCalledWith(`${BASE}/delete`, { method: 'POST' });
 	});
 
+	it('keeps the rename when the read after it fails, rather than saying nothing changed', async () => {
+		renderPage({
+			load: [
+				{ status: 200, body: catalog() },
+				{ status: 502, body: {} },
+			],
+		});
+
+		fireEvent.change(await screen.findByRole('textbox', { name: 'Name' }), { target: { value: 'Mounts' } });
+		fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+
+		expect(await screen.findByText('Renamed to “Mounts”.')).toBeTruthy();
+		expect(screen.getByRole('heading', { name: 'Mounts: catalog' })).toBeTruthy();
+		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Rename' }).disabled).toBe(true);
+	});
+
+	it('shows the collection gone when a rename finds it deleted meanwhile', async () => {
+		renderPage({ rename: { status: 404, body: { error: 'not-found' } } });
+
+		fireEvent.change(await screen.findByRole('textbox', { name: 'Name' }), { target: { value: 'Mounts' } });
+		fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+
+		expect(await screen.findByRole('link', { name: 'Go to the collections' })).toBeTruthy();
+		expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+	});
+
+	it('offers no rename for a blank name', async () => {
+		renderPage();
+
+		fireEvent.change(await screen.findByRole('textbox', { name: 'Name' }), { target: { value: '   ' } });
+
+		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Rename' }).disabled).toBe(true);
+	});
+
+	it('moves focus to the confirmation, and back to the button on Cancel', async () => {
+		renderPage();
+
+		fireEvent.click(await screen.findByRole('button', { name: 'Delete this collection…' }));
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete this collection…' }));
+	});
+
+	it('goes to the collections too when it had been deleted already', async () => {
+		const { navigate } = renderPage({ remove: { status: 200, body: { deleted: false } } });
+
+		fireEvent.click(await screen.findByRole('button', { name: 'Delete this collection…' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+		await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(`/app/servers/${GUILD}/collections`));
+	});
+
 	it('deletes nothing when cancelled', async () => {
 		const { fetchFn } = renderPage();
 

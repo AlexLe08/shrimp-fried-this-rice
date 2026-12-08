@@ -91,6 +91,25 @@ describe("a server's collections", () => {
 			});
 		});
 
+		it('offers no Create for a blank name, and says a 404 is about who may create', async () => {
+			const fetchFn = vi.fn((_url: string, init?: RequestInit) =>
+				Promise.resolve(
+					init?.method === 'POST'
+						? new Response(JSON.stringify({ error: 'not-found' }), { status: 404 })
+						: new Response(JSON.stringify(list([])), { status: 200 }),
+				),
+			);
+			render(<CollectionsListPage guildId={GUILD} fetchFn={fetchFn as unknown as typeof fetch} navigate={vi.fn()} />);
+
+			const name = await screen.findByRole('textbox', { name: 'Name' });
+			fireEvent.change(name, { target: { value: '  ' } });
+			expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Create' }).disabled).toBe(true);
+			fireEvent.change(name, { target: { value: 'Minions' } });
+			fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+
+			expect(await screen.findByText(/Creating collections is for the server's admins/)).toBeTruthy();
+		});
+
 		it('says why the bot refused a name, staying put', async () => {
 			const open = vi.fn();
 			const fetchFn = vi.fn((_url: string, init?: RequestInit) =>

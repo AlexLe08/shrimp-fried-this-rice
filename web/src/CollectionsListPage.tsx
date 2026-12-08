@@ -87,9 +87,17 @@ export function CollectionsListPage({
 		setCreating(true);
 		setProblem(null);
 		const answer = await createCollection(guildId, name, fetchFn);
-		setCreating(false);
-		if (!answer.ok) return setProblem(catalogProblemText(answer.problem, name));
+		if (!answer.ok) {
+			setCreating(false);
+			// There's no collection yet to have gone: the right is what's missing.
+			return setProblem(
+				answer.problem === 'not-found'
+					? "Not found. Creating collections is for the server's admins. If that's you, Discord may not have answered: try again in a minute."
+					: catalogProblemText(answer.problem, name),
+			);
+		}
 		// Its Catalog page, to rename it or see its items; Back returns here.
+		// Still creating, so nothing is sent again while the browser leaves.
 		open(catalogPagePath(guildId, answer.value.id));
 	};
 
