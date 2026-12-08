@@ -1505,6 +1505,23 @@ Later item), not a follow-up.
   (2026-12-07); the flowchart's rule that a bot-wide
   allow doesn't get past the default permission was then tried on the
   dev server (decision 0025's Context, fifth probe): it holds.
+- **The notices channel on the settings page** (2026-12-07, B8b of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decisions 0024 and 0025). An admin chooses where the bot will tell
+  members of a moderator's dashboard change (B8c): a text or
+  announcement channel they can view and send in, or none. One the bot
+  can't post in may be chosen, and is marked with what to grant it; a
+  channel set that was deleted is said so (nothing clears it, as
+  decision 0024 says), and one the admin can't see isn't named.
+  `GET`/`POST /api/servers/:guildId/settings/notices-channel`, apart
+  from `/settings`: the admin's own permissions in each channel need
+  them fetched afresh from Discord, which the rest of the page doesn't
+  wait on; a save asks Discord twice (the rights, then the member).
+  `src/settings/noticesChannel.ts` holds the checks B8c's Save reuses.
+  The route access tests now build an app per test, as two more routes
+  took one account past its 30 requests a minute. Not tried live: the
+  bot's and the admin's permissions from `permissionsFor` on a real
+  server.
 
 ## Next up
 
@@ -1591,8 +1608,8 @@ them ahead of items 5 and 6.
    after D2a's server settings page (item 2) and ahead of the rest of
    Track D's D2; decision 0024, accepted 2026-12-07): editing a member's entries
    with a Save that pings them once in the server's notices channel
-   (B8c, after B8b, choosing that channel on the settings page), taking
-   a member out (B8d), then the catalog's actions, planned when B8d is
+   (B8c; B8b, choosing that channel on the settings page, is done, Done
+   above), taking a member out (B8d), then the catalog's actions, planned when B8d is
    done.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),

@@ -7,6 +7,7 @@ import {
 	removeServerRole,
 	saveRoleSettings,
 	setManageServerIsAdmin,
+	setNoticesChannel,
 } from '../../src/settings/storage.ts';
 import { setRoles } from './roles.ts';
 
@@ -66,6 +67,25 @@ describe('server settings', () => {
 
 		setManageServerIsAdmin('g1', false);
 		expect(getServerSettings('g1').manageServerIsAdmin).toBe(false);
+	});
+
+	it('sets and clears the notices channel, keeping the switch, and the switch keeps the channel', () => {
+		setManageServerIsAdmin('g1', true);
+
+		setNoticesChannel('g1', 'c1');
+		expect(getServerSettings('g1')).toMatchObject({ manageServerIsAdmin: true, noticesChannelId: 'c1' });
+
+		setManageServerIsAdmin('g1', false);
+		expect(getServerSettings('g1').noticesChannelId).toBe('c1');
+
+		setNoticesChannel('g1', null);
+		expect(getServerSettings('g1')).toMatchObject({ manageServerIsAdmin: false, noticesChannelId: null });
+	});
+
+	it('sets the notices channel of a server never configured, with Manage Server not an admin', () => {
+		setNoticesChannel('g1', 'c1');
+
+		expect(getServerSettings('g1')).toMatchObject({ manageServerIsAdmin: false, noticesChannelId: 'c1' });
 	});
 
 	it('keeps each server apart', () => {

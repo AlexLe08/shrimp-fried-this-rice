@@ -54,6 +54,14 @@ export function setManageServerIsAdmin(guildId: string, on: boolean): void {
 	).run(guildId, on ? 1 : 0);
 }
 
+/** Where the bot posts its notices, or none; whether the admin may choose it is the route's to check (decision 0025). */
+export function setNoticesChannel(guildId: string, channelId: string | null): void {
+	db.prepare(
+		`INSERT INTO server_settings (guild_id, notices_channel_id) VALUES (?, ?)
+		 ON CONFLICT (guild_id) DO UPDATE SET notices_channel_id = excluded.notices_channel_id`,
+	).run(guildId, channelId);
+}
+
 /** Who the admins and moderators are, as the settings page sends it whole. */
 export interface RoleSettings {
 	manageServerIsAdmin: boolean;

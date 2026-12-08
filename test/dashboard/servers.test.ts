@@ -1858,7 +1858,14 @@ describe('who may manage Minecraft servers', () => {
 // signed out and, for a server's routes, as a manager of another server. The
 // Minecraft helper's routes have no login: they're tried without a seal.
 describe('route access', () => {
-	const app = createApp({ auth, client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u2: true })]), now: () => NOW });
+	const newApp = () =>
+		createApp({ auth, client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u2: true })]), now: () => NOW });
+	let app = newApp();
+	// A new app a test, so the rate limits count that test's requests alone:
+	// one app for every route ran past the 30 a minute an account may make.
+	beforeEach(() => {
+		app = newApp();
+	});
 	const served = [...new Set(app.routes.filter((r) => r.method !== 'ALL').map((r) => `${r.method} ${r.path}`))];
 	const declared = Object.entries(ROUTE_ACCESS);
 
@@ -1924,13 +1931,16 @@ describe('route access', () => {
 	const isApiPath = (path: string) => path.startsWith('/api/');
 	// What /app sends each /api/ write: who sees usernames to its settings, the
 	// roles as they are to the server's settings (so any admin may send them),
-	// a batch of ticks (of the item with that id) to a collection.
+	// no notices channel to its setting, a batch of ticks (of the item with
+	// that id) to a collection.
 	const apiBody = (path: string, itemId = 1) =>
 		path.endsWith('/collection-settings')
 			? JSON.stringify({ manageServer: true, roleIds: [] })
 			: path.endsWith('/settings')
 				? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
-				: JSON.stringify({ obtained: [itemId], missing: [] });
+				: path.endsWith('/notices-channel')
+					? JSON.stringify({ channelId: null })
+					: JSON.stringify({ obtained: [itemId], missing: [] });
 	const json = (method: string, headers: Record<string, string> = {}, body = '{"obtained":[1],"missing":[]}') =>
 		method === 'GET'
 			? { method, headers }
@@ -2045,22 +2055,15 @@ describe('route access', () => {
 				const method = route.split(' ')[0]!;
 				const path = apiPath(route);
 				const member = signedIn('u2');
-				// A new app, so the shared one's per-visitor limit, which every
-				// write route's tests add to, doesn't answer first.
-				const fresh = createApp({
-					auth,
-					client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u2: true })]),
-					now: () => NOW,
-				});
 
-				const foreign = await fresh.request(path, json(method, { ...member, origin: 'https://evil.example' }));
-				const sibling = await fresh.request(
+				const foreign = await app.request(path, json(method, { ...member, origin: 'https://evil.example' }));
+				const sibling = await app.request(
 					path,
 					json(method, { ...member, origin: 'https://other.dash.example', 'sec-fetch-site': 'same-site' }),
 				);
-				const none = await fresh.request(path, json(method, member));
+				const none = await app.request(path, json(method, member));
 				// Before the session guard, which would answer 401.
-				const signedOut = await fresh.request(path, json(method, { origin: 'https://evil.example' }));
+				const signedOut = await app.request(path, json(method, { origin: 'https://evil.example' }));
 
 				for (const response of [foreign, sibling, none, signedOut]) {
 					expect(response.status).toBe(403);
@@ -2081,8 +2084,7 @@ describe('route access', () => {
 				const body = apiBody(path, kirin.value.id);
 				// Ticks only once joined (B6f).
 				joinCollection('g1', collection.value.id, 'u2', NOW);
-				// u2 owns the server here, so every write is one u2 may send; a new
-				// app, so the shared one's per-account limit doesn't fill up.
+				// u2 owns the server here, so every write is one u2 may send.
 				const ownersApp = createApp({
 					auth,
 					client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u2: true }, {}, { ownerId: 'u2' })]),

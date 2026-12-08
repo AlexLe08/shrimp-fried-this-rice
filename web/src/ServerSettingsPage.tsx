@@ -7,6 +7,7 @@ import {
 	type ServerSettingsProblem,
 } from './serverSettings.ts';
 import { CommandAccessSection } from './CommandAccessSection.tsx';
+import { NoticesChannelSection } from './NoticesChannelSection.tsx';
 
 type Loaded =
 	| { state: 'loading' }
@@ -298,6 +299,7 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 					)}
 				</div>
 			</form>
+			<NoticesChannelSection guildId={guildId} fetchFn={fetchFn} />
 			<CommandAccessSection
 				guildId={guildId}
 				fetchFn={fetchFn}

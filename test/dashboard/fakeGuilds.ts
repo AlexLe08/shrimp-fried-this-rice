@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
+import { ChannelType, PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
 import type { DashboardClient, DashboardGuild } from '../../src/dashboard/access.ts';
 
 /** Who owns a fake server, and each member's roles (by id). */
@@ -14,6 +14,10 @@ export interface FakeGuildPeople {
 	names?: Record<string, { displayName: string; username: string }>;
 	/** The bot's permissions in its cached channels, by channel id; without it, the bot's permissions can't be told. */
 	botCan?: Record<string, bigint[]>;
+	/** Members' permissions in cached channels, by user id then channel id; the owner and Administrators have every one, as in discord.js. */
+	memberCan?: Record<string, Record<string, bigint[]>>;
+	/** Cached channels' types where not a text channel, by channel id. */
+	channelTypes?: Record<string, ChannelType>;
 }
 
 /**
@@ -69,10 +73,21 @@ export function fakeGuild(
 	const me = { id: 'bot' };
 	const channelCache = new Map(
 		Object.entries(channels).map(([channelId, channelName]) => {
-			const allowed = people.botCan?.[channelId] ?? [];
-			const permissionsFor = (member: object) =>
-				member === me ? { has: (bit: bigint) => allowed.includes(bit) } : null;
-			return [channelId, people.botCan ? { name: channelName, permissionsFor } : { name: channelName }];
+			const botAllowed = people.botCan?.[channelId] ?? [];
+			const permissionsFor = (member: object) => {
+				if (member === me) return { has: (bit: bigint) => botAllowed.includes(bit) };
+				const userId = (member as { id?: string }).id;
+				if (!people.memberCan || userId === undefined) return null;
+				const allowed = people.memberCan[userId]?.[channelId] ?? [];
+				const everything = members[userId] === true || userId === people.ownerId;
+				return { has: (bit: bigint) => everything || allowed.includes(bit) };
+			};
+			const channel = {
+				id: channelId,
+				name: channelName,
+				type: people.channelTypes?.[channelId] ?? ChannelType.GuildText,
+			};
+			return [channelId, people.botCan || people.memberCan ? { ...channel, permissionsFor } : channel];
 		}),
 	);
 	// Listed in the order given, highest first, as Discord's positions go.
