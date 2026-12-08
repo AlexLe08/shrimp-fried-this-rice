@@ -26,11 +26,15 @@ const ok = (body: unknown): Answer => ({ status: 200, body });
 /**
  * A fetch answering the settings' GETs and POSTs each with their answers in
  * turn, the last from then on, and the command access section's GETs with
- * `access` (the bot unable to read Discord, unless given).
+ * `access` (the bot unable to read Discord, unless given), and the notices
+ * channel section's with no channel set and none to choose.
  */
 function bot(gets: Answer[], posts: Answer[] = [], access: Answer = { status: 503, body: { error: 'unavailable' } }) {
 	const counts = { GET: 0, POST: 0 };
 	return vi.fn((url: string, init?: RequestInit) => {
+		if (url.endsWith('/notices-channel')) {
+			return Promise.resolve(new Response(JSON.stringify({ current: { state: 'unset' }, choices: [] })));
+		}
 		if (url.endsWith('/command-access')) {
 			if (access === 'down') return Promise.reject(new TypeError('Failed to fetch'));
 			return Promise.resolve(new Response(JSON.stringify(access.body), { status: access.status }));
@@ -234,6 +238,21 @@ describe('the server settings page (decision 0025)', () => {
 		fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
 
 		await waitFor(() => expect(tier('Admins').value).toBe('admin'));
+	});
+});
+
+describe("the settings page's notices channel (decisions 0024 and 0025)", () => {
+	afterEach(() => {
+		cleanup();
+	});
+
+	it('has the section, asked for on its own, beside the roles', async () => {
+		const fetchFn = bot([ok(SETTINGS)]);
+		await renderPage(fetchFn);
+
+		expect(screen.getByRole('region', { name: 'Notices channel' })).toBeTruthy();
+		expect(await screen.findByText('No channel is set yet.')).toBeTruthy();
+		expect(fetchFn).toHaveBeenCalledWith(`/api/servers/${GUILD}/settings/notices-channel`, { cache: 'no-store' });
 	});
 });
 
