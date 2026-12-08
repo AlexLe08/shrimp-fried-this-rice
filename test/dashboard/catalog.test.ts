@@ -5,14 +5,17 @@ import { startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import { onChange } from '../../src/core/liveUpdates.ts';
 import {
+	MAX_CATEGORY_LENGTH,
 	MAX_COLLECTIONS_PER_GUILD,
 	MAX_COLLECTION_NAME_LENGTH,
+	MAX_ITEMS_PER_COLLECTION,
 	addItem,
 	collectionTopic,
 	createCollection,
 	getCollection,
 	getCollections,
 	getCollectionEntries,
+	getItems,
 	joinCollection,
 	markObtained,
 	type Collection,
@@ -226,9 +229,10 @@ describe('GET /api/servers/:guildId/collections/:collectionId/catalog', () => {
 		expect(await response.json()).toEqual({
 			collection: { id: c.id, name: 'FF14 Mounts' },
 			categories: ['Trials', 'Hunts'],
+			// How many have each, for Remove's confirmation (B8f).
 			items: [
-				{ id: kirin.value.id, name: 'Kirin', category: 'Trials' },
-				{ id: fox.value.id, name: 'Fox', category: 'Hunts' },
+				{ id: kirin.value.id, name: 'Kirin', category: 'Trials', obtained: 1 },
+				{ id: fox.value.id, name: 'Fox', category: 'Hunts', obtained: 0 },
 			],
 			members: 1,
 		});
@@ -403,5 +407,255 @@ describe('POST /api/servers/:guildId/collections/:collectionId/delete', () => {
 		expect(response.status).toBe(403);
 		expect(await response.json()).toEqual({ error: 'not-admin' });
 		expect(names()).toEqual(['FF14 Mounts']);
+	});
+});
+
+// The catalog's items (B8f): adding, editing and removing several at once.
+describe("a collection's items", () => {
+	function withItems() {
+		const set = setUp();
+		const c = collection();
+		const add = (name: string, category: string) => {
+			const result = addItem('g1', c.id, { name, category });
+			if (!result.ok) throw new Error(result.error);
+			return result.value;
+		};
+		const kirin = add('Kirin', 'Trials');
+		const ixion = add('Ixion', 'Trials');
+		const fox = add('Fox', 'Hunts');
+		joinCollection('g1', c.id, 'id-plain-3333', NOW);
+		markObtained('g1', kirin.id, 'id-plain-3333', 'id-plain-3333', NOW);
+		return { ...set, c, kirin, ixion, fox };
+	}
+	const itemNames = (c: Collection) => getItems(c.id).map((item) => `${item.name} (${item.category})`);
+
+	describe('POST …/items', () => {
+		it('adds one at the end of its category, matched whatever its case, or Other, telling open pages', async () => {
+			const { app, c } = withItems();
+			let told = 0;
+			const stop = onChange(collectionTopic(c.id), () => told++);
+
+			const first = await app.request(
+				...post(`/api/servers/g1/collections/${c.id}/items`, 'id-admin-1111', {
+					name: ' Bismarck ',
+					category: 'trials',
+				}),
+			);
+			const second = await app.request(
+				...post(`/api/servers/g1/collections/${c.id}/items`, 'id-admin-1111', { name: 'Tiger', category: '' }),
+			);
+			stop();
+
+			expect(first.status).toBe(200);
+			expect(await first.json()).toEqual({ id: expect.any(Number), name: 'Bismarck', category: 'Trials' });
+			expect(await second.json()).toEqual({ id: expect.any(Number), name: 'Tiger', category: 'Other' });
+			expect(itemNames(c)).toEqual([
+				'Kirin (Trials)',
+				'Ixion (Trials)',
+				'Bismarck (Trials)',
+				'Fox (Hunts)',
+				'Tiger (Other)',
+			]);
+			expect(told).toBe(2);
+		});
+
+		it('refuses a name already there as a 409, and one past the limit', async () => {
+			const { app, c } = withItems();
+
+			const duplicate = await app.request(
+				...post(`/api/servers/g1/collections/${c.id}/items`, 'id-admin-1111', { name: 'KIRIN', category: '' }),
+			);
+			for (let i = getItems(c.id).length; i < MAX_ITEMS_PER_COLLECTION; i++)
+				addItem('g1', c.id, { name: `Item ${i}`, category: '' });
+			const full = await app.request(
+				...post(`/api/servers/g1/collections/${c.id}/items`, 'id-admin-1111', { name: 'One more', category: '' }),
+			);
+
+			expect(duplicate.status).toBe(409);
+			expect(await duplicate.json()).toEqual({ error: 'duplicate' });
+			expect(full.status).toBe(409);
+			expect(await full.json()).toEqual({ error: 'limit' });
+		});
+
+		it.each([
+			['an empty name', { name: ' ', category: '' }],
+			['too long a category', { name: 'Tiger', category: 'x'.repeat(MAX_CATEGORY_LENGTH + 1) }],
+			['no category', { name: 'Tiger' }],
+		])('refuses %s as a 400, adding nothing', async (_, body) => {
+			const { app, c } = withItems();
+
+			const response = await app.request(...post(`/api/servers/g1/collections/${c.id}/items`, 'id-admin-1111', body));
+
+			expect(response.status).toBe(400);
+			expect(getItems(c.id)).toHaveLength(3);
+		});
+
+		it("answers 404 for another server's collection", async () => {
+			const { app } = withItems();
+			const theirs = collection('Theirs', 'g2');
+
+			const response = await app.request(
+				...post(`/api/servers/g1/collections/${theirs.id}/items`, 'id-admin-1111', { name: 'Tiger', category: '' }),
+			);
+
+			expect(response.status).toBe(404);
+			expect(getItems(theirs.id)).toEqual([]);
+		});
+
+		it('refuses an admin whose role was taken since the answer the guard kept', async () => {
+			const { app, c } = withItems();
+			await app.request('/api/servers/g1/collections', { headers: signedIn('id-admin-1111') });
+			setRoles('g1', { admin: [] });
+
+			const response = await app.request(
+				...post(`/api/servers/g1/collections/${c.id}/items`, 'id-admin-1111', { name: 'Tiger', category: '' }),
+			);
+
+			expect(response.status).toBe(403);
+			expect(await response.json()).toEqual({ error: 'not-admin' });
+			expect(getItems(c.id)).toHaveLength(3);
+		});
+	});
+
+	describe('POST …/items/edit', () => {
+		it("renames an item and moves it, keeping everyone's entries", async () => {
+			const { app, c, kirin } = withItems();
+
+			const response = await app.request(
+				...post(`/api/servers/g1/collections/${c.id}/items/edit`, 'id-admin-1111', {
+					item: kirin.id,
+					name: 'Kirin (Trial)',
+					category: 'hunts',
+				}),
+			);
+
+			expect(response.status).toBe(200);
+			expect(await response.json()).toEqual({ id: kirin.id, name: 'Kirin (Trial)', category: 'Hunts' });
+			expect(getCollectionEntries(c.id).map((entry) => entry.item_id)).toEqual([kirin.id]);
+		});
+
+		it("refuses another item's name as a 409", async () => {
+			const { app, c, kirin } = withItems();
+
+			const response = await app.request(
+				...post(`/api/servers/g1/collections/${c.id}/items/edit`, 'id-admin-1111', { item: kirin.id, name: 'ixion' }),
+			);
+
+			expect(response.status).toBe(409);
+			expect(await response.json()).toEqual({ error: 'duplicate' });
+		});
+
+		it.each([
+			['no change', (item: number) => ({ item })],
+			['no item', () => ({ name: 'Tiger' })],
+			['an item that is not an id', () => ({ item: 'Kirin', name: 'Tiger' })],
+			['an empty name', (item: number) => ({ item, name: '' })],
+		])('refuses %s as a 400', async (_, body) => {
+			const { app, c, kirin } = withItems();
+
+			const response = await app.request(
+				...post(`/api/servers/g1/collections/${c.id}/items/edit`, 'id-admin-1111', body(kirin.id)),
+			);
+
+			expect(response.status).toBe(400);
+			expect(itemNames(c)[0]).toBe('Kirin (Trials)');
+		});
+
+		it("answers 404 for an item of another collection, even the server's own", async () => {
+			const { app, c } = withItems();
+			const other = collection('Minions');
+			const theirs = addItem('g1', other.id, { name: 'Wind-up Cait', category: '' });
+			if (!theirs.ok) throw new Error(theirs.error);
+
+			const response = await app.request(
+				...post(`/api/servers/g1/collections/${c.id}/items/edit`, 'id-admin-1111', {
+					item: theirs.value.id,
+					name: 'Mine',
+				}),
+			);
+
+			expect(response.status).toBe(404);
+			expect(getItems(other.id).map((item) => item.name)).toEqual(['Wind-up Cait']);
+		});
+	});
+
+	describe('POST …/items/remove', () => {
+		it("removes several in one go with everyone's entries, counting only those still there", async () => {
+			const { app, c, kirin, ixion, fox } = withItems();
+			let told = 0;
+			const stop = onChange(collectionTopic(c.id), () => told++);
+
+			const response = await app.request(
+				...post(`/api/servers/g1/collections/${c.id}/items/remove`, 'id-admin-1111', {
+					items: [kirin.id, ixion.id, 999],
+				}),
+			);
+			stop();
+
+			expect(response.status).toBe(200);
+			expect(await response.json()).toEqual({ removed: 2 });
+			expect(itemNames(c)).toEqual(['Fox (Hunts)']);
+			expect(getCollectionEntries(c.id)).toEqual([]);
+			expect(fox.id).toBeGreaterThan(0);
+			expect(told).toBe(1);
+		});
+
+		it("leaves another collection's items alone", async () => {
+			const { app, c } = withItems();
+			const other = collection('Minions');
+			const theirs = addItem('g1', other.id, { name: 'Wind-up Cait', category: '' });
+			if (!theirs.ok) throw new Error(theirs.error);
+
+			const response = await app.request(
+				...post(`/api/servers/g1/collections/${c.id}/items/remove`, 'id-admin-1111', { items: [theirs.value.id] }),
+			);
+
+			expect(await response.json()).toEqual({ removed: 0 });
+			expect(getItems(other.id)).toHaveLength(1);
+		});
+
+		it.each([
+			['no items', { items: [] }],
+			['an item twice', { items: [1, 1] }],
+			['an id that is not one', { items: ['Kirin'] }],
+			[
+				'more than a collection holds',
+				{ items: Array.from({ length: MAX_ITEMS_PER_COLLECTION + 1 }, (_, i) => i + 1) },
+			],
+		])('refuses %s as a 400', async (_, body) => {
+			const { app, c } = withItems();
+
+			const response = await app.request(
+				...post(`/api/servers/g1/collections/${c.id}/items/remove`, 'id-admin-1111', body),
+			);
+
+			expect(response.status).toBe(400);
+			expect(getItems(c.id)).toHaveLength(3);
+		});
+
+		it('answers a moderator as a stranger, removing nothing', async () => {
+			const { app, c, kirin } = withItems();
+
+			const response = await app.request(
+				...post(`/api/servers/g1/collections/${c.id}/items/remove`, 'id-mod-2222', { items: [kirin.id] }),
+			);
+
+			expect(response.status).toBe(404);
+			expect(getItems(c.id)).toHaveLength(3);
+		});
+
+		it('refuses an admin put in timeout since the answer the guard kept', async () => {
+			const { app, memberList, c, kirin } = withItems();
+			await app.request('/api/servers/g1/collections', { headers: signedIn('id-admin-1111') });
+			memberList['id-admin-1111'] = 'timed out';
+
+			const response = await app.request(
+				...post(`/api/servers/g1/collections/${c.id}/items/remove`, 'id-admin-1111', { items: [kirin.id] }),
+			);
+
+			expect(response.status).toBe(403);
+			expect(await response.json()).toEqual({ error: 'timed-out' });
+			expect(getItems(c.id)).toHaveLength(3);
+		});
 	});
 });

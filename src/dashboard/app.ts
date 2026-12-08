@@ -53,6 +53,9 @@ import {
 	collectionSnapshot,
 	pageFor,
 	readCollectionName,
+	readItemEdit,
+	readItemIds,
+	readNewItem,
 	readEntryChanges,
 	readMemberEntryChanges,
 	readMemberRemoval,
@@ -73,9 +76,12 @@ import {
 	applyEntryChanges,
 	applyModeratorEntryChanges,
 	collectionTopic,
+	addItem,
 	createCollection,
 	deleteCollection,
+	deleteItems,
 	getCollection,
+	getItem,
 	getCollections,
 	getItems,
 	getMembers,
@@ -83,6 +89,7 @@ import {
 	joinCollection,
 	renameCollection,
 	setUsernameSettings,
+	updateItem,
 	takeOutMember,
 } from '../collections/storage.ts';
 import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings, setNoticesChannel } from '../settings/storage.ts';
@@ -218,6 +225,9 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/collections/:collectionId/catalog': 'admin',
 	'POST /api/servers/:guildId/collections/:collectionId/rename': 'admin',
 	'POST /api/servers/:guildId/collections/:collectionId/delete': 'admin',
+	'POST /api/servers/:guildId/collections/:collectionId/items': 'admin',
+	'POST /api/servers/:guildId/collections/:collectionId/items/edit': 'admin',
+	'POST /api/servers/:guildId/collections/:collectionId/items/remove': 'admin',
 	'POST /api/servers/:guildId/collections/:collectionId/entries': 'member',
 	'POST /api/servers/:guildId/collections/:collectionId/join': 'member',
 	'POST /api/servers/:guildId/collections/:collectionId/members/entries': 'moderator',
@@ -905,6 +915,79 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (notAdmin) return notAdmin;
 		return c.json({ deleted: deleteCollection(c.get('server').id, id) });
 	});
+
+	// The catalog's items (B8f), as `/collectionadmin item add`, `edit` and
+	// `remove`, with the collections' checks above. The body's JSON, read
+	// before Discord is asked, as the other writes read theirs.
+	const jsonBody = async (c: Context<Env>) =>
+		c.req.header('content-type')?.startsWith('application/json') ? await c.req.json().catch(() => null) : undefined;
+
+	app.post('/api/servers/:guildId/collections/:collectionId/items', requires('admin'), settingsLimit, async (c) => {
+		const id = collectionIdOf(c);
+		if (id === null) return notFound(c);
+		const body = await jsonBody(c);
+		if (body === undefined) return c.json({ error: 'unsupported-content-type' }, 415);
+		const item = readNewItem(body);
+		if (!item) return c.json({ error: 'invalid' }, 400);
+		const notAdmin = await freshAdmin(c);
+		if (notAdmin) return notAdmin;
+		const result = addItem(c.get('server').id, id, item);
+		if (!result.ok) {
+			const { error } = result;
+			if (error === 'not_found') return notFound(c);
+			return error === 'invalid' ? c.json({ error }, 400) : c.json({ error }, 409);
+		}
+		const { id: itemId, name, category } = result.value;
+		return c.json({ id: itemId, name, category });
+	});
+
+	app.post(
+		'/api/servers/:guildId/collections/:collectionId/items/edit',
+		requires('admin'),
+		settingsLimit,
+		async (c) => {
+			const id = collectionIdOf(c);
+			if (id === null) return notFound(c);
+			const body = await jsonBody(c);
+			if (body === undefined) return c.json({ error: 'unsupported-content-type' }, 415);
+			const edit = readItemEdit(body);
+			if (!edit) return c.json({ error: 'invalid' }, 400);
+			const notAdmin = await freshAdmin(c);
+			if (notAdmin) return notAdmin;
+			const server = c.get('server');
+			// The item's id is only what the page sent: it must be this collection's.
+			if (getItem(server.id, edit.item)?.collection_id !== id) return notFound(c);
+			const { item, ...changes } = edit;
+			const result = updateItem(server.id, item, changes);
+			if (!result.ok) {
+				const { error } = result;
+				if (error === 'not_found') return notFound(c);
+				return error === 'invalid' ? c.json({ error }, 400) : c.json({ error }, 409);
+			}
+			const { name, category } = result.value;
+			return c.json({ id: item, name, category });
+		},
+	);
+
+	// Removing several at once, after a bad import: one transaction, items
+	// gone meanwhile skipped and not counted.
+	app.post(
+		'/api/servers/:guildId/collections/:collectionId/items/remove',
+		requires('admin'),
+		entriesLimit,
+		async (c) => {
+			const id = collectionIdOf(c);
+			if (id === null) return notFound(c);
+			const body = await jsonBody(c);
+			if (body === undefined) return c.json({ error: 'unsupported-content-type' }, 415);
+			const items = readItemIds(body);
+			if (!items) return c.json({ error: 'invalid' }, 400);
+			const notAdmin = await freshAdmin(c);
+			if (notAdmin) return notAdmin;
+			const removed = deleteItems(c.get('server').id, id, items);
+			return removed === undefined ? notFound(c) : c.json({ removed });
+		},
+	);
 
 	app.get('/servers', async (c) => {
 		// A plain member sees a server only where there's a Minecraft server to

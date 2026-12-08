@@ -356,6 +356,40 @@ export function deleteItem(guildId: string, itemId: number): boolean {
 	return told(collectionId, collectionId !== undefined);
 }
 
+/**
+ * Deletes several items of one collection and everyone's entries for them,
+ * in one transaction: the dashboard's Remove N items, after a bad import
+ * (B8f). Ids not in the collection (another's, or deleted meanwhile) are
+ * skipped. The number deleted; undefined if the collection isn't in the server.
+ */
+export function deleteItems(guildId: string, collectionId: number, itemIds: number[]): number | undefined {
+	const deleted = db.transaction((): number | undefined => {
+		if (!getCollection(guildId, collectionId)) return undefined;
+		const entries = db.prepare(
+			'DELETE FROM collection_entries WHERE item_id IN (SELECT id FROM collection_items WHERE id = ? AND collection_id = ?)',
+		);
+		const item = db.prepare('DELETE FROM collection_items WHERE id = ? AND collection_id = ?');
+		let count = 0;
+		for (const itemId of itemIds) {
+			entries.run(itemId, collectionId);
+			count += item.run(itemId, collectionId).changes;
+		}
+		return count;
+	})();
+	return told(deleted ? collectionId : undefined, deleted);
+}
+
+/** How many members have each item of a collection, by item id; an item no one has is absent. */
+export function getObtainedCounts(collectionId: number): Map<number, number> {
+	const rows = db
+		.prepare(
+			`SELECT e.item_id AS itemId, COUNT(*) AS count FROM collection_entries e
+			 JOIN collection_items i ON i.id = e.item_id WHERE i.collection_id = ? GROUP BY e.item_id`,
+		)
+		.all(collectionId) as { itemId: number; count: number }[];
+	return new Map(rows.map((row) => [row.itemId, row.count]));
+}
+
 // --- Members ---
 // Writes take the server's id and check, in their own transaction, that the
 // collection or item is still there: a member's change can come after a
