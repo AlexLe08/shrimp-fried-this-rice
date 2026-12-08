@@ -334,6 +334,17 @@ describe('a moderator saving a member’s entries', () => {
 		expect(sent).not.toHaveBeenCalled();
 	});
 
+	// Decision 0025: the moderators include the admins.
+	it('lets an admin without a moderator role Save', async () => {
+		const { app, c, kirin, sent } = setUp({ 'id-admin-5555': true });
+
+		const response = await app.request(...save(c, 'id-admin-5555', { member: BEA, obtained: [kirin.id], missing: [] }));
+
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ changed: 1, skipped: 0, told: true });
+		expect(sent).toHaveBeenCalledOnce();
+	});
+
 	it('answers 404 to a member with no right, as for any route they lack', async () => {
 		const { app, c, kirin, sent } = setUp();
 

@@ -136,10 +136,14 @@ export function dashboardEntriesNotice(notice: DashboardEntriesNotice): string {
 	if (obtained.length > 0) undo.push("`/collection remove` undoes one you don't have");
 	if (missing.length > 0) undo.push('`/collection add` marks one you have');
 	const tail = `If any is wrong, ${undo.join(', and ')}, or tick it yourself on the collections page.`;
+	// Escaped once, not on each pass below: a Save may name 500 items, and the
+	// loop runs on the event loop the gateway and reminders share.
+	const shownObtained = obtained.map(shown);
+	const shownMissing = missing.map(shown);
 	const line = (label: string, names: string[], shownCount: number) => {
 		if (names.length === 0) return [];
 		const left = names.length - shownCount;
-		const listed = names.slice(0, shownCount).map(shown).join(', ');
+		const listed = names.slice(0, shownCount).join(', ');
 		const more = left > 0 ? `${shownCount > 0 ? ' and ' : ''}${left} more` : '';
 		return [`${label}: ${listed}${more}`];
 	};
@@ -148,8 +152,8 @@ export function dashboardEntriesNotice(notice: DashboardEntriesNotice): string {
 		const fromObtained = Math.min(count, obtained.length);
 		const content = [
 			head,
-			...line('Marked as obtained', obtained, fromObtained),
-			...line('Marked as not obtained', missing, count - fromObtained),
+			...line('Marked as obtained', shownObtained, fromObtained),
+			...line('Marked as not obtained', shownMissing, count - fromObtained),
 			tail,
 		].join('\n');
 		if (content.length <= DISCORD_MESSAGE_LIMIT || count === 0) return content;

@@ -2139,8 +2139,8 @@ describe('route access', () => {
 			});
 		});
 		const levels = { admin: 'u-admin', moderator: 'u-mod', owner: 'u-owner' } as const;
-		// Someone with a right, but not this one. Every right includes the
-		// moderators', so for theirs it's a member with none.
+		// Someone with a right, but not this one. Every admin or owner right
+		// includes the moderators', so for theirs it's a member with none.
 		const other = { admin: 'u-mod', moderator: 'u-none', owner: 'u-changer' } as const;
 		// What a route answers when it's done: the role, settings, pictures and links forms save, then redirect.
 		const success: Record<string, number> = {
