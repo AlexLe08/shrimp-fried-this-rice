@@ -106,6 +106,16 @@ td {
 	border-right: 2px solid color-mix(in srgb, currentColor 40%, transparent);
 }
 
+/* A moderator's edit of a member's column (decision 0024): the column, and each change not saved yet. */
+.grid .editing {
+	background: color-mix(in srgb, Highlight 10%, Canvas);
+}
+
+.grid .pending {
+	outline: 2px dashed darkorange;
+	outline-offset: -2px;
+}
+
 .grid .category {
 	position: sticky;
 	left: 0;
