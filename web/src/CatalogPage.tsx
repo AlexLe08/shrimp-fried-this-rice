@@ -25,11 +25,11 @@ function plural(count: number, unit: string): string {
 
 /**
  * A collection's catalog for the server's admins (B8e): its name, renamed or
- * deleted here, and its items, added, edited and removed (B8f). It reads the catalog again after each of its
- * own changes, refused or not, rather than live: another admin's change
- * meanwhile shows up as a refusal and that read. A read after a change that
- * fails keeps the page, as the change itself is answered; only the
- * collection being gone (or the right) ends it.
+ * deleted here, and its items, added, edited and removed (B8f). It reads
+ * the catalog again after each of its own changes, refused or not, rather
+ * than live: another admin's change meanwhile shows up as a refusal and that
+ * read. A read after a change that fails keeps the page, as the change itself
+ * is answered; only the collection being gone (or the right) ends it.
  */
 export function CatalogPage({
 	guildId,
@@ -204,9 +204,12 @@ export function CatalogPage({
 				collectionId={collectionId}
 				catalog={catalog}
 				{...(fetchFn && { fetchFn })}
-				onChange={(change) =>
-					change === 'signed-out' ? setLoaded({ state: 'problem', problem: 'signed-out' }) : void reread()
-				}
+				onChange={(change) => {
+					// The items' own notice says what happened: one outcome shown at a time.
+					setNotice(null);
+					if (change === 'signed-out') setLoaded({ state: 'problem', problem: 'signed-out' });
+					else void reread();
+				}}
 			/>
 
 			<h2>Delete</h2>

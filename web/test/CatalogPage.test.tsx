@@ -322,4 +322,71 @@ describe("a collection's items on its catalog (B8f)", () => {
 		await vi.waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Select Fox' })).toBeNull());
 		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Remove items…' }).disabled).toBe(true);
 	});
+
+	it('frees the Edit buttons once the item being edited is removed', async () => {
+		renderPage({
+			load: [
+				{ status: 200, body: catalog() },
+				{ status: 200, body: { ...catalog(), items: catalog().items.filter((item) => item.id !== 11) } },
+			],
+			removeItems: { status: 200, body: { removed: 1 } },
+		});
+
+		fireEvent.click(await screen.findByRole('button', { name: 'Edit Kirin' }));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Select Kirin' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Remove 1 item…' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+
+		await vi.waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Select Kirin' })).toBeNull());
+		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Edit Fox' }).disabled).toBe(false);
+		// The row and its form went: the notice saying what went has focus.
+		expect(document.activeElement).toBe(screen.getByText('Removed 1 item.').closest('section'));
+	});
+
+	it('moves focus into an edit, and back to its Edit on Cancel or Save', async () => {
+		renderPage();
+
+		fireEvent.click(await screen.findByRole('button', { name: 'Edit Kirin' }));
+		expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'New name' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Kirin' }));
+
+		fireEvent.click(screen.getByRole('button', { name: 'Edit Kirin' }));
+		fireEvent.change(screen.getByRole('textbox', { name: 'New name' }), { target: { value: 'Kirin (Gold)' } });
+		fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+		await screen.findByText('Saved “Kirin (Gold)” under Trials.');
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Kirin' }));
+	});
+
+	it('keeps an edit open when the bot refuses it, saying why', async () => {
+		renderPage({ editItem: { status: 409, body: { error: 'duplicate' } } });
+
+		fireEvent.click(await screen.findByRole('button', { name: 'Edit Kirin' }));
+		fireEvent.change(screen.getByRole('textbox', { name: 'New name' }), { target: { value: 'Ixion' } });
+		fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+		expect(await screen.findByText('This collection already has an item named “Ixion”.')).toBeTruthy();
+		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'New name' }).value).toBe('Ixion');
+	});
+
+	it('keeps the items chosen when a removal is refused, saying why', async () => {
+		renderPage({ removeItems: { status: 403, body: { error: 'not-admin' } } });
+
+		fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Kirin' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Remove 1 item…' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+
+		expect(await screen.findByText("You're no longer one of the server's admins, so nothing changed.")).toBeTruthy();
+		expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Select Kirin' }).checked).toBe(true);
+	});
+
+	it('ends the page when an item change finds the session over', async () => {
+		renderPage({ addItem: { status: 401, body: { error: 'signed-out' } } });
+
+		fireEvent.change(await screen.findByRole('textbox', { name: 'Item name' }), { target: { value: 'Bismarck' } });
+		fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+		expect(await screen.findByText(/You're signed out/)).toBeTruthy();
+		expect(screen.queryByRole('table')).toBeNull();
+	});
 });

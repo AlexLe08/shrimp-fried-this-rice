@@ -48,6 +48,10 @@ export function CatalogItems({
 	const categoriesId = useId();
 
 	const { items } = catalog;
+	// An item removed while it was being edited, by this admin's own Remove
+	// or another's, is no longer edited: its form, and Cancel, went with it,
+	// and every other Edit would stay disabled.
+	const editingItem = editing && items.some((item) => item.id === editing.id) ? editing : null;
 
 	// Each step of a removal unmounts the focused button, as Delete's does.
 	const removeTriggerRef = useRef<HTMLButtonElement>(null);
@@ -58,6 +62,29 @@ export function CatalogItems({
 		else if (wasConfirming.current) removeTriggerRef.current?.focus();
 		wasConfirming.current = confirmingRemove;
 	}, [confirmingRemove]);
+
+	// Editing swaps a row's Edit for its form and back, unmounting what has
+	// focus: the form's first box takes it, then the row's Edit again, or the
+	// notice if the row has gone.
+	const noticeRef = useRef<HTMLElement>(null);
+	const editInputRef = useRef<HTMLInputElement>(null);
+	const editButtons = useRef(new Map<number, HTMLButtonElement>());
+	const editedBefore = useRef<number | null>(null);
+	const editingId = editingItem?.id ?? null;
+	useEffect(() => {
+		const before = editedBefore.current;
+		if (editingId !== null && editingId !== before) editInputRef.current?.focus();
+		else if (editingId === null && before !== null) (editButtons.current.get(before) ?? noticeRef.current)?.focus();
+		editedBefore.current = editingId;
+	}, [editingId]);
+
+	// After a Remove, the trigger is disabled or gone: the notice saying what
+	// went takes focus. Declared after the confirmation's effect, so it wins.
+	const focusNotice = useRef(false);
+	useEffect(() => {
+		if (notice && focusNotice.current) noticeRef.current?.focus();
+		focusNotice.current = false;
+	}, [notice]);
 
 	// Every change ends so: the answer in words, then the page reads again.
 	const settle = (problem: Parameters<typeof itemProblemText>[0] | null, done: string, name = '') => {
@@ -72,8 +99,10 @@ export function CatalogItems({
 		if (busy || newItem.name.trim() === '') return;
 		setBusy(true);
 		setNotice(null);
-		const answer = await addItem(guildId, collectionId, newItem, fetchFn);
-		if (answer.ok) setNewItem({ name: '', category: newItem.category });
+		const sent = newItem;
+		const answer = await addItem(guildId, collectionId, sent, fetchFn);
+		// Only what was sent is cleared: a name typed meanwhile stays.
+		if (answer.ok) setNewItem((now) => (now.name === sent.name ? { ...now, name: '' } : now));
 		settle(
 			answer.ok ? null : answer.problem,
 			answer.ok ? `Added “${answer.value.name}” under ${answer.value.category}.` : '',
@@ -85,7 +114,8 @@ export function CatalogItems({
 		event.preventDefault();
 		if (!editing || busy) return;
 		const name = editing.name.trim() === item.name ? undefined : editing.name;
-		const category = editing.category.trim() === item.category ? undefined : editing.category;
+		// An empty category is Other, as the bot stores it.
+		const category = (editing.category.trim() || 'Other') === item.category ? undefined : editing.category;
 		if (name === undefined && category === undefined) return setEditing(null);
 		setBusy(true);
 		setNotice(null);
@@ -113,7 +143,10 @@ export function CatalogItems({
 			fetchFn,
 		);
 		setConfirmingRemove(false);
-		if (answer.ok) setSelected(new Set());
+		if (answer.ok) {
+			setSelected(new Set());
+			focusNotice.current = true;
+		}
 		settle(answer.ok ? null : answer.problem, answer.ok ? `Removed ${plural(answer.value.removed, 'item')}.` : '');
 	};
 
@@ -132,7 +165,12 @@ export function CatalogItems({
 	return (
 		<>
 			{notice && (
-				<section aria-live="polite" className={notice.kind === 'problem' ? 'notice notice-problem' : 'notice'}>
+				<section
+					aria-live="polite"
+					className={notice.kind === 'problem' ? 'notice notice-problem' : 'notice'}
+					ref={noticeRef}
+					tabIndex={-1}
+				>
 					<p>{notice.text}</p>
 				</section>
 			)}
@@ -172,8 +210,8 @@ export function CatalogItems({
 				<p>No items yet.</p>
 			) : (
 				<>
-					<p>
-						{confirmingRemove ? null : (
+					{!confirmingRemove && (
+						<p>
 							<button
 								type="button"
 								disabled={busy || chosen.length === 0}
@@ -182,8 +220,8 @@ export function CatalogItems({
 							>
 								{chosen.length === 0 ? 'Remove items…' : `Remove ${plural(chosen.length, 'item')}…`}
 							</button>
-						)}
-					</p>
+						</p>
+					)}
 					{confirmingRemove && (
 						<section className="notice notice-problem">
 							<p>
@@ -230,29 +268,30 @@ export function CatalogItems({
 											onChange={() => toggle(item.id)}
 										/>
 									</td>
-									{editing?.id === item.id ? (
+									{editingItem?.id === item.id ? (
 										<td colSpan={4}>
 											<form onSubmit={(event) => void save(event, item)}>
 												<label>
 													New name{' '}
 													<input
-														value={editing.name}
+														ref={editInputRef}
+														value={editingItem.name}
 														maxLength={MAX_ITEM_NAME_LENGTH}
-														onChange={(event) => setEditing({ ...editing, name: event.target.value })}
+														onChange={(event) => setEditing({ ...editingItem, name: event.target.value })}
 														required
 													/>
 												</label>{' '}
 												<label>
 													New category{' '}
 													<input
-														value={editing.category}
+														value={editingItem.category}
 														maxLength={MAX_CATEGORY_LENGTH}
 														list={categoriesId}
 														placeholder="Other"
-														onChange={(event) => setEditing({ ...editing, category: event.target.value })}
+														onChange={(event) => setEditing({ ...editingItem, category: event.target.value })}
 													/>
 												</label>{' '}
-												<button type="submit" disabled={busy || editing.name.trim() === ''}>
+												<button type="submit" disabled={busy || editingItem.name.trim() === ''}>
 													Save
 												</button>{' '}
 												<button type="button" disabled={busy} onClick={() => setEditing(null)}>
@@ -269,7 +308,11 @@ export function CatalogItems({
 												<button
 													type="button"
 													aria-label={`Edit ${item.name}`}
-													disabled={busy || editing !== null}
+													ref={(button) => {
+														if (button) editButtons.current.set(item.id, button);
+														else editButtons.current.delete(item.id);
+													}}
+													disabled={busy || editingItem !== null}
 													onClick={() => setEditing({ id: item.id, name: item.name, category: item.category })}
 												>
 													Edit
