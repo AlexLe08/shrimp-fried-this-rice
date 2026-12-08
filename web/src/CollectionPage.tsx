@@ -20,6 +20,8 @@ import {
 	saveProblemText,
 	savedText,
 	settingsPath,
+	takeOutMember,
+	takenOutText,
 	type EditTarget,
 } from './moderation.ts';
 import { problemText } from './problemText.ts';
@@ -38,6 +40,8 @@ interface MemberEdit {
 	pending: ReadonlyMap<number, boolean>;
 	saving: boolean;
 	saved: boolean;
+	/** Take out of the collection: asked to confirm, then sent (decision 0024). */
+	takeOut: 'idle' | 'confirming' | 'taking';
 }
 
 interface EditMessage {
@@ -215,7 +219,7 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 	const pendingRows = editView?.pendingRows ?? new Set<number>();
 	// No other member opens while a Save is under way either: its answer,
 	// which waits on Discord, may come after the stream has brought the change.
-	const locked = edit !== null && (edit.saving || (pendingRows.size > 0 && !edit.saved));
+	const locked = edit !== null && (edit.saving || edit.takeOut === 'taking' || (pendingRows.size > 0 && !edit.saved));
 	const gridColumnsShown = target && !columns.includes(target.place) ? [...columns, target.place] : columns;
 
 	const openEdit = (index: number) => {
@@ -227,6 +231,7 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 			pending: new Map(),
 			saving: false,
 			saved: false,
+			takeOut: 'idle',
 		});
 		setEditMessage(null);
 	};
@@ -267,6 +272,30 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 			return done ? null : { ...current!, saving: false, saved: true };
 		});
 	};
+
+	const askTakeOut = (asking: boolean) =>
+		setEdit((current) => current && { ...current, takeOut: asking ? 'confirming' : 'idle' });
+	const takeOut = async () => {
+		if (!edit || !target) return;
+		const label = edit.label;
+		setEdit({ ...edit, takeOut: 'taking' });
+		setEditMessage(null);
+		const answer = await takeOutMember(guildId, collectionId, target, fetchFn);
+		const same = (current: MemberEdit | null) => current?.target.joinedAt === edit.target.joinedAt;
+		if (!answer.ok) {
+			setEdit((current) => (same(current) ? { ...current!, takeOut: 'idle' } : current));
+			setEditMessage({
+				text: saveProblemText(answer.problem, label, 'take-out'),
+				ok: false,
+				settings: needsSettings(answer.problem),
+			});
+			return;
+		}
+		// Their column goes with the stream's next data, if it hasn't already.
+		setEdit((current) => (same(current) ? null : current));
+		setEditMessage({ text: takenOutText(answer.value, label), ok: true, settings: false });
+	};
+	const obtainedNow = editBase.filter(Boolean).length;
 
 	const togglePin = (index: number) => {
 		const label = decoded.labels[index]!;
@@ -372,6 +401,8 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 							<section aria-label="Editing a member" className="notice edit-bar">
 								{!data.canModerate ? (
 									<p>You're no longer a moderator here, so you can't save these changes.</p>
+								) : edit.takeOut === 'taking' ? (
+									<p>Taking {edit.label} out of the collection…</p>
 								) : target ? (
 									<p>
 										Editing {edit.label}'s entries:{' '}
@@ -383,19 +414,58 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 								) : (
 									<p>{edit.label} has left the collection meanwhile, so these changes can't be saved.</p>
 								)}
-								{locked && !edit.saving && (
+								{locked && !edit.saving && edit.takeOut !== 'taking' && (
 									<p className="hint">Save or Discard these changes before editing someone else.</p>
 								)}
 								<button
 									type="button"
-									disabled={!target || pendingRows.size === 0 || edit.saving || !data.canModerate || final}
+									disabled={
+										!target ||
+										pendingRows.size === 0 ||
+										edit.saving ||
+										edit.takeOut !== 'idle' ||
+										!data.canModerate ||
+										final
+									}
 									onClick={() => void save()}
 								>
 									{edit.saving ? 'Saving…' : 'Save'}
 								</button>{' '}
-								<button type="button" disabled={edit.saving} onClick={discard}>
+								<button type="button" disabled={edit.saving || edit.takeOut === 'taking'} onClick={discard}>
 									Discard
-								</button>
+								</button>{' '}
+								{edit.takeOut === 'confirming' ? (
+									<p>
+										Take {edit.label} out of {page.collection.name}, with their entries ({obtainedNow} item
+										{obtainedNow === 1 ? '' : 's'} obtained)? This can't be undone. Unless they've left the server,
+										they're told in the server's notices channel.{' '}
+										<button
+											type="button"
+											disabled={!target || !data.canModerate || final}
+											onClick={() => void takeOut()}
+										>
+											Take out
+										</button>{' '}
+										<button type="button" onClick={() => askTakeOut(false)}>
+											Cancel
+										</button>
+									</p>
+								) : (
+									<button
+										type="button"
+										disabled={
+											!target ||
+											pendingRows.size > 0 ||
+											edit.saving ||
+											edit.takeOut === 'taking' ||
+											!data.canModerate ||
+											final
+										}
+										onClick={() => askTakeOut(true)}
+									>
+										{edit.takeOut === 'taking' ? 'Taking out…' : 'Take out of this collection…'}
+									</button>
+								)}
 							</section>
 						)}
 						<div aria-live="polite">
@@ -430,7 +500,7 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 										edited: target?.place ?? null,
 										editTicks,
 										pendingRows,
-										canEdit: !edit?.saving && !edit?.saved && !final,
+										canEdit: !edit?.saving && !edit?.saved && edit?.takeOut === 'idle' && !final,
 										locked,
 										onEdit: openEdit,
 										onEditTick: editTick,
