@@ -4,6 +4,7 @@ import {
 	saveNoticesChannel,
 	type NoticesChannel,
 	type NoticesChannelProblem,
+	type NoticesChannelState,
 } from './noticesChannel.ts';
 
 type Loaded =
@@ -41,6 +42,14 @@ function selectedOf(setting: NoticesChannel): string {
 	if (current.state === 'unset') return NONE;
 	if (current.state === 'set' && setting.choices.some((choice) => choice.id === current.id)) return current.id;
 	return AS_IS;
+}
+
+// A channel set but not among the choices: deleted, out of the admin's sight,
+// or one they can view but not send in (set by another admin).
+function asIsLabel(current: NoticesChannelState): string {
+	if (current.state === 'missing') return 'A deleted channel';
+	if (current.state === 'set') return `#${current.name} (you can't send messages here)`;
+	return "A channel you can't see";
 }
 
 function Status({ setting }: { setting: NoticesChannel }) {
@@ -135,7 +144,7 @@ export function NoticesChannelSection({ guildId, fetchFn }: { guildId: string; f
 							<option value={NONE}>None</option>
 							{selectedOf(loaded.setting) === AS_IS && (
 								<option value={AS_IS} disabled>
-									{loaded.setting.current.state === 'missing' ? 'A deleted channel' : "A channel you can't see"}
+									{asIsLabel(loaded.setting.current)}
 								</option>
 							)}
 							{loaded.setting.choices.map((choice) => (

@@ -672,7 +672,20 @@ describe('the notices channel, /api/servers/:guildId/settings/notices-channel (d
 
 			const response = await app.request(noticesPath, { headers: signedIn('u-admin') });
 
-			expect(await response.json()).toMatchObject({ current: { state: 'hidden' } });
+			// Exactly so: neither its name nor its id is theirs to see.
+			expect(await response.json()).toEqual({ current: { state: 'hidden' }, choices: adminChoices });
+		});
+
+		it('names a channel set that this admin can view but not send in, though it is not among their choices', async () => {
+			const { app } = noticesApp();
+			setNoticesChannel('g1', ANNOUNCEMENTS);
+
+			const response = await app.request(noticesPath, { headers: signedIn('u-admin') });
+
+			expect(await response.json()).toEqual({
+				current: { state: 'set', id: ANNOUNCEMENTS, name: 'announcements', botCanPost: true },
+				choices: adminChoices,
+			});
 		});
 
 		it('says the channel set is missing once it is deleted, without clearing it', async () => {
@@ -682,7 +695,10 @@ describe('the notices channel, /api/servers/:guildId/settings/notices-channel (d
 
 			const response = await app.request(noticesPath, { headers: signedIn('u-admin') });
 
-			expect(await response.json()).toMatchObject({ current: { state: 'missing' } });
+			expect(await response.json()).toEqual({
+				current: { state: 'missing' },
+				choices: adminChoices.filter((choice) => choice.id !== GENERAL),
+			});
 			expect(getServerSettings('g1').noticesChannelId).toBe(GENERAL);
 		});
 

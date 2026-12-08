@@ -92,6 +92,16 @@ describe('the notices channel section (decisions 0024 and 0025)', () => {
 		expect(posted(fetchFn)).toEqual([{ channelId: null }]);
 	});
 
+	it("names a channel set that the admin can view but not send in, which they can't choose themselves", async () => {
+		const select = await renderSection(
+			bot([ok(setting({ state: 'set', id: '12', name: 'announcements', botCanPost: true }))]),
+		);
+
+		expect(screen.getByText('Notices go to #announcements.')).toBeTruthy();
+		expect(select.selectedOptions[0]?.textContent).toBe("#announcements (you can't send messages here)");
+		expect(saveButton().disabled).toBe(true);
+	});
+
 	it('says the channel set was deleted', async () => {
 		const select = await renderSection(bot([ok(setting({ state: 'missing' }))]));
 
