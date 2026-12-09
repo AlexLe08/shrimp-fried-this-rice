@@ -1622,6 +1622,21 @@ Later item), not a follow-up.
   each, replacing B8e's read-only list by category. Each change reads
   the catalog again, so a chosen item removed meanwhile drops out of
   the choice. Publishes the site only. Not tried live.
+- **The catalog's CSV, the bot's half** (2026-12-09, B8g of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decisions 0021 and 0025). For a server's admins, as `/collectionadmin
+  item import` and `export`: `POST …/collections/:collectionId/import`,
+  the file's bytes as `text/csv`, up to 256 KiB, UTF-8 or refused as
+  the command refuses it, checking the admin afresh; and `GET
+  …/:collectionId/export`, the command's spreadsheet without the member
+  ID column (the owner's call of 2026-12-08), members named as on the
+  page, "Unknown member" with their place where Discord hasn't named
+  them, counted in an `Unnamed-Members` header for the page to say so,
+  as soon after a restart a large collection's names take Discord a
+  minute. `exportCsv.ts` reads the rows (`readExport`) apart from writing
+  them (`exportCsv`), so the route reads the database before waiting on
+  Discord for names; the command's file is unchanged. Restarts the bot
+  only; the page next. Not tried live.
 - **Agent handoff files** (2026-12-08, decision 0026, proposed). The
   agent instructions move from `CLAUDE.md` to `AGENTS.md`, which Codex
   CLI and Antigravity CLI read too; `CLAUDE.md` imports it. A "Handoff
@@ -1724,7 +1739,8 @@ them ahead of items 5 and 6.
    Done above), B8f
    (adding, editing and removing items, several at once; done, Done
    above) and B8g
-   (importing a CSV, and the export without member IDs).
+   (importing a CSV, and the export without member IDs; the bot's half
+   done, Done above, the page next).
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding
