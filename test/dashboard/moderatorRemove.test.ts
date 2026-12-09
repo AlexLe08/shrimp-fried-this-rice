@@ -53,7 +53,7 @@ function item(c: Collection, name: string): GuildItem {
 }
 
 /**
- * id-mod-1111 is a moderator by role, id-plain-4444 a member with no right.
+ * id-mod-1111 is a moderator by role.
  * Bea (place 0, with Kirin and Ixion) and Cy (place 1, with Kirin) have
  * joined the collection; both can view the notices channel, where the bot
  * can post, and neither the channel only moderators see.
@@ -63,7 +63,6 @@ function setUp(members: Record<string, boolean | 'timed out' | Error> = {}, send
 		'id-mod-1111': false,
 		'id-bea-2222': false,
 		'id-cy-3333': false,
-		'id-plain-4444': false,
 		...members,
 	};
 	const guild = fakeGuild(
