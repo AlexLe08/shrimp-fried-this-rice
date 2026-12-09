@@ -11,8 +11,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   from `CLAUDE.md` to `AGENTS.md` and adds this file, so other agents can
   pick up work here. Docs only, but merging restarts the bot (a change
   outside `web/`).
-- Done: B8f's first half, the bot's API for an admin adding, editing
-  and removing a collection's items (#161), the last change on `main`.
-- Next: B8f's second half, the Catalog page's Add, Edit and Remove in
-  `web/`, as the roadmap's B8f entry says.
+- Done: B8f, adding, editing and removing items on the Catalog page
+  (#162, after the bot's half in #161), the last change on `main`.
+- Next: B8g, the catalog's import and export on the dashboard, as the
+  plan's B8 section says.
 - Open questions: decision 0026 waits on the owner's Why to be accepted.

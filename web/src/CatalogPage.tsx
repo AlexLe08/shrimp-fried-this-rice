@@ -8,6 +8,7 @@ import {
 	type Catalog,
 	type CatalogProblem,
 } from './catalog.ts';
+import { CatalogItems } from './CatalogItems.tsx';
 import { collectionPagePath } from './collections.ts';
 
 type Loaded =
@@ -24,11 +25,11 @@ function plural(count: number, unit: string): string {
 
 /**
  * A collection's catalog for the server's admins (B8e): its name, renamed or
- * deleted here, and its items. It reads the catalog again after each of its
- * own changes, refused or not, rather than live: another admin's change
- * meanwhile shows up as a refusal and that read. A read after a change that
- * fails keeps the page, as the change itself is answered; only the
- * collection being gone (or the right) ends it.
+ * deleted here, and its items, added, edited and removed (B8f). It reads
+ * the catalog again after each of its own changes, refused or not, rather
+ * than live: another admin's change meanwhile shows up as a refusal and that
+ * read. A read after a change that fails keeps the page, as the change itself
+ * is answered; only the collection being gone (or the right) ends it.
  */
 export function CatalogPage({
 	guildId,
@@ -198,22 +199,18 @@ export function CatalogPage({
 			</form>
 
 			<h2>Items</h2>
-			{catalog.items.length === 0 ? (
-				<p>No items yet. Add them with /collectionadmin item add, or item import, in Discord.</p>
-			) : (
-				catalog.categories.map((category) => (
-					<section key={category}>
-						<h3>{category}</h3>
-						<ul>
-							{catalog.items
-								.filter((item) => item.category === category)
-								.map((item) => (
-									<li key={item.id}>{item.name}</li>
-								))}
-						</ul>
-					</section>
-				))
-			)}
+			<CatalogItems
+				guildId={guildId}
+				collectionId={collectionId}
+				catalog={catalog}
+				{...(fetchFn && { fetchFn })}
+				onChange={(change) => {
+					// The items' own notice says what happened: one outcome shown at a time.
+					setNotice(null);
+					if (change === 'signed-out') setLoaded({ state: 'problem', problem: 'signed-out' });
+					else void reread();
+				}}
+			/>
 
 			<h2>Delete</h2>
 			{confirmingDelete ? (
