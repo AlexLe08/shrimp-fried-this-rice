@@ -1,9 +1,4 @@
-import {
-	escapeMarkdown,
-	type ChatInputCommandInteraction,
-	type SlashCommandStringOption,
-	type SlashCommandSubcommandBuilder,
-} from 'discord.js';
+import { escapeMarkdown, type SlashCommandStringOption, type SlashCommandSubcommandBuilder } from 'discord.js';
 import { DISCORD_MESSAGE_LIMIT, MAX_CHOICE_NAME, fitLines, fitTo, replyEphemeral } from '../../core/discord.ts';
 import { resolveCollection, resolveItem } from '../lookup.ts';
 import { shown } from '../messages.ts';
@@ -16,8 +11,7 @@ import {
 	type Collection,
 	type GuildItem,
 } from '../storage.ts';
-
-export type GuildCommandInteraction = ChatInputCommandInteraction<'cached'>;
+import type { GuildCommandInteraction } from '../../core/types/command.ts';
 
 // One /collection subcommand: its definition beside its handler.
 // `collection.ts` registers them in its list's order and routes to them by name.

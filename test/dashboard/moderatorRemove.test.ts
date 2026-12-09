@@ -53,7 +53,7 @@ function item(c: Collection, name: string): GuildItem {
 }
 
 /**
- * id-mod-1111 is a moderator by role, id-plain-4444 a member with no right.
+ * id-mod-1111 is a moderator by role.
  * Bea (place 0, with Kirin and Ixion) and Cy (place 1, with Kirin) have
  * joined the collection; both can view the notices channel, where the bot
  * can post, and neither the channel only moderators see.
@@ -63,7 +63,6 @@ function setUp(members: Record<string, boolean | 'timed out' | Error> = {}, send
 		'id-mod-1111': false,
 		'id-bea-2222': false,
 		'id-cy-3333': false,
-		'id-plain-4444': false,
 		...members,
 	};
 	const guild = fakeGuild(
@@ -316,16 +315,6 @@ describe('a moderator taking a member out', () => {
 
 		expect(await response.json()).toEqual({ entries: 2, notice: 'sent' });
 		expect(sent).toHaveBeenCalledOnce();
-	});
-
-	it('answers 404 to a member with no right, as for any route they lack', async () => {
-		const { app, c, sent } = setUp();
-
-		const response = await app.request(...takeOut(c, 'id-plain-4444', { member: BEA }));
-
-		expect(response.status).toBe(404);
-		expect(memberIds(c)).toEqual(['id-bea-2222', 'id-cy-3333']);
-		expect(sent).not.toHaveBeenCalled();
 	});
 
 	// Decision 0012: the guard's answer is kept 30 s; a Take out asks Discord again.

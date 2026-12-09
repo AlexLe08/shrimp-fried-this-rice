@@ -1,15 +1,9 @@
 import { MessageFlags, type Attachment } from 'discord.js';
 import { importCatalog, MAX_IMPORT_BYTES, type CatalogImport } from '../catalog.ts';
 import { MAX_ITEMS_PER_COLLECTION } from '../storage.ts';
-import {
-	answer,
-	collectionOption,
-	fileOption,
-	findCollection,
-	type AdminSubcommand,
-	type GuildCommandInteraction,
-} from './helpers.ts';
+import { answer, collectionOption, fileOption, findCollection, type AdminSubcommand } from './helpers.ts';
 import { itemCount, shown } from '../messages.ts';
+import type { GuildCommandInteraction } from '../../core/types/command.ts';
 
 export const DOWNLOAD_TIMEOUT_MS = 10_000;
 const SHOWN_LINES = 5;

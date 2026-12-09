@@ -1667,6 +1667,13 @@ Later item), not a follow-up.
   0012's fresh check, with the moderator or admin right) and
   `storageRefusal`. The suite's count (2392 tests, under 8 s) is mostly
   table-driven cases, one per route and rule, kept as they are.
+  `test/dashboard/catalog.test.ts` checks every catalog write past the
+  guard (body type, timeout, role taken) in one table of seven, which
+  replaced 13 tests that each checked one route (#166). Then
+  `GuildCommandInteraction` is declared once, in `core/types/command.ts`,
+  rather than in five helpers files; `/collection needs` counts members;
+  and two moderator-route tests that repeated `servers.test.ts`'s "by
+  right" (a member with no right answered 404) are gone.
 
 ## Next up
 

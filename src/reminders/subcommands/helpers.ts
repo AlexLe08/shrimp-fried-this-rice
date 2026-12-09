@@ -1,6 +1,5 @@
 import {
 	PermissionFlagsBits,
-	type ChatInputCommandInteraction,
 	type GuildBasedChannel,
 	type PermissionsBitField,
 	type SlashCommandSubcommandBuilder,
@@ -8,8 +7,7 @@ import {
 import { getGuildReminderByLabel, type GuildReminder } from '../storage.ts';
 import { unusableEmojiWarning } from '../../core/customEmoji.ts';
 import { replyEphemeral } from '../../core/discord.ts';
-
-export type GuildCommandInteraction = ChatInputCommandInteraction<'cached'>;
+import type { GuildCommandInteraction } from '../../core/types/command.ts';
 
 // One /reminder subcommand: its definition beside its handler. `reminder.ts`
 // registers them in its list's order and routes to them by name.

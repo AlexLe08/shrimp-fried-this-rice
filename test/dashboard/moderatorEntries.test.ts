@@ -345,16 +345,6 @@ describe('a moderator saving a member’s entries', () => {
 		expect(sent).toHaveBeenCalledOnce();
 	});
 
-	it('answers 404 to a member with no right, as for any route they lack', async () => {
-		const { app, c, kirin, sent } = setUp();
-
-		const response = await app.request(...save(c, 'id-plain-4444', { member: BEA, obtained: [kirin.id], missing: [] }));
-
-		expect(response.status).toBe(404);
-		expect(getCollectionEntries(c.id)).toEqual([]);
-		expect(sent).not.toHaveBeenCalled();
-	});
-
 	// Decision 0012: the guard's answer is kept 30 s; a Save asks Discord again.
 	it('refuses a moderator whose role was taken since the answer the guard kept, and says why', async () => {
 		const { app, c, kirin } = setUp();
