@@ -6,11 +6,10 @@ import {
 	collectionOption,
 	fileOption,
 	findCollection,
-	itemCount,
-	shown,
 	type AdminSubcommand,
 	type GuildCommandInteraction,
 } from './helpers.ts';
+import { itemCount, shown } from '../messages.ts';
 
 export const DOWNLOAD_TIMEOUT_MS = 10_000;
 const SHOWN_LINES = 5;

@@ -5,9 +5,9 @@ import {
 	collectionOption,
 	findCollection,
 	nameOption,
-	shown,
 	type AdminSubcommand,
 } from './helpers.ts';
+import { shown } from '../messages.ts';
 
 export default {
 	group: 'item',

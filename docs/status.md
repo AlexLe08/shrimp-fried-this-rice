@@ -7,11 +7,10 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-09 by claude
 - Issue: none
-- Branch: `claude/project-thread-umxion`: moves the agent instructions
-  from `CLAUDE.md` to `AGENTS.md` and adds this file, so other agents can
-  pick up work here. Docs only, but merging restarts the bot (a change
-  outside `web/`).
-- Done: B8g, importing a CSV and downloading the spreadsheet on the
-  Catalog page (#164), which finishes B8; the last change on `main`.
-- Next: nothing picked. The roadmap's Next up holds the order.
+- Branch: `claude/refactor-collections`: a refactor of the collections
+  code after B8, no behaviour change, finished (the roadmap's "Refactor
+  after B8"); the PR waits on review. Merging restarts the bot.
+- Done: B8 (#159 to #164); #159 (AGENTS.md) is the last change on `main`.
+- Next: after this PR, a `test:` PR turning the catalog routes' scattered
+  guard tests (`test/dashboard/catalog.test.ts`) into one table.
 - Open questions: decision 0026 waits on the owner's Why to be accepted.

@@ -101,7 +101,7 @@ import {
 	noticesChannelToPost,
 	type PostableChannel,
 } from '../settings/noticesChannel.ts';
-import { dashboardEntriesNotice, memberRemovedNotice } from '../collections/admin/helpers.ts';
+import { dashboardEntriesNotice, memberRemovedNotice } from '../collections/messages.ts';
 import { MAX_IMPORT_BYTES, importCatalog } from '../collections/catalog.ts';
 import { exportCsv, exportFileName, readExport } from '../collections/exportCsv.ts';
 import { isNoLongerMember } from '../core/discord.ts';
@@ -563,6 +563,31 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return /^\d{1,15}$/.test(id) ? Number(id) : null;
 	};
 
+	// /api's writes take only JSON (the CSV import aside), which a page
+	// elsewhere can't send without the browser asking first. The body is read
+	// before Discord is asked; undefined if it wasn't sent as JSON, null if it
+	// doesn't parse.
+	const jsonBody = async (c: Context<Env>) =>
+		c.req.header('content-type')?.startsWith('application/json') ? await c.req.json().catch(() => null) : undefined;
+	const notJson = (c: Context<Env>) => c.json({ error: 'unsupported-content-type' }, 415);
+
+	// The member afresh before a write (decision 0012): leaving, a timeout or a
+	// role taken away within the 30 s answer counts. A member in timeout is
+	// refused, as Discord refuses them its commands, and told why, as it's
+	// their own server; null if they may go on.
+	const refusedAfresh = async (c: Context<Env>, right?: 'moderator' | 'admin') => {
+		const fresh = await freshRights(c);
+		if (!fresh) return notFound(c);
+		if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
+		if (right && !fresh[right]) return c.json({ error: `not-${right}` }, 403);
+		return null;
+	};
+
+	// A storage write's refusal: the collection or item gone, a name it won't
+	// take, or one the admin can act on (a name taken, the limit), a 409.
+	const storageRefusal = (c: Context<Env>, error: 'not_found' | 'invalid' | 'duplicate' | 'limit') =>
+		error === 'not_found' ? notFound(c) : c.json({ error }, error === 'invalid' ? 400 : 409);
+
 	// Decisions 0021 and 0025. From the 30 s answer, so a change to who may see
 	// usernames or moderate reaches a page within it, and an open stream at
 	// its next re-check.
@@ -660,18 +685,12 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const server = c.get('server');
 		const id = collectionIdOf(c);
 		if (id === null) return notFound(c);
-		// Only JSON: a page elsewhere can't send it without the browser asking first.
-		if (!c.req.header('content-type')?.startsWith('application/json')) {
-			return c.json({ error: 'unsupported-content-type' }, 415);
-		}
-		const batch = readEntryChanges(await c.req.json().catch(() => null));
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const batch = readEntryChanges(body);
 		if (!batch) return c.json({ error: 'invalid' }, 400);
-		// A member who left within the 30 s answer is refused (decision 0012).
-		// So is one in timeout, as Discord refuses them `/collection add`;
-		// told why, as it's their own server.
-		const fresh = await freshRights(c);
-		if (!fresh) return notFound(c);
-		if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
+		const refused = await refusedAfresh(c);
+		if (refused) return refused;
 		const userId = c.get('session').user_id;
 		const result = applyEntryChanges(server.id, id, userId, batch.obtained, batch.missing, now());
 		if (result === 'not-joined') return c.json({ error: 'not-joined' }, 403);
@@ -684,9 +703,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const server = c.get('server');
 		const id = collectionIdOf(c);
 		if (id === null) return notFound(c);
-		const fresh = await freshRights(c);
-		if (!fresh) return notFound(c);
-		if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
+		const refused = await refusedAfresh(c);
+		if (refused) return refused;
 		const joined = joinCollection(server.id, id, c.get('session').user_id, now());
 		return joined === undefined ? notFound(c) : c.json({ joined });
 	});
@@ -717,16 +735,12 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			const server = c.get('server');
 			const id = collectionIdOf(c);
 			if (id === null) return notFound(c);
-			if (!c.req.header('content-type')?.startsWith('application/json')) {
-				return c.json({ error: 'unsupported-content-type' }, 415);
-			}
-			const batch = readMemberEntryChanges(await c.req.json().catch(() => null));
+			const body = await jsonBody(c);
+			if (body === undefined) return notJson(c);
+			const batch = readMemberEntryChanges(body);
 			if (!batch) return c.json({ error: 'invalid' }, 400);
-			// A role taken away within the 30 s answer counts (decision 0012).
-			const fresh = await freshRights(c);
-			if (!fresh) return notFound(c);
-			if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
-			if (!fresh.moderator) return c.json({ error: 'not-moderator' }, 403);
+			const refused = await refusedAfresh(c, 'moderator');
+			if (refused) return refused;
 			const collection = getCollection(server.id, id);
 			const guild = guildIn(server.id);
 			if (!collection || !guild) return notFound(c);
@@ -800,15 +814,12 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			const server = c.get('server');
 			const id = collectionIdOf(c);
 			if (id === null) return notFound(c);
-			if (!c.req.header('content-type')?.startsWith('application/json')) {
-				return c.json({ error: 'unsupported-content-type' }, 415);
-			}
-			const removal = readMemberRemoval(await c.req.json().catch(() => null));
+			const body = await jsonBody(c);
+			if (body === undefined) return notJson(c);
+			const removal = readMemberRemoval(body);
 			if (!removal) return c.json({ error: 'invalid' }, 400);
-			const fresh = await freshRights(c);
-			if (!fresh) return notFound(c);
-			if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
-			if (!fresh.moderator) return c.json({ error: 'not-moderator' }, 403);
+			const refused = await refusedAfresh(c, 'moderator');
+			if (refused) return refused;
 			const collection = getCollection(server.id, id);
 			const guild = guildIn(server.id);
 			if (!collection || !guild) return notFound(c);
@@ -856,37 +867,16 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// for a server's admins (decision 0025). None pings anyone, so they apply
 	// at once, a delete after the page's confirmation. JSON only, as the other
 	// writes; refusals the admin can act on (a name taken, the limit) are 409s.
-	// The admin afresh first (decision 0012): a role taken away within the 30 s
-	// answer counts.
-	const freshAdmin = async (c: Context<Env>) => {
-		const fresh = await freshRights(c);
-		if (!fresh) return notFound(c);
-		if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
-		if (!fresh.admin) return c.json({ error: 'not-admin' }, 403);
-		return null;
-	};
-	const readNameBody = async (c: Context<Env>) =>
-		c.req.header('content-type')?.startsWith('application/json')
-			? readCollectionName(await c.req.json().catch(() => null))
-			: undefined;
-	const nameRefused = (c: Context<Env>, name: string | null | undefined) =>
-		name === undefined
-			? c.json({ error: 'unsupported-content-type' }, 415)
-			: name === null
-				? c.json({ error: 'invalid' }, 400)
-				: null;
-
+	// The admin afresh first (decision 0012).
 	app.post('/api/servers/:guildId/collections', requires('admin'), settingsLimit, async (c) => {
-		const name = await readNameBody(c);
-		const refused = nameRefused(c, name);
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const name = readCollectionName(body);
+		if (name === null) return c.json({ error: 'invalid' }, 400);
+		const refused = await refusedAfresh(c, 'admin');
 		if (refused) return refused;
-		const notAdmin = await freshAdmin(c);
-		if (notAdmin) return notAdmin;
-		const result = createCollection(c.get('server').id, name!, now());
-		if (!result.ok) {
-			const { error } = result;
-			return error === 'invalid' ? c.json({ error }, 400) : c.json({ error }, 409);
-		}
+		const result = createCollection(c.get('server').id, name, now());
+		if (!result.ok) return storageRefusal(c, result.error);
 		return c.json({ id: result.value.id, name: result.value.name });
 	});
 
@@ -899,17 +889,14 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	app.post('/api/servers/:guildId/collections/:collectionId/rename', requires('admin'), settingsLimit, async (c) => {
 		const id = collectionIdOf(c);
 		if (id === null) return notFound(c);
-		const name = await readNameBody(c);
-		const refused = nameRefused(c, name);
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const name = readCollectionName(body);
+		if (name === null) return c.json({ error: 'invalid' }, 400);
+		const refused = await refusedAfresh(c, 'admin');
 		if (refused) return refused;
-		const notAdmin = await freshAdmin(c);
-		if (notAdmin) return notAdmin;
-		const result = renameCollection(c.get('server').id, id, name!);
-		if (!result.ok) {
-			const { error } = result;
-			if (error === 'not_found') return notFound(c);
-			return error === 'invalid' ? c.json({ error }, 400) : c.json({ error }, 409);
-		}
+		const result = renameCollection(c.get('server').id, id, name);
+		if (!result.ok) return storageRefusal(c, result.error);
 		return c.json({ name: result.value.name });
 	});
 
@@ -918,32 +905,24 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	app.post('/api/servers/:guildId/collections/:collectionId/delete', requires('admin'), async (c) => {
 		const id = collectionIdOf(c);
 		if (id === null) return notFound(c);
-		const notAdmin = await freshAdmin(c);
-		if (notAdmin) return notAdmin;
+		const refused = await refusedAfresh(c, 'admin');
+		if (refused) return refused;
 		return c.json({ deleted: deleteCollection(c.get('server').id, id) });
 	});
 
 	// The catalog's items (B8f), as `/collectionadmin item add`, `edit` and
-	// `remove`, with the collections' checks above. The body's JSON, read
-	// before Discord is asked, as the other writes read theirs.
-	const jsonBody = async (c: Context<Env>) =>
-		c.req.header('content-type')?.startsWith('application/json') ? await c.req.json().catch(() => null) : undefined;
-
+	// `remove`, with the collections' checks above.
 	app.post('/api/servers/:guildId/collections/:collectionId/items', requires('admin'), settingsLimit, async (c) => {
 		const id = collectionIdOf(c);
 		if (id === null) return notFound(c);
 		const body = await jsonBody(c);
-		if (body === undefined) return c.json({ error: 'unsupported-content-type' }, 415);
+		if (body === undefined) return notJson(c);
 		const item = readNewItem(body);
 		if (!item) return c.json({ error: 'invalid' }, 400);
-		const notAdmin = await freshAdmin(c);
-		if (notAdmin) return notAdmin;
+		const refused = await refusedAfresh(c, 'admin');
+		if (refused) return refused;
 		const result = addItem(c.get('server').id, id, item);
-		if (!result.ok) {
-			const { error } = result;
-			if (error === 'not_found') return notFound(c);
-			return error === 'invalid' ? c.json({ error }, 400) : c.json({ error }, 409);
-		}
+		if (!result.ok) return storageRefusal(c, result.error);
 		const { id: itemId, name, category } = result.value;
 		return c.json({ id: itemId, name, category });
 	});
@@ -956,19 +935,15 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			const id = collectionIdOf(c);
 			if (id === null) return notFound(c);
 			const body = await jsonBody(c);
-			if (body === undefined) return c.json({ error: 'unsupported-content-type' }, 415);
+			if (body === undefined) return notJson(c);
 			const edit = readItemEdit(body);
 			if (!edit) return c.json({ error: 'invalid' }, 400);
-			const notAdmin = await freshAdmin(c);
-			if (notAdmin) return notAdmin;
+			const refused = await refusedAfresh(c, 'admin');
+			if (refused) return refused;
 			const { item, ...changes } = edit;
 			// The item's id is only what the page sent: it must be this collection's.
 			const result = updateItem(c.get('server').id, item, changes, id);
-			if (!result.ok) {
-				const { error } = result;
-				if (error === 'not_found') return notFound(c);
-				return error === 'invalid' ? c.json({ error }, 400) : c.json({ error }, 409);
-			}
+			if (!result.ok) return storageRefusal(c, result.error);
 			const { name, category } = result.value;
 			return c.json({ id: item, name, category });
 		},
@@ -984,11 +959,11 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			const id = collectionIdOf(c);
 			if (id === null) return notFound(c);
 			const body = await jsonBody(c);
-			if (body === undefined) return c.json({ error: 'unsupported-content-type' }, 415);
+			if (body === undefined) return notJson(c);
 			const items = readItemIds(body);
 			if (!items) return c.json({ error: 'invalid' }, 400);
-			const notAdmin = await freshAdmin(c);
-			if (notAdmin) return notAdmin;
+			const refused = await refusedAfresh(c, 'admin');
+			if (refused) return refused;
 			const removed = deleteItems(c.get('server').id, id, items);
 			return removed === undefined ? notFound(c) : c.json({ removed });
 		},
@@ -1010,8 +985,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		} catch {
 			return c.json({ error: 'not-utf8' }, 400);
 		}
-		const notAdmin = await freshAdmin(c);
-		if (notAdmin) return notAdmin;
+		const refused = await refusedAfresh(c, 'admin');
+		if (refused) return refused;
 		const result = importCatalog(c.get('server').id, id, text);
 		if (!result) return notFound(c);
 		const { added, duplicates, overLimit, invalid, invalidLines } = result;
@@ -1157,10 +1132,9 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	app.post('/api/servers/:guildId/collection-settings', requires('owner'), settingsLimit, async (c) => {
 		const server = c.get('server');
-		if (!c.req.header('content-type')?.startsWith('application/json')) {
-			return c.json({ error: 'unsupported-content-type' }, 415);
-		}
-		const settings = readUsernameSettings(await c.req.json().catch(() => null));
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const settings = readUsernameSettings(body);
 		if (!settings) return c.json({ error: 'invalid' }, 400);
 		// After the server changes hands, the cached answer still calls the
 		// former owner its owner for up to 30 s.
@@ -1199,10 +1173,9 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	app.post('/api/servers/:guildId/settings', requires('admin'), roleSettingsLimit, async (c) => {
 		const server = c.get('server');
-		if (!c.req.header('content-type')?.startsWith('application/json')) {
-			return c.json({ error: 'unsupported-content-type' }, 415);
-		}
-		const sent = readRoleSettings(await c.req.json().catch(() => null));
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const sent = readRoleSettings(body);
 		if (!sent) return c.json({ error: 'invalid' }, 400);
 		// Someone who lost a role or Administrator within the 30 s answer is
 		// refused (decision 0012).
@@ -1284,10 +1257,9 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	app.post('/api/servers/:guildId/settings/notices-channel', requires('admin'), settingsLimit, async (c) => {
 		const server = c.get('server');
-		if (!c.req.header('content-type')?.startsWith('application/json')) {
-			return c.json({ error: 'unsupported-content-type' }, 415);
-		}
-		const sent = readNoticesChannel(await c.req.json().catch(() => null));
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const sent = readNoticesChannel(body);
 		if (!sent) return c.json({ error: 'invalid' }, 400);
 		// Two calls to Discord: the rights afresh (decision 0012), then the
 		// member for their permissions in the channel, which the rights don't keep.

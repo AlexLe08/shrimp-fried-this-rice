@@ -1655,6 +1655,18 @@ Later item), not a follow-up.
   agents' branches named `<agent>/<type>-<what>`, and the
   `agent:claude`, `agent:codex` and `agent:free` issue labels, as in the
   owner's other repositories. No runtime change.
+- **Refactor after B8** (2026-12-09). No behaviour change.
+  `collections/messages.ts` holds `shown`, `itemCount` and the two
+  notices to a member, which the dashboard imported from
+  `/collectionadmin`'s helpers; `/collection` uses the same `shown`.
+  `collectionsApi.ts`'s eight body readers share one object guard, and a
+  test feeds each of them bodies that aren't objects, which only three
+  were tested with. The collections list counts members in SQL rather
+  than reading every member's row. `dashboard/app.ts`'s collection routes
+  share `jsonBody` (with the settings routes), `refusedAfresh` (decision
+  0012's fresh check, with the moderator or admin right) and
+  `storageRefusal`. The suite's count (2392 tests, under 8 s) is mostly
+  table-driven cases, one per route and rule, kept as they are.
 
 ## Next up
 

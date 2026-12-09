@@ -1,6 +1,7 @@
 import { confirmFirst } from '../../core/confirm.ts';
 import { deleteCollection, getItemCount } from '../storage.ts';
-import { answerClick, collectionOption, findCollection, itemCount, shown, type AdminSubcommand } from './helpers.ts';
+import { answerClick, collectionOption, findCollection, type AdminSubcommand } from './helpers.ts';
+import { itemCount, shown } from '../messages.ts';
 
 export default {
 	name: 'delete',

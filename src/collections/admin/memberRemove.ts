@@ -5,14 +5,12 @@ import {
 	answerClick,
 	collectionOption,
 	findCollection,
-	itemCount,
 	memberOption,
-	memberRemovedNotice,
 	noticeToMember,
-	shown,
 	unseenBy,
 	type AdminSubcommand,
 } from './helpers.ts';
+import { itemCount, memberRemovedNotice, shown } from '../messages.ts';
 
 // The bot has no Server Members intent, so it isn't told when someone
 // leaves the server: they stay in "who needs this" until removed here.
