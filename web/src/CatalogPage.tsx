@@ -156,7 +156,8 @@ export function CatalogPage({
 		void reread();
 	};
 
-	// The items' and the spreadsheet's own notices say what happened: one outcome shown at a time.
+	// The items' and the spreadsheet's own notices say what happened, so the
+	// page's own (a rename's) is cleared rather than left beside them.
 	const itemsChanged = (change: 'changed' | 'signed-out') => {
 		setNotice(null);
 		if (change === 'signed-out') setLoaded({ state: 'problem', problem: 'signed-out' });

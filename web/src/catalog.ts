@@ -316,9 +316,11 @@ export async function downloadCsv(
 	if (response.status === 401) return { ok: false, problem: 'signed-out' };
 	if (response.status === 404) return { ok: false, problem: 'not-found' };
 	if (response.status === 429) return { ok: false, problem: 'too-many-requests' };
-	// Anything but the CSV, Cloudflare's page while the bot restarts included.
+	// Anything but the CSV is not the bot's answer: Cloudflare's page while
+	// the bot restarts comes as a 502 or 530, read so by every other request
+	// here too (`ask`), as the bot answers its own refusals in JSON.
 	if (!response.ok || !response.headers.get('content-type')?.startsWith('text/csv')) {
-		return { ok: false, problem: response.ok ? 'unreachable' : 'failed' };
+		return { ok: false, problem: 'unreachable' };
 	}
 	const fileName =
 		/filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? 'collection.csv';

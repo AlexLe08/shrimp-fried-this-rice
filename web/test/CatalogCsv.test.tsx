@@ -119,4 +119,48 @@ describe("a collection's spreadsheet on its catalog (B8g)", () => {
 
 		await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith('signed-out'));
 	});
+
+	it("reads Cloudflare's 502 page while the bot restarts as the bot not answering", async () => {
+		const { save } = renderSection(
+			() => new Response('<html>Bad gateway</html>', { status: 502, headers: { 'Content-Type': 'text/html' } }),
+		);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+
+		expect(await screen.findByText(/It may be restarting/)).toBeTruthy();
+		expect(save).not.toHaveBeenCalled();
+	});
+
+	it('has the page read again when the collection was deleted meanwhile', async () => {
+		const { onChange } = renderSection(() => new Response(JSON.stringify({ error: 'not-found' }), { status: 404 }));
+
+		choose(csvFile('Kirin,Trials\n'));
+		fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+
+		await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith('changed'));
+	});
+
+	it('offers neither action while one is under way', async () => {
+		let answer: (response: Response) => void = () => {};
+		const fetchFn = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)));
+		render(
+			<CatalogCsv
+				guildId={GUILD}
+				collectionId={7}
+				fetchFn={fetchFn as unknown as typeof fetch}
+				onChange={vi.fn()}
+				save={vi.fn()}
+			/>,
+		);
+
+		choose(csvFile('Kirin,Trials\n'));
+		fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+
+		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Import' }).disabled).toBe(true);
+		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Download CSV' }).disabled).toBe(true);
+		answer(new Response(JSON.stringify({ added: 1, duplicates: 0, overLimit: 0, invalid: 0, invalidLines: [] })));
+		expect(await screen.findByText('Added 1 item.')).toBeTruthy();
+		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Download CSV' }).disabled).toBe(false);
+		expect(fetchFn).toHaveBeenCalledTimes(1);
+	});
 });
