@@ -101,7 +101,7 @@ import {
 	noticesChannelToPost,
 	type PostableChannel,
 } from '../settings/noticesChannel.ts';
-import { dashboardEntriesNotice, memberRemovedNotice } from '../collections/admin/helpers.ts';
+import { dashboardEntriesNotice, memberRemovedNotice } from '../collections/messages.ts';
 import { MAX_IMPORT_BYTES, importCatalog } from '../collections/catalog.ts';
 import { exportCsv, exportFileName, readExport } from '../collections/exportCsv.ts';
 import { isNoLongerMember } from '../core/discord.ts';
