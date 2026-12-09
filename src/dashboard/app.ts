@@ -102,6 +102,8 @@ import {
 	type PostableChannel,
 } from '../settings/noticesChannel.ts';
 import { dashboardEntriesNotice, memberRemovedNotice } from '../collections/admin/helpers.ts';
+import { MAX_IMPORT_BYTES, importCatalog } from '../collections/catalog.ts';
+import { exportCsv, exportFileName, readExport } from '../collections/exportCsv.ts';
 import { isNoLongerMember } from '../core/discord.ts';
 import { commandAccessIn, type AccessRole, type CommandOverridesReader } from '../settings/commandAccess.ts';
 import { reminderState } from '../reminders/reminderState.ts';
@@ -227,6 +229,8 @@ export const ROUTE_ACCESS = {
 	'POST /api/servers/:guildId/collections/:collectionId/items': 'admin',
 	'POST /api/servers/:guildId/collections/:collectionId/items/edit': 'admin',
 	'POST /api/servers/:guildId/collections/:collectionId/items/remove': 'admin',
+	'POST /api/servers/:guildId/collections/:collectionId/import': 'admin',
+	'GET /api/servers/:guildId/collections/:collectionId/export': 'admin',
 	'POST /api/servers/:guildId/collections/:collectionId/entries': 'member',
 	'POST /api/servers/:guildId/collections/:collectionId/join': 'member',
 	'POST /api/servers/:guildId/collections/:collectionId/members/entries': 'moderator',
@@ -308,6 +312,10 @@ const formLimit = (maxSize: number) =>
 	bodyLimit({ maxSize, onError: (c) => c.html(messagePage('Too large', 'That form was too large.'), 413) });
 const smallForm = formLimit(1024);
 // A batch of ticks names at most a collection's 500 items, each a few digits.
+// A CSV import (B8g), as the command takes: its file's bytes.
+const importLimit = bodyLimit({ maxSize: MAX_IMPORT_BYTES, onError: (c) => c.json({ error: 'too-large' }, 413) });
+// The rows left out an import's answer names; how many there were is `invalid`.
+const SHOWN_INVALID_LINES = 100;
 const entriesLimit = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
 // Who sees usernames: a flag and at most 10 role ids of 20 digits. The
 // notices channel: one id.
@@ -985,6 +993,59 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			return removed === undefined ? notFound(c) : c.json({ removed });
 		},
 	);
+
+	// A CSV of items (B8g), as `/collectionadmin item import`: the file's
+	// bytes as text/csv, which a page elsewhere can't send without the
+	// browser asking first, as with JSON. UTF-8 or refused, as the command
+	// refuses it: Excel's plain CSV in another encoding would garble names.
+	app.post('/api/servers/:guildId/collections/:collectionId/import', requires('admin'), importLimit, async (c) => {
+		const id = collectionIdOf(c);
+		if (id === null) return notFound(c);
+		if (!c.req.header('content-type')?.startsWith('text/csv')) {
+			return c.json({ error: 'unsupported-content-type' }, 415);
+		}
+		let text: string;
+		try {
+			text = new TextDecoder('utf-8', { fatal: true }).decode(await c.req.arrayBuffer());
+		} catch {
+			return c.json({ error: 'not-utf8' }, 400);
+		}
+		const notAdmin = await freshAdmin(c);
+		if (notAdmin) return notAdmin;
+		const result = importCatalog(c.get('server').id, id, text);
+		if (!result) return notFound(c);
+		const { added, duplicates, overLimit, invalid, invalidLines } = result;
+		return c.json({ added, duplicates, overLimit, invalid, invalidLines: invalidLines.slice(0, SHOWN_INVALID_LINES) });
+	});
+
+	// A collection as the command's spreadsheet, without the member ID column:
+	// the site sends no user IDs (decision 0021, the owner's call of
+	// 2026-12-08). Members are named as the page names them, a name Discord
+	// hasn't given being "Unknown member" with their place. A read, so the
+	// 30 s answer will do, as for the catalog's.
+	app.get('/api/servers/:guildId/collections/:collectionId/export', requires('admin'), async (c) => {
+		const server = c.get('server');
+		const id = collectionIdOf(c);
+		const collection = id === null ? undefined : getCollection(server.id, id);
+		const guild = guildIn(server.id);
+		if (!collection || !guild) return notFound(c);
+		// Read before the wait for names: shutdown closes the database after it.
+		const data = readExport(collection);
+		const memberOf = await memberNames.lookup(
+			guild,
+			data.members.map((member) => member.userId),
+		);
+		const csv = exportCsv(data, (userId, place) => memberOf(userId)?.displayName ?? `Unknown member ${place + 1}`, {
+			memberIds: false,
+		});
+		// A byte order mark, so Excel reads accented names as UTF-8, as the command's file has.
+		return c.body(`\uFEFF${csv}`, 200, {
+			'Content-Type': 'text/csv; charset=utf-8',
+			// The name is a slug of ASCII letters, digits and dashes, so it needs no quoting rules.
+			'Content-Disposition': `attachment; filename="${exportFileName(collection.name)}"`,
+			'Cache-Control': 'no-store',
+		});
+	});
 
 	app.get('/servers', async (c) => {
 		// A plain member sees a server only where there's a Minecraft server to

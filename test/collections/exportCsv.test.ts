@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { collectionCsv, exportFileName } from '../../src/collections/exportCsv.ts';
+import { collectionCsv, exportCsv, exportFileName, readExport } from '../../src/collections/exportCsv.ts';
 import { parseCsv } from '../../src/collections/csv.ts';
 import {
 	addItem,
@@ -29,6 +29,19 @@ function item(of: Collection, name: string, category = 'Trials'): GuildItem {
 
 const names: Record<string, string> = { early: 'Early Bird', late: 'Late' };
 const nameOf = (userId: string) => names[userId] ?? '';
+
+describe('exportCsv', () => {
+	it('leaves out the member ID column for the dashboard, naming members by their place where asked (B8g)', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		joinCollection('g1', c.id, 'early', 1);
+		markObtained('g1', kirin.id, 'late', 'late', 5);
+
+		expect(exportCsv(readExport(c), (userId, place) => names[userId] ?? `#${place + 1}`, { memberIds: false })).toBe(
+			['Member,Obtained,Kirin', 'Early Bird,0,', 'Late,1,x', ''].join('\r\n'),
+		);
+	});
+});
 
 describe('collectionCsv', () => {
 	it('has a row per member, longest-standing first, and a column per item in the collection’s order', () => {
