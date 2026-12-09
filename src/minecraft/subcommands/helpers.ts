@@ -1,13 +1,7 @@
-import {
-	escapeMarkdown,
-	type ChatInputCommandInteraction,
-	type SlashCommandStringOption,
-	type SlashCommandSubcommandBuilder,
-} from 'discord.js';
+import { escapeMarkdown, type SlashCommandStringOption, type SlashCommandSubcommandBuilder } from 'discord.js';
 import { replyEphemeral } from '../../core/discord.ts';
 import { getBridge, getGuildBridges, type MinecraftBridge } from '../storage.ts';
-
-export type GuildCommandInteraction = ChatInputCommandInteraction<'cached'>;
+import type { GuildCommandInteraction } from '../../core/types/command.ts';
 
 // One /minecraft subcommand: its definition beside its handler. `minecraft.ts`
 // registers them in its list's order and routes to them by name.

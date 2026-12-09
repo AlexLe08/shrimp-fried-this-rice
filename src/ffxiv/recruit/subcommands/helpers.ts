@@ -1,6 +1,5 @@
 import {
 	escapeMarkdown,
-	type ChatInputCommandInteraction,
 	type SlashCommandIntegerOption,
 	type SlashCommandStringOption,
 	type SlashCommandSubcommandBuilder,
@@ -15,8 +14,7 @@ import {
 	type RecruitSettings,
 } from '../storage.ts';
 import { replyEphemeral } from '../../../core/discord.ts';
-
-export type GuildCommandInteraction = ChatInputCommandInteraction<'cached'>;
+import type { GuildCommandInteraction } from '../../../core/types/command.ts';
 
 // One /recruit subcommand: its definition beside its handler. `recruit.ts`
 // registers them in its list's order and routes to them by name.

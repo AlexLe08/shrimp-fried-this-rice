@@ -1,7 +1,8 @@
 import { ChannelType, PermissionFlagsBits, type GuildBasedChannel, type Role } from 'discord.js';
 import { getRecruitSettings, setRecruitSettings, type RecruitSettings } from '../storage.ts';
 import { replyEphemeral } from '../../../core/discord.ts';
-import { daysOption, followUpsBlockedNotice, type GuildCommandInteraction, type RecruitSubcommand } from './helpers.ts';
+import { daysOption, followUpsBlockedNotice, type RecruitSubcommand } from './helpers.ts';
+import type { GuildCommandInteraction } from '../../../core/types/command.ts';
 
 function describeSettings(settings: RecruitSettings): string {
 	const ping = settings.ping_role_id ? `pinging <@&${settings.ping_role_id}>` : 'pinging no one';

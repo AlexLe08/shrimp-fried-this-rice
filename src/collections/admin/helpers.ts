@@ -4,7 +4,6 @@ import {
 	MessageFlags,
 	PermissionFlagsBits,
 	type ButtonInteraction,
-	type ChatInputCommandInteraction,
 	type SlashCommandAttachmentOption,
 	type SlashCommandStringOption,
 	type SlashCommandSubcommandBuilder,
@@ -15,8 +14,7 @@ import { MAX_CHOICE_NAME, fitTo } from '../../core/discord.ts';
 import { resolveCollection, resolveItem } from '../lookup.ts';
 import { shown } from '../messages.ts';
 import { MAX_CATEGORY_LENGTH, type Collection, type GuildItem } from '../storage.ts';
-
-export type GuildCommandInteraction = ChatInputCommandInteraction<'cached'>;
+import type { GuildCommandInteraction } from '../../core/types/command.ts';
 
 export const GROUPS = {
 	item: "Change a collection's items.",
