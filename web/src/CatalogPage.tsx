@@ -8,6 +8,7 @@ import {
 	type Catalog,
 	type CatalogProblem,
 } from './catalog.ts';
+import { CatalogCsv } from './CatalogCsv.tsx';
 import { CatalogItems } from './CatalogItems.tsx';
 import { collectionPagePath } from './collections.ts';
 
@@ -155,6 +156,13 @@ export function CatalogPage({
 		void reread();
 	};
 
+	// The items' and the spreadsheet's own notices say what happened: one outcome shown at a time.
+	const itemsChanged = (change: 'changed' | 'signed-out') => {
+		setNotice(null);
+		if (change === 'signed-out') setLoaded({ state: 'problem', problem: 'signed-out' });
+		else void reread();
+	};
+
 	const remove = async () => {
 		setBusy(true);
 		setNotice(null);
@@ -204,13 +212,11 @@ export function CatalogPage({
 				collectionId={collectionId}
 				catalog={catalog}
 				{...(fetchFn && { fetchFn })}
-				onChange={(change) => {
-					// The items' own notice says what happened: one outcome shown at a time.
-					setNotice(null);
-					if (change === 'signed-out') setLoaded({ state: 'problem', problem: 'signed-out' });
-					else void reread();
-				}}
+				onChange={itemsChanged}
 			/>
+
+			<h2>Spreadsheet</h2>
+			<CatalogCsv guildId={guildId} collectionId={collectionId} {...(fetchFn && { fetchFn })} onChange={itemsChanged} />
 
 			<h2>Delete</h2>
 			{confirmingDelete ? (
