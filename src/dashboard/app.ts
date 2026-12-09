@@ -311,11 +311,11 @@ const bridgeRef = (bridge: MinecraftBridge) => ({ id: bridge.id, serverName: bri
 const formLimit = (maxSize: number) =>
 	bodyLimit({ maxSize, onError: (c) => c.html(messagePage('Too large', 'That form was too large.'), 413) });
 const smallForm = formLimit(1024);
-// A batch of ticks names at most a collection's 500 items, each a few digits.
 // A CSV import (B8g), as the command takes: its file's bytes.
 const importLimit = bodyLimit({ maxSize: MAX_IMPORT_BYTES, onError: (c) => c.json({ error: 'too-large' }, 413) });
 // The rows left out an import's answer names; how many there were is `invalid`.
 const SHOWN_INVALID_LINES = 100;
+// A batch of ticks names at most a collection's 500 items, each a few digits.
 const entriesLimit = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
 // Who sees usernames: a flag and at most 10 role ids of 20 digits. The
 // notices channel: one id.
@@ -1035,15 +1035,28 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			guild,
 			data.members.map((member) => member.userId),
 		);
-		const csv = exportCsv(data, (userId, place) => memberOf(userId)?.displayName ?? `Unknown member ${place + 1}`, {
-			memberIds: false,
-		});
+		// The lookup waits 1.5 s, and Discord names 100 members a request, 20
+		// requests a minute: soon after a restart, a large collection's file
+		// would keep many as Unknown for good, where the page fills them in at
+		// its next read. Counted, so the page can say so and offer a retry.
+		let unnamed = 0;
+		const csv = exportCsv(
+			data,
+			(userId, place) => {
+				const name = memberOf(userId)?.displayName;
+				if (name !== undefined) return name;
+				unnamed++;
+				return `Unknown member ${place + 1}`;
+			},
+			{ memberIds: false },
+		);
 		// A byte order mark, so Excel reads accented names as UTF-8, as the command's file has.
 		return c.body(`\uFEFF${csv}`, 200, {
 			'Content-Type': 'text/csv; charset=utf-8',
 			// The name is a slug of ASCII letters, digits and dashes, so it needs no quoting rules.
 			'Content-Disposition': `attachment; filename="${exportFileName(collection.name)}"`,
 			'Cache-Control': 'no-store',
+			'Unnamed-Members': String(unnamed),
 		});
 	});
 

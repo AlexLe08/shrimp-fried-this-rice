@@ -1631,7 +1631,9 @@ Later item), not a follow-up.
   …/:collectionId/export`, the command's spreadsheet without the member
   ID column (the owner's call of 2026-12-08), members named as on the
   page, "Unknown member" with their place where Discord hasn't named
-  them. `exportCsv.ts` reads the rows (`readExport`) apart from writing
+  them, counted in an `Unnamed-Members` header for the page to say so,
+  as soon after a restart a large collection's names take Discord a
+  minute. `exportCsv.ts` reads the rows (`readExport`) apart from writing
   them (`exportCsv`), so the route reads the database before waiting on
   Discord for names; the command's file is unchanged. Restarts the bot
   only; the page next. Not tried live.

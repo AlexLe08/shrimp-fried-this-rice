@@ -706,6 +706,21 @@ describe("a collection's CSV", () => {
 			expect(told).toBe(1);
 		});
 
+		it('names only the first 100 rows left out, counting them all', async () => {
+			const { app } = setUp();
+			const c = collection();
+			// 150 rows of a third column, left out, on lines 1 to 150.
+			const csv = Array.from({ length: 150 }, (_, i) => `Item ${i},Trials,extra`).join('\n');
+
+			const response = await app.request(
+				...postCsv(`/api/servers/g1/collections/${c.id}/import`, 'id-admin-1111', csv),
+			);
+
+			const body = (await response.json()) as { invalid: number; invalidLines: number[] };
+			expect(body.invalid).toBe(150);
+			expect(body.invalidLines).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
+		});
+
 		it("refuses a file that isn't UTF-8, adding nothing", async () => {
 			const { app } = setUp();
 			const c = collection();
@@ -781,6 +796,8 @@ describe("a collection's CSV", () => {
 			expect(response.status).toBe(200);
 			expect(response.headers.get('content-type')).toBe('text/csv; charset=utf-8');
 			expect(response.headers.get('content-disposition')).toBe('attachment; filename="ff14-mounts.csv"');
+			// For the page to say how many it couldn't name yet.
+			expect(response.headers.get('unnamed-members')).toBe('1');
 			// Decoded keeping the byte order mark, which Response.text() drops.
 			const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(await response.arrayBuffer());
 			expect(text).toBe('\uFEFFMember,Obtained,Kirin,Ixion\r\nMember id-plain-3333,0,,\r\nUnknown member 2,1,x,\r\n');
