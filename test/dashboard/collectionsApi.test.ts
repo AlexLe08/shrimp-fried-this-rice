@@ -4,8 +4,13 @@ import { LOOKUP_WAIT_MS, type MemberNames } from '../../src/core/memberNames.ts'
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import {
 	encodeTicks,
+	readCollectionName,
 	readEntryChanges,
+	readItemEdit,
+	readItemIds,
 	readMemberEntryChanges,
+	readMemberRemoval,
+	readNewItem,
 	readUsernameSettings,
 } from '../../src/dashboard/collectionsApi.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
@@ -888,6 +893,31 @@ describe('readMemberEntryChanges', () => {
 		expect(readMemberEntryChanges({ member: { place: 2 ** 53, joinedAt: 1 }, obtained: [3], missing: [] })).toBeNull();
 		expect(readMemberEntryChanges({ member: { place: 0, joinedAt: 1 }, obtained: [3, 3], missing: [] })).toBeNull();
 		expect(readMemberEntryChanges(null)).toBeNull();
+	});
+});
+
+// Each reads what JSON.parse gave, which may be any JSON value.
+describe("the bodies' readers", () => {
+	const readers = {
+		readCollectionName,
+		readNewItem,
+		readItemEdit,
+		readItemIds,
+		readEntryChanges,
+		readMemberEntryChanges,
+		readMemberRemoval,
+		readUsernameSettings,
+	};
+
+	it.each(Object.entries(readers))('%s refuses a body that is not an object', (_name, read) => {
+		for (const body of [null, 'name', 3, true, []]) expect(read(body)).toBeNull();
+	});
+
+	it("refuses a Take out or Save whose member isn't an object", () => {
+		for (const member of [null, 'member', 0, []]) {
+			expect(readMemberRemoval({ member })).toBeNull();
+			expect(readMemberEntryChanges({ member, obtained: [3], missing: [] })).toBeNull();
+		}
 	});
 });
 
