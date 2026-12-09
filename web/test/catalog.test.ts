@@ -5,6 +5,7 @@ import {
 	createCollection,
 	deleteCollection,
 	editItem,
+	importSummary,
 	itemProblemText,
 	loadCatalog,
 	removeItems,
@@ -83,5 +84,26 @@ describe("the catalog client's items (B8f)", () => {
 		expect(itemProblemText('limit')).toBe('This collection has 500 items, the most it can hold.');
 		expect(itemProblemText('invalid')).toBe("An item's name needs 1 to 80 characters, and its category at most 50.");
 		expect(itemProblemText('not-admin')).toBe(catalogProblemText('not-admin'));
+	});
+});
+
+describe('importSummary (B8g)', () => {
+	it('words an import as the command does, naming the first lines left out and counting the rest', () => {
+		expect(importSummary({ added: 0, duplicates: 0, overLimit: 0, invalid: 0, invalidLines: [] })).toEqual([
+			'The file has no items: put one per row, as name,category.',
+		]);
+		expect(
+			importSummary({
+				added: 1,
+				duplicates: 0,
+				overLimit: 3,
+				invalid: 150,
+				invalidLines: Array.from({ length: 100 }, (_, i) => i + 2),
+			}),
+		).toEqual([
+			'Added 1 item.',
+			'3 items left out: a collection holds at most 500.',
+			'150 rows left out for an empty or too long name or category, or a third column (put a name with a comma in double quotes): lines 2, 3, 4, 5, 6 and 145 more.',
+		]);
 	});
 });

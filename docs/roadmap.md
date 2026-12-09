@@ -1637,6 +1637,17 @@ Later item), not a follow-up.
   them (`exportCsv`), so the route reads the database before waiting on
   Discord for names; the command's file is unchanged. Restarts the bot
   only; the page next. Not tried live.
+- **The spreadsheet on the Catalog page** (2026-12-09, B8g of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decisions 0021 and 0025), which finishes B8g and B8. **Import** a
+  CSV of items, checked for its size and extension before it's sent,
+  and sent as `text/csv` whatever type the browser gives it (Excel on
+  Windows types a `.csv` otherwise); the outcome in the command's
+  words. **Download CSV**, fetched rather than linked, saving the file
+  under the name the bot gives and saying how many members Discord
+  hadn't named yet, with a retry in a minute. Publishes the site only.
+  Not tried live: the download's save in a real browser, and how the
+  file opens in Excel and Google Sheets.
 
 ## Next up
 
@@ -1725,15 +1736,13 @@ them ahead of items 5 and 6.
    with a Save that pings them once in the server's notices channel
    (B8b, choosing that channel on the settings page, B8c, the Save's
    route and the page's edit mode, and B8d, taking a member out, are
-   done, Done above, and tried live). Left: trying B8d's Take out of a
-   member who has left the server live, then the catalog's actions for
-   admins, planned with the owner on 2026-12-08: on a Catalog page of
-   its own, B8e (creating, renaming and deleting a collection; done,
-   Done above), B8f
-   (adding, editing and removing items, several at once; done, Done
-   above) and B8g
-   (importing a CSV, and the export without member IDs; the bot's half
-   done, Done above, the page next).
+   done, Done above, and tried live), and the catalog's actions for
+   admins on a Catalog page of their own, planned with the owner on
+   2026-12-08: B8e (creating, renaming and deleting a collection), B8f
+   (adding, editing and removing items, several at once) and B8g
+   (importing a CSV, and the export without member IDs), all done
+   (Done above). Left: trying B8d's Take out of a member who has left
+   the server live, and the catalog's actions on the live dashboard.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding
