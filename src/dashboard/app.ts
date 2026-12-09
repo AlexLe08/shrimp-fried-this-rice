@@ -573,7 +573,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	// The member afresh before a write (decision 0012): leaving, a timeout or a
 	// role taken away within the 30 s answer counts. A member in timeout is
-	// told why, as Discord refuses them `/collection add`; null if they may go on.
+	// refused, as Discord refuses them its commands, and told why, as it's
+	// their own server; null if they may go on.
 	const refusedAfresh = async (c: Context<Env>, right?: 'moderator' | 'admin') => {
 		const fresh = await freshRights(c);
 		if (!fresh) return notFound(c);
@@ -584,7 +585,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	// A storage write's refusal: the collection or item gone, a name it won't
 	// take, or one the admin can act on (a name taken, the limit), a 409.
-	const storageRefusal = (c: Context<Env>, error: string) =>
+	const storageRefusal = (c: Context<Env>, error: 'not_found' | 'invalid' | 'duplicate' | 'limit') =>
 		error === 'not_found' ? notFound(c) : c.json({ error }, error === 'invalid' ? 400 : 409);
 
 	// Decisions 0021 and 0025. From the 30 s answer, so a change to who may see
