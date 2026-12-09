@@ -1648,6 +1648,13 @@ Later item), not a follow-up.
   hadn't named yet, with a retry in a minute. Publishes the site only.
   Not tried live: the download's save in a real browser, and how the
   file opens in Excel and Google Sheets.
+- **Agent handoff files** (2026-12-08, decision 0026, proposed). The
+  agent instructions move from `CLAUDE.md` to `AGENTS.md`, which Codex
+  CLI and Antigravity CLI read too; `CLAUDE.md` imports it. A "Handoff
+  between agents" section, `docs/status.md` updated in every commit,
+  agents' branches named `<agent>/<type>-<what>`, and the
+  `agent:claude`, `agent:codex` and `agent:free` issue labels, as in the
+  owner's other repositories. No runtime change.
 
 ## Next up
 

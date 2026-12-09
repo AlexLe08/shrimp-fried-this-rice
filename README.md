@@ -550,7 +550,7 @@ test/
       bridge.test.ts                # a real log's posts, stack traces flushed when quiet, summaries, the backlog scan, `!link` lines (chat until paired, then reported), crash reports, read errors, the game relay at start and stop and the stop line, linked pictures (asked at live logins only, used first, never in offline mode, forgotten at start and stop, changed names)
 ```
 
-Repository workflow (for Claude Code and contributors) lives in `CLAUDE.md`, `scripts/` (worktrees, `check.sh` mirroring CI, cleanup after merges), `docs/decisions/`, and `docs/roadmap.md` (status and next steps). Setting up the Minecraft bridge: `docs/MINECRAFT_BRIDGE.md`.
+Repository workflow (for AI agents and contributors) lives in `AGENTS.md` (Claude Code reads it through `CLAUDE.md`), `docs/status.md` (where the work in progress stands, for the next agent), `scripts/` (worktrees, `check.sh` mirroring CI, cleanup after merges), `docs/decisions/`, and `docs/roadmap.md` (status and next steps). Setting up the Minecraft bridge: `docs/MINECRAFT_BRIDGE.md`.
 
 ## Available Scripts
 
