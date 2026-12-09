@@ -6,6 +6,15 @@ import { collectionsUrl, collectionUrl, type CollectionItem } from './collection
 
 /** As the bot's `MAX_COLLECTION_NAME_LENGTH`, so the form stops where the bot would refuse. */
 export const MAX_COLLECTION_NAME_LENGTH = 50;
+/** As the bot's `MAX_ITEM_NAME_LENGTH`, `MAX_CATEGORY_LENGTH` and `MAX_ITEMS_PER_COLLECTION`. */
+export const MAX_ITEM_NAME_LENGTH = 80;
+export const MAX_CATEGORY_LENGTH = 50;
+export const MAX_ITEMS_PER_COLLECTION = 500;
+
+/** An item as the catalog has it: with how many members have it, which goes when it's removed (B8f). */
+export interface CatalogItem extends CollectionItem {
+	obtained: number;
+}
 
 /** `GET …/collections/<id>/catalog`: the items without anyone's entries. */
 export interface Catalog {
@@ -13,7 +22,7 @@ export interface Catalog {
 	/** In the items' order. */
 	categories: string[];
 	/** In the collection's order. */
-	items: CollectionItem[];
+	items: CatalogItem[];
 	/** How many members, for the delete's confirmation. */
 	members: number;
 }
@@ -90,7 +99,8 @@ function isCatalog(body: unknown): body is Catalog {
 				isObject(item) &&
 				typeof item['id'] === 'number' &&
 				typeof item['name'] === 'string' &&
-				typeof item['category'] === 'string',
+				typeof item['category'] === 'string' &&
+				typeof item['obtained'] === 'number',
 		) &&
 		typeof members === 'number'
 	);
@@ -140,6 +150,65 @@ export function deleteCollection(
 	fetchFn: typeof fetch = fetch,
 ): Promise<CatalogAnswer<{ deleted: boolean }>> {
 	return ask(fetchFn, `${collectionUrl(guildId, collectionId)}/delete`, post(), isDeleted);
+}
+
+function isItem(body: unknown): body is CollectionItem {
+	return (
+		isObject(body) &&
+		typeof body['id'] === 'number' &&
+		typeof body['name'] === 'string' &&
+		typeof body['category'] === 'string'
+	);
+}
+
+/** Adds an item; an empty category is Other, and one matching an existing category whatever its case joins it. */
+export function addItem(
+	guildId: string,
+	collectionId: number,
+	item: { name: string; category: string },
+	fetchFn: typeof fetch = fetch,
+): Promise<CatalogAnswer<CollectionItem>> {
+	return ask(fetchFn, `${collectionUrl(guildId, collectionId)}/items`, post(item), isItem);
+}
+
+/** Renames or moves an item, keeping everyone's entries: only what changed is sent. */
+export function editItem(
+	guildId: string,
+	collectionId: number,
+	edit: { item: number; name?: string; category?: string },
+	fetchFn: typeof fetch = fetch,
+): Promise<CatalogAnswer<CollectionItem>> {
+	return ask(fetchFn, `${collectionUrl(guildId, collectionId)}/items/edit`, post(edit), isItem);
+}
+
+function isRemoved(body: unknown): body is { removed: number } {
+	return isObject(body) && typeof body['removed'] === 'number';
+}
+
+/** Removes several items with everyone's entries; `removed` leaves out those gone meanwhile. */
+export function removeItems(
+	guildId: string,
+	collectionId: number,
+	items: number[],
+	fetchFn: typeof fetch = fetch,
+): Promise<CatalogAnswer<{ removed: number }>> {
+	return ask(fetchFn, `${collectionUrl(guildId, collectionId)}/items/remove`, post({ items }), isRemoved);
+}
+
+/** A refused change to an item in words, `name` being the item's name asked for. */
+export function itemProblemText(problem: CatalogProblem, name = ''): string {
+	switch (problem) {
+		case 'invalid':
+			return `An item's name needs 1 to ${MAX_ITEM_NAME_LENGTH} characters, and its category at most ${MAX_CATEGORY_LENGTH}.`;
+		case 'duplicate':
+			return `This collection already has an item named “${name.trim()}”.`;
+		case 'limit':
+			return `This collection has ${MAX_ITEMS_PER_COLLECTION} items, the most it can hold.`;
+		case 'not-found':
+			return 'That item, or the collection, was removed meanwhile, so nothing changed.';
+		default:
+			return catalogProblemText(problem);
+	}
 }
 
 /** A refused load or change in words; `name` is the name the admin asked for, where it matters. */

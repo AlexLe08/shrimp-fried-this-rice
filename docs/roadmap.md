@@ -1612,6 +1612,16 @@ Later item), not a follow-up.
   catalog's read gains how many members have each item
   (`getObtainedCounts`), for Remove's confirmation. Restarts the bot
   only; the page next, as B8c and B8e were split. Not tried live.
+- **Items on the Catalog page** (2026-12-08, B8f of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decision 0025), which finishes B8f. **Add an item**, its category
+  box offering the collection's categories; each item's **Edit** in
+  place; and a box per item, with one for every item, and **Remove N
+  items…**, after a confirmation naming how many entries go. The items
+  are a table in the collection's order with how many members have
+  each, replacing B8e's read-only list by category. Each change reads
+  the catalog again, so a chosen item removed meanwhile drops out of
+  the choice. Publishes the site only. Not tried live.
 
 ## Next up
 
@@ -1705,8 +1715,8 @@ them ahead of items 5 and 6.
    admins, planned with the owner on 2026-12-08: on a Catalog page of
    its own, B8e (creating, renaming and deleting a collection; done,
    Done above), B8f
-   (adding, editing and removing items, several at once; the bot's
-   half done, Done above, the page next) and B8g
+   (adding, editing and removing items, several at once; done, Done
+   above) and B8g
    (importing a CSV, and the export without member IDs).
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
