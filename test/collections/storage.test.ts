@@ -1,16 +1,22 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
 	MAX_CATEGORY_LENGTH,
 	MAX_COLLECTIONS_PER_GUILD,
 	MAX_COLLECTION_NAME_LENGTH,
 	MAX_ITEMS_PER_COLLECTION,
 	MAX_ITEM_NAME_LENGTH,
+	MAX_USERNAME_ROLES,
 	addItem,
+	applyEntryChanges,
+	applyModeratorEntryChanges,
 	cleanName,
+	collectionTopic,
 	createCollection,
 	deleteCollection,
 	deleteGuildCollections,
 	deleteItem,
+	deleteItems,
+	getObtainedCounts,
 	getCategories,
 	getCollection,
 	getCollectionByName,
@@ -21,22 +27,28 @@ import {
 	getItemCount,
 	getItems,
 	getItemsByName,
+	getMemberCount,
 	getMembers,
 	getMembersMissing,
 	getObtainedItemIds,
+	getUsernameSettings,
 	importItems,
 	isCollectionMember,
 	joinCollection,
 	leaveCollection,
+	takeOutMember,
 	markMissing,
 	markObtained,
 	nameKey,
+	removeUsernameRole,
 	renameCollection,
+	setUsernameSettings,
 	updateItem,
 	type Collection,
 	type GuildItem,
 } from '../../src/collections/storage.ts';
 import { __resetForTests, db } from '../../src/core/database.ts';
+import { onChange } from '../../src/core/liveUpdates.ts';
 
 beforeEach(() => {
 	__resetForTests();
@@ -276,6 +288,10 @@ describe('items', () => {
 		expect(updateItem('g1', kirin.id, { name: 'KIRIN (GOLD)' }).ok).toBe(true);
 		expect(getObtainedItemIds(c.id, 'u1')).toEqual(new Set([kirin.id]));
 		expect(updateItem('g2', kirin.id, { name: 'Stolen' })).toEqual({ ok: false, error: 'not_found' });
+		// Named with its collection (the dashboard's edit, B8f), another collection's item isn't found.
+		const other = collection('Other');
+		expect(updateItem('g1', kirin.id, { name: 'Stolen' }, other.id)).toEqual({ ok: false, error: 'not_found' });
+		expect(updateItem('g1', kirin.id, { name: 'Kirin (Gold)' }, kirin.collection_id).ok).toBe(true);
 	});
 
 	it('deletes an item with everyone’s entry for it, and nothing else', () => {
@@ -292,6 +308,66 @@ describe('items', () => {
 		expect(getCollectionEntries(c.id)).toEqual([expect.objectContaining({ item_id: ixion.id, user_id: 'u1' })]);
 		expect(getMembers(c.id).map((m) => m.user_id)).toEqual(['u1', 'u2']);
 		expect(deleteItem('g1', kirin.id)).toBe(false);
+	});
+});
+
+describe('deleteItems', () => {
+	it("deletes several of one collection's items with everyone's entries, telling its pages once", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		const ixion = item(c, 'Ixion');
+		const fox = item(c, 'Fox');
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+		markObtained('g1', fox.id, 'u1', 'u1', 1);
+		let told = 0;
+		const stop = onChange(collectionTopic(c.id), () => told++);
+
+		expect(deleteItems('g1', c.id, [kirin.id, ixion.id])).toBe(2);
+		stop();
+
+		expect(getItems(c.id).map((i) => i.name)).toEqual(['Fox']);
+		expect(getCollectionEntries(c.id).map((e) => e.item_id)).toEqual([fox.id]);
+		expect(told).toBe(1);
+	});
+
+	it("skips another collection's items and those gone already, telling no one when nothing went", () => {
+		const c = collection();
+		const other = collection('Other');
+		const kirin = item(c, 'Kirin');
+		const theirs = item(other, 'Theirs');
+		deleteItem('g1', kirin.id);
+		let told = 0;
+		const stop = onChange(collectionTopic(c.id), () => told++);
+
+		expect(deleteItems('g1', c.id, [kirin.id, theirs.id])).toBe(0);
+		stop();
+
+		expect(getItems(other.id).map((i) => i.name)).toEqual(['Theirs']);
+		expect(told).toBe(0);
+	});
+
+	it("is undefined for a collection that isn't in the server", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+
+		expect(deleteItems('g2', c.id, [kirin.id])).toBeUndefined();
+		expect(getItems(c.id)).toHaveLength(1);
+	});
+});
+
+describe('getObtainedCounts', () => {
+	it("counts who has each of a collection's items, leaving out those no one has", () => {
+		const c = collection();
+		const other = collection('Other');
+		const kirin = item(c, 'Kirin');
+		const ixion = item(c, 'Ixion');
+		const theirs = item(other, 'Theirs');
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+		markObtained('g1', kirin.id, 'u2', 'u2', 1);
+		markObtained('g1', theirs.id, 'u1', 'u1', 1);
+
+		expect(getObtainedCounts(c.id)).toEqual(new Map([[kirin.id, 2]]));
+		expect(getObtainedCounts(c.id).get(ixion.id)).toBeUndefined();
 	});
 });
 
@@ -344,6 +420,17 @@ describe('members and entries', () => {
 		expect(joinCollection('g1', c.id, 'u1', 9)).toBe(false);
 		expect(isCollectionMember(c.id, 'u1')).toBe(true);
 		expect(getMembers(c.id)).toEqual([{ collection_id: c.id, user_id: 'u1', joined_at: 5 }]);
+	});
+
+	it("counts a collection's members, and not another's", () => {
+		const c = collection();
+		const other = collection('Minions');
+		joinCollection('g1', c.id, 'u1', 1);
+		joinCollection('g1', c.id, 'u2', 2);
+		joinCollection('g1', other.id, 'u3', 3);
+
+		expect(getMemberCount(c.id)).toBe(2);
+		expect(getMemberCount(other.id)).toBe(1);
 	});
 
 	it('marks an item obtained once, joining the member, and records who changed it', () => {
@@ -424,12 +511,338 @@ describe('members and entries', () => {
 	});
 });
 
+describe('takeOutMember', () => {
+	it('takes the member out with their entries in that collection only, counting the entries', () => {
+		const mounts = collection();
+		const minions = collection('Minions');
+		const kirin = item(mounts, 'Kirin');
+		const ixion = item(mounts, 'Ixion');
+		const wind = item(minions, 'Wind-up');
+		joinCollection('g1', mounts.id, 'u1', 5);
+		markObtained('g1', kirin.id, 'u1', 'u1', 6);
+		markObtained('g1', ixion.id, 'u1', 'mod1', 6);
+		markObtained('g1', kirin.id, 'u2', 'u2', 6);
+		markObtained('g1', wind.id, 'u1', 'u1', 6);
+
+		expect(takeOutMember('g1', mounts.id, 'u1', 5)).toBe(2);
+		expect(isCollectionMember(mounts.id, 'u1')).toBe(false);
+		expect(getCollectionEntries(mounts.id).map((e) => e.user_id)).toEqual(['u2']);
+		expect(getObtainedItemIds(minions.id, 'u1')).toEqual(new Set([wind.id]));
+	});
+
+	it('takes out a member with no entries, counting none', () => {
+		const c = collection();
+		joinCollection('g1', c.id, 'u1', 5);
+
+		expect(takeOutMember('g1', c.id, 'u1', 5)).toBe(0);
+		expect(isCollectionMember(c.id, 'u1')).toBe(false);
+	});
+
+	// The page named them by when they joined; one who left and joined again is someone else's column.
+	it('changes nothing for a member not in it, or in it since another time', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		markObtained('g1', kirin.id, 'u1', 'u1', 7);
+
+		expect(takeOutMember('g1', c.id, 'u1', 5)).toBe('not-member');
+		expect(takeOutMember('g1', c.id, 'u2', 5)).toBe('not-member');
+		expect(isCollectionMember(c.id, 'u1')).toBe(true);
+		expect(getCollectionEntries(c.id)).toHaveLength(1);
+	});
+
+	it("changes nothing for a collection that's gone or in another server", () => {
+		const c = collection();
+		joinCollection('g1', c.id, 'u1', 5);
+
+		expect(takeOutMember('g2', c.id, 'u1', 5)).toBeUndefined();
+		expect(isCollectionMember(c.id, 'u1')).toBe(true);
+		deleteCollection('g1', c.id);
+		expect(takeOutMember('g1', c.id, 'u1', 5)).toBeUndefined();
+	});
+});
+
+describe('applyEntryChanges', () => {
+	it("applies a batch of the member's ticks, with updated_by the member", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		const ixion = item(c, 'Ixion');
+		markObtained('g1', ixion.id, 'u1', 'mod1', 1);
+
+		expect(applyEntryChanges('g1', c.id, 'u1', [kirin.id], [ixion.id], 7)).toEqual({ changed: 2, skipped: 0 });
+		expect(getCollectionEntries(c.id)).toEqual([
+			{ item_id: kirin.id, user_id: 'u1', obtained_at: 7, updated_by: 'u1' },
+		]);
+		expect(getMembers(c.id)).toEqual([{ collection_id: c.id, user_id: 'u1', joined_at: 1 }]);
+	});
+
+	// B6f (the owner's call, 2026-12-06): the page's Join button joins, not a first tick.
+	it("refuses a batch from a member who hasn't joined, writing nothing and joining no one", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+
+		expect(applyEntryChanges('g1', c.id, 'u2', [kirin.id], [], 9)).toBe('not-joined');
+
+		expect(rowCount('collection_members')).toBe(0);
+		expect(rowCount('collection_entries')).toBe(0);
+	});
+
+	it('counts only what changed, not items already as asked', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		const ixion = item(c, 'Ixion');
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+
+		expect(applyEntryChanges('g1', c.id, 'u1', [kirin.id], [ixion.id], 2)).toEqual({ changed: 0, skipped: 0 });
+		expect(getCollectionEntries(c.id)[0]?.obtained_at).toBe(1);
+	});
+
+	// A page loaded before a command changed another item sends only what it
+	// ticked: the command's change stays.
+	it('leaves items the batch does not name, so a stale page undoes nothing made meanwhile', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		const ixion = item(c, 'Ixion');
+		markObtained('g1', ixion.id, 'u1', 'u1', 5);
+
+		applyEntryChanges('g1', c.id, 'u1', [kirin.id], [], 6);
+
+		expect(getObtainedItemIds(c.id, 'u1')).toEqual(new Set([kirin.id, ixion.id]));
+	});
+
+	it('skips and counts items deleted since, or in another collection or server, writing nothing for them', () => {
+		const mounts = collection();
+		const minions = collection('Minions');
+		const elsewhere = collection('Mounts', 'g2');
+		const kirin = item(mounts, 'Kirin');
+		const gone = item(mounts, 'Ixion');
+		const wind = item(minions, 'Wind-up');
+		const theirs = item(elsewhere, 'Kirin');
+		deleteItem('g1', gone.id);
+		joinCollection('g1', mounts.id, 'u1', 1);
+
+		expect(applyEntryChanges('g1', mounts.id, 'u1', [kirin.id, gone.id, wind.id], [theirs.id, 9999], 3)).toEqual({
+			changed: 1,
+			skipped: 4,
+		});
+		expect(getCollectionEntries(mounts.id).map((e) => e.item_id)).toEqual([kirin.id]);
+		expect(getCollectionEntries(minions.id)).toEqual([]);
+		expect(getCollectionEntries(elsewhere.id)).toEqual([]);
+	});
+
+	it('refuses a member who left the collection, as /collection leave or a moderator took them out', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+		leaveCollection('g1', c.id, 'u1');
+
+		expect(applyEntryChanges('g1', c.id, 'u1', [kirin.id], [], 2)).toBe('not-joined');
+		expect(rowCount('collection_entries')).toBe(0);
+	});
+
+	it("writes nothing for a collection that's gone or in another server", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+
+		expect(applyEntryChanges('g2', c.id, 'u1', [kirin.id], [], 1)).toBeUndefined();
+		deleteCollection('g1', c.id);
+		expect(applyEntryChanges('g1', c.id, 'u1', [kirin.id], [], 1)).toBeUndefined();
+		expect(rowCount('collection_members')).toBe(0);
+		expect(rowCount('collection_entries')).toBe(0);
+	});
+});
+
+// Decision 0024: a moderator's Save on the dashboard.
+describe('applyModeratorEntryChanges', () => {
+	it('records the moderator on items marked obtained, and gives the ids it changed', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		const ixion = item(c, 'Ixion');
+		const fox = item(c, 'Fox');
+		const gone = item(c, 'Lynx');
+		deleteItem('g1', gone.id);
+		markObtained('g1', ixion.id, 'u1', 'u1', 1);
+		markObtained('g1', fox.id, 'u1', 'u1', 1);
+
+		expect(applyModeratorEntryChanges('g1', c.id, 'u1', 'mod1', [kirin.id, fox.id, gone.id], [ixion.id], 7)).toEqual({
+			obtained: [kirin.id],
+			missing: [ixion.id],
+			skipped: 1,
+		});
+		expect(getCollectionEntries(c.id)).toEqual([
+			{ item_id: kirin.id, user_id: 'u1', obtained_at: 7, updated_by: 'mod1' },
+			{ item_id: fox.id, user_id: 'u1', obtained_at: 1, updated_by: 'u1' },
+		]);
+	});
+
+	// The dashboard edits only members who joined; joining stays the member's act.
+	it("refuses someone who isn't in the collection, writing nothing and joining no one", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+
+		expect(applyModeratorEntryChanges('g1', c.id, 'u2', 'mod1', [kirin.id], [], 9)).toBe('not-joined');
+		expect(rowCount('collection_members')).toBe(0);
+		expect(rowCount('collection_entries')).toBe(0);
+	});
+
+	it('writes nothing for a collection in another server', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		joinCollection('g1', c.id, 'u1', 1);
+
+		expect(applyModeratorEntryChanges('g2', c.id, 'u1', 'mod1', [kirin.id], [], 2)).toBeUndefined();
+		expect(rowCount('collection_entries')).toBe(0);
+	});
+});
+
+describe("telling a collection's open pages", () => {
+	const stops: (() => void)[] = [];
+	afterEach(() => {
+		for (const stop of stops.splice(0)) stop();
+	});
+	// How many times each collection's pages were told while `write` ran.
+	function toldDuring(ids: number[], write: () => unknown): number[] {
+		const counts = ids.map(() => 0);
+		ids.forEach((id, index) => stops.push(onChange(collectionTopic(id), () => counts[index]!++)));
+		write();
+		return counts;
+	}
+
+	it('tells after each write that changes what the page shows', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		const writes: [string, () => unknown][] = [
+			['rename', () => renameCollection('g1', c.id, 'Mounts')],
+			['add an item', () => addItem('g1', c.id, { name: 'Fox', category: 'Hunts' })],
+			['import', () => importItems('g1', c.id, [{ name: 'Ixion', category: 'Trials' }])],
+			['edit an item', () => updateItem('g1', kirin.id, { name: 'Kirin (Shinryu)' })],
+			['join', () => joinCollection('g1', c.id, 'u1', 1)],
+			['take out', () => takeOutMember('g1', c.id, 'u1', 1)],
+			['tick', () => markObtained('g1', kirin.id, 'u1', 'u1', 1)],
+			['untick', () => markMissing('g1', kirin.id, 'u1', 1)],
+			['tick from the page', () => applyEntryChanges('g1', c.id, 'u1', [kirin.id], [], 1)],
+			['leave', () => leaveCollection('g1', c.id, 'u1')],
+			['delete an item', () => deleteItem('g1', kirin.id)],
+			['delete the collection', () => deleteCollection('g1', c.id)],
+		];
+		for (const [name, write] of writes) expect([name, toldDuring([c.id], write)]).toEqual([name, [1]]);
+	});
+
+	it('tells every collection in the server when the bot leaves it, and no other', () => {
+		const mounts = collection();
+		const minions = collection('Minions');
+		const theirs = collection('Theirs', 'g2');
+
+		expect(toldDuring([mounts.id, minions.id, theirs.id], () => deleteGuildCollections('g1'))).toEqual([1, 1, 0]);
+	});
+
+	it("tells a member's first tick, which joins them, though it changes no entry", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+
+		expect(toldDuring([c.id], () => markMissing('g1', kirin.id, 'u1', 1))).toEqual([1]);
+	});
+
+	it("doesn't tell a write that changed nothing, or found nothing to change", () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		const fox = item(c, 'Fox');
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+		const writes: [string, () => unknown][] = [
+			['tick again', () => markObtained('g1', kirin.id, 'u1', 'u1', 2)],
+			['untick what they lack', () => markMissing('g1', fox.id, 'u1', 2)],
+			['a batch changing nothing', () => applyEntryChanges('g1', c.id, 'u1', [kirin.id], [], 2)],
+			['a batch of foreign ids', () => applyEntryChanges('g1', c.id, 'u2', [999], [], 2)],
+			['join again', () => joinCollection('g1', c.id, 'u1', 2)],
+			['leave when not in it', () => leaveCollection('g1', c.id, 'u2')],
+			['take out one in it since another time', () => takeOutMember('g1', c.id, 'u1', 99)],
+			['import only duplicates', () => importItems('g1', c.id, [{ name: 'Kirin', category: 'Trials' }])],
+			['a duplicate item', () => addItem('g1', c.id, { name: 'kirin', category: 'Trials' })],
+			['from another server', () => renameCollection('g2', c.id, 'Mine')],
+			['an item from another server', () => deleteItem('g2', kirin.id)],
+			[
+				'an edit to the same name and category',
+				() => updateItem('g1', kirin.id, { name: 'Kirin', category: 'trials' }),
+			],
+		];
+		for (const [name, write] of writes) expect([name, toldDuring([c.id], write)]).toEqual([name, [0]]);
+	});
+
+	it('tells only after the write is in the database', () => {
+		const c = collection();
+		const kirin = item(c, 'Kirin');
+		let seen: number[] = [];
+		stops.push(onChange(collectionTopic(c.id), () => (seen = [...getObtainedItemIds(c.id, 'u1')])));
+
+		markObtained('g1', kirin.id, 'u1', 'u1', 1);
+
+		expect(seen).toEqual([kirin.id]);
+	});
+});
+
+describe('who sees usernames (decision 0021)', () => {
+	it('is the owner alone until set: Manage Server off, no roles', () => {
+		expect(getUsernameSettings('g1')).toEqual({ manageServer: false, roleIds: [] });
+	});
+
+	it('replaces the settings whole, roles in the order given, each once', () => {
+		setUsernameSettings('g1', { manageServer: true, roleIds: ['r1', 'r2'] });
+		const saved = setUsernameSettings('g1', { manageServer: false, roleIds: ['r3', 'r1', 'r3'] });
+
+		expect(saved).toEqual({ ok: true, value: { manageServer: false, roleIds: ['r3', 'r1'] } });
+		expect(getUsernameSettings('g1')).toEqual({ manageServer: false, roleIds: ['r3', 'r1'] });
+	});
+
+	it('keeps each server to its own', () => {
+		setUsernameSettings('g1', { manageServer: true, roleIds: ['r1'] });
+
+		expect(getUsernameSettings('g2')).toEqual({ manageServer: false, roleIds: [] });
+	});
+
+	it(`refuses more than ${MAX_USERNAME_ROLES} roles, keeping what was there`, () => {
+		setUsernameSettings('g1', { manageServer: true, roleIds: ['r1'] });
+		const roleIds = Array.from({ length: MAX_USERNAME_ROLES + 1 }, (_, i) => `r${i}`);
+
+		expect(setUsernameSettings('g1', { manageServer: false, roleIds })).toEqual({
+			ok: false,
+			error: 'too-many-roles',
+		});
+		expect(setUsernameSettings('g2', { manageServer: false, roleIds: roleIds.slice(1) }).ok).toBe(true);
+		expect(getUsernameSettings('g1')).toEqual({ manageServer: true, roleIds: ['r1'] });
+	});
+
+	it('takes a deleted role off the list, leaving the rest', () => {
+		setUsernameSettings('g1', { manageServer: true, roleIds: ['r1', 'r2'] });
+
+		removeUsernameRole('r1');
+
+		expect(getUsernameSettings('g1')).toEqual({ manageServer: true, roleIds: ['r2'] });
+	});
+
+	it("deletes the server's settings with its collections when the bot leaves it, and no other server's", () => {
+		setUsernameSettings('g1', { manageServer: true, roleIds: ['r1'] });
+		setUsernameSettings('g2', { manageServer: true, roleIds: ['r2'] });
+
+		deleteGuildCollections('g1');
+
+		expect(getUsernameSettings('g1')).toEqual({ manageServer: false, roleIds: [] });
+		expect(getUsernameSettings('g2')).toEqual({ manageServer: true, roleIds: ['r2'] });
+	});
+});
+
 describe('__resetForTests', () => {
 	it('clears the collection tables', () => {
 		const c = collection();
 		markObtained('g1', item(c, 'Kirin').id, 'u1', 'u1', 1);
+		setUsernameSettings('g1', { manageServer: true, roleIds: ['r1'] });
 		__resetForTests();
-		for (const table of ['collections', 'collection_items', 'collection_members', 'collection_entries']) {
+		for (const table of [
+			'collections',
+			'collection_items',
+			'collection_members',
+			'collection_entries',
+			'collection_guild_settings',
+			'collection_username_roles',
+		]) {
 			expect(rowCount(table)).toBe(0);
 		}
 	});

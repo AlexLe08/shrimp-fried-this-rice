@@ -1292,8 +1292,369 @@ Later item), not a follow-up.
   `web/` changed since the commit it last restarted on
   (`~/.shrimp-bot-deployed` on the VM), and publishes the site with
   Wrangler only when `web/` changed since the commit Cloudflare's last
-  deployment names. Not tried yet: the first publish (the token's
-  permissions, the routes, `_headers`, no Worker invocations counted).
+  deployment names. Tried live on 2026-12-05: the first publish (the
+  token needed no more permissions), the routes, `_headers` on the
+  fallback, no Worker invocations counted, and a `web/`-only merge
+  (#131) publishing without restarting the bot.
+- **`/app`'s collections data** (2026-12-05, B6c of
+  [Track B](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page)).
+  JSON under `/api/servers/<id>/`, for any member of the server, behind
+  the server guard answering in JSON (401 signed out), with one `Origin`
+  check on every `/api/` write: a server's collections, one collection's
+  page data, and `POST …/entries`, a batch of the member's own ticks,
+  applied in one transaction by `applyEntryChanges` after a fresh check
+  with Discord, each item checked against the collection, naming only
+  what changed so a stale page undoes nothing. Members carry no user ID;
+  usernames go to the server's owner only, until B6e's setting. Not
+  tried on the live dashboard yet: nothing calls these routes until
+  B6f's page.
+- **Members' names asked of Discord** (2026-12-05, after B6c of
+  [Track B](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page)).
+  The collections page's names, by ID over the gateway, which a probe
+  on the dev bot showed needs no Server Members intent, so only members
+  who left read "Unknown member" after a restart. Sized for a server of
+  up to 3000 members: 100 ids a request, at most 20 requests a minute
+  across servers (discord.js holds gateway sends past 115 a minute, so
+  more would time out), answers kept 10 minutes, a page waiting at most
+  1.5 s, the
+  bot's cache past the budget (`core/memberNames.ts`). The probe named
+  owners, an ordinary member and the bot. Not tried: more than 100 ids
+  at once, and the live dashboard.
+- **`/app`'s live updates** (2026-12-05, B6d of
+  [Track B](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page),
+  decision 0020). A collection page's stream of server-sent events,
+  `GET /api/servers/<id>/collections/<id>/events`: the page's data when
+  it opens and again after each change, from a command or the dashboard
+  alike, as collections' storage tells an in-process notifier
+  (`core/liveUpdates.ts`) after each write that changed something. A
+  comment every 25 s, a reconnect delay varied per stream, the viewer's
+  session and rights re-checked once a minute at an offset of its own, 4
+  streams an account and 100 in all in place of the per-account count,
+  and a `restarting` event at shutdown, which ends the streams before
+  closing the server. Two choices made in building it: the stream itself
+  sends the data when it opens, rather than the page loading it before,
+  so a change between the two isn't missed and a reconnect costs no
+  account request; and the page's client (`web/src/liveData.ts`, for
+  B6f's page) counts a stream sending nothing within 15 s as failed, the
+  case of Cloudflare holding events back. Node's `requestTimeout` doesn't
+  cut a stream (probed on Node 24.21). Tried live on 2026-12-05 by the
+  owner, with `curl -N` and a session cookie, as no page opens a stream
+  until B6f: a `/collection add` in Discord arrived as a `page` event
+  through Cloudflare and the tunnel, and the stream stayed open for over
+  an hour on its comments, past Cloudflare's 125 s. Not tried: a
+  browser's `EventSource`, and the `restarting` event across a deploy.
+- **Who sees usernames, the setting** (2026-12-05, the first of B6e's
+  three PRs, of
+  [Track B](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page),
+  decision 0021). A migration (`collection_guild_settings`, and
+  `collection_username_roles`, a row per role), its storage, and a
+  `seeUsernames` right worked out with the others from the guard's one
+  fetch: the owner, a chosen role (at most 10), or Manage Server if the
+  owner allows it, none in timeout. The owner's `GET`/`POST
+  /api/servers/<id>/collection-settings` (JSON, `owner`, a fresh check
+  before saving, roles only from those offered), a role Discord reports
+  deleted taken off the list, and the settings deleted with the
+  server's collections when the bot leaves. A choice made in building it:
+  the right comes with the 30 s answer, like the allowed bridge role,
+  rather than the settings being read on each page, so a change reaches
+  a page within 30 s and an open stream at its next re-check. Not tried
+  on the live dashboard: nothing calls the routes until the settings
+  page.
+- **Who sees usernames, the settings page** (2026-12-05, the second of
+  B6e's three PRs, of
+  [Track B](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page),
+  decision 0021). `/app`'s first page beyond the shell, at
+  `/app/servers/<id>/collection-settings`: the owner ticks Manage
+  Server and up to 10 roles, and saves the setting whole. Two choices
+  made in building it: the app tells its pages apart by matching the
+  path itself (`web/src/routes.ts`), not with a router library, which
+  would be a runtime dependency; and nothing links the page yet, so
+  the owner opens it by its address until B6f's `/servers` changes.
+  Not tried on the live dashboard or against a running bot: the tests
+  fake the bot's answers.
+- **Who sees usernames, an "Unknown member"'s** (2026-12-06, the last
+  of B6e's three PRs, of
+  [Track B](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page),
+  decision 0021). For a viewer who may see usernames, a member the
+  page can't name (who left) is asked of Discord by ID (Get User,
+  `core/usernames.ts`). A probe on the dev bot with the owner's OK
+  showed it answers an ordinary account sharing no server with the bot,
+  and that every user id shares one rate-limit bucket of 30, so the
+  lookups are capped at 10 a minute across servers as well as kept an
+  hour each; a deleted account (Unknown User) is kept as having none.
+  A choice made in building it: the names and usernames share the
+  page's one 1.5 s wait rather than each having one, so a page still
+  answers within the dashboard's 2 s grace at shutdown; a username late
+  for one read is there at the next. Not tried on the live dashboard:
+  no page shows the data until B6f.
+- **A moderator's change pings the member** (2026-12-06, B7 of
+  [Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker),
+  decision 0023). `/collectionadmin entry add`, `entry remove` and
+  `member remove`, when they change something, reply in the open in the
+  command's channel, pinging only the member; where the member couldn't
+  see it they change nothing and tell the moderator privately, and a
+  notice Discord refuses leaves the change, telling the moderator.
+  `entry remove` no longer joins a member who isn't in the collection;
+  `member remove` for someone who left the server stays private. A
+  probe on the dev bot with the owner's OK, before the code: the
+  permissions Discord sends for a picked member matched discord.js's
+  `permissionsFor` in channels; a ping in a channel the member can't
+  view didn't notify them; the reply went out with the bot's Send
+  Messages denied; and in a private thread the member wasn't in, the
+  permissions were the parent's (View Channel), the bot had no copy of
+  the thread, and the ping neither notified nor added them. So private
+  threads are refused outright (the owner's call, 2026-12-06, over
+  asking Discord for the thread's members). Not tried live: the open
+  follow-up after `member remove`'s private confirmation, and the
+  commands themselves on the dev bot.
+- **The collections page** (2026-12-07, B6f of
+  [Track B](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page),
+  as revisited with the owner on 2026-12-06, in one PR at the owner's
+  call of 2026-12-07). `/app/servers/<id>/collections/<id>`: the member
+  summary (100 rows at a time, a search, usernames to copy for those who
+  may see them), the grid (everyone's column at 10 members or fewer, else
+  up to 10 pins kept in the browser by name), filters, the stream's
+  status, the Join button, and ticks in batches (`web/src/ticks.ts`);
+  `/app/servers/<id>/collections` lists a server's collections, and
+  `/servers` links both, and the owner's settings page. On the bot: each
+  member's ticks as a base64 bitset, the page sent as `{ you, page }`
+  with the page built and serialised once per change for every stream
+  that sees the same thing (`dashboard/sharedReads.ts`, `changeCount` in
+  `core/liveUpdates.ts`), the join route, and ticks refused until joined.
+  Two choices made in building it: only a read after a change shares a
+  build, and only one made since that change, so a page load, a
+  stream's opening read and a re-read after the viewer's rights changed
+  build afresh (a time window would have handed a page its username
+  late, against B6e's "there at the next read"); and the database is
+  read before the wait for names, so a shared build that outlasts its
+  streams touches nothing after shutdown closes the database. Not tried
+  live: the page itself, in a browser against the running bot (the tests
+  fake the bot and the stream), a browser's `EventSource`, ticks sent as
+  a tab closes, and the sticky columns on a phone.
+- **Admin and moderator roles, on the bot** (2026-12-07, D2a-2 of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings),
+  decision 0025). A `settings/` area holds a server's settings every
+  feature reads: whether Manage Server counts as admin (off by default,
+  the owner's call), the notices channel, and its admin and moderator
+  roles, one tier a role. The migration to version 10 copies each bridge's allowed role
+  in as an admin role and drops `minecraft_guild_settings`. The
+  dashboard's rights are tiers from the guard's one fetch: admins (the
+  owner, Administrators, admin roles, Manage Server if counted) have the
+  reminders and Minecraft pages, which were Manage Server's and the
+  bridges' owner and allowed role's; the owner and Administrators change
+  the admin role, on the Minecraft role page until D2a-3's settings page
+  replaces it. One choice made in building it: the `/api/` settings
+  routes moved to D2a-3, with the page that uses them. Tests: the route
+  access tests were filtering by the levels that went (`server`,
+  `bridges`), so they'd have passed testing nothing; `tsc` caught it,
+  and they now cover the new levels, each tried with a user who has
+  another right. Not tried live: the migration on production's
+  database, and the pages with a real member's roles.
+- **The server settings' routes** (2026-12-07, D2a-3a of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings),
+  decision 0025). `GET`/`POST /api/servers/:guildId/settings`, an
+  admin's: the Manage Server switch and the admin and moderator roles,
+  saved whole in the order sent, a role in one tier at most. An admin by
+  role or Manage Server changes the moderators only; a change to the
+  admins or the switch is the owner's and Administrators' (403
+  otherwise), asked afresh. The route access tests now handle `admin`
+  routes under `/api/`, answering in JSON. Two choices made in building
+  it: D2a-3 split in two, the routes before the page; and the notices
+  channel's setting moved to B8, its first user. Not tried live.
+- **The server settings page** (2026-12-07, D2a-3b of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings),
+  decision 0025). `/app/servers/<id>/settings`, an admin's: each of the
+  server's roles is no access, moderator or admin, and a switch makes
+  Manage Server admins; the owner and Administrators change the admins,
+  other admins see that part greyed out and change the moderators. It
+  replaces the Minecraft role page, which goes with `setAdminRoles` and
+  the `change-admins` route level; the Minecraft page and `/servers` link
+  it. One choice made in building it: the sidebar split off as D2a-3c,
+  as it needs a route of its own. Not tried live.
+- **A server's pages beside each `/app` page** (2026-12-07, D2a-3c of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings)).
+  `GET /api/servers/:guildId`, any member's, answers the server's name
+  and which of its pages the viewer may open, from the guard's own
+  answer; `/app`'s server pages list them beside the page (above it on
+  a phone), the one open marked. The bot's own pages (reminders,
+  Minecraft) are linked, and keep their own links until they move to
+  React. Not tried live, nor on a phone.
+- **`/collectionadmin` by the server's tiers** (2026-12-07, D2a-4a of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings),
+  decision 0025). Its catalog subcommands are the admins', `entry` and
+  `member` the moderators'; anyone else Discord lets run it is refused
+  privately, told where the roles are chosen. A member with Manage
+  Server alone, who could use the whole command before, is refused it
+  until the server makes them an admin or moderator (by role, or the
+  Manage Server switch); decision 0025's Consequence now says so (the
+  owner's call, 2026-12-07). `export` is the admins' alone, as it hands
+  over every member's progress with their IDs (the owner's call,
+  2026-12-07). Not tried live.
+- **Command access on the settings page** (2026-12-07, D2a-4b of
+  [Track D](plans/minecraft-ff14-features.md#d2a-server-settings),
+  decision 0025). For `/reminder` (the admin roles), `/recruit` and
+  `/collectionadmin` (the admin and moderator roles), the roles that
+  can't use it in Discord yet, read with the bot's own token and judged
+  by Discord's flowchart for command permissions (in its docs repo,
+  `images/new-permissions-flowchart.svg`; the docs' text doesn't say how
+  the levels combine): a role allowed for the bot as a whole still
+  needs Manage Server, so the step says to allow it on the command
+  itself. Loads after the rest of the page, again after a save and on
+  "Check again"; the step alone when Discord can't be read. The owner
+  saw the section working on a production server after the deploy
+  (2026-12-07); the flowchart's rule that a bot-wide
+  allow doesn't get past the default permission was then tried on the
+  dev server (decision 0025's Context, fifth probe): it holds.
+- **The notices channel on the settings page** (2026-12-07, B8b of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decisions 0024 and 0025). An admin chooses where the bot will tell
+  members of a moderator's dashboard change (B8c): a text or
+  announcement channel they can view and send in, or none. One the bot
+  can't post in may be chosen, and is marked with what to grant it; a
+  channel set that was deleted is said so (nothing clears it, as
+  decision 0024 says), and one the admin can't see isn't named.
+  `GET`/`POST /api/servers/:guildId/settings/notices-channel`, apart
+  from `/settings`: the admin's own permissions in each channel need
+  them fetched afresh from Discord, which the rest of the page doesn't
+  wait on; a save asks Discord twice (the rights, then the member).
+  `src/settings/noticesChannel.ts` holds the checks B8c's Save reuses.
+  The route access tests now build an app per test, as two more routes
+  took one account past its 30 requests a minute. Not tried live: the
+  bot's and the admin's permissions from `permissionsFor` on a real
+  server.
+- **A moderator's Save, the bot's half** (2026-12-08, B8c of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decision 0024). `POST /api/servers/:guildId/collections/:collectionId/members/entries`,
+  a new `moderator` access level: a batch of another member's entries,
+  the member named by place and joining time, every check before the
+  write (the moderator afresh, the member list unchanged, the notices
+  channel set and the bot able to post there, the member in the server
+  and able to see it), then one transaction recording the moderator in
+  `updated_by`, and one message in the notices channel pinging only the
+  member and naming every item, fitted to 2000 characters. The page's
+  data gains `canModerate` and, for a moderator, `joinedAt`. Two choices
+  made in building it: `joinedAt` goes beside the shared page, not in
+  its members, so a moderator's page adds no build (the plan's question
+  about shared builds); and the Save's answer names no channel, as the
+  moderator may not see it. B8c split in two at the plan's leave, the
+  page's edit mode next. Tried live by the owner (2026-12-08), with the
+  page's edit mode below: a ping in a message the bot sends reaches the
+  member, and the bot's and the member's permissions from
+  `permissionsFor` hold on a real server.
+- **A moderator's edit on the collections page** (2026-12-08, B8c of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decision 0024), which finishes B8c. Edit beside each other member, in
+  the summary and on each grid column, for a moderator: their column
+  becomes tickable (added to the grid if not pinned), changes marked
+  until Save or Discard, one member at a time, and `beforeunload` while
+  changes wait. The page says what a Save did or, naming the member,
+  why nothing was saved, linking the settings page for the notices
+  channel's refusals. One choice made in building it: opening another
+  member with changes pending disables their Edit rather than asking
+  in a dialog, as the plan put it. The owner tried a Save on the live
+  dashboard (2026-12-08): it works, the notice reaching the member in
+  Discord.
+- **Taking a member out on the collections page** (2026-12-08, B8d of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decision 0024). `POST /api/servers/:guildId/collections/:collectionId/members/remove`
+  (`moderator`), with the Save's checks, except that a member who has
+  left the server is taken out without a notice (decision 0023's
+  exception); `takeOutMember` checks the joining time again in its
+  transaction, so a member who left and joined again meanwhile isn't
+  taken out. The notice's text is shared with `/collectionadmin member
+  remove` (`memberRemovedNotice`), whose words don't change. On the
+  page, **Take out of this collection…** in the edit bar, with a
+  confirmation naming how many items the member has. One choice made in
+  building it: the button sits in the bar of the member being edited,
+  offered only with no changes waiting, rather than beside every Edit
+  as the plan put it, so the summary and grid don't double their
+  buttons. The owner tried it live (2026-12-08): the notice reached the
+  member in Discord, and the bot's and the member's permissions from
+  `permissionsFor` held. Not tried live: a member who has left the
+  server, answered as Unknown Member by the fetch and taken out without
+  a notice.
+- **The catalog's collections, the bot's half** (2026-12-08, B8e of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decision 0025). For a server's admins, as `/collectionadmin create`,
+  `rename` and `delete`: `POST /api/servers/:guildId/collections`,
+  `…/:collectionId/rename` and `…/:collectionId/delete`, each checking
+  the admin afresh (decision 0012), and `GET …/:collectionId/catalog`,
+  the Catalog page's lean read (the items without anyone's entries, and
+  how many members; how many have each item comes with B8f, whose
+  confirmations need it). The list's and the collection page's data
+  gain `canAdmin`. One
+  choice made in building it: deleting answers `{ deleted }`, false if
+  it had gone already, rather than 404, as another admin may have
+  deleted it while this one confirmed. B8e split in two as B8c was, the
+  page next, which also offers an admin the collections page before
+  there's a collection, to create the first (held back from this half,
+  whose list page would only point them to `/collectionadmin`).
+- **The Catalog page, and New collection** (2026-12-08, B8e of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decision 0025), which finishes B8e. For an admin, the collections
+  list offers **New collection**, opening the new one's Catalog page,
+  and no longer goes straight to the only collection; the collection
+  page links **Edit the catalog**. The Catalog page,
+  `/app/servers/<id>/collections/<collection>/catalog`, renames the
+  collection, deletes it after a confirmation naming how many items and
+  members go, and lists its items by category, read-only until B8f. An
+  admin is offered the collections page, on `/app` and `/servers`,
+  before there's a collection (held back from the bot's half). The list
+  page's empty state names admins rather than moderators, as decision
+  0025 has it. Not tried live.
+- **The catalog's items, the bot's half** (2026-12-08, B8f of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decision 0025). For a server's admins, as `/collectionadmin item add`,
+  `edit` and `remove`: `POST …/collections/:collectionId/items`,
+  `…/items/edit` and `…/items/remove`, each checking the admin afresh
+  (decision 0012); removing takes several items at once, in one
+  transaction (`deleteItems`), skipping those gone meanwhile. The
+  catalog's read gains how many members have each item
+  (`getObtainedCounts`), for Remove's confirmation. Restarts the bot
+  only; the page next, as B8c and B8e were split. Not tried live.
+- **Items on the Catalog page** (2026-12-08, B8f of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decision 0025), which finishes B8f. **Add an item**, its category
+  box offering the collection's categories; each item's **Edit** in
+  place; and a box per item, with one for every item, and **Remove N
+  items…**, after a confirmation naming how many entries go. The items
+  are a table in the collection's order with how many members have
+  each, replacing B8e's read-only list by category. Each change reads
+  the catalog again, so a chosen item removed meanwhile drops out of
+  the choice. Publishes the site only. Not tried live.
+- **The catalog's CSV, the bot's half** (2026-12-09, B8g of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decisions 0021 and 0025). For a server's admins, as `/collectionadmin
+  item import` and `export`: `POST …/collections/:collectionId/import`,
+  the file's bytes as `text/csv`, up to 256 KiB, UTF-8 or refused as
+  the command refuses it, checking the admin afresh; and `GET
+  …/:collectionId/export`, the command's spreadsheet without the member
+  ID column (the owner's call of 2026-12-08), members named as on the
+  page, "Unknown member" with their place where Discord hasn't named
+  them, counted in an `Unnamed-Members` header for the page to say so,
+  as soon after a restart a large collection's names take Discord a
+  minute. `exportCsv.ts` reads the rows (`readExport`) apart from writing
+  them (`exportCsv`), so the route reads the database before waiting on
+  Discord for names; the command's file is unchanged. Restarts the bot
+  only; the page next. Not tried live.
+- **The spreadsheet on the Catalog page** (2026-12-09, B8g of
+  [Track B](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+  decisions 0021 and 0025), which finishes B8g and B8. **Import** a
+  CSV of items, checked for its size and extension before it's sent,
+  and sent as `text/csv` whatever type the browser gives it (Excel on
+  Windows types a `.csv` otherwise); the outcome in the command's
+  words. **Download CSV**, fetched rather than linked, saving the file
+  under the name the bot gives and saying how many members Discord
+  hadn't named yet, with a retry in a minute. Publishes the site only.
+  Not tried live: the download's save in a real browser, and how the
+  file opens in Excel and Google Sheets.
+- **Agent handoff files** (2026-12-08, decision 0026, proposed). The
+  agent instructions move from `CLAUDE.md` to `AGENTS.md`, which Codex
+  CLI and Antigravity CLI read too; `CLAUDE.md` imports it. A "Handoff
+  between agents" section, `docs/status.md` updated in every commit,
+  agents' branches named `<agent>/<type>-<what>`, and the
+  `agent:claude`, `agent:codex` and `agent:free` issue labels, as in the
+  owner's other repositories. No runtime change.
 
 ## Next up
 
@@ -1352,21 +1713,43 @@ them ahead of items 5 and 6.
    (decision 0016), are done (Done above). Decision 0018 marks chat in
    the two cases 0016's Consequences left silent, the helper away and
    RCON failing with the server up: both done (Done above). Track A's
-   two-way chat has nothing left in Next up.
+   two-way chat has nothing left in Next up. Next for the dashboard, at
+   the owner's ask of 2026-12-07 and before the collections' moderator
+   actions (B8, item 3, with decision 0024):
+   [D2a](plans/minecraft-ff14-features.md#d2a-server-settings), a
+   server settings page every feature reads (decision 0025):
+   admin and moderator roles, a notices channel, and which roles can't
+   use the admin commands yet. The roles on the bot (D2a-2), the
+   settings' routes (D2a-3a), the settings page (D2a-3b) and the sidebar
+   (D2a-3c), `/collectionadmin`'s tiers (D2a-4a) and command access on
+   the settings page (D2a-4b) are done (Done above), which finishes
+   D2a. The notices channel's setting moved to B8, which first uses it.
 3. **Collection tracker (`/collection`, `/collectionadmin`)**
    ([Track B](plans/minecraft-ff14-features.md#track-b-collection-tracker)).
    Per-server collections (FF14 mounts first), the catalog imported
    once from the group's spreadsheet; members tick their own items.
    B2 to B5 (storage, `/collection`, `/collectionadmin` and its export)
-   are done (Done above); next B6, the dashboard's collections page,
-   planned in detail with the owner on 2026-12-04
-   ([B6](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page)):
-   the dashboard's first React page, at `/app`, with live updates and
-   members' usernames for whom the owner chooses (decisions 0019 to 0021,
-   accepted). A series, B6a to B6f: B6a, the plan and records, and B6b,
-   the site's setup, are done (Done above); B6c, the page's data, is
-   next, once B6b's first publish has been tried live. One question is
-   open before B6c: names after a restart.
+   are done (Done above), and so is B6, the dashboard's collections
+   page, planned with the owner on 2026-12-04
+   ([B6](plans/minecraft-ff14-features.md#b6-the-dashboards-collections-page);
+   decisions 0019 to 0021): B6a to B6f (Done above), B6f in one PR at
+   the owner's call of 2026-12-07, and B7, a moderator's change pinging
+   the member (Done above). Left: trying the page live (its Done entry
+   lists what wasn't), then
+   [B8](plans/minecraft-ff14-features.md#b8-moderators-actions-on-the-dashboard),
+   moderators' actions on the dashboard (the owner's ask of 2026-12-07,
+   after D2a's server settings page (item 2) and ahead of the rest of
+   Track D's D2; decision 0024, accepted 2026-12-07): editing a member's entries
+   with a Save that pings them once in the server's notices channel
+   (B8b, choosing that channel on the settings page, B8c, the Save's
+   route and the page's edit mode, and B8d, taking a member out, are
+   done, Done above, and tried live), and the catalog's actions for
+   admins on a Catalog page of their own, planned with the owner on
+   2026-12-08: B8e (creating, renaming and deleting a collection), B8f
+   (adding, editing and removing items, several at once) and B8g
+   (importing a CSV, and the export without member IDs), all done
+   (Done above). Left: trying B8d's Take out of a member who has left
+   the server live, and the catalog's actions on the live dashboard.
 4. **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
    then the **role check-in** after onboarding
@@ -1389,6 +1772,20 @@ them ahead of items 5 and 6.
    is pre-release.
 
 ## Later (candidates, unordered)
+
+- Telling members of the other moderator actions that change their
+  data, which decision 0023 leaves out: `/collectionadmin item remove`
+  (every member's entry for an item), `/collectionadmin delete` (a
+  collection with everyone's entries), and a bridge's managers removing
+  a member's Minecraft link on the dashboard. Each affects many members
+  at once or isn't a collection's, so each needs its own answer: a
+  notice per member, one notice naming them, or none (noticed
+  2026-12-06, from the owner's Why for 0023).
+- A bridge's links page names members from the bot's cache alone
+  ("not seen since the bot last restarted"), which now also holds
+  members fetched for a collections page; `core/memberNames.ts` could
+  name them as that page does (noticed 2026-12-05, with the larger
+  server in mind).
 
 New tooling waits for a real bug or real friction (CLAUDE.md), and a
 runtime dependency is the owner's decision.

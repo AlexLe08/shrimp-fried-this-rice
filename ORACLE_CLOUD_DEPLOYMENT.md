@@ -463,14 +463,13 @@ The dashboard's new pages are a React app in `web/`, served at `https://shrimp-f
 
 **How the deploy publishes it** (`ci.yml`'s `deploy` job, after the bot's part succeeded): `npm ci` in `web/`, then `wrangler deployments list --json`. The commit last published is the one the newest deployment's message names (`commit <sha>`), or failing that, the one named by the message of the version it serves (`wrangler versions view`): Wrangler uploads the message with the version, and Cloudflare's docs say it's applied to the deployment too (`web/scripts/publishedCommit.ts`). The job builds, without the token in reach, and runs `wrangler deploy --message "commit <sha>"` when `web/` changed since that commit, or when there's none: the first publish, or a listing refused. Publishing again is harmless, the files being static. It doesn't publish when the run's commit is already in the one published, which happens when an older run is approved after a newer one, so an older site never goes back up.
 
-**Not yet tried, on the first publish** (there's no development hostname):
+**Tried on the first publish, 2026-12-05** (there's no development hostname), by the owner in a browser and with `curl`, and in the deploy job's log:
 
-- that `wrangler deploy` is allowed with the token's permissions. Which ones it needs isn't documented: if it's refused, add User → Memberships → Read to the token, and Zone → Zone → Read for the `alexle.dev` zone (the routes name the zone, whose id Wrangler looks up);
-- that the listing is allowed too. If the job's log says `Could not list the site's deployments` or `Could not read the version the site serves`, it publishes on every deploy until fixed, the same way;
-- that the next deploy that changes nothing in `web/` says `Nothing in web/ changed since <sha>`, so the commit is read back;
-- that `/app` and `/app/servers/1` both show the shell page saying the bot is reachable, and that `/health` and the bot's pages still reach the bot;
-- that `_headers` applies, also to the fallback (`base_path` included in its paths): `curl -sI https://shrimp-fried-rice.alexle.dev/app/servers/1 | grep -i content-security-policy` shows `/app`'s policy, not the bot's;
-- that requests to `/app` don't count towards the free plan's 100,000 a day (Workers & Pages → `shrimp-fried-rice-app` → Metrics shows no invocations).
+- `wrangler deploy` and the listing are allowed with the token's permissions above; it needed nothing more. Should a renewed token be refused, Wrangler's permissions aren't documented: User → Memberships → Read, and Zone → Zone → Read for the `alexle.dev` zone (the routes name the zone, whose id Wrangler looks up), are the first to add. If the job's log says `Could not list the site's deployments` or `Could not read the version the site serves`, it publishes on every deploy until fixed;
+- a later merge that changed only `web/` (#131) skipped the bot's restart, and the job read the site's published commit back from Cloudflare. The log doesn't say whether it came from the deployment's message or the version's;
+- `/app` and `/app/servers/1` both show the shell page saying the bot is reachable, and `/health` (with its `Bot-Version` header) and the bot's pages still reach the bot;
+- `_headers` applies, also to the fallback: `curl -sI https://shrimp-fried-rice.alexle.dev/app/servers/1 | grep -i content-security-policy` shows `/app`'s policy, not the bot's;
+- requests to `/app` don't count towards the free plan's 100,000 a day (Workers & Pages → `shrimp-fried-rice-app` → Metrics shows no invocations).
 
 **Renewing the token** before its expiry date: create one with the same permissions, replace `CLOUDFLARE_API_TOKEN` in the `production` environment, and delete the old one. A deploy with an expired token fails at the site's part, with the bot already deployed.
 

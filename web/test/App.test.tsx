@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.tsx';
+import { FakeEventSource } from './fakeEventSource.ts';
 import { CHECK_EVERY_MS } from '../src/useBotStatus.ts';
 
 type Answer = { version: string | null } | 'down';
@@ -16,7 +17,7 @@ function healthAnswers(...answers: Answer[]) {
 }
 
 async function renderApp(fetchFn: typeof fetch) {
-	render(<App fetchFn={fetchFn} />);
+	render(<App fetchFn={fetchFn} path="/app" />);
 	await act(() => vi.advanceTimersByTimeAsync(0));
 }
 
@@ -75,6 +76,97 @@ describe('the shell page', () => {
 		await nextCheck();
 
 		expect(screen.getByText('The bot is reachable.')).toBeTruthy();
+	});
+
+	it("shows a server's collection settings at their path, with the bot's status", async () => {
+		const fetchFn = vi.fn((url: string) =>
+			Promise.resolve(
+				url === '/health'
+					? new Response('ok')
+					: new Response(JSON.stringify({ manageServer: true, roleIds: [], choices: [], maxRoles: 10 })),
+			),
+		) as unknown as typeof fetch;
+		render(<App fetchFn={fetchFn} path="/app/servers/123456789012345678/collection-settings" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		expect(screen.getByRole('heading', { name: 'Who sees usernames on the collections page' })).toBeTruthy();
+		expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Members with Manage Server' }).checked).toBe(true);
+		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/collection-settings', { cache: 'no-store' });
+		expect(screen.getByText('The bot is reachable.')).toBeTruthy();
+	});
+
+	it("shows a server's settings at their path", async () => {
+		const settings = {
+			manageServerIsAdmin: false,
+			adminRoleIds: ['1'],
+			moderatorRoleIds: [],
+			choices: [{ id: '1', name: 'Admins' }],
+			maxRoles: 10,
+			canChangeAdmins: true,
+		};
+		const fetchFn = vi.fn((url: string) =>
+			Promise.resolve(url === '/health' ? new Response('ok') : new Response(JSON.stringify(settings))),
+		) as unknown as typeof fetch;
+		render(<App fetchFn={fetchFn} path="/app/servers/123456789012345678/settings" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		expect(screen.getByRole('heading', { name: 'Server settings' })).toBeTruthy();
+		expect(screen.getByRole<HTMLSelectElement>('combobox', { name: /Admins/ }).value).toBe('admin');
+		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/settings', { cache: 'no-store' });
+	});
+
+	it("puts the server's pages beside one about a server, and none beside the home page", async () => {
+		const pages = {
+			settings: true,
+			reminders: true,
+			minecraft: true,
+			minecraftAccounts: false,
+			collections: true,
+			collectionSettings: false,
+		};
+		const fetchFn = vi.fn((url: string) =>
+			Promise.resolve(
+				url === '/health'
+					? new Response('ok')
+					: url === '/api/servers/123456789012345678'
+						? new Response(JSON.stringify({ name: 'Shrimp Hall', pages }))
+						: new Response(JSON.stringify({ collections: [] })),
+			),
+		) as unknown as typeof fetch;
+		render(<App fetchFn={fetchFn} path="/app/servers/123456789012345678/collections" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		const nav = screen.getByRole('navigation', { name: 'Shrimp Hall' });
+		expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('Collections');
+		cleanup();
+
+		// Within one collection, Collections links back to the list. The page's stream needs an EventSource, which jsdom lacks.
+		vi.stubGlobal('EventSource', FakeEventSource);
+		render(<App fetchFn={fetchFn} path="/app/servers/123456789012345678/collections/7" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+		const back = screen.getByRole('link', { name: 'Collections' });
+		expect(back.getAttribute('href')).toBe('/app/servers/123456789012345678/collections');
+		expect(back.getAttribute('aria-current')).toBe('location');
+		cleanup();
+
+		// A collection's catalog (B8e) is within Collections too.
+		render(<App fetchFn={fetchFn} path="/app/servers/123456789012345678/collections/7/catalog" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+		expect(screen.getByRole('link', { name: 'Collections' }).getAttribute('aria-current')).toBe('location');
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Catalog');
+		cleanup();
+
+		vi.unstubAllGlobals();
+		render(<App fetchFn={fetchFn} path="/app" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+		expect(screen.queryByRole('navigation')).toBeNull();
+	});
+
+	it('says a path it has no page for is not found', async () => {
+		render(<App fetchFn={healthAnswers({ version: 'v1' })} path="/app/nothing-here" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		expect(screen.getByRole('heading', { name: 'Page not found' })).toBeTruthy();
 	});
 
 	it('stops checking when the page goes away', async () => {

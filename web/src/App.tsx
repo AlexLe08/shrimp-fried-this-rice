@@ -1,3 +1,11 @@
+import { CatalogPage } from './CatalogPage.tsx';
+import { CollectionPage } from './CollectionPage.tsx';
+import { CollectionSettingsPage } from './CollectionSettingsPage.tsx';
+import { CollectionsListPage } from './CollectionsListPage.tsx';
+import { ServerSettingsPage } from './ServerSettingsPage.tsx';
+import { routeOf, type Route } from './routes.ts';
+import { ServerNav } from './ServerNav.tsx';
+import type { ServerPages } from './serverNav.ts';
 import { useBotStatus, type BotStatus } from './useBotStatus.ts';
 
 const STATUS_TEXT: Record<Exclude<BotStatus, 'updated'>, string> = {
@@ -6,16 +14,95 @@ const STATUS_TEXT: Record<Exclude<BotStatus, 'updated'>, string> = {
 	down: "The bot isn't reachable right now. It may be restarting; this page checks again every 30 seconds.",
 };
 
-export function App({ fetchFn }: { fetchFn?: typeof fetch }) {
-	const status = useBotStatus(fetchFn);
+function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefined }) {
+	switch (route.page) {
+		case 'home':
+			return (
+				<>
+					<h1>Shrimp Fried Rice dashboard</h1>
+					<p>The dashboard's new pages will be here. Until then, its pages are at the main address.</p>
+					<p>
+						<a href="/">Go to the dashboard</a>
+					</p>
+				</>
+			);
+		case 'collection-settings':
+			return (
+				<>
+					<h1>Who sees usernames on the collections page</h1>
+					<CollectionSettingsPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
+				</>
+			);
+		case 'settings':
+			return (
+				<>
+					<h1>Server settings</h1>
+					<ServerSettingsPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
+				</>
+			);
+		case 'collections':
+			return (
+				<>
+					<h1>Collections</h1>
+					<CollectionsListPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
+				</>
+			);
+		case 'collection':
+			return <CollectionPage guildId={route.guildId} collectionId={route.collectionId} {...(fetchFn && { fetchFn })} />;
+		case 'catalog':
+			return <CatalogPage guildId={route.guildId} collectionId={route.collectionId} {...(fetchFn && { fetchFn })} />;
+		case 'not-found':
+			return (
+				<>
+					<h1>Page not found</h1>
+					<p>
+						<a href="/">Go to the dashboard</a>
+					</p>
+				</>
+			);
+	}
+}
 
+// Which of the server's pages a route is, for its navigation; none for a page not about one server.
+function serverPageOf(route: Route): { guildId: string; current: keyof ServerPages; within?: boolean } | null {
+	switch (route.page) {
+		case 'settings':
+			return { guildId: route.guildId, current: 'settings' };
+		case 'collection-settings':
+			return { guildId: route.guildId, current: 'collectionSettings' };
+		case 'collections':
+			return { guildId: route.guildId, current: 'collections' };
+		case 'collection':
+		case 'catalog':
+			return { guildId: route.guildId, current: 'collections', within: true };
+		default:
+			return null;
+	}
+}
+
+export function App({ fetchFn, path = window.location.pathname }: { fetchFn?: typeof fetch; path?: string }) {
+	const status = useBotStatus(fetchFn);
+	const route = routeOf(path);
+	const server = serverPageOf(route);
+	const page = <Page route={route} fetchFn={fetchFn} />;
+
+	// The grid needs the width; prose pages keep a readable measure, with room beside them for the navigation.
+	const className = [route.page === 'collection' ? 'wide' : '', server ? 'has-nav' : ''].filter(Boolean).join(' ');
 	return (
-		<main>
-			<h1>Shrimp Fried Rice dashboard</h1>
-			<p>The dashboard's new pages will be here. Until then, its pages are at the main address.</p>
-			<p>
-				<a href="/">Go to the dashboard</a>
-			</p>
+		<main className={className || undefined}>
+			{server ? (
+				<div className="with-nav">
+					<ServerNav
+						guildId={server.guildId}
+						current={server.current}
+						within={server.within ?? false}
+						{...(fetchFn && { fetchFn })}
+					/>
+					<div className="page">{page}</div>
+				</div>
+			) : (
+				page
+			)}
 			<section aria-live="polite" className={`status status-${status}`}>
 				{status === 'updated' ? (
 					<p>

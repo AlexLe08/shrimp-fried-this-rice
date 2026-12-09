@@ -54,26 +54,35 @@ export function homePage(signedInAs: string | null, loginAvailable: boolean): Pa
 	);
 }
 
-/** A server in the list: the user's rights there, and whether it has a Minecraft server to link. */
-export type ServerListItem = ServerRights & { hasBridges: boolean };
+/** A server in the list: the user's rights there, and whether it has a Minecraft server to link or a collection. */
+export type ServerListItem = ServerRights & { hasBridges: boolean; hasCollections: boolean };
 
 // The server's name links its first page the user may open, as the others
-// would answer 404: reminders, then Minecraft servers, then their own accounts.
+// would answer 404: an admin's reminders (Minecraft servers beside them),
+// then their own accounts, then collections. Collections and their settings are `/app`'s
+// pages, served by Cloudflare on this hostname (decision 0019).
 function serverItem(server: ServerListItem): Page {
 	const minecraft = `/servers/${server.id}/minecraft`;
 	const accounts = server.hasBridges ? `${minecraft}/accounts` : null;
+	const collections = `/app/servers/${server.id}/collections`;
 	const accountsLink = accounts ? html` · <a href="${accounts}">My Minecraft accounts</a>` : '';
-	if (server.manageServer) {
+	const settingsLink = server.owner
+		? html` · <a href="/app/servers/${server.id}/collection-settings">Who sees usernames</a>`
+		: '';
+	const collectionsLinks = html`${
+		// An admin's way to create the first (B8e).
+		server.hasCollections || server.admin ? html` · <a href="${collections}">Collections</a>` : ''
+	}${settingsLink}`;
+	if (server.admin) {
 		return html`<li>
-			<a href="/servers/${server.id}">${server.name}</a>${
-				server.manageBridges ? html` · <a href="${minecraft}">Minecraft servers</a>` : ''
-			}${accountsLink}
+			<a href="/servers/${server.id}">${server.name}</a> · <a href="${minecraft}">Minecraft servers</a> ·
+			<a href="/app/servers/${server.id}/settings">Settings</a>${accountsLink}${collectionsLinks}
 		</li>`;
 	}
-	if (server.manageBridges) {
-		return html`<li><a href="${minecraft}">${server.name}</a> (Minecraft servers)${accountsLink}</li>`;
+	if (accounts) {
+		return html`<li><a href="${accounts}">${server.name}</a> (My Minecraft accounts)${collectionsLinks}</li>`;
 	}
-	return html`<li><a href="${accounts}">${server.name}</a> (My Minecraft accounts)</li>`;
+	return html`<li><a href="${collections}">${server.name}</a> (Collections)${settingsLink}</li>`;
 }
 
 export function serversPage(servers: ServerListItem[]): Page {
@@ -83,9 +92,9 @@ export function serversPage(servers: ServerListItem[]): Page {
 			${
 				servers.length === 0
 					? html`<p>
-							No servers to show. This lists the servers the bot is in where you have Manage Server, may manage its
-							Minecraft servers (the server's owner, or members with the role they allow), or can link your Minecraft
-							account to a Minecraft server it has.
+							No servers to show. This lists the servers the bot is in where you're an admin (the server's owner,
+							Administrators, and members with an admin role), can link your Minecraft account to a Minecraft server it
+							has, or can open a collection it has.
 						</p>`
 					: html`<ul>
 							${servers.map(serverItem)}
@@ -248,19 +257,21 @@ function bridgeItem(serverId: string, bridge: BridgeView): Page {
 	</li>`;
 }
 
-/** The allowed role as the page shows it; `name` is null for a role no longer in the server. */
-export type AllowedRoleView = { id: string; name: string | null } | null;
-
-function managersText(role: AllowedRoleView): Page | string {
-	if (role === null) return "Only the server's owner manages them.";
-	if (role.name === null) {
-		return html`The server's owner manages them, and members with a role that's no longer in the server (ID ${role.id}),
-		so nobody else does.`;
-	}
-	return html`The server's owner manages them, and members with the role @${role.name}.`;
+/** An admin role as the page shows it; `name` is null for a role no longer in the server. */
+export interface AdminRoleView {
+	id: string;
+	name: string | null;
 }
 
-/** A server's Minecraft bridges, for its owner and members with the role they allow. */
+// A role deleted while the bot was down stays in the settings until the next
+// save (settings/events/roleDelete.ts), and grants nothing meanwhile.
+function managersText(roles: AdminRoleView[]): Page | string {
+	const held = roles.flatMap((role) => (role.name === null ? [] : [`@${role.name}`]));
+	const who = held.length === 0 ? '' : html`, and members with ${held.join(', ')}`;
+	return html`The server's admins manage them: its owner, Administrators${who}.`;
+}
+
+/** A server's Minecraft bridges, for its admins (decision 0025). */
 /** The server's Minecraft pages, as tabs. */
 export type MinecraftTab = 'manage' | 'accounts';
 
@@ -268,8 +279,8 @@ export type MinecraftTab = 'manage' | 'accounts';
 // scripts). The managers' tab is left out for a member without the right,
 // rather than shown greyed out, as they could never use it (the owner's call);
 // with one tab left there's nothing to switch between, so no bar.
-function minecraftTabs(server: { id: string; manageBridges: boolean }, current: MinecraftTab): Page | string {
-	if (!server.manageBridges) return '';
+function minecraftTabs(server: { id: string; admin: boolean }, current: MinecraftTab): Page | string {
+	if (!server.admin) return '';
 	const tabs: [MinecraftTab, string, string][] = [
 		['manage', `/servers/${server.id}/minecraft`, 'Minecraft servers'],
 		['accounts', `/servers/${server.id}/minecraft/accounts`, 'My Minecraft accounts'],
@@ -286,12 +297,12 @@ function minecraftTabs(server: { id: string; manageBridges: boolean }, current: 
 }
 
 export function minecraftPage(
-	server: { id: string; name: string; manageBridges: boolean },
-	view: { bridges: BridgeView[]; max: number; allowedRole: AllowedRoleView; isOwner: boolean },
+	server: { id: string; name: string; admin: boolean },
+	view: { bridges: BridgeView[]; max: number; adminRoles: AdminRoleView[] },
 ): Page {
 	const managers = html`<p>
-		${managersText(view.allowedRole)}
-		${view.isOwner ? html`<a href="/servers/${server.id}/minecraft/role">Change who may manage them</a>` : ''}
+		${managersText(view.adminRoles)}
+		<a href="/app/servers/${server.id}/settings">Server settings</a>
 	</p>`;
 	return layout(
 		`${server.name}: Minecraft servers`,
@@ -498,57 +509,10 @@ export function messagePage(title: string, message: string): Page {
 	);
 }
 
-/** A role the owner may allow to manage the server's bridges. */
+/** A role offered for a setting: not @everyone, nor one an integration holds. */
 export interface RoleChoice {
 	id: string;
 	name: string;
-}
-
-/** Who may manage the bridges besides the owner: one role, or nobody. For the owner alone. */
-export function rolePage(
-	server: { id: string; name: string },
-	view: { choices: RoleChoice[]; current: string | null; problem?: 'unknown-role' },
-): Page {
-	const title = `${server.name}: who may manage Minecraft servers`;
-	return layout(
-		title,
-		html`<h1>${title}</h1>
-			${view.problem ? html`<p role="alert">That role can't be chosen. Pick one from the list.</p>` : ''}
-			<p>
-				As the server's owner, you always may. Members with the role you choose here may too: pair Minecraft servers,
-				change their settings, and remove them.
-			</p>
-			<p>
-				Anyone who can give members that role (Manage Roles, with a higher role of their own) can make themselves a
-				manager, so choose one only trusted members can give.
-			</p>
-			${
-				view.current !== null && !view.choices.some((choice) => choice.id === view.current)
-					? html`<p>
-							The role chosen before is no longer in the server (ID ${view.current}), so nobody but you manages them.
-							Saving without picking another clears it.
-						</p>`
-					: ''
-			}
-			<form method="post" action="/servers/${server.id}/minecraft/role">
-				<p>
-					<label
-						>Role
-						<select name="role">
-							<option value="" ${view.current === null ? 'selected' : ''}>Nobody else: only the owner</option>
-							${view.choices.map(
-								(choice) =>
-									html`<option value="${choice.id}" ${choice.id === view.current ? 'selected' : ''}>
-										@${choice.name}
-									</option>`,
-							)}
-						</select></label
-					>
-				</p>
-				<p><button type="submit">Save</button></p>
-			</form>
-			<p><a href="/servers/${server.id}/minecraft">Back to its Minecraft servers</a></p>`,
-	);
 }
 
 /** An old webhook Discord wouldn't delete; `channel.name` is null for a channel the bot can't see. */
@@ -1199,7 +1163,7 @@ function linkPicturesSection(base: string, view: AccountsView): Page {
 }
 
 /** My Minecraft accounts: any member's page, for linking their own Minecraft names (decision 0007). */
-export function accountsPage(server: { id: string; name: string; manageBridges: boolean }, view: AccountsView): Page {
+export function accountsPage(server: { id: string; name: string; admin: boolean }, view: AccountsView): Page {
 	const title = `${server.name}: My Minecraft accounts`;
 	const base = `/servers/${server.id}/minecraft/accounts`;
 	const values = view.form?.values;

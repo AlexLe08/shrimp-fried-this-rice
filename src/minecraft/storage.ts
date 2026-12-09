@@ -4,11 +4,6 @@ import type { PostKind } from './bridge/settings.ts';
 
 // Row shapes, written by hand: query results are cast to these unchecked,
 // so a column change updates its interface in the same commit.
-export interface MinecraftGuildSettings {
-	guild_id: string;
-	allowed_role_id: string | null;
-}
-
 /** What the bridge's settings may set as everyone's picture (as the helper's `avatars.default`). */
 export type DefaultPicture = 'generated' | 'skin' | 'none';
 /** A player's picture set for them by the bridge's managers (as the helper's `avatars.players`, without URLs). */
@@ -110,20 +105,6 @@ export const MAX_PICTURES_PER_BRIDGE = 100;
 // Minecraft names are unique whatever their case, so "steve" finds "Steve".
 export function playerNameKey(name: string): string {
 	return name.toLowerCase();
-}
-
-// --- Who may manage bridges ---
-export function getMinecraftGuildSettings(guildId: string): MinecraftGuildSettings | undefined {
-	return db.prepare('SELECT * FROM minecraft_guild_settings WHERE guild_id = ?').get(guildId) as
-		MinecraftGuildSettings | undefined;
-}
-
-/** `null` leaves bridges to the server's owner alone. */
-export function setAllowedRole(guildId: string, roleId: string | null): void {
-	db.prepare(
-		`INSERT INTO minecraft_guild_settings (guild_id, allowed_role_id) VALUES (?, ?)
-		 ON CONFLICT(guild_id) DO UPDATE SET allowed_role_id = excluded.allowed_role_id`,
-	).run(guildId, roleId);
 }
 
 // --- Bridges ---
@@ -300,14 +281,14 @@ export const deleteBridge = db.transaction((id: string): void => {
 
 /**
  * Deletes everything Minecraft a server has here, for when the bot leaves it:
- * its bridges (so their keys stop working), pictures, links and settings.
+ * its bridges (so their keys stop working), pictures and links. Who manages
+ * them is the server's settings' (settings/storage.ts), deleted there.
  */
 export const deleteGuildMinecraftData = db.transaction((guildId: string): void => {
 	const bridges = `SELECT id FROM minecraft_bridges WHERE guild_id = ?`;
 	db.prepare(`DELETE FROM minecraft_links WHERE bridge_id IN (${bridges})`).run(guildId);
 	db.prepare(`DELETE FROM minecraft_bridge_pictures WHERE bridge_id IN (${bridges})`).run(guildId);
 	db.prepare('DELETE FROM minecraft_bridges WHERE guild_id = ?').run(guildId);
-	db.prepare('DELETE FROM minecraft_guild_settings WHERE guild_id = ?').run(guildId);
 });
 
 // --- Pictures set by the bridge's managers ---

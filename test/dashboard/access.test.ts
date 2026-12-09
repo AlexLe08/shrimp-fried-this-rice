@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RESTJSONErrorCodes } from 'discord.js';
 import { ACCESS_CACHE_MS, serverAccess } from '../../src/dashboard/access.ts';
 import { __resetForTests } from '../../src/core/database.ts';
-import { setAllowedRole } from '../../src/minecraft/storage.ts';
+import { setManageServerIsAdmin } from '../../src/settings/storage.ts';
+import { setUsernameSettings } from '../../src/collections/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
+import { setRoles } from '../settings/roles.ts';
 
 // The fake's displayAvatarURL, at the 128 px the access check asks for.
 const avatar = (userId: string) => `https://cdn.discordapp.com/avatars/${userId}/a.webp?size=128`;
@@ -17,7 +19,7 @@ afterEach(() => {
 });
 
 describe('serverUserManages', () => {
-	it('gives the server to a member with Manage Server, asking Discord, not the cache, and caching nothing there', async () => {
+	it('gives the server to an admin, asking Discord, not the cache, and caching nothing there', async () => {
 		const guild = fakeGuild('g1', 'Shrimp Hall', { u1: true });
 
 		await expect(serverAccess(fakeClient([guild])).serverUserManages('g1', 'u1')).resolves.toEqual({
@@ -27,13 +29,13 @@ describe('serverUserManages', () => {
 		expect(guild.members.fetch).toHaveBeenCalledWith({ user: 'u1', force: true, cache: false });
 	});
 
-	it('refuses a member without Manage Server', async () => {
+	it('refuses a member who is no admin', async () => {
 		const access = serverAccess(fakeClient([fakeGuild('g1', 'Shrimp Hall', { u1: false })]));
 
 		await expect(access.serverUserManages('g1', 'u1')).resolves.toBeNull();
 	});
 
-	it('refuses a member with Manage Server who is in timeout', async () => {
+	it('refuses an Administrator who is in timeout', async () => {
 		const access = serverAccess(fakeClient([fakeGuild('g1', 'Shrimp Hall', { u1: 'timed out' })]));
 
 		await expect(access.serverUserManages('g1', 'u1')).resolves.toBeNull();
@@ -128,50 +130,92 @@ describe('serversUserManages', () => {
 });
 
 describe('rightsIn', () => {
-	// u1 owns the server, u2 has the allowed role, u3 another role, u4 Manage Server only, u5 both but in timeout.
+	// u1 owns the server, u2 has the admin role, u3 a moderator role, u4 Manage
+	// Server only, u5 Administrator and the admin role but in timeout, u6
+	// Administrator.
+	beforeEach(() => {
+		setRoles('g1', { admin: ['r-mc'] });
+		setRoles('g1', { moderator: ['r-other'] });
+	});
 	const guild = () =>
 		fakeGuild(
 			'g1',
 			'Shrimp Hall',
-			{ u1: false, u2: false, u3: false, u4: true, u5: 'timed out' },
+			{ u1: false, u2: false, u3: false, u4: 'manage server', u5: 'timed out', u6: true },
 			{},
 			{ ownerId: 'u1', roles: { u2: ['r-mc'], u3: ['r-other'], u5: ['r-mc'] } },
 		);
 
 	it.each([
-		['the owner', 'u1', false, true, true],
-		['a member with the allowed role', 'u2', false, true, false],
-		['a member with another role', 'u3', false, false, false],
-		['a member with Manage Server only', 'u4', true, false, false],
-		['a member in timeout, with Manage Server and the allowed role', 'u5', false, false, false],
-	])('gives %s the right rights, from one fetch', async (_who, userId, manageServer, manageBridges, owner) => {
-		setAllowedRole('g1', 'r-mc');
-		const server = guild();
+		// Usernames for the owner alone, until they choose others (decision 0021).
+		['the owner', 'u1', true, true, true, true, true, false],
+		['a member with the admin role', 'u2', true, true, false, false, false, false],
+		['a member with a moderator role', 'u3', false, true, false, false, false, false],
+		['a member with Manage Server only, not counted as admin', 'u4', false, false, false, false, false, false],
+		['an Administrator in timeout, with the admin role', 'u5', false, false, false, false, false, true],
+		['an Administrator', 'u6', true, true, true, false, false, false],
+	])(
+		'gives %s the right rights, from one fetch',
+		async (_who, userId, admin, moderator, changeAdmins, owner, seeUsernames, inTimeout) => {
+			const server = guild();
 
-		await expect(serverAccess(fakeClient([server])).rightsIn('g1', userId)).resolves.toEqual({
-			id: 'g1',
-			name: 'Shrimp Hall',
-			manageServer,
-			manageBridges,
-			owner,
-			avatarUrl: avatar(userId),
+			await expect(serverAccess(fakeClient([server])).rightsIn('g1', userId)).resolves.toEqual({
+				id: 'g1',
+				name: 'Shrimp Hall',
+				admin,
+				moderator,
+				changeAdmins,
+				owner,
+				seeUsernames,
+				inTimeout,
+				avatarUrl: avatar(userId),
+			});
+			expect(server.members.fetch).toHaveBeenCalledTimes(1);
+		},
+	);
+
+	it('makes Manage Server an admin once the server counts it, and not before', async () => {
+		const access = serverAccess(fakeClient([guild()]));
+		await expect(access.rightsIn('g1', 'u4')).resolves.toMatchObject({ admin: false });
+
+		setManageServerIsAdmin('g1', true);
+		await expect(access.rightsIn('g1', 'u4', { fresh: true })).resolves.toMatchObject({
+			admin: true,
+			moderator: true,
+			changeAdmins: false,
 		});
-		expect(server.members.fetch).toHaveBeenCalledTimes(1);
 	});
 
-	it('leaves bridges to the owner while no role is allowed', async () => {
-		await expect(serverAccess(fakeClient([guild()])).rightsIn('g1', 'u2')).resolves.toMatchObject({
-			manageBridges: false,
-		});
+	it('makes no one an admin by a role while the server has none', async () => {
+		setRoles('g1', { admin: [] });
+		await expect(serverAccess(fakeClient([guild()])).rightsIn('g1', 'u2')).resolves.toMatchObject({ admin: false });
 	});
 
 	it('gives an owner in timeout no right', async () => {
 		const server = fakeGuild('g1', 'Shrimp Hall', { u1: 'timed out' }, {}, { ownerId: 'u1' });
 
 		await expect(serverAccess(fakeClient([server])).rightsIn('g1', 'u1')).resolves.toMatchObject({
-			manageServer: false,
-			manageBridges: false,
+			admin: false,
+			moderator: false,
+			changeAdmins: false,
 			owner: false,
+		});
+	});
+
+	// Decision 0021: the owner, a role they chose, or Manage Server if they allowed it; no one in timeout.
+	it.each([
+		['the owner, with nothing chosen', {}, 'u1', true],
+		['a chosen role', { roleIds: ['r-other'] }, 'u3', true],
+		['one of several chosen roles', { roleIds: ['r-none', 'r-mc'] }, 'u2', true],
+		['a role not chosen', { roleIds: ['r-mc'] }, 'u3', false],
+		['Manage Server, not allowed', { roleIds: ['r-mc'] }, 'u4', false],
+		['Manage Server, allowed', { manageServer: true }, 'u4', true],
+		['a chosen role and Manage Server allowed, in timeout', { manageServer: true, roleIds: ['r-mc'] }, 'u5', false],
+	])('lets %s see usernames: %s', async (_who, chosen, userId, seeUsernames) => {
+		setUsernameSettings('g1', { manageServer: false, roleIds: [], ...chosen });
+
+		await expect(serverAccess(fakeClient([guild()])).rightsIn('g1', userId)).resolves.toMatchObject({
+			seeUsernames,
 		});
 	});
 
@@ -183,8 +227,8 @@ describe('rightsIn', () => {
 		const server = guild();
 		const access = serverAccess(fakeClient([server]));
 
-		await access.rightsIn('g1', 'u4');
-		await expect(access.serverUserManages('g1', 'u4')).resolves.toEqual({ id: 'g1', name: 'Shrimp Hall' });
+		await access.rightsIn('g1', 'u6');
+		await expect(access.serverUserManages('g1', 'u6')).resolves.toEqual({ id: 'g1', name: 'Shrimp Hall' });
 		expect(server.members.fetch).toHaveBeenCalledTimes(1);
 	});
 });
@@ -209,13 +253,13 @@ describe('fresh', () => {
 		await access.rightsIn('g1', 'u1');
 		members['u1'] = false;
 
-		await expect(access.rightsIn('g1', 'u1')).resolves.toMatchObject({ manageServer: true });
-		await expect(access.rightsIn('g1', 'u1', { fresh: true })).resolves.toMatchObject({ manageServer: false });
+		await expect(access.rightsIn('g1', 'u1')).resolves.toMatchObject({ admin: true });
+		await expect(access.rightsIn('g1', 'u1', { fresh: true })).resolves.toMatchObject({ admin: false });
 	});
 });
 
 describe('serversWithRights', () => {
-	it('lists the servers where the user has either right, by name', async () => {
+	it('lists the servers where the user is an admin, by name', async () => {
 		const access = serverAccess(
 			fakeClient([
 				fakeGuild('g1', 'Zeta', { u1: true }),
@@ -226,8 +270,28 @@ describe('serversWithRights', () => {
 		);
 
 		await expect(access.serversWithRights('u1')).resolves.toEqual([
-			{ id: 'g2', name: 'Alpha', manageServer: false, manageBridges: true, owner: true, avatarUrl: avatar('u1') },
-			{ id: 'g1', name: 'Zeta', manageServer: true, manageBridges: false, owner: false, avatarUrl: avatar('u1') },
+			{
+				id: 'g2',
+				name: 'Alpha',
+				admin: true,
+				moderator: true,
+				changeAdmins: true,
+				owner: true,
+				seeUsernames: true,
+				inTimeout: false,
+				avatarUrl: avatar('u1'),
+			},
+			{
+				id: 'g1',
+				name: 'Zeta',
+				admin: true,
+				moderator: true,
+				changeAdmins: true,
+				owner: false,
+				seeUsernames: false,
+				inTimeout: false,
+				avatarUrl: avatar('u1'),
+			},
 		]);
 	});
 
@@ -241,13 +305,24 @@ describe('serversWithRights', () => {
 		);
 
 		await expect(access.serversWithRights('u1', (guildId) => guildId !== 'g2')).resolves.toEqual([
-			{ id: 'g1', name: 'Picked', manageServer: false, manageBridges: false, owner: false, avatarUrl: avatar('u1') },
+			{
+				id: 'g1',
+				name: 'Picked',
+				admin: false,
+				moderator: false,
+				changeAdmins: false,
+				owner: false,
+				seeUsernames: false,
+				inTimeout: false,
+				avatarUrl: avatar('u1'),
+			},
 		]);
 	});
 
-	it('leaves out from serversUserManages a server where the user manages only bridges', async () => {
-		const access = serverAccess(fakeClient([fakeGuild('g1', 'Alpha', { u1: false }, {}, { ownerId: 'u1' })]));
+	it('leaves out a server where the user has Manage Server alone, not counted as admin', async () => {
+		const access = serverAccess(fakeClient([fakeGuild('g1', 'Alpha', { u1: 'manage server' })]));
 
+		await expect(access.serversWithRights('u1')).resolves.toEqual([]);
 		await expect(access.serversUserManages('u1')).resolves.toEqual([]);
 	});
 });

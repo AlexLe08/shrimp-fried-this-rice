@@ -247,6 +247,41 @@ const MIGRATIONS = [
 		PRIMARY KEY (item_id, user_id)
 	);
 	CREATE INDEX collection_entries_user ON collection_entries (user_id);`,
+	// Who sees members' usernames on the collections page besides the server's
+	// owner (decision 0021): Manage Server, off until the owner turns it on, and
+	// the roles they choose, a row each so a role Discord reports deleted goes
+	// with one statement (by role id, which is unique across servers).
+	`CREATE TABLE collection_guild_settings (
+		guild_id TEXT PRIMARY KEY,
+		manage_server_sees_usernames INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE TABLE collection_username_roles (
+		guild_id TEXT NOT NULL,
+		role_id TEXT NOT NULL,
+		PRIMARY KEY (guild_id, role_id)
+	);
+	CREATE INDEX collection_username_roles_role ON collection_username_roles (role_id);`,
+	// A server's settings every feature reads (decision 0025): whether Manage
+	// Server makes a member an admin, off until the owner or an Administrator
+	// turns it on, and the notices channel; and its admin and moderator roles,
+	// a role in one tier at most. The bridges' allowed role (decision 0013)
+	// becomes an admin role, and its table, which held nothing else, goes: not
+	// additive, agreed with the owner in 0025.
+	`CREATE TABLE server_settings (
+		guild_id TEXT PRIMARY KEY,
+		manage_server_is_admin INTEGER NOT NULL DEFAULT 0,
+		notices_channel_id TEXT
+	);
+	CREATE TABLE server_roles (
+		guild_id TEXT NOT NULL,
+		role_id TEXT NOT NULL,
+		tier TEXT NOT NULL CHECK (tier IN ('admin', 'moderator')),
+		PRIMARY KEY (guild_id, role_id)
+	);
+	CREATE INDEX server_roles_role ON server_roles (role_id);
+	INSERT INTO server_roles (guild_id, role_id, tier)
+		SELECT guild_id, allowed_role_id, 'admin' FROM minecraft_guild_settings WHERE allowed_role_id IS NOT NULL;
+	DROP TABLE minecraft_guild_settings;`,
 ];
 
 const schemaVersion = db.pragma('user_version', { simple: true }) as number;
@@ -279,7 +314,6 @@ export function __resetForTests(): void {
 	DELETE FROM recruit_settings;
 	DELETE FROM recruits;
 	DELETE FROM dashboard_sessions;
-	DELETE FROM minecraft_guild_settings;
 	DELETE FROM minecraft_bridges;
 	DELETE FROM minecraft_bridge_pictures;
 	DELETE FROM minecraft_links;
@@ -287,5 +321,9 @@ export function __resetForTests(): void {
 	DELETE FROM collection_items;
 	DELETE FROM collection_members;
 	DELETE FROM collection_entries;
+	DELETE FROM collection_guild_settings;
+	DELETE FROM collection_username_roles;
+	DELETE FROM server_settings;
+	DELETE FROM server_roles;
 	`);
 }

@@ -1,4 +1,5 @@
 import { db } from '../core/database.ts';
+import { notifyChange } from '../core/liveUpdates.ts';
 
 // Row shapes, written by hand: query results are cast to these unchecked,
 // so a column change updates its interface in the same commit.
@@ -57,6 +58,20 @@ export function nameKey(name: string): string {
 	return cleanName(name).toLowerCase();
 }
 
+/** What the dashboard's open pages of a collection listen to (core/liveUpdates.ts). */
+export function collectionTopic(collectionId: number): string {
+	return `collection:${collectionId}`;
+}
+
+// Every write that changes what a collection's page shows tells its open
+// pages here, after its transaction, so a command and the dashboard can't
+// differ in whether they do (decision 0020). Told only when something
+// changed, as each tells every open page to read the collection again.
+function told<T>(collectionId: number | undefined, result: T): T {
+	if (collectionId !== undefined) notifyChange(collectionTopic(collectionId));
+	return result;
+}
+
 // Checked here rather than only by Discord's max_length: the dashboard and
 // a CSV import write too, and a name of spaces only passes min_length.
 function validName(name: string, max: number): boolean {
@@ -108,7 +123,7 @@ export function renameCollection(
 	id: number,
 	name: string,
 ): Result<Collection, 'invalid' | 'duplicate' | 'not_found'> {
-	return db.transaction((): Result<Collection, 'invalid' | 'duplicate' | 'not_found'> => {
+	const result = db.transaction((): Result<Collection, 'invalid' | 'duplicate' | 'not_found'> => {
 		if (!getCollection(guildId, id)) return { ok: false, error: 'not_found' };
 		if (!validName(name, MAX_COLLECTION_NAME_LENGTH)) return { ok: false, error: 'invalid' };
 		const clash = getCollectionByName(guildId, name);
@@ -117,27 +132,36 @@ export function renameCollection(
 		db.prepare('UPDATE collections SET name = ?, name_key = ? WHERE id = ?').run(clean, nameKey(clean), id);
 		return { ok: true, value: getCollection(guildId, id)! };
 	})();
+	return told(result.ok ? id : undefined, result);
+}
+
+function deleteCollectionRows(guildId: string, id: number): boolean {
+	if (!getCollection(guildId, id)) return false;
+	db.prepare(
+		'DELETE FROM collection_entries WHERE item_id IN (SELECT id FROM collection_items WHERE collection_id = ?)',
+	).run(id);
+	db.prepare('DELETE FROM collection_items WHERE collection_id = ?').run(id);
+	db.prepare('DELETE FROM collection_members WHERE collection_id = ?').run(id);
+	db.prepare('DELETE FROM collections WHERE id = ?').run(id);
+	return true;
 }
 
 /** Deletes a collection with its items, members and entries. False if it wasn't there. */
 export function deleteCollection(guildId: string, id: number): boolean {
-	return db.transaction(() => {
-		if (!getCollection(guildId, id)) return false;
-		db.prepare(
-			'DELETE FROM collection_entries WHERE item_id IN (SELECT id FROM collection_items WHERE collection_id = ?)',
-		).run(id);
-		db.prepare('DELETE FROM collection_items WHERE collection_id = ?').run(id);
-		db.prepare('DELETE FROM collection_members WHERE collection_id = ?').run(id);
-		db.prepare('DELETE FROM collections WHERE id = ?').run(id);
-		return true;
-	})();
+	const deleted = db.transaction(() => deleteCollectionRows(guildId, id))();
+	return told(deleted ? id : undefined, deleted);
 }
 
-/** Deletes every collection in the server, for when the bot leaves it. */
+/** Deletes every collection in the server, and who may see usernames there, for when the bot leaves it. */
 export function deleteGuildCollections(guildId: string): void {
-	db.transaction(() => {
-		for (const collection of getCollections(guildId)) deleteCollection(guildId, collection.id);
+	const ids = db.transaction(() => {
+		db.prepare('DELETE FROM collection_guild_settings WHERE guild_id = ?').run(guildId);
+		db.prepare('DELETE FROM collection_username_roles WHERE guild_id = ?').run(guildId);
+		return getCollections(guildId)
+			.map((collection) => collection.id)
+			.filter((id) => deleteCollectionRows(guildId, id));
 	})();
+	for (const id of ids) told(id, undefined);
 }
 
 // --- Items ---
@@ -232,7 +256,7 @@ export function addItem(
 	collectionId: number,
 	item: { name: string; category: string },
 ): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate' | 'limit'> {
-	return db.transaction((): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate' | 'limit'> => {
+	const result = db.transaction((): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate' | 'limit'> => {
 		if (!getCollection(guildId, collectionId)) return { ok: false, error: 'not_found' };
 		if (!validName(item.name, MAX_ITEM_NAME_LENGTH) || !validCategory(item.category)) {
 			return { ok: false, error: 'invalid' };
@@ -241,6 +265,7 @@ export function addItem(
 		if (getItemCount(collectionId) >= MAX_ITEMS_PER_COLLECTION) return { ok: false, error: 'limit' };
 		return { ok: true, value: getItem(guildId, insertItem(collectionId, item.name, item.category))! };
 	})();
+	return told(result.ok ? collectionId : undefined, result);
 }
 
 export interface ImportResult {
@@ -264,7 +289,7 @@ export function importItems(
 	collectionId: number,
 	items: { name: string; category: string }[],
 ): ImportResult | undefined {
-	return db.transaction((): ImportResult | undefined => {
+	const result = db.transaction((): ImportResult | undefined => {
 		if (!getCollection(guildId, collectionId)) return undefined;
 		const result: ImportResult = { added: 0, duplicates: 0, overLimit: 0, invalid: 0 };
 		let count = getItemCount(collectionId);
@@ -283,17 +308,27 @@ export function importItems(
 		}
 		return result;
 	})();
+	return told(result?.added ? collectionId : undefined, result);
 }
 
-/** Renames an item or moves it to another category, keeping everyone's entries. */
+/**
+ * Renames an item or moves it to another category, keeping everyone's
+ * entries. With `collectionId`, an item of another collection is not_found:
+ * the dashboard names the collection in its path and the item by an id the
+ * page sent (B8f).
+ */
 export function updateItem(
 	guildId: string,
 	itemId: number,
 	updates: { name?: string; category?: string },
+	collectionId?: number,
 ): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate'> {
-	return db.transaction((): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate'> => {
+	let unchanged = false;
+	const result = db.transaction((): Result<GuildItem, 'not_found' | 'invalid' | 'duplicate'> => {
 		const existing = getItem(guildId, itemId);
-		if (!existing) return { ok: false, error: 'not_found' };
+		if (!existing || (collectionId !== undefined && existing.collection_id !== collectionId)) {
+			return { ok: false, error: 'not_found' };
+		}
 		if (
 			(updates.name !== undefined && !validName(updates.name, MAX_ITEM_NAME_LENGTH)) ||
 			(updates.category !== undefined && !validCategory(updates.category))
@@ -305,6 +340,7 @@ export function updateItem(
 		if (clash && clash.id !== itemId) return { ok: false, error: 'duplicate' };
 		const category =
 			updates.category === undefined ? existing.category : categoryIn(existing.collection_id, updates.category, itemId);
+		unchanged = name === existing.name && category === existing.category;
 		db.prepare('UPDATE collection_items SET name = ?, name_key = ?, category = ? WHERE id = ?').run(
 			name,
 			nameKey(name),
@@ -313,16 +349,53 @@ export function updateItem(
 		);
 		return { ok: true, value: getItem(guildId, itemId)! };
 	})();
+	return told(result.ok && !unchanged ? result.value.collection_id : undefined, result);
 }
 
 /** Deletes an item and everyone's entry for it. False if it wasn't there. */
 export function deleteItem(guildId: string, itemId: number): boolean {
-	return db.transaction(() => {
-		if (!getItem(guildId, itemId)) return false;
+	const collectionId = db.transaction(() => {
+		const item = getItem(guildId, itemId);
+		if (!item) return undefined;
 		db.prepare('DELETE FROM collection_entries WHERE item_id = ?').run(itemId);
 		db.prepare('DELETE FROM collection_items WHERE id = ?').run(itemId);
-		return true;
+		return item.collection_id;
 	})();
+	return told(collectionId, collectionId !== undefined);
+}
+
+/**
+ * Deletes several items of one collection and everyone's entries for them,
+ * in one transaction: the dashboard's Remove N items, after a bad import
+ * (B8f). Ids not in the collection (another's, or deleted meanwhile) are
+ * skipped. The number deleted; undefined if the collection isn't in the server.
+ */
+export function deleteItems(guildId: string, collectionId: number, itemIds: number[]): number | undefined {
+	const deleted = db.transaction((): number | undefined => {
+		if (!getCollection(guildId, collectionId)) return undefined;
+		const entries = db.prepare(
+			'DELETE FROM collection_entries WHERE item_id IN (SELECT id FROM collection_items WHERE id = ? AND collection_id = ?)',
+		);
+		const item = db.prepare('DELETE FROM collection_items WHERE id = ? AND collection_id = ?');
+		let count = 0;
+		for (const itemId of itemIds) {
+			entries.run(itemId, collectionId);
+			count += item.run(itemId, collectionId).changes;
+		}
+		return count;
+	})();
+	return told(deleted ? collectionId : undefined, deleted);
+}
+
+/** How many members have each item of a collection, by item id; an item no one has is absent. */
+export function getObtainedCounts(collectionId: number): Map<number, number> {
+	const rows = db
+		.prepare(
+			`SELECT e.item_id AS itemId, COUNT(*) AS count FROM collection_entries e
+			 JOIN collection_items i ON i.id = e.item_id WHERE i.collection_id = ? GROUP BY e.item_id`,
+		)
+		.all(collectionId) as { itemId: number; count: number }[];
+	return new Map(rows.map((row) => [row.itemId, row.count]));
 }
 
 // --- Members ---
@@ -349,10 +422,25 @@ export function joinCollection(
 	userId: string,
 	now: number,
 ): boolean | undefined {
-	return db.transaction(() => {
+	const joined = db.transaction(() => {
 		if (!getCollection(guildId, collectionId)) return undefined;
 		return insertMember(collectionId, userId, now);
 	})();
+	return told(joined ? collectionId : undefined, joined);
+}
+
+// The member's entries and membership, in the caller's transaction.
+function deleteMember(collectionId: number, userId: string): { entries: number; member: number } {
+	const entries = db
+		.prepare(
+			`DELETE FROM collection_entries WHERE user_id = ?
+			 AND item_id IN (SELECT id FROM collection_items WHERE collection_id = ?)`,
+		)
+		.run(userId, collectionId).changes;
+	const member = db
+		.prepare('DELETE FROM collection_members WHERE collection_id = ? AND user_id = ?')
+		.run(collectionId, userId).changes;
+	return { entries, member };
 }
 
 /**
@@ -360,19 +448,36 @@ export function joinCollection(
  * false if not, undefined if the collection isn't in the server.
  */
 export function leaveCollection(guildId: string, collectionId: number, userId: string): boolean | undefined {
-	return db.transaction(() => {
+	const left = db.transaction(() => {
 		if (!getCollection(guildId, collectionId)) return undefined;
-		const entries = db
-			.prepare(
-				`DELETE FROM collection_entries WHERE user_id = ?
-				 AND item_id IN (SELECT id FROM collection_items WHERE collection_id = ?)`,
-			)
-			.run(userId, collectionId).changes;
-		const member = db
-			.prepare('DELETE FROM collection_members WHERE collection_id = ? AND user_id = ?')
-			.run(collectionId, userId).changes;
+		const { entries, member } = deleteMember(collectionId, userId);
 		return entries + member > 0;
 	})();
+	return told(left ? collectionId : undefined, left);
+}
+
+/**
+ * A moderator taking a member out on the dashboard (decision 0024): only if
+ * they're still in it with the joining time the page named them by, as they
+ * may have left, or left and joined again, while Discord was asked. How many
+ * entries went with them, for the notice; 'not-member' if they're not
+ * there so; undefined if the collection isn't in the server.
+ */
+export function takeOutMember(
+	guildId: string,
+	collectionId: number,
+	userId: string,
+	joinedAt: number,
+): number | 'not-member' | undefined {
+	const result = db.transaction((): number | 'not-member' | undefined => {
+		if (!getCollection(guildId, collectionId)) return undefined;
+		const member = db
+			.prepare('SELECT 1 FROM collection_members WHERE collection_id = ? AND user_id = ? AND joined_at = ?')
+			.get(collectionId, userId, joinedAt);
+		if (member === undefined) return 'not-member';
+		return deleteMember(collectionId, userId).entries;
+	})();
+	return told(typeof result === 'number' ? collectionId : undefined, result);
 }
 
 export function isCollectionMember(collectionId: number, userId: string): boolean {
@@ -383,6 +488,15 @@ export function isCollectionMember(collectionId: number, userId: string): boolea
 }
 
 /** The collection's members, longest-standing first. */
+export function getMemberCount(collectionId: number): number {
+	const row = db
+		.prepare('SELECT COUNT(*) AS count FROM collection_members WHERE collection_id = ?')
+		.get(collectionId) as {
+		count: number;
+	};
+	return row.count;
+}
+
 export function getMembers(collectionId: number): CollectionMember[] {
 	return db
 		.prepare('SELECT * FROM collection_members WHERE collection_id = ? ORDER BY joined_at, user_id')
@@ -403,18 +517,21 @@ export function markObtained(
 	updatedBy: string,
 	now: number,
 ): boolean | undefined {
-	return db.transaction(() => {
+	let changedIn: number | undefined;
+	const changed = db.transaction(() => {
 		const item = getItem(guildId, itemId);
 		if (!item) return undefined;
-		insertMember(item.collection_id, userId, now);
-		return (
+		const joined = insertMember(item.collection_id, userId, now);
+		const added =
 			db
 				.prepare(
 					'INSERT OR IGNORE INTO collection_entries (item_id, user_id, obtained_at, updated_by) VALUES (?, ?, ?, ?)',
 				)
-				.run(itemId, userId, now, updatedBy).changes > 0
-		);
+				.run(itemId, userId, now, updatedBy).changes > 0;
+		if (joined || added) changedIn = item.collection_id;
+		return added;
 	})();
+	return told(changedIn, changed);
 }
 
 /**
@@ -423,14 +540,111 @@ export function markObtained(
  * didn't have it, undefined if the item isn't in the server.
  */
 export function markMissing(guildId: string, itemId: number, userId: string, now: number): boolean | undefined {
-	return db.transaction(() => {
+	let changedIn: number | undefined;
+	const changed = db.transaction(() => {
 		const item = getItem(guildId, itemId);
 		if (!item) return undefined;
-		insertMember(item.collection_id, userId, now);
-		return (
-			db.prepare('DELETE FROM collection_entries WHERE item_id = ? AND user_id = ?').run(itemId, userId).changes > 0
-		);
+		const joined = insertMember(item.collection_id, userId, now);
+		const removed =
+			db.prepare('DELETE FROM collection_entries WHERE item_id = ? AND user_id = ?').run(itemId, userId).changes > 0;
+		if (joined || removed) changedIn = item.collection_id;
+		return removed;
 	})();
+	return told(changedIn, changed);
+}
+
+export interface EntryChanges {
+	/** Entries added or removed; an item already as asked isn't counted. */
+	changed: number;
+	/** Ids not in this collection: deleted since the page loaded, or never its own. */
+	skipped: number;
+}
+
+/** The ids a batch changed, apart from those already as asked. */
+export interface ChangedEntries {
+	obtained: number[];
+	missing: number[];
+	/** Ids not in this collection: deleted since the page loaded, or never its own. */
+	skipped: number;
+}
+
+// A batch from the dashboard, the member's own or a moderator's, in one
+// transaction: only the items named change, so a change made meanwhile
+// elsewhere (a command, another tab) to an item the batch doesn't name
+// stays. Each id is checked against this collection, as the page's ids are
+// only what it sent. An id in both lists ends missing. It never joins
+// anyone: 'not-joined' for someone not in the collection.
+function changeEntries(
+	guildId: string,
+	collectionId: number,
+	userId: string,
+	updatedBy: string,
+	obtained: readonly number[],
+	missing: readonly number[],
+	now: number,
+): ChangedEntries | 'not-joined' | undefined {
+	const result = db.transaction((): ChangedEntries | 'not-joined' | undefined => {
+		if (!getCollection(guildId, collectionId)) return undefined;
+		if (!isCollectionMember(collectionId, userId)) return 'not-joined';
+		const inCollection = db.prepare('SELECT 1 FROM collection_items WHERE collection_id = ? AND id = ?');
+		const add = db.prepare(
+			'INSERT OR IGNORE INTO collection_entries (item_id, user_id, obtained_at, updated_by) VALUES (?, ?, ?, ?)',
+		);
+		const remove = db.prepare('DELETE FROM collection_entries WHERE item_id = ? AND user_id = ?');
+		const result: ChangedEntries = { obtained: [], missing: [], skipped: 0 };
+		const apply = (itemId: number, changed: number[], write: () => number) => {
+			if (inCollection.get(collectionId, itemId) === undefined) result.skipped++;
+			else if (write() > 0) changed.push(itemId);
+		};
+		for (const itemId of obtained) {
+			apply(itemId, result.obtained, () => add.run(itemId, userId, now, updatedBy).changes);
+		}
+		for (const itemId of missing) apply(itemId, result.missing, () => remove.run(itemId, userId).changes);
+		return result;
+	})();
+	const changed = typeof result === 'object' && result.obtained.length + result.missing.length > 0;
+	return told(changed ? collectionId : undefined, result);
+}
+
+/**
+ * A batch of the member's own ticks from the dashboard (`changeEntries`).
+ * Only for a member who has joined: the page's Join button joins them,
+ * rather than their first tick, so no one has rows they didn't opt into
+ * (the owner's call, 2026-12-06; the commands still join on use, as typing
+ * one is the member's own act). Undefined if the collection isn't in the
+ * server.
+ */
+export function applyEntryChanges(
+	guildId: string,
+	collectionId: number,
+	userId: string,
+	obtained: readonly number[],
+	missing: readonly number[],
+	now: number,
+): EntryChanges | 'not-joined' | undefined {
+	const result = changeEntries(guildId, collectionId, userId, userId, obtained, missing, now);
+	if (typeof result !== 'object') return result;
+	return { changed: result.obtained.length + result.missing.length, skipped: result.skipped };
+}
+
+/**
+ * A moderator's Save of another member's entries on the dashboard
+ * (`changeEntries`, decision 0024), recording the moderator in `updated_by`
+ * on items marked obtained: the ids it changed, for the notice to name.
+ * 'not-joined' if the member has left the collection since the page named
+ * them: the dashboard edits only those who joined. Undefined if the
+ * collection isn't in the server.
+ */
+export function applyModeratorEntryChanges(
+	guildId: string,
+	collectionId: number,
+	userId: string,
+	moderatorId: string,
+	obtained: readonly number[],
+	missing: readonly number[],
+	now: number,
+): ChangedEntries | 'not-joined' | undefined {
+	return changeEntries(guildId, collectionId, userId, moderatorId, obtained, missing, now);
 }
 
 /** The ids of the items in the collection the member has. */
@@ -465,4 +679,64 @@ export function getCollectionEntries(collectionId: number): CollectionEntry[] {
 			 WHERE i.collection_id = ? ORDER BY e.user_id, e.item_id`,
 		)
 		.all(collectionId) as CollectionEntry[];
+}
+
+// --- Who sees usernames on the dashboard's page (decision 0021) ---
+
+export interface CollectionGuildSettings {
+	guild_id: string;
+	manage_server_sees_usernames: number;
+}
+
+export interface CollectionUsernameRole {
+	guild_id: string;
+	role_id: string;
+}
+
+// Checked against a member's roles on every rights answer; ten covers a
+// server's moderator, officer and helper roles together.
+export const MAX_USERNAME_ROLES = 10;
+
+/** Who besides the server's owner, who always does. */
+export interface UsernameSettings {
+	/** Members with Manage Server; off until the owner turns it on. */
+	manageServer: boolean;
+	/** Members with any of these roles, in the order the owner chose them. */
+	roleIds: string[];
+}
+
+export function getUsernameSettings(guildId: string): UsernameSettings {
+	const settings = db.prepare('SELECT * FROM collection_guild_settings WHERE guild_id = ?').get(guildId) as
+		CollectionGuildSettings | undefined;
+	const roles = db
+		.prepare('SELECT * FROM collection_username_roles WHERE guild_id = ? ORDER BY rowid')
+		.all(guildId) as CollectionUsernameRole[];
+	return {
+		manageServer: settings?.manage_server_sees_usernames === 1,
+		roleIds: roles.map((role) => role.role_id),
+	};
+}
+
+/** Replaces the server's settings whole, as the owner's page sends them. */
+export function setUsernameSettings(
+	guildId: string,
+	settings: UsernameSettings,
+): Result<UsernameSettings, 'too-many-roles'> {
+	const roleIds = [...new Set(settings.roleIds)];
+	if (roleIds.length > MAX_USERNAME_ROLES) return { ok: false, error: 'too-many-roles' };
+	db.transaction(() => {
+		db.prepare(
+			`INSERT INTO collection_guild_settings (guild_id, manage_server_sees_usernames) VALUES (?, ?)
+			 ON CONFLICT (guild_id) DO UPDATE SET manage_server_sees_usernames = excluded.manage_server_sees_usernames`,
+		).run(guildId, settings.manageServer ? 1 : 0);
+		db.prepare('DELETE FROM collection_username_roles WHERE guild_id = ?').run(guildId);
+		const insert = db.prepare('INSERT INTO collection_username_roles (guild_id, role_id) VALUES (?, ?)');
+		for (const roleId of roleIds) insert.run(guildId, roleId);
+	})();
+	return { ok: true, value: { manageServer: settings.manageServer, roleIds } };
+}
+
+/** A role Discord reports deleted, so the owner's page never offers one that's gone. */
+export function removeUsernameRole(roleId: string): void {
+	db.prepare('DELETE FROM collection_username_roles WHERE role_id = ?').run(roleId);
 }

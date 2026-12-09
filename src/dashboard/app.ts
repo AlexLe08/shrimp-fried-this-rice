@@ -6,7 +6,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
 import { secureHeaders } from 'hono/secure-headers';
 import { DiscordRateLimitedError, authorizeUrl, discordUserFromCode, type AuthConfig, type Fetch } from './auth.ts';
-import { serverAccess, type DashboardClient, type ServerRights } from './access.ts';
+import { serverAccess, type DashboardClient, type DashboardGuild, type ServerRights } from './access.ts';
 import { createFormTokens } from './formTokens.ts';
 import { createLoginGate } from './loginGate.ts';
 import {
@@ -33,7 +33,6 @@ import {
 	regeneratePage,
 	regeneratedPage,
 	removePage,
-	rolePage,
 	serverPage,
 	serversPage,
 	type AccountsCode,
@@ -47,9 +46,66 @@ import {
 	type SettingsValues,
 	type UndeletedWebhookView,
 } from './pages.ts';
+import {
+	collectionList,
+	collectionMemberIds,
+	catalogOf,
+	collectionSnapshot,
+	pageFor,
+	readCollectionName,
+	readItemEdit,
+	readItemIds,
+	readNewItem,
+	readEntryChanges,
+	readMemberEntryChanges,
+	readMemberRemoval,
+	readUsernameSettings,
+	sharedPage,
+	type PageViewer,
+	type SharedPage,
+} from './collectionsApi.ts';
+import { SharedReads } from './sharedReads.ts';
+import { LOOKUP_WAIT_MS, createMemberNames, type MemberNames } from '../core/memberNames.ts';
+import { createUsernames, type Usernames } from '../core/usernames.ts';
+import { LiveStreams } from './liveStreams.ts';
 import { endSession, sessionFromToken, startSession } from './sessions.ts';
 import { SESSION_LIFETIME_MS, type DashboardSession } from './storage.ts';
 import { MAX_REMINDERS_PER_GUILD, getGuildReminders, isGuildMasterEnabled } from '../reminders/storage.ts';
+import {
+	MAX_USERNAME_ROLES,
+	applyEntryChanges,
+	applyModeratorEntryChanges,
+	collectionTopic,
+	addItem,
+	createCollection,
+	deleteCollection,
+	deleteItems,
+	getCollection,
+	getCollections,
+	getItems,
+	getMembers,
+	getUsernameSettings,
+	joinCollection,
+	renameCollection,
+	setUsernameSettings,
+	updateItem,
+	takeOutMember,
+} from '../collections/storage.ts';
+import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings, setNoticesChannel } from '../settings/storage.ts';
+import { readNoticesChannel, readRoleSettings } from './settingsApi.ts';
+import {
+	adminMayChoose,
+	memberCanView,
+	noticesChannelChoices,
+	noticesChannelState,
+	noticesChannelToPost,
+	type PostableChannel,
+} from '../settings/noticesChannel.ts';
+import { dashboardEntriesNotice, memberRemovedNotice } from '../collections/admin/helpers.ts';
+import { MAX_IMPORT_BYTES, importCatalog } from '../collections/catalog.ts';
+import { exportCsv, exportFileName, readExport } from '../collections/exportCsv.ts';
+import { isNoLongerMember } from '../core/discord.ts';
+import { commandAccessIn, type AccessRole, type CommandOverridesReader } from '../settings/commandAccess.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
 import { bridgeSettings, checkPictureChange, checkSettingsChange, hiddenPostsOf } from '../minecraft/bridgeSettings.ts';
@@ -73,9 +129,7 @@ import {
 	getGuildBridges,
 	getMemberLinks,
 	downMarkSettingsOf,
-	getMinecraftGuildSettings,
 	getPlayerPictures,
-	setAllowedRole,
 	setLinkPicture,
 	setPlayerPicture,
 	updateBridgeSettings,
@@ -103,8 +157,16 @@ export interface AppOptions {
 	announcer?: Announcer;
 	/** Pairs Minecraft bridges with the bot's client; without it, none can be added. */
 	pairing?: BridgePairing;
+	/** Members' names asked of Discord, within its budget; a new one if not given. */
+	memberNames?: MemberNames;
+	/** "Unknown member"s' usernames asked of Discord, within its budget; one asking the client if not given. */
+	usernames?: Usernames;
 	/** The bot's version (`readBotVersion`), for /health; null if unknown. */
 	version?: string | null;
+	/** The open live-update streams, which shutdown ends; a new set if not given. */
+	streams?: LiveStreams;
+	/** Reads a server's command permissions for the settings page; without it, the page gives the step alone. */
+	commandOverrides?: CommandOverridesReader;
 }
 
 type Env = {
@@ -119,15 +181,19 @@ type Env = {
 /**
  * Who may reach each route, which a test checks against the app's routes, so
  * a new route can't be added without saying (decision 0009: deny by default).
- * `signed-in` routes go through requireSession. `server`, `bridges`, `owner`
- * and `member` routes are under /servers/:guildId, where requireServer checks
- * the user is a member of that server before any handler runs, then the
- * route's own `requires` checks the right it needs: Manage Server for
- * `server` (decision 0012), the server's owner or allowed role for `bridges`
- * (decision 0013), the owner alone for `owner`, and nothing more for
- * `member` (a member's own Minecraft accounts, decision 0014). `helper`
+ * `signed-in` routes go through requireSession. `admin`, `owner` and
+ * `member` routes are under /servers/:guildId, or /api/servers/:guildId for
+ * `/app`'s data (decision 0019), where requireServer checks the user is a
+ * member of that server before any handler runs, then the route's own
+ * `requires` checks the right it needs: the server's admins for `admin` (its
+ * settings, reminders and Minecraft bridges, decision 0025; who the admins are
+ * is checked within the settings route, for the owner and Administrators), the
+ * owner alone for `owner`, and nothing more for `member` (a member's own
+ * Minecraft accounts, decision 0014). `helper`
  * routes are the Minecraft helper's, which open only with a bridge's keys
- * (minecraft/helperRoutes.ts).
+ * (minecraft/helperRoutes.ts). Under /api/ the guards answer in JSON (a 401
+ * signed out, not a redirect), chosen by the path, not the level, so a right
+ * means the same on a page and in `/app`'s data.
  */
 export const ROUTE_ACCESS = {
 	'GET /health': 'public',
@@ -137,24 +203,46 @@ export const ROUTE_ACCESS = {
 	'GET /auth/callback': 'public',
 	'POST /logout': 'public',
 	'GET /servers': 'signed-in',
-	'GET /servers/:guildId': 'server',
-	'GET /servers/:guildId/minecraft': 'bridges',
-	'GET /servers/:guildId/minecraft/new': 'bridges',
-	'POST /servers/:guildId/minecraft/new': 'bridges',
-	'GET /servers/:guildId/minecraft/role': 'owner',
-	'POST /servers/:guildId/minecraft/role': 'owner',
-	'GET /servers/:guildId/minecraft/bridges/:bridgeId': 'bridges',
-	'POST /servers/:guildId/minecraft/bridges/:bridgeId': 'bridges',
-	'POST /servers/:guildId/minecraft/bridges/:bridgeId/pictures': 'bridges',
-	'POST /servers/:guildId/minecraft/bridges/:bridgeId/links/remove': 'bridges',
-	'GET /servers/:guildId/minecraft/bridges/:bridgeId/regenerate': 'bridges',
-	'POST /servers/:guildId/minecraft/bridges/:bridgeId/regenerate': 'bridges',
-	'GET /servers/:guildId/minecraft/bridges/:bridgeId/remove': 'bridges',
-	'POST /servers/:guildId/minecraft/bridges/:bridgeId/remove': 'bridges',
+	'GET /servers/:guildId': 'admin',
+	'GET /servers/:guildId/minecraft': 'admin',
+	'GET /servers/:guildId/minecraft/new': 'admin',
+	'POST /servers/:guildId/minecraft/new': 'admin',
+	'GET /servers/:guildId/minecraft/bridges/:bridgeId': 'admin',
+	'POST /servers/:guildId/minecraft/bridges/:bridgeId': 'admin',
+	'POST /servers/:guildId/minecraft/bridges/:bridgeId/pictures': 'admin',
+	'POST /servers/:guildId/minecraft/bridges/:bridgeId/links/remove': 'admin',
+	'GET /servers/:guildId/minecraft/bridges/:bridgeId/regenerate': 'admin',
+	'POST /servers/:guildId/minecraft/bridges/:bridgeId/regenerate': 'admin',
+	'GET /servers/:guildId/minecraft/bridges/:bridgeId/remove': 'admin',
+	'POST /servers/:guildId/minecraft/bridges/:bridgeId/remove': 'admin',
 	'GET /servers/:guildId/minecraft/accounts': 'member',
 	'POST /servers/:guildId/minecraft/accounts/code': 'member',
 	'POST /servers/:guildId/minecraft/accounts/unlink': 'member',
 	'POST /servers/:guildId/minecraft/accounts/picture': 'member',
+	'GET /api/servers/:guildId': 'member',
+	'GET /api/servers/:guildId/collections': 'member',
+	'POST /api/servers/:guildId/collections': 'admin',
+	'GET /api/servers/:guildId/collections/:collectionId': 'member',
+	'GET /api/servers/:guildId/collections/:collectionId/catalog': 'admin',
+	'POST /api/servers/:guildId/collections/:collectionId/rename': 'admin',
+	'POST /api/servers/:guildId/collections/:collectionId/delete': 'admin',
+	'POST /api/servers/:guildId/collections/:collectionId/items': 'admin',
+	'POST /api/servers/:guildId/collections/:collectionId/items/edit': 'admin',
+	'POST /api/servers/:guildId/collections/:collectionId/items/remove': 'admin',
+	'POST /api/servers/:guildId/collections/:collectionId/import': 'admin',
+	'GET /api/servers/:guildId/collections/:collectionId/export': 'admin',
+	'POST /api/servers/:guildId/collections/:collectionId/entries': 'member',
+	'POST /api/servers/:guildId/collections/:collectionId/join': 'member',
+	'POST /api/servers/:guildId/collections/:collectionId/members/entries': 'moderator',
+	'POST /api/servers/:guildId/collections/:collectionId/members/remove': 'moderator',
+	'GET /api/servers/:guildId/collections/:collectionId/events': 'member',
+	'GET /api/servers/:guildId/collection-settings': 'owner',
+	'POST /api/servers/:guildId/collection-settings': 'owner',
+	'GET /api/servers/:guildId/settings': 'admin',
+	'POST /api/servers/:guildId/settings': 'admin',
+	'GET /api/servers/:guildId/settings/command-access': 'admin',
+	'GET /api/servers/:guildId/settings/notices-channel': 'admin',
+	'POST /api/servers/:guildId/settings/notices-channel': 'admin',
 	'POST /minecraft/connect': 'helper',
 	'POST /minecraft/poll': 'helper',
 	'POST /minecraft/link': 'helper',
@@ -223,12 +311,36 @@ const bridgeRef = (bridge: MinecraftBridge) => ({ id: bridge.id, serverName: bri
 const formLimit = (maxSize: number) =>
 	bodyLimit({ maxSize, onError: (c) => c.html(messagePage('Too large', 'That form was too large.'), 413) });
 const smallForm = formLimit(1024);
+// A CSV import (B8g), as the command takes: its file's bytes.
+const importLimit = bodyLimit({ maxSize: MAX_IMPORT_BYTES, onError: (c) => c.json({ error: 'too-large' }, 413) });
+// The rows left out an import's answer names; how many there were is `invalid`.
+const SHOWN_INVALID_LINES = 100;
+// A batch of ticks names at most a collection's 500 items, each a few digits.
+const entriesLimit = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+// Who sees usernames: a flag and at most 10 role ids of 20 digits. The
+// notices channel: one id.
+const settingsLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+// The server's settings: a flag and at most 10 role ids a tier, of 20 digits.
+const roleSettingsLimit = bodyLimit({ maxSize: 2048, onError: (c) => c.json({ error: 'too-large' }, 413) });
+
+// /app's data (decision 0019): its guards answer in JSON, which fetch can act on.
+const isApi = (c: Context) => c.req.path.startsWith('/api/');
+// Opening a page's stream isn't counted against the account's per-minute
+// limit: the caps on open streams stand in for it, so reconnects after a
+// deploy don't use up what ticks need (decision 0020).
+const STREAM_PATH = /^\/api\/servers\/[^/]+\/collections\/[^/]+\/events$/;
+const isStreamOpening = (c: Context) => c.req.method === 'GET' && STREAM_PATH.test(c.req.path);
+const UNCHANGING_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	const { auth } = options;
 	const fetchFn = options.fetch ?? fetch;
 	const now = options.now ?? Date.now;
 	const access = options.client ? serverAccess(options.client, now) : null;
+	const memberNames = options.memberNames ?? createMemberNames(now);
+	const usernames =
+		options.usernames ?? createUsernames(options.client?.users ? { users: options.client.users } : null, now);
+	const streams = options.streams ?? new LiveStreams();
 	const hub = options.helpers ?? new HelperHub(now);
 	const linkCodes = options.linkCodes ?? new LinkCodes(now);
 	const app = new Hono<Env>();
@@ -241,6 +353,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	const tooMany = (c: Context, waitMs: number, message: string) => {
 		setRetryAfter(c, waitMs);
+		if (isApi(c)) return c.json({ error: 'too-many-requests' }, 429);
 		return c.html(messagePage('Too many requests', message), 429);
 	};
 	const guildIn = (guildId: string) => options.client?.guilds.cache.get(guildId);
@@ -298,6 +411,16 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// sibling site under alexle.dev has its own Origin and is same-site, so it
 	// passes neither.
 	app.use(csrf({ origin: auth ? auth.origin : [], secFetchSite: 'same-origin' }));
+	// That check looks only at form-like content types, and /app sends JSON.
+	// So every /api/ request that changes something passes the same rule
+	// here, whatever it sends: one check for all of /api/, so a new route
+	// can't forget it (decision 0019).
+	app.use('/api/*', async (c, next) => {
+		if (UNCHANGING_METHODS.has(c.req.method)) return next();
+		const sameOrigin =
+			(auth !== null && c.req.header('origin') === auth.origin) || c.req.header('sec-fetch-site') === 'same-origin';
+		return sameOrigin ? next() : c.json({ error: 'forbidden' }, 403);
+	});
 
 	// For checking that the tunnel reaches the bot: it touches neither Discord
 	// nor the database. /app asks it whether the bot is up, and reads the
@@ -368,14 +491,17 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	});
 
 	const notFound = (c: Context) =>
-		c.html(messagePage('Not found', "There's nothing here, or it isn't yours to see."), 404);
+		isApi(c)
+			? c.json({ error: 'not-found' }, 404)
+			: c.html(messagePage('Not found', "There's nothing here, or it isn't yours to see."), 404);
 
-	// Signed out, back to the home page, which offers login.
+	// Signed out, a page goes back to the home page, which offers login; /app
+	// gets a status it can act on, and offers login itself.
 	const requireSession: MiddlewareHandler<Env> = async (c, next) => {
 		const session = sessionFromToken(getCookie(c, SESSION_COOKIE, 'host'), now());
-		if (!session) return c.redirect('/', 302);
+		if (!session) return isApi(c) ? c.json({ error: 'signed-out' }, 401) : c.redirect('/', 302);
 		// Per account, whichever sessions and addresses it uses: its pages may ask Discord about its servers.
-		const wait = userRequests.take(session.user_id);
+		const wait = isStreamOpening(c) ? 0 : userRequests.take(session.user_id);
 		if (wait > 0) return tooMany(c, wait, 'Too many requests from your account. Please try again in a minute.');
 		c.set('session', session);
 		return next();
@@ -394,7 +520,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// Each server route names the right it needs, after requireServer has
 	// found the user's rights; the same 404 for one they lack, as for a
 	// server they're not in. `member` needs no more than the guard's check.
-	const RIGHT_OF = { server: 'manageServer', bridges: 'manageBridges', owner: 'owner' } as const;
+	const RIGHT_OF = { admin: 'admin', moderator: 'moderator', owner: 'owner' } as const;
 	const requires =
 		(level: keyof typeof RIGHT_OF | 'member'): MiddlewareHandler<Env> =>
 		async (c, next) =>
@@ -404,21 +530,559 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// The wildcard matches /servers/:guildId itself too, so one registration
 	// covers the server's page and everything under it.
 	app.use('/servers/:guildId/*', requireSession, requireServer);
+	app.use('/api/servers/:guildId/*', requireSession, requireServer);
+
+	// The server's name and which of its pages the viewer may open, for /app's
+	// navigation, as /servers links them: from the guard's own answer, so it
+	// costs no Discord call of its own.
+	app.get('/api/servers/:guildId', requires('member'), (c) => {
+		const server = c.get('server');
+		const hasBridges = getGuildBridges(server.id).length > 0;
+		return c.json({
+			name: server.name,
+			pages: {
+				settings: server.admin,
+				reminders: server.admin,
+				minecraft: server.admin,
+				minecraftAccounts: hasBridges,
+				// An admin's way to create the first (B8e).
+				collections: server.admin || getCollections(server.id).length > 0,
+				collectionSettings: server.owner,
+			},
+		});
+	});
+
+	app.get('/api/servers/:guildId/collections', requires('member'), (c) => {
+		const server = c.get('server');
+		return c.json({ collections: collectionList(server.id), canAdmin: server.admin });
+	});
+
+	// Bounded so a long run of digits can't become an imprecise number.
+	const collectionIdOf = (c: Context) => {
+		const id = c.req.param('collectionId') ?? '';
+		return /^\d{1,15}$/.test(id) ? Number(id) : null;
+	};
+
+	// Decisions 0021 and 0025. From the 30 s answer, so a change to who may see
+	// usernames or moderate reaches a page within it, and an open stream at
+	// its next re-check.
+	const viewerOf = (userId: string, rights: ServerRights): PageViewer => ({
+		userId,
+		showUsernames: rights.seeUsernames,
+		moderator: rights.moderator,
+		admin: rights.admin,
+	});
+
+	// A page as every viewer who sees the same thing sees it. The database is
+	// read before the wait for names, as a shared build may outlast the
+	// streams waiting on it, and shutdown closes the database after them.
+	const buildPage = async (guildId: string, id: number, showUsernames: boolean) => {
+		const snapshot = collectionSnapshot(guildId, id);
+		const guild = guildIn(guildId);
+		if (!snapshot || !guild) return undefined;
+		// The cache is near empty after a restart, so names are asked of Discord.
+		const started = performance.now();
+		const memberOf = await memberNames.lookup(guild, snapshot.memberIds);
+		let usernameOf: ((userId: string) => string | undefined) | undefined;
+		if (showUsernames) {
+			// Only those Discord said have left: one not named yet is still in
+			// the server, and has their name and username at a later read, so
+			// asking about them would spend the budget leavers need. Both lookups
+			// share one wait, so a page still answers within the dashboard's
+			// 2 s grace at shutdown; what's late is there at the next read.
+			const left = snapshot.memberIds.filter((userId) => memberOf(userId) === null);
+			usernameOf = await usernames.lookup(left, LOOKUP_WAIT_MS - (performance.now() - started));
+		}
+		return sharedPage(snapshot, showUsernames, memberOf, usernameOf);
+	};
+	const sharedPages = new SharedReads<SharedPage | undefined>();
+
+	// The page's data, for its route and its stream alike, so the two can't
+	// differ in what a viewer sees; undefined if the collection isn't there.
+	// `reuse` for a stream reading after a change, with every other stream on it.
+	const readPage = async (guildId: string, id: number, viewer: PageViewer, reuse = false) => {
+		const { showUsernames } = viewer;
+		const shared = await sharedPages.read(
+			collectionTopic(id),
+			`${guildId}/${id}/${showUsernames}`,
+			() => buildPage(guildId, id, showUsernames),
+			{ reuse },
+		);
+		return shared && pageFor(shared, viewer);
+	};
+
+	app.get('/api/servers/:guildId/collections/:collectionId', requires('member'), async (c) => {
+		const server = c.get('server');
+		const id = collectionIdOf(c);
+		if (id === null) return notFound(c);
+		const page = await readPage(server.id, id, viewerOf(c.get('session').user_id, server));
+		// Already JSON (pageFor), so the shared page isn't serialised again.
+		return page ? c.body(page, 200, { 'Content-Type': 'application/json' }) : notFound(c);
+	});
+
+	// The page's live updates (decision 0020): its data when the stream opens,
+	// so a reconnect reads afresh, and again after each change to the
+	// collection, worked out for this viewer as the route above.
+	app.get('/api/servers/:guildId/collections/:collectionId/events', requires('member'), (c) => {
+		const server = c.get('server');
+		const id = collectionIdOf(c);
+		if (id === null || !collectionMemberIds(server.id, id)) return notFound(c);
+		const token = getCookie(c, SESSION_COOKIE, 'host');
+		const userId = c.get('session').user_id;
+		let viewer = viewerOf(userId, server);
+		return streams.open(c, userId, {
+			topic: collectionTopic(id),
+			// Touches the database only before its first await (buildPage), so
+			// it needs no signal.
+			async read(_signal, afterChange) {
+				const page = await readPage(server.id, id, viewer, afterChange);
+				return page ? { data: page } : { end: 'not-found' };
+			},
+			// The 30 s answer, as on a page load (decision 0012); and the
+			// session, so a page left open on a shared machine stops once its
+			// user has logged out.
+			async recheck() {
+				if (!sessionFromToken(token, now())) return 'signed-out';
+				const rights = access && (await access.rightsIn(server.id, userId));
+				if (!rights) return 'not-found';
+				const before = viewer;
+				viewer = viewerOf(userId, rights);
+				const same =
+					viewer.showUsernames === before.showUsernames &&
+					viewer.moderator === before.moderator &&
+					viewer.admin === before.admin;
+				return same ? null : 'reread';
+			},
+		});
+	});
+
+	app.post('/api/servers/:guildId/collections/:collectionId/entries', requires('member'), entriesLimit, async (c) => {
+		const server = c.get('server');
+		const id = collectionIdOf(c);
+		if (id === null) return notFound(c);
+		// Only JSON: a page elsewhere can't send it without the browser asking first.
+		if (!c.req.header('content-type')?.startsWith('application/json')) {
+			return c.json({ error: 'unsupported-content-type' }, 415);
+		}
+		const batch = readEntryChanges(await c.req.json().catch(() => null));
+		if (!batch) return c.json({ error: 'invalid' }, 400);
+		// A member who left within the 30 s answer is refused (decision 0012).
+		// So is one in timeout, as Discord refuses them `/collection add`;
+		// told why, as it's their own server.
+		const fresh = await freshRights(c);
+		if (!fresh) return notFound(c);
+		if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
+		const userId = c.get('session').user_id;
+		const result = applyEntryChanges(server.id, id, userId, batch.obtained, batch.missing, now());
+		if (result === 'not-joined') return c.json({ error: 'not-joined' }, 403);
+		return result ? c.json(result) : notFound(c);
+	});
+
+	// The page's Join button (B6f): a member's rows only once they opt in, as
+	// /collection join does. Joining twice changes nothing, so it needs no token.
+	app.post('/api/servers/:guildId/collections/:collectionId/join', requires('member'), async (c) => {
+		const server = c.get('server');
+		const id = collectionIdOf(c);
+		if (id === null) return notFound(c);
+		const fresh = await freshRights(c);
+		if (!fresh) return notFound(c);
+		if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
+		const joined = joinCollection(server.id, id, c.get('session').user_id, now());
+		return joined === undefined ? notFound(c) : c.json({ joined });
+	});
+
+	// The member a Save would tell, fetched afresh for their permissions in
+	// the notices channel; 'left' if Discord says they're not in the server,
+	// null if it couldn't answer.
+	const memberToNotify = async (guild: DashboardGuild, userId: string) => {
+		try {
+			return await guild.members.fetch({ user: userId, force: true, cache: false });
+		} catch (error) {
+			if (isNoLongerMember(error)) return 'left' as const;
+			console.error(`Dashboard: couldn't fetch member ${userId} in ${guild.id} for a notice:`, error);
+			return null;
+		}
+	};
+
+	// A moderator's Save of another member's entries (decision 0024). Every
+	// check comes before the write, so a refused Save changes nothing; then one
+	// transaction, and one message in the notices channel pinging only that
+	// member. Refusals are 409s the page explains, as the moderator can act on
+	// each (set a channel, pick a member again).
+	app.post(
+		'/api/servers/:guildId/collections/:collectionId/members/entries',
+		requires('moderator'),
+		entriesLimit,
+		async (c) => {
+			const server = c.get('server');
+			const id = collectionIdOf(c);
+			if (id === null) return notFound(c);
+			if (!c.req.header('content-type')?.startsWith('application/json')) {
+				return c.json({ error: 'unsupported-content-type' }, 415);
+			}
+			const batch = readMemberEntryChanges(await c.req.json().catch(() => null));
+			if (!batch) return c.json({ error: 'invalid' }, 400);
+			// A role taken away within the 30 s answer counts (decision 0012).
+			const fresh = await freshRights(c);
+			if (!fresh) return notFound(c);
+			if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
+			if (!fresh.moderator) return c.json({ error: 'not-moderator' }, 403);
+			const collection = getCollection(server.id, id);
+			const guild = guildIn(server.id);
+			if (!collection || !guild) return notFound(c);
+			// Named by place and when they joined, as the page has no IDs
+			// (decision 0021): a member who left or joined since the page read
+			// shifts the places, and the joining time tells.
+			const target = getMembers(id)[batch.member.place];
+			if (target?.joined_at !== batch.member.joinedAt) return c.json({ error: 'members-changed' }, 409);
+			const moderatorId = c.get('session').user_id;
+			// Their own column is ticked as a member's, with no one to tell.
+			if (target.user_id === moderatorId) return c.json({ error: 'yourself' }, 400);
+			const channel = noticesChannelToPost(guild, getServerSettings(server.id).noticesChannelId);
+			if (typeof channel === 'string') return c.json({ error: channel }, 409);
+			const member = await memberToNotify(guild, target.user_id);
+			if (member === 'left') return c.json({ error: 'member-left' }, 409);
+			if (!member) return c.json({ error: 'unavailable' }, 503);
+			if (!memberCanView(channel, member)) return c.json({ error: 'member-cannot-see' }, 409);
+			// Checked again in the transaction: the members may have changed
+			// while Discord was asked.
+			const result = applyModeratorEntryChanges(
+				server.id,
+				id,
+				target.user_id,
+				moderatorId,
+				batch.obtained,
+				batch.missing,
+				now(),
+			);
+			if (result === undefined) return notFound(c);
+			if (result === 'not-joined') return c.json({ error: 'members-changed' }, 409);
+			const changed = result.obtained.length + result.missing.length;
+			if (changed === 0) return c.json({ changed, skipped: result.skipped, told: false });
+			// Read before the message is sent, which may finish after shutdown
+			// has closed the database.
+			const items = getItems(id);
+			const namesOf = (ids: number[]) => {
+				const wanted = new Set(ids);
+				return items.filter((item) => wanted.has(item.id)).map((item) => item.name);
+			};
+			const content = dashboardEntriesNotice({
+				memberId: target.user_id,
+				moderatorId,
+				collectionName: collection.name,
+				obtained: namesOf(result.obtained),
+				missing: namesOf(result.missing),
+			});
+			// The change stands if Discord refuses the message; the page asks
+			// the moderator to tell the member (decisions 0023 and 0024).
+			let told = true;
+			try {
+				await channel.send({ content, allowedMentions: { users: [target.user_id] } });
+			} catch (error) {
+				told = false;
+				console.error(`Dashboard: couldn't tell ${target.user_id} of a moderator's change to their entries:`, error);
+			}
+			return c.json({ changed, skipped: result.skipped, told });
+		},
+	);
+
+	// A moderator taking a member out of a collection with their entries
+	// (decision 0024): the Save's checks, except that a member who has left
+	// the server is taken out without a notice, as no channel can reach them
+	// and the rule would keep their entries for good (decision 0023's one
+	// exception). `notice` says which: 'sent', 'refused' by Discord after the
+	// change (the page asks the moderator to tell them), or 'left-server'.
+	app.post(
+		'/api/servers/:guildId/collections/:collectionId/members/remove',
+		requires('moderator'),
+		settingsLimit,
+		async (c) => {
+			const server = c.get('server');
+			const id = collectionIdOf(c);
+			if (id === null) return notFound(c);
+			if (!c.req.header('content-type')?.startsWith('application/json')) {
+				return c.json({ error: 'unsupported-content-type' }, 415);
+			}
+			const removal = readMemberRemoval(await c.req.json().catch(() => null));
+			if (!removal) return c.json({ error: 'invalid' }, 400);
+			const fresh = await freshRights(c);
+			if (!fresh) return notFound(c);
+			if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
+			if (!fresh.moderator) return c.json({ error: 'not-moderator' }, 403);
+			const collection = getCollection(server.id, id);
+			const guild = guildIn(server.id);
+			if (!collection || !guild) return notFound(c);
+			const { place, joinedAt } = removal.member;
+			const target = getMembers(id)[place];
+			if (target?.joined_at !== joinedAt) return c.json({ error: 'members-changed' }, 409);
+			const moderatorId = c.get('session').user_id;
+			// Leaving is the member's own to do, with /collection leave.
+			if (target.user_id === moderatorId) return c.json({ error: 'yourself' }, 400);
+			// Read before Discord is asked, as shutdown may close the database meanwhile.
+			const { noticesChannelId } = getServerSettings(server.id);
+			const member = await memberToNotify(guild, target.user_id);
+			if (!member) return c.json({ error: 'unavailable' }, 503);
+			let channel: PostableChannel | null = null;
+			if (member !== 'left') {
+				const found = noticesChannelToPost(guild, noticesChannelId);
+				if (typeof found === 'string') return c.json({ error: found }, 409);
+				if (!memberCanView(found, member)) return c.json({ error: 'member-cannot-see' }, 409);
+				channel = found;
+			}
+			// By when they joined too: they may have left, or left and joined
+			// again, while Discord was asked.
+			const entries = takeOutMember(server.id, id, target.user_id, joinedAt);
+			if (entries === undefined) return notFound(c);
+			if (entries === 'not-member') return c.json({ error: 'members-changed' }, 409);
+			if (!channel) return c.json({ entries, notice: 'left-server' });
+			const content = memberRemovedNotice({
+				memberId: target.user_id,
+				moderatorId,
+				collectionName: collection.name,
+				entries,
+				onDashboard: true,
+			});
+			try {
+				await channel.send({ content, allowedMentions: { users: [target.user_id] } });
+			} catch (error) {
+				console.error(`Dashboard: couldn't tell ${target.user_id} they were taken out of collection ${id}:`, error);
+				return c.json({ entries, notice: 'refused' });
+			}
+			return c.json({ entries, notice: 'sent' });
+		},
+	);
+
+	// The catalog's writes (B8e), as /collectionadmin's catalog subcommands,
+	// for a server's admins (decision 0025). None pings anyone, so they apply
+	// at once, a delete after the page's confirmation. JSON only, as the other
+	// writes; refusals the admin can act on (a name taken, the limit) are 409s.
+	// The admin afresh first (decision 0012): a role taken away within the 30 s
+	// answer counts.
+	const freshAdmin = async (c: Context<Env>) => {
+		const fresh = await freshRights(c);
+		if (!fresh) return notFound(c);
+		if (fresh.inTimeout) return c.json({ error: 'timed-out' }, 403);
+		if (!fresh.admin) return c.json({ error: 'not-admin' }, 403);
+		return null;
+	};
+	const readNameBody = async (c: Context<Env>) =>
+		c.req.header('content-type')?.startsWith('application/json')
+			? readCollectionName(await c.req.json().catch(() => null))
+			: undefined;
+	const nameRefused = (c: Context<Env>, name: string | null | undefined) =>
+		name === undefined
+			? c.json({ error: 'unsupported-content-type' }, 415)
+			: name === null
+				? c.json({ error: 'invalid' }, 400)
+				: null;
+
+	app.post('/api/servers/:guildId/collections', requires('admin'), settingsLimit, async (c) => {
+		const name = await readNameBody(c);
+		const refused = nameRefused(c, name);
+		if (refused) return refused;
+		const notAdmin = await freshAdmin(c);
+		if (notAdmin) return notAdmin;
+		const result = createCollection(c.get('server').id, name!, now());
+		if (!result.ok) {
+			const { error } = result;
+			return error === 'invalid' ? c.json({ error }, 400) : c.json({ error }, 409);
+		}
+		return c.json({ id: result.value.id, name: result.value.name });
+	});
+
+	app.get('/api/servers/:guildId/collections/:collectionId/catalog', requires('admin'), (c) => {
+		const id = collectionIdOf(c);
+		const catalog = id === null ? undefined : catalogOf(c.get('server').id, id);
+		return catalog ? c.json(catalog) : notFound(c);
+	});
+
+	app.post('/api/servers/:guildId/collections/:collectionId/rename', requires('admin'), settingsLimit, async (c) => {
+		const id = collectionIdOf(c);
+		if (id === null) return notFound(c);
+		const name = await readNameBody(c);
+		const refused = nameRefused(c, name);
+		if (refused) return refused;
+		const notAdmin = await freshAdmin(c);
+		if (notAdmin) return notAdmin;
+		const result = renameCollection(c.get('server').id, id, name!);
+		if (!result.ok) {
+			const { error } = result;
+			if (error === 'not_found') return notFound(c);
+			return error === 'invalid' ? c.json({ error }, 400) : c.json({ error }, 409);
+		}
+		return c.json({ name: result.value.name });
+	});
+
+	// Deleting twice deletes once: `deleted` is false if it had gone already,
+	// as another admin may have deleted it while this one confirmed.
+	app.post('/api/servers/:guildId/collections/:collectionId/delete', requires('admin'), async (c) => {
+		const id = collectionIdOf(c);
+		if (id === null) return notFound(c);
+		const notAdmin = await freshAdmin(c);
+		if (notAdmin) return notAdmin;
+		return c.json({ deleted: deleteCollection(c.get('server').id, id) });
+	});
+
+	// The catalog's items (B8f), as `/collectionadmin item add`, `edit` and
+	// `remove`, with the collections' checks above. The body's JSON, read
+	// before Discord is asked, as the other writes read theirs.
+	const jsonBody = async (c: Context<Env>) =>
+		c.req.header('content-type')?.startsWith('application/json') ? await c.req.json().catch(() => null) : undefined;
+
+	app.post('/api/servers/:guildId/collections/:collectionId/items', requires('admin'), settingsLimit, async (c) => {
+		const id = collectionIdOf(c);
+		if (id === null) return notFound(c);
+		const body = await jsonBody(c);
+		if (body === undefined) return c.json({ error: 'unsupported-content-type' }, 415);
+		const item = readNewItem(body);
+		if (!item) return c.json({ error: 'invalid' }, 400);
+		const notAdmin = await freshAdmin(c);
+		if (notAdmin) return notAdmin;
+		const result = addItem(c.get('server').id, id, item);
+		if (!result.ok) {
+			const { error } = result;
+			if (error === 'not_found') return notFound(c);
+			return error === 'invalid' ? c.json({ error }, 400) : c.json({ error }, 409);
+		}
+		const { id: itemId, name, category } = result.value;
+		return c.json({ id: itemId, name, category });
+	});
+
+	app.post(
+		'/api/servers/:guildId/collections/:collectionId/items/edit',
+		requires('admin'),
+		settingsLimit,
+		async (c) => {
+			const id = collectionIdOf(c);
+			if (id === null) return notFound(c);
+			const body = await jsonBody(c);
+			if (body === undefined) return c.json({ error: 'unsupported-content-type' }, 415);
+			const edit = readItemEdit(body);
+			if (!edit) return c.json({ error: 'invalid' }, 400);
+			const notAdmin = await freshAdmin(c);
+			if (notAdmin) return notAdmin;
+			const { item, ...changes } = edit;
+			// The item's id is only what the page sent: it must be this collection's.
+			const result = updateItem(c.get('server').id, item, changes, id);
+			if (!result.ok) {
+				const { error } = result;
+				if (error === 'not_found') return notFound(c);
+				return error === 'invalid' ? c.json({ error }, 400) : c.json({ error }, 409);
+			}
+			const { name, category } = result.value;
+			return c.json({ id: item, name, category });
+		},
+	);
+
+	// Removing several at once, after a bad import: one transaction, items
+	// gone meanwhile skipped and not counted.
+	app.post(
+		'/api/servers/:guildId/collections/:collectionId/items/remove',
+		requires('admin'),
+		entriesLimit,
+		async (c) => {
+			const id = collectionIdOf(c);
+			if (id === null) return notFound(c);
+			const body = await jsonBody(c);
+			if (body === undefined) return c.json({ error: 'unsupported-content-type' }, 415);
+			const items = readItemIds(body);
+			if (!items) return c.json({ error: 'invalid' }, 400);
+			const notAdmin = await freshAdmin(c);
+			if (notAdmin) return notAdmin;
+			const removed = deleteItems(c.get('server').id, id, items);
+			return removed === undefined ? notFound(c) : c.json({ removed });
+		},
+	);
+
+	// A CSV of items (B8g), as `/collectionadmin item import`: the file's
+	// bytes as text/csv, which a page elsewhere can't send without the
+	// browser asking first, as with JSON. UTF-8 or refused, as the command
+	// refuses it: Excel's plain CSV in another encoding would garble names.
+	app.post('/api/servers/:guildId/collections/:collectionId/import', requires('admin'), importLimit, async (c) => {
+		const id = collectionIdOf(c);
+		if (id === null) return notFound(c);
+		if (!c.req.header('content-type')?.startsWith('text/csv')) {
+			return c.json({ error: 'unsupported-content-type' }, 415);
+		}
+		let text: string;
+		try {
+			text = new TextDecoder('utf-8', { fatal: true }).decode(await c.req.arrayBuffer());
+		} catch {
+			return c.json({ error: 'not-utf8' }, 400);
+		}
+		const notAdmin = await freshAdmin(c);
+		if (notAdmin) return notAdmin;
+		const result = importCatalog(c.get('server').id, id, text);
+		if (!result) return notFound(c);
+		const { added, duplicates, overLimit, invalid, invalidLines } = result;
+		return c.json({ added, duplicates, overLimit, invalid, invalidLines: invalidLines.slice(0, SHOWN_INVALID_LINES) });
+	});
+
+	// A collection as the command's spreadsheet, without the member ID column:
+	// the site sends no user IDs (decision 0021, the owner's call of
+	// 2026-12-08). Members are named as the page names them, a name Discord
+	// hasn't given being "Unknown member" with their place. A read, so the
+	// 30 s answer will do, as for the catalog's.
+	app.get('/api/servers/:guildId/collections/:collectionId/export', requires('admin'), async (c) => {
+		const server = c.get('server');
+		const id = collectionIdOf(c);
+		const collection = id === null ? undefined : getCollection(server.id, id);
+		const guild = guildIn(server.id);
+		if (!collection || !guild) return notFound(c);
+		// Read before the wait for names: shutdown closes the database after it.
+		const data = readExport(collection);
+		const memberOf = await memberNames.lookup(
+			guild,
+			data.members.map((member) => member.userId),
+		);
+		// The lookup waits 1.5 s, and Discord names 100 members a request, 20
+		// requests a minute: soon after a restart, a large collection's file
+		// would keep many as Unknown for good, where the page fills them in at
+		// its next read. Counted, so the page can say so and offer a retry.
+		let unnamed = 0;
+		const csv = exportCsv(
+			data,
+			(userId, place) => {
+				const name = memberOf(userId)?.displayName;
+				if (name !== undefined) return name;
+				unnamed++;
+				return `Unknown member ${place + 1}`;
+			},
+			{ memberIds: false },
+		);
+		// A byte order mark, so Excel reads accented names as UTF-8, as the command's file has.
+		return c.body(`\uFEFF${csv}`, 200, {
+			'Content-Type': 'text/csv; charset=utf-8',
+			// The name is a slug of ASCII letters, digits and dashes, so it needs no quoting rules.
+			'Content-Disposition': `attachment; filename="${exportFileName(collection.name)}"`,
+			'Cache-Control': 'no-store',
+			'Unnamed-Members': String(unnamed),
+		});
+	});
 
 	app.get('/servers', async (c) => {
 		// A plain member sees a server only where there's a Minecraft server to
-		// link. Read once, so the list and its links agree.
-		const withBridges = new Set(
-			[...(options.client?.guilds.cache.values() ?? [])]
-				.map((guild) => guild.id)
-				.filter((id) => getGuildBridges(id).length > 0),
-		);
+		// link or a collection to open. Read once, so the list and its links agree.
+		const guildIds = [...(options.client?.guilds.cache.values() ?? [])].map((guild) => guild.id);
+		const withBridges = new Set(guildIds.filter((id) => getGuildBridges(id).length > 0));
+		const withCollections = new Set(guildIds.filter((id) => getCollections(id).length > 0));
 		const hasBridges = (guildId: string) => withBridges.has(guildId);
-		const servers = access ? await access.serversWithRights(c.get('session').user_id, hasBridges) : [];
-		return c.html(serversPage(servers.map((server) => ({ ...server, hasBridges: hasBridges(server.id) }))));
+		const hasCollections = (guildId: string) => withCollections.has(guildId);
+		const servers = access
+			? await access.serversWithRights(c.get('session').user_id, (id) => hasBridges(id) || hasCollections(id))
+			: [];
+		return c.html(
+			serversPage(
+				servers.map((server) => ({
+					...server,
+					hasBridges: hasBridges(server.id),
+					hasCollections: hasCollections(server.id),
+				})),
+			),
+		);
 	});
 
-	app.get('/servers/:guildId', requires('server'), (c) => {
+	app.get('/servers/:guildId', requires('admin'), (c) => {
 		const server = c.get('server');
 		const time = now();
 		const masterEnabled = isGuildMasterEnabled(server.id);
@@ -435,7 +1099,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return c.html(serverPage(server, { masterEnabled, reminders, max: MAX_REMINDERS_PER_GUILD, now: time }));
 	});
 
-	app.get('/servers/:guildId/minecraft', requires('bridges'), (c) => {
+	app.get('/servers/:guildId/minecraft', requires('admin'), (c) => {
 		const server = c.get('server');
 		const channels = guildIn(server.id)?.channels.cache;
 		const channel = (id: string) => ({ id, name: channels?.get(id)?.name ?? null });
@@ -447,14 +1111,22 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			announced: bridge.announced_channel_id === bridge.chat_channel_id,
 			state: hub.stateOf(bridge.id),
 		}));
-		const roleId = getMinecraftGuildSettings(server.id)?.allowed_role_id ?? null;
 		const roles = guildIn(server.id)?.roles.cache;
-		const allowedRole = roleId === null ? null : { id: roleId, name: roles?.get(roleId)?.name ?? null };
-		return c.html(minecraftPage(server, { bridges, max: MAX_BRIDGES_PER_GUILD, allowedRole, isOwner: server.owner }));
+		const adminRoles = getServerSettings(server.id).adminRoleIds.map((id) => ({
+			id,
+			name: roles?.get(id)?.name ?? null,
+		}));
+		return c.html(
+			minecraftPage(server, {
+				bridges,
+				max: MAX_BRIDGES_PER_GUILD,
+				adminRoles,
+			}),
+		);
 	});
 
-	// Roles the owner may allow: not @everyone (its id is the server's), which
-	// would make every member a manager, nor one an integration holds, which
+	// Roles that may be chosen: not @everyone (its id is the server's), which
+	// would give every member the right, nor one an integration holds, which
 	// can't be given to members. Highest first, as Discord lists them.
 	const roleChoices = (guildId: string): RoleChoice[] => {
 		const roles = guildIn(guildId)?.roles.cache;
@@ -464,32 +1136,172 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			.sort((a, b) => b.position - a.position)
 			.map(({ id, name }) => ({ id, name }));
 	};
-	const rolePageFor = (server: ServerRights, problem?: 'unknown-role') =>
-		rolePage(server, {
-			choices: roleChoices(server.id),
-			current: getMinecraftGuildSettings(server.id)?.allowed_role_id ?? null,
-			...(problem && { problem }),
-		});
+	// Who sees members' usernames on the collections page (decision 0021), for
+	// the owner's page in /app. A chosen role the server no longer has (deleted
+	// while the bot was down) isn't shown, and goes at the next save.
+	const usernameSettingsOf = (guildId: string) => {
+		const choices = roleChoices(guildId);
+		const offered = new Set(choices.map((choice) => choice.id));
+		const settings = getUsernameSettings(guildId);
+		return {
+			manageServer: settings.manageServer,
+			roleIds: settings.roleIds.filter((id) => offered.has(id)),
+			choices,
+			maxRoles: MAX_USERNAME_ROLES,
+		};
+	};
 
-	app.get('/servers/:guildId/minecraft/role', requires('owner'), (c) => c.html(rolePageFor(c.get('server'))));
+	app.get('/api/servers/:guildId/collection-settings', requires('owner'), (c) =>
+		c.json(usernameSettingsOf(c.get('server').id)),
+	);
 
-	app.post('/servers/:guildId/minecraft/role', requires('owner'), smallForm, async (c) => {
+	app.post('/api/servers/:guildId/collection-settings', requires('owner'), settingsLimit, async (c) => {
 		const server = c.get('server');
+		if (!c.req.header('content-type')?.startsWith('application/json')) {
+			return c.json({ error: 'unsupported-content-type' }, 415);
+		}
+		const settings = readUsernameSettings(await c.req.json().catch(() => null));
+		if (!settings) return c.json({ error: 'invalid' }, 400);
 		// After the server changes hands, the cached answer still calls the
 		// former owner its owner for up to 30 s.
 		const fresh = await freshRights(c);
 		if (!fresh?.owner) return notFound(c);
-		const role = formText(await c.req.parseBody(), 'role');
-		if (role === '') {
-			setAllowedRole(server.id, null);
-		} else {
-			if (!roleChoices(server.id).some((choice) => choice.id === role)) {
-				return c.html(rolePageFor(server, 'unknown-role'), 400);
-			}
-			setAllowedRole(server.id, role);
+		const offered = new Set(roleChoices(server.id).map((choice) => choice.id));
+		if (!settings.roleIds.every((id) => offered.has(id))) return c.json({ error: 'unknown-role' }, 400);
+		const saved = setUsernameSettings(server.id, settings);
+		if (!saved.ok) return c.json({ error: saved.error }, 400);
+		return c.json(usernameSettingsOf(server.id));
+	});
+
+	// The server's settings every feature reads (decision 0025), for /app's
+	// settings page: its admins' to see. A role the server no longer has
+	// (deleted while the bot was down) isn't shown, and goes at the next save.
+	const roleSettingsOf = (guildId: string) => {
+		const offered = new Set(roleChoices(guildId).map((choice) => choice.id));
+		const settings = getServerSettings(guildId);
+		return {
+			manageServerIsAdmin: settings.manageServerIsAdmin,
+			adminRoleIds: settings.adminRoleIds.filter((id) => offered.has(id)),
+			moderatorRoleIds: settings.moderatorRoleIds.filter((id) => offered.has(id)),
+		};
+	};
+	const settingsPageOf = (guildId: string, canChangeAdmins: boolean) => ({
+		...roleSettingsOf(guildId),
+		choices: roleChoices(guildId),
+		maxRoles: MAX_ROLES_PER_TIER,
+		canChangeAdmins,
+	});
+
+	app.get('/api/servers/:guildId/settings', requires('admin'), (c) => {
+		const server = c.get('server');
+		return c.json(settingsPageOf(server.id, server.changeAdmins));
+	});
+
+	app.post('/api/servers/:guildId/settings', requires('admin'), roleSettingsLimit, async (c) => {
+		const server = c.get('server');
+		if (!c.req.header('content-type')?.startsWith('application/json')) {
+			return c.json({ error: 'unsupported-content-type' }, 415);
 		}
-		// Nothing secret in the answer, so back to the list: a reload doesn't send it again.
-		return c.redirect(`/servers/${server.id}/minecraft`, 303);
+		const sent = readRoleSettings(await c.req.json().catch(() => null));
+		if (!sent) return c.json({ error: 'invalid' }, 400);
+		// Someone who lost a role or Administrator within the 30 s answer is
+		// refused (decision 0012).
+		const fresh = await freshRights(c);
+		if (!fresh?.admin) return notFound(c);
+		const offered = new Set(roleChoices(server.id).map((choice) => choice.id));
+		if (![...sent.adminRoleIds, ...sent.moderatorRoleIds].every((id) => offered.has(id))) {
+			return c.json({ error: 'unknown-role' }, 400);
+		}
+		// An admin by role or Manage Server changes the moderators only: who the
+		// admins are is the owner's and Administrators' (decision 0025). Sent
+		// back as the page received them, so the same order, or it's a change.
+		const current = roleSettingsOf(server.id);
+		const adminsChanged =
+			sent.manageServerIsAdmin !== current.manageServerIsAdmin ||
+			sent.adminRoleIds.join() !== current.adminRoleIds.join();
+		if (adminsChanged && !fresh.changeAdmins) return c.json({ error: 'admins-not-yours' }, 403);
+		const saved = saveRoleSettings(server.id, sent);
+		if (!saved.ok) return c.json({ error: saved.error }, 400);
+		return c.json(settingsPageOf(server.id, fresh.changeAdmins));
+	});
+
+	// Which admin and moderator roles can't use the admin commands in Discord
+	// yet (decision 0025). Asked of Discord on each request, as the page asks
+	// only when opened or told to check again, and its whole point is to show
+	// a change just made in Integrations. 503 if Discord can't be read, so the
+	// page gives the step alone.
+	app.get('/api/servers/:guildId/settings/command-access', requires('admin'), async (c) => {
+		const server = c.get('server');
+		const guild = guildIn(server.id);
+		// Read before Discord is asked: its answer may come after shutdown has
+		// closed the database (a read took up to 2.6 s, past CLOSE_GRACE_MS).
+		const { adminRoleIds, moderatorRoleIds } = roleSettingsOf(server.id);
+		const overrides = guild && options.commandOverrides ? await options.commandOverrides(server.id) : null;
+		if (!guild || !overrides) return c.json({ error: 'unavailable' }, 503);
+		const roleOf = (id: string): AccessRole[] => {
+			const role = guild.roles.cache.get(id);
+			return role ? [{ id, name: role.name, permissions: role.permissions.bitfield }] : [];
+		};
+		const everyone = guild.roles.cache.get(server.id)?.permissions.bitfield ?? 0n;
+		return c.json({
+			botName: overrides.botName,
+			commands: commandAccessIn(server.id, overrides, everyone, {
+				admin: adminRoleIds.flatMap(roleOf),
+				moderator: moderatorRoleIds.flatMap(roleOf),
+			}),
+		});
+	});
+
+	// The notices channel (decisions 0024 and 0025). Which channels an admin
+	// may choose depends on their own permissions in each, which the 30 s
+	// answer doesn't hold, so they're fetched afresh; asked on its own, as
+	// command access is, so the rest of the page doesn't wait on Discord.
+	const freshMember = async (guild: DashboardGuild, userId: string) => {
+		try {
+			return await guild.members.fetch({ user: userId, force: true, cache: false });
+		} catch (error) {
+			if (!isNoLongerMember(error)) {
+				console.error(`Dashboard: couldn't fetch member ${userId} in ${guild.id}:`, error);
+			}
+			return null;
+		}
+	};
+	const noticesChannelOf = (guild: DashboardGuild, admin: object, channelId: string | null) => ({
+		current: noticesChannelState(guild, admin, channelId),
+		choices: noticesChannelChoices(guild, admin),
+	});
+
+	app.get('/api/servers/:guildId/settings/notices-channel', requires('admin'), async (c) => {
+		const server = c.get('server');
+		const guild = guildIn(server.id);
+		// Read before Discord is asked, which may answer after shutdown has
+		// closed the database.
+		const { noticesChannelId } = getServerSettings(server.id);
+		const admin = guild && (await freshMember(guild, c.get('session').user_id));
+		if (!guild || !admin) return notFound(c);
+		return c.json(noticesChannelOf(guild, admin, noticesChannelId));
+	});
+
+	app.post('/api/servers/:guildId/settings/notices-channel', requires('admin'), settingsLimit, async (c) => {
+		const server = c.get('server');
+		if (!c.req.header('content-type')?.startsWith('application/json')) {
+			return c.json({ error: 'unsupported-content-type' }, 415);
+		}
+		const sent = readNoticesChannel(await c.req.json().catch(() => null));
+		if (!sent) return c.json({ error: 'invalid' }, 400);
+		// Two calls to Discord: the rights afresh (decision 0012), then the
+		// member for their permissions in the channel, which the rights don't keep.
+		const fresh = await freshRights(c);
+		const guild = guildIn(server.id);
+		const admin = fresh?.admin && guild ? await freshMember(guild, c.get('session').user_id) : null;
+		if (!guild || !admin) return notFound(c);
+		// A channel the bot can't post in is accepted, and the page says so: the
+		// admin may grant the bot its permissions after choosing.
+		if (sent.channelId !== null && !adminMayChoose(guild, admin, sent.channelId)) {
+			return c.json({ error: 'unusable-channel' }, 400);
+		}
+		setNoticesChannel(server.id, sent.channelId);
+		return c.json(noticesChannelOf(guild, admin, sent.channelId));
 	});
 
 	const pairingOff = (c: Context) =>
@@ -497,7 +1309,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	const atLimit = (guildId: string) => getGuildBridges(guildId).length >= MAX_BRIDGES_PER_GUILD;
 	const pairForm = (guildId: string, userId: string) => `pair:${guildId}:${userId}`;
 
-	app.get('/servers/:guildId/minecraft/new', requires('bridges'), async (c) => {
+	app.get('/servers/:guildId/minecraft/new', requires('admin'), async (c) => {
 		const server = c.get('server');
 		if (!options.pairing) return pairingOff(c);
 		if (atLimit(server.id)) return c.html(addBridgePage(server, { kind: 'limit', max: MAX_BRIDGES_PER_GUILD }));
@@ -512,7 +1324,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	app.post(
 		'/servers/:guildId/minecraft/new',
-		requires('bridges'),
+		requires('admin'),
 		// The form has three short fields; anything much larger isn't it.
 		formLimit(8 * 1024),
 		async (c) => {
@@ -637,7 +1449,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		}
 	};
 
-	app.get('/servers/:guildId/minecraft/bridges/:bridgeId', requires('bridges'), (c) => {
+	app.get('/servers/:guildId/minecraft/bridges/:bridgeId', requires('admin'), (c) => {
 		const bridge = bridgeIn(c);
 		if (!bridge) return notFound(c);
 		return c.html(bridgeSettingsPage(c.get('server'), settingsView(bridge)));
@@ -647,14 +1459,14 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// the answer holds nothing secret.
 	app.post(
 		'/servers/:guildId/minecraft/bridges/:bridgeId',
-		requires('bridges'),
+		requires('admin'),
 		// Four short fields, the post switches and the down section (an emoji is at most about 130 bytes
 		// percent-encoded); a name of 80 characters percent-encoded is under 1 KiB.
 		formLimit(4 * 1024),
 		async (c) => {
 			const server = c.get('server');
 			const fresh = await freshRights(c);
-			if (!fresh?.manageBridges) return notFound(c);
+			if (!fresh?.admin) return notFound(c);
 			// Looked up after that await, as it may have been removed meanwhile.
 			const bridge = bridgeIn(c);
 			if (!bridge) return notFound(c);
@@ -705,10 +1517,10 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	// One player's picture, set or removed (an empty picture). No token, as
 	// for the settings: sending it twice changes nothing.
-	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/pictures', requires('bridges'), smallForm, async (c) => {
+	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/pictures', requires('admin'), smallForm, async (c) => {
 		const server = c.get('server');
 		const fresh = await freshRights(c);
-		if (!fresh?.manageBridges) return notFound(c);
+		if (!fresh?.admin) return notFound(c);
 		const body = await c.req.parseBody();
 		// Looked up after the last await: a bridge removed meanwhile would get
 		// a picture row no remove deletes, and settings saved meanwhile would be
@@ -737,10 +1549,10 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// managers remove any, not only their own. No token or page that asks first: removing twice finds
 	// nothing, and the player can link again. A connected helper is told, so
 	// the player's chat stops showing the member's picture.
-	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/links/remove', requires('bridges'), smallForm, async (c) => {
+	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/links/remove', requires('admin'), smallForm, async (c) => {
 		const server = c.get('server');
 		const fresh = await freshRights(c);
-		if (!fresh?.manageBridges) return notFound(c);
+		if (!fresh?.admin) return notFound(c);
 		const body = await c.req.parseBody();
 		const bridge = bridgeIn(c);
 		if (!bridge) return notFound(c);
@@ -890,7 +1702,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return c.redirect(`/servers/${server.id}/minecraft/accounts${showSkins ? '?skins=show' : ''}#pictures`, 303);
 	});
 
-	app.get('/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requires('bridges'), (c) => {
+	app.get('/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requires('admin'), (c) => {
 		const server = c.get('server');
 		// As its POST: the new config names the dashboard's public origin.
 		if (!options.pairing || !auth) return pairingOff(c);
@@ -900,7 +1712,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return c.html(regeneratePage(server, { kind: 'confirm', bridge: bridgeRef(bridge), token }));
 	});
 
-	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requires('bridges'), smallForm, async (c) => {
+	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requires('admin'), smallForm, async (c) => {
 		const server = c.get('server');
 		const pairing = options.pairing;
 		if (!pairing || !auth) return pairingOff(c);
@@ -949,7 +1761,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		);
 	});
 
-	app.get('/servers/:guildId/minecraft/bridges/:bridgeId/remove', requires('bridges'), (c) => {
+	app.get('/servers/:guildId/minecraft/bridges/:bridgeId/remove', requires('admin'), (c) => {
 		if (!options.pairing) return pairingOff(c);
 		const bridge = bridgeIn(c);
 		if (!bridge) return notFound(c);
@@ -958,7 +1770,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	// No one-time token: nothing in the answer is secret, and removing twice
 	// finds nothing the second time.
-	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/remove', requires('bridges'), smallForm, async (c) => {
+	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/remove', requires('admin'), smallForm, async (c) => {
 		const server = c.get('server');
 		if (!options.pairing) return pairingOff(c);
 		const bridge = bridgeIn(c);
@@ -997,6 +1809,9 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		deleteCookie(c, SESSION_COOKIE, cookieOptions);
 		return c.redirect('/', 303);
 	});
+
+	// /app reads every /api/ answer as JSON; other paths keep Hono's plain 404.
+	app.notFound((c) => (isApi(c) ? notFound(c) : c.text('404 Not Found', 404)));
 
 	registerHelperRoutes(app, {
 		hub,

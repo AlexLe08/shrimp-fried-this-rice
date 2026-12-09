@@ -77,7 +77,7 @@ That last finding would have been a silent outage: the scheduler counts 50013 as
 - **CD with a human checkpoint:** merging triggers a deploy job that waits for one-click approval through a GitHub Environment, then SSHes into the VM, resets it to `origin/main`, installs, restarts the service, re-registers commands and waits for the bot to log in. The SSH key and host are repository secrets; nothing about the VM is in the code.
 - **Schema migrations:** versioned with SQLite's `user_version`, run in one transaction at startup. The first one added a column that production's database took on its next deploy.
 - **Written decisions:** decision records (`docs/decisions/`) capture the choices that shape the bot and the workflow. The roadmap (`docs/roadmap.md`) records what was done, what's next, and the incidents behind each change.
-- **Workflow:** since November 2026 the work has gone through Claude Code under a fixed process: a git worktree per task, small squash-merged pull requests, a review pass before each PR opens, and only me approving merges and deploys. `CLAUDE.md` holds the rules it works under.
+- **Workflow:** since November 2026 the work has gone through Claude Code under a fixed process: a git worktree per task, small squash-merged pull requests, a review pass before each PR opens, and only me approving merges and deploys. `AGENTS.md` holds the rules it works under (Claude Code reads it through `CLAUDE.md`), and since December 2026 other agents read the same file, handing off through `docs/status.md`.
 - **Free tier only:** the whole thing runs on Oracle Cloud's Always Free tier and GitHub Actions' free minutes.
 
 ## What I'd do differently
