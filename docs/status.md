@@ -7,10 +7,11 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-09 by claude
 - Issue: none
-- Branch: `claude/refactor-collections`: a refactor of the collections
-  code after B8, no behaviour change, finished (the roadmap's "Refactor
-  after B8"); the PR waits on review. Merging restarts the bot.
-- Done: B8 (#159 to #164); #159 (AGENTS.md) is the last change on `main`.
-- Next: after this PR, a `test:` PR turning the catalog routes' scattered
-  guard tests (`test/dashboard/catalog.test.ts`) into one table.
+- Branch: `claude/test-catalog-guards`: one table in
+  `test/dashboard/catalog.test.ts` for every catalog write's checks past
+  the guard (body type, timeout, role taken), replacing 13 tests that
+  each checked one route. Finished; the PR waits on review. Tests only,
+  but merging restarts the bot.
+- Done: the refactor after B8 (#165), the last change on `main`.
+- Next: nothing picked. The roadmap's Next up holds the order.
 - Open questions: decision 0026 waits on the owner's Why to be accepted.

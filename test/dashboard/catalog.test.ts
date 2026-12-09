@@ -163,53 +163,6 @@ describe('POST /api/servers/:guildId/collections', () => {
 		expect(await response.json()).toEqual({ error: 'invalid' });
 		expect(names()).toEqual([]);
 	});
-
-	it('takes only JSON', async () => {
-		const { app } = setUp();
-
-		const response = await app.request(
-			...post('/api/servers/g1/collections', 'id-admin-1111', 'name=Minions', {
-				'content-type': 'application/x-www-form-urlencoded',
-			}),
-		);
-
-		expect(response.status).toBe(415);
-		expect(names()).toEqual([]);
-	});
-
-	it('answers a moderator as a stranger, creating nothing', async () => {
-		const { app } = setUp();
-
-		const response = await app.request(...post('/api/servers/g1/collections', 'id-mod-2222', { name: 'Minions' }));
-
-		expect(response.status).toBe(404);
-		expect(names()).toEqual([]);
-	});
-
-	// Decision 0012: the guard's answer is kept 30 s; a write asks Discord again.
-	it('refuses an admin whose role was taken since the answer the guard kept, and says why', async () => {
-		const { app } = setUp();
-		await app.request('/api/servers/g1/collections', { headers: signedIn('id-admin-1111') });
-		setRoles('g1', { admin: [] });
-
-		const response = await app.request(...post('/api/servers/g1/collections', 'id-admin-1111', { name: 'Minions' }));
-
-		expect(response.status).toBe(403);
-		expect(await response.json()).toEqual({ error: 'not-admin' });
-		expect(names()).toEqual([]);
-	});
-
-	it('refuses an admin put in timeout since the answer the guard kept', async () => {
-		const { app, memberList } = setUp();
-		await app.request('/api/servers/g1/collections', { headers: signedIn('id-admin-1111') });
-		memberList['id-admin-1111'] = 'timed out';
-
-		const response = await app.request(...post('/api/servers/g1/collections', 'id-admin-1111', { name: 'Minions' }));
-
-		expect(response.status).toBe(403);
-		expect(await response.json()).toEqual({ error: 'timed-out' });
-		expect(names()).toEqual([]);
-	});
 });
 
 describe('GET /api/servers/:guildId/collections/:collectionId/catalog', () => {
@@ -308,49 +261,6 @@ describe('POST /api/servers/:guildId/collections/:collectionId/rename', () => {
 		}
 		expect(names('g2')).toEqual(['Theirs']);
 	});
-
-	it('takes only JSON', async () => {
-		const { app } = setUp();
-		const c = collection();
-
-		const response = await app.request(
-			...post(`/api/servers/g1/collections/${c.id}/rename`, 'id-admin-1111', 'name=Mounts', {
-				'content-type': 'application/x-www-form-urlencoded',
-			}),
-		);
-
-		expect(response.status).toBe(415);
-		expect(getCollection('g1', c.id)?.name).toBe('FF14 Mounts');
-	});
-
-	it('refuses an admin put in timeout since the answer the guard kept', async () => {
-		const { app, memberList } = setUp();
-		const c = collection();
-		await app.request('/api/servers/g1/collections', { headers: signedIn('id-admin-1111') });
-		memberList['id-admin-1111'] = 'timed out';
-
-		const response = await app.request(
-			...post(`/api/servers/g1/collections/${c.id}/rename`, 'id-admin-1111', { name: 'Mounts' }),
-		);
-
-		expect(response.status).toBe(403);
-		expect(await response.json()).toEqual({ error: 'timed-out' });
-		expect(getCollection('g1', c.id)?.name).toBe('FF14 Mounts');
-	});
-
-	it('refuses an admin whose role was taken since the answer the guard kept', async () => {
-		const { app } = setUp();
-		const c = collection();
-		await app.request('/api/servers/g1/collections', { headers: signedIn('id-admin-1111') });
-		setRoles('g1', { admin: [] });
-
-		const response = await app.request(
-			...post(`/api/servers/g1/collections/${c.id}/rename`, 'id-admin-1111', { name: 'Mounts' }),
-		);
-
-		expect(response.status).toBe(403);
-		expect(getCollection('g1', c.id)?.name).toBe('FF14 Mounts');
-	});
 });
 
 describe('POST /api/servers/:guildId/collections/:collectionId/delete', () => {
@@ -385,29 +295,6 @@ describe('POST /api/servers/:guildId/collections/:collectionId/delete', () => {
 
 		expect(await response.json()).toEqual({ deleted: false });
 		expect(names('g2')).toEqual(['Theirs']);
-	});
-
-	it('answers a moderator as a stranger, deleting nothing', async () => {
-		const { app } = setUp();
-		const c = collection();
-
-		const response = await app.request(...post(`/api/servers/g1/collections/${c.id}/delete`, 'id-mod-2222'));
-
-		expect(response.status).toBe(404);
-		expect(names()).toEqual(['FF14 Mounts']);
-	});
-
-	it('refuses an admin whose role was taken since the answer the guard kept', async () => {
-		const { app } = setUp();
-		const c = collection();
-		await app.request('/api/servers/g1/collections', { headers: signedIn('id-admin-1111') });
-		setRoles('g1', { admin: [] });
-
-		const response = await app.request(...post(`/api/servers/g1/collections/${c.id}/delete`, 'id-admin-1111'));
-
-		expect(response.status).toBe(403);
-		expect(await response.json()).toEqual({ error: 'not-admin' });
-		expect(names()).toEqual(['FF14 Mounts']);
 	});
 });
 
@@ -501,20 +388,6 @@ describe("a collection's items", () => {
 
 			expect(response.status).toBe(404);
 			expect(getItems(theirs.id)).toEqual([]);
-		});
-
-		it('refuses an admin whose role was taken since the answer the guard kept', async () => {
-			const { app, c } = withItems();
-			await app.request('/api/servers/g1/collections', { headers: signedIn('id-admin-1111') });
-			setRoles('g1', { admin: [] });
-
-			const response = await app.request(
-				...post(`/api/servers/g1/collections/${c.id}/items`, 'id-admin-1111', { name: 'Tiger', category: '' }),
-			);
-
-			expect(response.status).toBe(403);
-			expect(await response.json()).toEqual({ error: 'not-admin' });
-			expect(getItems(c.id)).toHaveLength(3);
 		});
 	});
 
@@ -632,31 +505,6 @@ describe("a collection's items", () => {
 			expect(response.status).toBe(400);
 			expect(getItems(c.id)).toHaveLength(3);
 		});
-
-		it('answers a moderator as a stranger, removing nothing', async () => {
-			const { app, c, kirin } = withItems();
-
-			const response = await app.request(
-				...post(`/api/servers/g1/collections/${c.id}/items/remove`, 'id-mod-2222', { items: [kirin.id] }),
-			);
-
-			expect(response.status).toBe(404);
-			expect(getItems(c.id)).toHaveLength(3);
-		});
-
-		it('refuses an admin put in timeout since the answer the guard kept', async () => {
-			const { app, memberList, c, kirin } = withItems();
-			await app.request('/api/servers/g1/collections', { headers: signedIn('id-admin-1111') });
-			memberList['id-admin-1111'] = 'timed out';
-
-			const response = await app.request(
-				...post(`/api/servers/g1/collections/${c.id}/items/remove`, 'id-admin-1111', { items: [kirin.id] }),
-			);
-
-			expect(response.status).toBe(403);
-			expect(await response.json()).toEqual({ error: 'timed-out' });
-			expect(getItems(c.id)).toHaveLength(3);
-		});
 	});
 });
 
@@ -760,21 +608,6 @@ describe("a collection's CSV", () => {
 			expect(response.status).toBe(404);
 			expect(getItems(theirs.id)).toEqual([]);
 		});
-
-		it('refuses an admin whose role was taken since the answer the guard kept', async () => {
-			const { app } = setUp();
-			const c = collection();
-			await app.request('/api/servers/g1/collections', { headers: signedIn('id-admin-1111') });
-			setRoles('g1', { admin: [] });
-
-			const response = await app.request(
-				...postCsv(`/api/servers/g1/collections/${c.id}/import`, 'id-admin-1111', 'Kirin,Trials\n'),
-			);
-
-			expect(response.status).toBe(403);
-			expect(await response.json()).toEqual({ error: 'not-admin' });
-			expect(getItems(c.id)).toEqual([]);
-		});
 	});
 
 	describe('GET …/export', () => {
@@ -820,4 +653,79 @@ describe("a collection's CSV", () => {
 			expect(elsewhere.status).toBe(404);
 		});
 	});
+});
+
+// Every catalog write's own checks, past the guard: the body's type, then the
+// admin afresh (decision 0012), as the guard's answer is kept 30 s. A
+// moderator, whom the guard answers as a stranger, is servers.test.ts's
+// "by right".
+describe("the catalog's writes, past the guard", () => {
+	interface Write {
+		path: string;
+		/** Undefined for a write that reads no body. */
+		body?: string;
+		type?: string;
+	}
+	const json = (path: string, body: unknown): Write => ({
+		path,
+		body: JSON.stringify(body),
+		type: 'application/json',
+	});
+	const writes: Record<string, (c: Collection, itemId: number) => Write> = {
+		create: () => json('/api/servers/g1/collections', { name: 'Minions' }),
+		rename: (c) => json(`/api/servers/g1/collections/${c.id}/rename`, { name: 'Mounts' }),
+		delete: (c) => ({ path: `/api/servers/g1/collections/${c.id}/delete` }),
+		'item add': (c) => json(`/api/servers/g1/collections/${c.id}/items`, { name: 'Tiger', category: '' }),
+		'item edit': (c, itemId) => json(`/api/servers/g1/collections/${c.id}/items/edit`, { item: itemId, name: 'Ifrit' }),
+		'item remove': (c, itemId) => json(`/api/servers/g1/collections/${c.id}/items/remove`, { items: [itemId] }),
+		import: (c) => ({ path: `/api/servers/g1/collections/${c.id}/import`, body: 'Tiger,Trials\n', type: 'text/csv' }),
+	};
+
+	it.each(Object.keys(writes))(
+		'%s refuses another type of body, then an admin put in timeout or whose role was taken, changing nothing',
+		async (name) => {
+			const c = collection();
+			const kirin = addItem('g1', c.id, { name: 'Kirin', category: 'Trials' });
+			if (!kirin.ok) throw new Error(kirin.error);
+			joinCollection('g1', c.id, 'id-plain-3333', NOW);
+			markObtained('g1', kirin.value.id, 'id-plain-3333', 'id-plain-3333', NOW);
+			const { path, body, type } = writes[name]!(c, kirin.value.id);
+			const state = () => ({
+				collections: getCollections('g1'),
+				items: getItems(c.id),
+				entries: getCollectionEntries(c.id),
+			});
+			const before = state();
+			const send = (app: ReturnType<typeof setUp>['app'], contentType = type ?? 'application/json') =>
+				app.request(path, {
+					method: 'POST',
+					headers: { ...signedIn('id-admin-1111'), origin: auth.origin, 'content-type': contentType },
+					...(body !== undefined && { body }),
+				});
+			// A new app for each, with the guard's answer kept, as a write's fresh
+			// answer replaces it.
+			const kept = async () => {
+				const set = setUp();
+				await set.app.request('/api/servers/g1/collections', { headers: signedIn('id-admin-1111') });
+				return set;
+			};
+
+			const typed = await kept();
+			const otherType =
+				body === undefined ? undefined : await send(typed.app, type === 'text/csv' ? 'application/json' : 'text/plain');
+			const inTimeout = await kept();
+			inTimeout.memberList['id-admin-1111'] = 'timed out';
+			const timedOut = await send(inTimeout.app);
+			const roleTaken = await kept();
+			setRoles('g1', { admin: [] });
+			const demoted = await send(roleTaken.app);
+
+			if (otherType) expect(otherType.status).toBe(415);
+			expect(timedOut.status).toBe(403);
+			expect(await timedOut.json()).toEqual({ error: 'timed-out' });
+			expect(demoted.status).toBe(403);
+			expect(await demoted.json()).toEqual({ error: 'not-admin' });
+			expect(state()).toEqual(before);
+		},
+	);
 });
