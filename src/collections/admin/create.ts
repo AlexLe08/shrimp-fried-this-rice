@@ -1,5 +1,6 @@
 import { createCollection, MAX_COLLECTION_NAME_LENGTH, MAX_COLLECTIONS_PER_GUILD } from '../storage.ts';
-import { answer, nameOption, shown, type AdminSubcommand } from './helpers.ts';
+import { answer, nameOption, type AdminSubcommand } from './helpers.ts';
+import { shown } from '../messages.ts';
 
 export default {
 	name: 'create',

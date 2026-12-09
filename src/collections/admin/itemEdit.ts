@@ -5,10 +5,10 @@ import {
 	findItem,
 	itemOption,
 	nameOption,
-	shown,
 	shownItem,
 	type AdminSubcommand,
 } from './helpers.ts';
+import { shown } from '../messages.ts';
 
 export default {
 	group: 'item',

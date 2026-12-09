@@ -6,11 +6,11 @@ import {
 	itemOption,
 	memberOption,
 	noticeToMember,
-	shown,
 	shownItem,
 	unseenBy,
 	type AdminSubcommand,
 } from './helpers.ts';
+import { shown } from '../messages.ts';
 
 export default {
 	group: 'entry',

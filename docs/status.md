@@ -11,9 +11,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `test/dashboard/catalog.test.ts` for every catalog write's checks past
   the guard (body type, timeout, role taken), replacing 13 tests that
   each checked one route. Finished; the PR waits on review. Tests only,
-  but merging restarts the bot. `claude/refactor-collections` (the
-  refactor after B8) is open beside it; whichever merges second rebases
-  this file.
-- Done: B8 (#159 to #164); #159 (AGENTS.md) is the last change on `main`.
+  but merging restarts the bot.
+- Done: the refactor after B8 (#165), the last change on `main`.
 - Next: nothing picked. The roadmap's Next up holds the order.
 - Open questions: decision 0026 waits on the owner's Why to be accepted.

@@ -4,8 +4,9 @@ import {
 	type SlashCommandStringOption,
 	type SlashCommandSubcommandBuilder,
 } from 'discord.js';
-import { DISCORD_MESSAGE_LIMIT, fitLines, fitTo, replyEphemeral } from '../../core/discord.ts';
+import { DISCORD_MESSAGE_LIMIT, MAX_CHOICE_NAME, fitLines, fitTo, replyEphemeral } from '../../core/discord.ts';
 import { resolveCollection, resolveItem } from '../lookup.ts';
+import { shown } from '../messages.ts';
 import {
 	getCategories,
 	getItemCount,
@@ -26,23 +27,23 @@ export interface CollectionSubcommand {
 	execute(interaction: GuildCommandInteraction): Promise<void>;
 }
 
-// Item and collection names are shown as typed, but a `_` or `*` in one isn't markdown.
-export function shownName(name: string): string {
-	return `**${escapeMarkdown(name)}**`;
-}
-
 // Autocomplete sends the item's id; a name typed by hand works too. 100
 // characters: a choice's value can't be longer, nor an item's name.
 export function itemOption(description: string) {
 	return (option: SlashCommandStringOption): SlashCommandStringOption =>
-		option.setName('item').setDescription(description).setRequired(true).setMaxLength(100).setAutocomplete(true);
+		option
+			.setName('item')
+			.setDescription(description)
+			.setRequired(true)
+			.setMaxLength(MAX_CHOICE_NAME)
+			.setAutocomplete(true);
 }
 
 export function collectionOption(option: SlashCommandStringOption): SlashCommandStringOption {
 	return option
 		.setName('collection')
 		.setDescription('Which collection (needed only if the server has several)')
-		.setMaxLength(100)
+		.setMaxLength(MAX_CHOICE_NAME)
 		.setAutocomplete(true);
 }
 
@@ -57,11 +58,11 @@ export function categoryOption(option: SlashCommandStringOption): SlashCommandSt
 // A moderator can delete an item or collection between the lookup and the
 // change (leave waits for a click in between); storage then changes nothing.
 export function itemGone(item: GuildItem): string {
-	return `${shownName(item.name)} is no longer in ${shownName(item.collection_name)}: a moderator removed it.`;
+	return `${shown(item.name)} is no longer in ${shown(item.collection_name)}: a moderator removed it.`;
 }
 
 export function collectionGone(collection: Collection): string {
-	return `${shownName(collection.name)} is no longer in this server: a moderator deleted it.`;
+	return `${shown(collection.name)} is no longer in this server: a moderator deleted it.`;
 }
 
 /** "15 / 32": how many of the collection's items the member has. */
@@ -78,7 +79,7 @@ export async function findCollection(interaction: GuildCommandInteraction): Prom
 	const reply = {
 		none: 'This server has no collections yet. A moderator creates one with `/collectionadmin create`.',
 		pick: 'This server has several collections: choose one with the `collection` option.',
-		not_found: `No collection named ${shownName(fitTo(value ?? '', 100))} in this server. Pick one from the list as you type.`,
+		not_found: `No collection named ${shown(fitTo(value ?? '', MAX_CHOICE_NAME))} in this server. Pick one from the list as you type.`,
 	}[lookup.error];
 	await replyEphemeral(interaction, reply);
 	return null;
@@ -91,15 +92,15 @@ export async function findItem(interaction: GuildCommandInteraction): Promise<Gu
 	const lookup = resolveItem(interaction.guildId, value);
 	if (lookup.ok) return lookup.item;
 	if (lookup.error === 'ambiguous') {
-		const collections = lookup.items.map((item) => shownName(item.collection_name)).join(', ');
+		const collections = lookup.items.map((item) => shown(item.collection_name)).join(', ');
 		await replyEphemeral(
 			interaction,
-			`${shownName(value)} is in several collections (${collections}): pick the one you mean from the list as you type.`,
+			`${shown(value)} is in several collections (${collections}): pick the one you mean from the list as you type.`,
 		);
 	} else {
 		await replyEphemeral(
 			interaction,
-			`No item named ${shownName(value)} in this server's collections. Pick one from the list as you type.`,
+			`No item named ${shown(value)} in this server's collections. Pick one from the list as you type.`,
 		);
 	}
 	return null;
@@ -131,6 +132,6 @@ export async function findCategory(
 					CATEGORY_LIST_LIMIT,
 					{ separator: ', ', more: (leftOut) => ` …and ${leftOut} more` },
 				)}.`;
-	await replyEphemeral(interaction, `${shownName(collection.name)} has no category ${shownName(value)}. ${known}`);
+	await replyEphemeral(interaction, `${shown(collection.name)} has no category ${shown(value)}. ${known}`);
 	return null;
 }

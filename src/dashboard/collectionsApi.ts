@@ -13,6 +13,11 @@ import {
 	type UsernameSettings,
 } from '../collections/storage.ts';
 
+// A request body's fields, none if it isn't an object, so that each reader's
+// own checks refuse it.
+const fieldsOf = (body: unknown): Record<string, unknown> =>
+	typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+
 /**
  * A collection as its Catalog page edits it (B8e): its items without anyone's
  * entries, so it's small whatever the members, and how many members there
@@ -54,15 +59,13 @@ export function catalogOf(guildId: string, collectionId: number): CatalogPage | 
  * are the storage's to check, as for `/collectionadmin create`.
  */
 export function readCollectionName(body: unknown): string | null {
-	if (typeof body !== 'object' || body === null) return null;
-	const { name } = body as Record<string, unknown>;
+	const { name } = fieldsOf(body);
 	return typeof name === 'string' ? name : null;
 }
 
 /** An item as the Catalog page adds it, `{ name, category }`; null if either isn't text. Their lengths are the storage's to check. */
 export function readNewItem(body: unknown): { name: string; category: string } | null {
-	if (typeof body !== 'object' || body === null) return null;
-	const { name, category } = body as Record<string, unknown>;
+	const { name, category } = fieldsOf(body);
 	return typeof name === 'string' && typeof category === 'string' ? { name, category } : null;
 }
 
@@ -72,8 +75,7 @@ export function readNewItem(body: unknown): { name: string; category: string } |
  * and at least one change; null otherwise.
  */
 export function readItemEdit(body: unknown): { item: number; name?: string; category?: string } | null {
-	if (typeof body !== 'object' || body === null) return null;
-	const { item, name, category } = body as Record<string, unknown>;
+	const { item, name, category } = fieldsOf(body);
 	if (!isItemId(item)) return null;
 	if (name !== undefined && typeof name !== 'string') return null;
 	if (category !== undefined && typeof category !== 'string') return null;
@@ -83,8 +85,7 @@ export function readItemEdit(body: unknown): { item: number; name?: string; cate
 
 /** Items to remove as the Catalog page sends them, `{ items: [ids] }`: 1 to a collection's most, each once; null otherwise. */
 export function readItemIds(body: unknown): number[] | null {
-	if (typeof body !== 'object' || body === null) return null;
-	const { items } = body as Record<string, unknown>;
+	const { items } = fieldsOf(body);
 	if (!Array.isArray(items) || items.length === 0 || items.length > MAX_ITEMS_PER_COLLECTION) return null;
 	if (!items.every(isItemId) || new Set(items).size !== items.length) return null;
 	return items;
@@ -103,7 +104,7 @@ export function collectionList(guildId: string): CollectionSummary[] {
 		id: collection.id,
 		name: collection.name,
 		items: getItemCount(collection.id),
-		members: getMembers(collection.id).length,
+		members: getMemberCount(collection.id),
 	}));
 }
 
@@ -302,8 +303,7 @@ const isItemId = (value: unknown): value is number =>
  * or in both lists, none at all, or more than a collection holds.
  */
 export function readEntryChanges(body: unknown): EntryBatch | null {
-	if (typeof body !== 'object' || body === null) return null;
-	const { obtained, missing } = body as Record<string, unknown>;
+	const { obtained, missing } = fieldsOf(body);
 	if (!Array.isArray(obtained) || !Array.isArray(missing)) return null;
 	const ids: unknown[] = [...obtained, ...missing];
 	if (ids.length === 0 || ids.length > MAX_ITEMS_PER_COLLECTION) return null;
@@ -341,10 +341,8 @@ export function readMemberEntryChanges(body: unknown): MemberEntryBatch | null {
  * null if it isn't one. Whether they match a member is the route's to check.
  */
 export function readMemberRemoval(body: unknown): { member: PageMemberRef } | null {
-	if (typeof body !== 'object' || body === null) return null;
-	const { member } = body as Record<string, unknown>;
-	if (typeof member !== 'object' || member === null) return null;
-	const { place, joinedAt } = member as Record<string, unknown>;
+	const { member } = fieldsOf(body);
+	const { place, joinedAt } = fieldsOf(member);
 	if (!isWhole(place) || !isWhole(joinedAt)) return null;
 	return { member: { place, joinedAt } };
 }
@@ -359,8 +357,7 @@ const isRoleId = (value: unknown): value is string =>
  * server offers, and how many, are the route's to check.
  */
 export function readUsernameSettings(body: unknown): UsernameSettings | null {
-	if (typeof body !== 'object' || body === null) return null;
-	const { manageServer, roleIds } = body as Record<string, unknown>;
+	const { manageServer, roleIds } = fieldsOf(body);
 	if (typeof manageServer !== 'boolean' || !Array.isArray(roleIds)) return null;
 	if (!roleIds.every(isRoleId) || new Set(roleIds).size !== roleIds.length) return null;
 	return { manageServer, roleIds };

@@ -1,7 +1,8 @@
 import { confirmFirst } from '../../core/confirm.ts';
 import { replyEphemeral } from '../../core/discord.ts';
 import { getObtainedItemIds, isCollectionMember, leaveCollection } from '../storage.ts';
-import { collectionGone, collectionOption, findCollection, shownName, type CollectionSubcommand } from './helpers.ts';
+import { collectionGone, collectionOption, findCollection, type CollectionSubcommand } from './helpers.ts';
+import { shown } from '../messages.ts';
 
 export default {
 	name: 'leave',
@@ -11,7 +12,7 @@ export default {
 		const collection = await findCollection(interaction);
 		if (!collection) return;
 		const userId = interaction.user.id;
-		const name = shownName(collection.name);
+		const name = shown(collection.name);
 		if (!isCollectionMember(collection.id, userId)) {
 			await replyEphemeral(interaction, `You're not in ${name}.`);
 			return;

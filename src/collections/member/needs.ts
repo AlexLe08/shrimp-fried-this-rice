@@ -1,15 +1,16 @@
 import { DISCORD_MESSAGE_LIMIT, fitLines } from '../../core/discord.ts';
 import { getMembers, getMembersMissing, type GuildItem } from '../storage.ts';
-import { findItem, itemOption, shownName, type CollectionSubcommand } from './helpers.ts';
+import { findItem, itemOption, type CollectionSubcommand } from './helpers.ts';
+import { shown } from '../messages.ts';
 
 /** Who in the item's collection still needs it, as a message's text. */
 export function needsMessage(item: GuildItem): string {
-	const where = `${shownName(item.name)} (${shownName(item.collection_name)})`;
+	const where = `${shown(item.name)} (${shown(item.collection_name)})`;
 	const missing = getMembersMissing(item);
 	if (missing.length === 0) {
 		return getMembers(item.collection_id).length === 0
-			? `Nobody has joined ${shownName(item.collection_name)} yet: \`/collection join\` adds you.`
-			: `Everyone in ${shownName(item.collection_name)} has ${shownName(item.name)}.`;
+			? `Nobody has joined ${shown(item.collection_name)} yet: \`/collection join\` adds you.`
+			: `Everyone in ${shown(item.collection_name)} has ${shown(item.name)}.`;
 	}
 	const header = `${where} is still needed by ${missing.length} member${missing.length === 1 ? '' : 's'}, longest-standing first:\n`;
 	return (

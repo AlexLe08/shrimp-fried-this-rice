@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { dashboardEntriesNotice, memberRemovedNotice } from '../../../src/collections/admin/helpers.ts';
-import { DISCORD_MESSAGE_LIMIT } from '../../../src/core/discord.ts';
-import { MAX_ITEM_NAME_LENGTH } from '../../../src/collections/storage.ts';
+import { dashboardEntriesNotice, memberRemovedNotice } from '../../src/collections/messages.ts';
+import { DISCORD_MESSAGE_LIMIT } from '../../src/core/discord.ts';
+import { MAX_ITEM_NAME_LENGTH } from '../../src/collections/storage.ts';
 
 describe('dashboardEntriesNotice', () => {
 	const notice = (obtained: string[], missing: string[], collectionName = 'Mounts') =>

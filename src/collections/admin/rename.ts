@@ -1,5 +1,6 @@
 import { MAX_COLLECTION_NAME_LENGTH, renameCollection } from '../storage.ts';
-import { answer, collectionOption, findCollection, nameOption, shown, type AdminSubcommand } from './helpers.ts';
+import { answer, collectionOption, findCollection, nameOption, type AdminSubcommand } from './helpers.ts';
+import { shown } from '../messages.ts';
 
 export default {
 	name: 'rename',
