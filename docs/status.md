@@ -9,9 +9,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Issue: none
 - Branch: `claude/refactor-left-from-b8`: what #165 and #166 left out.
   Done so far: `GuildCommandInteraction` declared once, in
-  `core/types/command.ts`, not in five helpers files. Left: `/collection
-  needs` counting members rather than reading them, and the moderator
-  route tests that `servers.test.ts`'s route matrix already covers.
+  `core/types/command.ts`, not in five helpers files; `/collection needs`
+  counting members rather than reading them. Left: the moderator route
+  tests that `servers.test.ts`'s route matrix already covers.
 - Done: the refactor after B8 (#165) and its test table (#166), the
   last change on `main`.
 - Next: nothing picked. The roadmap's Next up holds the order.
