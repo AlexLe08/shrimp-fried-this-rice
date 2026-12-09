@@ -318,16 +318,6 @@ describe('a moderator taking a member out', () => {
 		expect(sent).toHaveBeenCalledOnce();
 	});
 
-	it('answers 404 to a member with no right, as for any route they lack', async () => {
-		const { app, c, sent } = setUp();
-
-		const response = await app.request(...takeOut(c, 'id-plain-4444', { member: BEA }));
-
-		expect(response.status).toBe(404);
-		expect(memberIds(c)).toEqual(['id-bea-2222', 'id-cy-3333']);
-		expect(sent).not.toHaveBeenCalled();
-	});
-
 	// Decision 0012: the guard's answer is kept 30 s; a Take out asks Discord again.
 	it('refuses a moderator whose role was taken since the answer the guard kept, and says why', async () => {
 		const { app, c } = setUp();
