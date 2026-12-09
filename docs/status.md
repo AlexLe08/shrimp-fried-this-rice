@@ -11,8 +11,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   from `CLAUDE.md` to `AGENTS.md` and adds this file, so other agents can
   pick up work here. Docs only, but merging restarts the bot (a change
   outside `web/`).
-- Done: B8g's first half, the bot's API for an admin importing and
-  exporting a collection's CSV (#163), the last change on `main`.
-- Next: B8g's second half, import and export on the Catalog page in
-  `web/`, as the roadmap's B8g entry says.
+- Done: B8g, importing a CSV and downloading the spreadsheet on the
+  Catalog page (#164), which finishes B8; the last change on `main`.
+- Next: nothing picked. The roadmap's Next up holds the order.
 - Open questions: decision 0026 waits on the owner's Why to be accepted.

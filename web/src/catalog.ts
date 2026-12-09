@@ -45,10 +45,20 @@ export type CatalogProblem =
 	| 'invalid'
 	| 'duplicate'
 	| 'limit'
+	| 'too-large'
+	| 'not-utf8'
 	| 'unreachable'
 	| 'failed';
 
-const NAMED_ERRORS = new Set<string>(['timed-out', 'not-admin', 'invalid', 'duplicate', 'limit']);
+const NAMED_ERRORS = new Set<string>([
+	'timed-out',
+	'not-admin',
+	'invalid',
+	'duplicate',
+	'limit',
+	'too-large',
+	'not-utf8',
+]);
 
 export type CatalogAnswer<T> = { ok: true; value: T } | { ok: false; problem: CatalogProblem };
 
@@ -211,6 +221,113 @@ export function itemProblemText(problem: CatalogProblem, name = ''): string {
 	}
 }
 
+/** As the bot's `MAX_IMPORT_BYTES`: checked before sending, so a large file isn't uploaded only to be refused. */
+export const MAX_IMPORT_BYTES = 256 * 1024;
+
+/** What an import did (B8g), as `/collectionadmin item import` tells it. */
+export interface ImportResult {
+	added: number;
+	/** Already in the collection, or repeated in the file. */
+	duplicates: number;
+	/** Left out as the collection was full. */
+	overLimit: number;
+	/** Rows left out for an empty or too long name or category, or a third column. */
+	invalid: number;
+	/** The first 100 of those rows' lines. */
+	invalidLines: number[];
+}
+
+function isImportResult(body: unknown): body is ImportResult {
+	return (
+		isObject(body) &&
+		['added', 'duplicates', 'overLimit', 'invalid'].every((key) => typeof body[key] === 'number') &&
+		Array.isArray(body['invalidLines']) &&
+		body['invalidLines'].every((line) => typeof line === 'number')
+	);
+}
+
+/**
+ * Imports a CSV file's items, one per row as `name,category`. Sent as
+ * text/csv whatever the file's own type: Excel on Windows types a .csv as
+ * application/vnd.ms-excel, which the bot refuses.
+ */
+export function importCsv(
+	guildId: string,
+	collectionId: number,
+	file: Blob,
+	fetchFn: typeof fetch = fetch,
+): Promise<CatalogAnswer<ImportResult>> {
+	return ask(
+		fetchFn,
+		`${collectionUrl(guildId, collectionId)}/import`,
+		{ method: 'POST', headers: { 'Content-Type': 'text/csv' }, body: file },
+		isImportResult,
+	);
+}
+
+const SHOWN_LINES = 5;
+
+/** An import's outcome in words, as the command words it. */
+export function importSummary(result: ImportResult): string[] {
+	const { added, duplicates, overLimit, invalid, invalidLines } = result;
+	const items = (count: number) => `${count} item${count === 1 ? '' : 's'}`;
+	if (added + duplicates + overLimit + invalid === 0)
+		return ['The file has no items: put one per row, as name,category.'];
+	const lines = [`Added ${items(added)}.`];
+	if (duplicates > 0) lines.push(`${items(duplicates)} already there, or repeated in the file, left as they were.`);
+	if (overLimit > 0)
+		lines.push(`${items(overLimit)} left out: a collection holds at most ${MAX_ITEMS_PER_COLLECTION}.`);
+	if (invalid > 0) {
+		const shown = invalidLines.slice(0, SHOWN_LINES).join(', ');
+		const more = invalid - Math.min(invalidLines.length, SHOWN_LINES);
+		lines.push(
+			`${invalid} row${invalid === 1 ? '' : 's'} left out for an empty or too long name or category, or a third column (put a name with a comma in double quotes): line${invalid === 1 ? '' : 's'} ${shown}${more > 0 ? ` and ${more} more` : ''}.`,
+		);
+	}
+	return lines;
+}
+
+/** The export as the bot answers it: the file, its name, and how many members it couldn't name yet. */
+export interface CsvDownload {
+	file: Blob;
+	fileName: string;
+	unnamed: number;
+}
+
+/**
+ * The collection as a spreadsheet, without member IDs (decision 0021).
+ * Fetched rather than linked, so the page can say how many members Discord
+ * hadn't named yet (`Unnamed-Members`), as soon after a restart a large
+ * collection's names take it a minute.
+ */
+export async function downloadCsv(
+	guildId: string,
+	collectionId: number,
+	fetchFn: typeof fetch = fetch,
+): Promise<CatalogAnswer<CsvDownload>> {
+	let response: Response;
+	let file: Blob;
+	try {
+		response = await fetchFn(`${collectionUrl(guildId, collectionId)}/export`, { cache: 'no-store' });
+		file = await response.blob();
+	} catch {
+		return { ok: false, problem: 'unreachable' };
+	}
+	if (response.status === 401) return { ok: false, problem: 'signed-out' };
+	if (response.status === 404) return { ok: false, problem: 'not-found' };
+	if (response.status === 429) return { ok: false, problem: 'too-many-requests' };
+	// Anything but the CSV is not the bot's answer: Cloudflare's page while
+	// the bot restarts comes as a 502 or 530, read so by every other request
+	// here too (`ask`), as the bot answers its own refusals in JSON.
+	if (!response.ok || !response.headers.get('content-type')?.startsWith('text/csv')) {
+		return { ok: false, problem: 'unreachable' };
+	}
+	const fileName =
+		/filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? 'collection.csv';
+	const unnamed = Number(response.headers.get('unnamed-members') ?? 0);
+	return { ok: true, value: { file, fileName, unnamed: Number.isSafeInteger(unnamed) ? unnamed : 0 } };
+}
+
 /** A refused load or change in words; `name` is the name the admin asked for, where it matters. */
 export function catalogProblemText(problem: CatalogProblem, name = ''): string {
 	switch (problem) {
@@ -230,6 +347,10 @@ export function catalogProblemText(problem: CatalogProblem, name = ''): string {
 			return `This server already has a collection named “${name.trim()}”.`;
 		case 'limit':
 			return 'This server has as many collections as it can have. Delete one to make room.';
+		case 'too-large':
+			return `The file is over ${MAX_IMPORT_BYTES / 1024} KiB, the most an import takes. Split it in two.`;
+		case 'not-utf8':
+			return "The file isn't UTF-8 text. In Excel, save it as CSV UTF-8; Google Sheets' CSV download already is.";
 		case 'unreachable':
 			return "The bot didn't answer, so nothing may have changed. It may be restarting: try again in a moment.";
 		case 'failed':
