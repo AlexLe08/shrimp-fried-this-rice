@@ -2135,6 +2135,9 @@ describe('route access', () => {
 	const reachedStatus: Record<string, number> = {
 		'POST /api/servers/:guildId/collections': 409,
 		'POST /api/servers/:guildId/collections/:collectionId/items': 409,
+		// Reached, not the Origin check's 403: an import takes text/csv, not
+		// this walk's JSON; catalog.test.ts imports a file.
+		'POST /api/servers/:guildId/collections/:collectionId/import': 415,
 		'POST /api/servers/:guildId/collections/:collectionId/members/entries': 400,
 		'POST /api/servers/:guildId/collections/:collectionId/members/remove': 400,
 	};
@@ -2183,6 +2186,8 @@ describe('route access', () => {
 			'POST /api/servers/:guildId/collections/:collectionId/members/remove': 400,
 			// Reached, not the guard's 404: the test's collection has that name.
 			'POST /api/servers/:guildId/collections': 409,
+			// Reached, not the guard's 404: an import takes text/csv, not JSON.
+			'POST /api/servers/:guildId/collections/:collectionId/import': 415,
 		};
 		const guarded = declared.filter((entry): entry is [string, keyof typeof levels] => entry[1] in levels);
 

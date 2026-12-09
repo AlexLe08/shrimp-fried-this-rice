@@ -20,6 +20,7 @@ import {
 	markObtained,
 	type Collection,
 } from '../../src/collections/storage.ts';
+import { MAX_IMPORT_BYTES } from '../../src/collections/catalog.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 import { setRoles } from '../settings/roles.ts';
 
@@ -655,6 +656,168 @@ describe("a collection's items", () => {
 			expect(response.status).toBe(403);
 			expect(await response.json()).toEqual({ error: 'timed-out' });
 			expect(getItems(c.id)).toHaveLength(3);
+		});
+	});
+});
+
+// A CSV import and the export (B8g).
+describe("a collection's CSV", () => {
+	function postCsv(path: string, userId: string, body: string | Uint8Array, contentType = 'text/csv') {
+		return [
+			path,
+			{
+				method: 'POST',
+				headers: { ...signedIn(userId), origin: auth.origin, 'content-type': contentType },
+				body,
+			},
+		] as const;
+	}
+
+	describe('POST …/import', () => {
+		it('adds the rows not there yet, naming the rows left out by line, and tells open pages once', async () => {
+			const { app } = setUp();
+			const c = collection();
+			addItem('g1', c.id, { name: 'Kirin', category: 'Trials' });
+			let told = 0;
+			const stop = onChange(collectionTopic(c.id), () => told++);
+
+			const response = await app.request(
+				...postCsv(
+					`/api/servers/g1/collections/${c.id}/import`,
+					'id-admin-1111',
+					'\uFEFFname,category\nKirin,Trials\nIxion,Trials\n,Hunts\nFox,Hunts,extra\nÉté,\n',
+				),
+			);
+			stop();
+
+			expect(response.status).toBe(200);
+			expect(await response.json()).toEqual({
+				added: 2,
+				duplicates: 1,
+				overLimit: 0,
+				invalid: 2,
+				invalidLines: [4, 5],
+			});
+			expect(getItems(c.id).map((item) => `${item.name} (${item.category})`)).toEqual([
+				'Kirin (Trials)',
+				'Ixion (Trials)',
+				'Été (Other)',
+			]);
+			expect(told).toBe(1);
+		});
+
+		it('names only the first 100 rows left out, counting them all', async () => {
+			const { app } = setUp();
+			const c = collection();
+			// 150 rows of a third column, left out, on lines 1 to 150.
+			const csv = Array.from({ length: 150 }, (_, i) => `Item ${i},Trials,extra`).join('\n');
+
+			const response = await app.request(
+				...postCsv(`/api/servers/g1/collections/${c.id}/import`, 'id-admin-1111', csv),
+			);
+
+			const body = (await response.json()) as { invalid: number; invalidLines: number[] };
+			expect(body.invalid).toBe(150);
+			expect(body.invalidLines).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
+		});
+
+		it("refuses a file that isn't UTF-8, adding nothing", async () => {
+			const { app } = setUp();
+			const c = collection();
+
+			// "Été" as Excel's plain CSV saves it on Windows, in Windows-1252.
+			const response = await app.request(
+				...postCsv(`/api/servers/g1/collections/${c.id}/import`, 'id-admin-1111', new Uint8Array([0xc9, 0x74, 0xe9])),
+			);
+
+			expect(response.status).toBe(400);
+			expect(await response.json()).toEqual({ error: 'not-utf8' });
+			expect(getItems(c.id)).toEqual([]);
+		});
+
+		it('refuses a file over the import limit, and one not sent as CSV', async () => {
+			const { app } = setUp();
+			const c = collection();
+			const path = `/api/servers/g1/collections/${c.id}/import`;
+
+			const large = await app.request(...postCsv(path, 'id-admin-1111', 'x'.repeat(MAX_IMPORT_BYTES + 1)));
+			const json = await app.request(...postCsv(path, 'id-admin-1111', '{"name":"Kirin"}', 'application/json'));
+
+			expect(large.status).toBe(413);
+			expect(await large.json()).toEqual({ error: 'too-large' });
+			expect(json.status).toBe(415);
+			expect(getItems(c.id)).toEqual([]);
+		});
+
+		it("answers 404 for another server's collection", async () => {
+			const { app } = setUp();
+			const theirs = collection('Theirs', 'g2');
+
+			const response = await app.request(
+				...postCsv(`/api/servers/g1/collections/${theirs.id}/import`, 'id-admin-1111', 'Kirin,Trials\n'),
+			);
+
+			expect(response.status).toBe(404);
+			expect(getItems(theirs.id)).toEqual([]);
+		});
+
+		it('refuses an admin whose role was taken since the answer the guard kept', async () => {
+			const { app } = setUp();
+			const c = collection();
+			await app.request('/api/servers/g1/collections', { headers: signedIn('id-admin-1111') });
+			setRoles('g1', { admin: [] });
+
+			const response = await app.request(
+				...postCsv(`/api/servers/g1/collections/${c.id}/import`, 'id-admin-1111', 'Kirin,Trials\n'),
+			);
+
+			expect(response.status).toBe(403);
+			expect(await response.json()).toEqual({ error: 'not-admin' });
+			expect(getItems(c.id)).toEqual([]);
+		});
+	});
+
+	describe('GET …/export', () => {
+		it("gives the spreadsheet without member IDs, naming those Discord can't as on the page", async () => {
+			const { app } = setUp();
+			const c = collection();
+			const kirin = addItem('g1', c.id, { name: 'Kirin', category: 'Trials' });
+			addItem('g1', c.id, { name: 'Ixion', category: 'Trials' });
+			if (!kirin.ok) throw new Error(kirin.error);
+			joinCollection('g1', c.id, 'id-plain-3333', 1);
+			// No longer in the server: Discord leaves them out of its answer.
+			joinCollection('g1', c.id, 'id-gone-9999', 2);
+			markObtained('g1', kirin.value.id, 'id-gone-9999', 'id-gone-9999', 3);
+
+			const response = await app.request(`/api/servers/g1/collections/${c.id}/export`, {
+				headers: signedIn('id-admin-1111'),
+			});
+
+			expect(response.status).toBe(200);
+			expect(response.headers.get('content-type')).toBe('text/csv; charset=utf-8');
+			expect(response.headers.get('content-disposition')).toBe('attachment; filename="ff14-mounts.csv"');
+			// For the page to say how many it couldn't name yet.
+			expect(response.headers.get('unnamed-members')).toBe('1');
+			// Decoded keeping the byte order mark, which Response.text() drops.
+			const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(await response.arrayBuffer());
+			expect(text).toBe('\uFEFFMember,Obtained,Kirin,Ixion\r\nMember id-plain-3333,0,,\r\nUnknown member 2,1,x,\r\n');
+			expect(text).not.toContain('9999');
+		});
+
+		it("answers a moderator as a stranger, and 404 for another server's collection", async () => {
+			const { app } = setUp();
+			const c = collection();
+			const theirs = collection('Theirs', 'g2');
+
+			const moderator = await app.request(`/api/servers/g1/collections/${c.id}/export`, {
+				headers: signedIn('id-mod-2222'),
+			});
+			const elsewhere = await app.request(`/api/servers/g1/collections/${theirs.id}/export`, {
+				headers: signedIn('id-admin-1111'),
+			});
+
+			expect(moderator.status).toBe(404);
+			expect(elsewhere.status).toBe(404);
 		});
 	});
 });
