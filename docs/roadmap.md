@@ -1771,13 +1771,15 @@ them ahead of items 5 and 6.
    the server live, and the catalog's actions on the live dashboard.
 4. **Role check-in, join roles and member automations**, moved ahead of
    Track C by the owner (2026-12-10), with the Server Members Intent
-   already switched on. Planned in
-   [`plans/role-automations.md`](plans/role-automations.md): Track E's
+   switched on for both applications. Planned in
+   [`plans/role-automations.md`](plans/role-automations.md): a general
+   automations feature like MEE6's (triggers, conditions, steps with
+   waits; the owner's long-term choice), built first for member
+   triggers (joins, gains or loses a role), with Track E's
    [E2](plans/minecraft-ff14-features.md#e-role-check-in-after-choosing-a-role)
-   built as the first use of member automations (when a member joins,
-   gains or loses a role, after an optional wait, post, DM, or give or
-   take roles), unless the owner prefers E2's `/rolecheck` as designed.
-   Its Inputs come first. Then **Lodestone news and scheduled events**
+   as a template on a dashboard page instead of `/rolecheck`. Its PR
+   order is R0 to R6; command, button and message triggers come after.
+   Then **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)).
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or

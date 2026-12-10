@@ -1,17 +1,26 @@
-# Plan: role check-in, join roles, and member automations
+# Plan: automations, starting with the role check-in and join roles
 
 The owner's ask (2026-12-10): build the role check-in after onboarding
 (Track E's E2 in [`minecraft-ff14-features.md`](minecraft-ff14-features.md#e-role-check-in-after-choosing-a-role)),
 and plan the role features that could come with it: join roles, and
 actions when a member picks up a role (an automatic message, for
-example), with MEE6's Automations as the reference. The Server Members
-Intent is already switched on (the owner, 2026-12-10; which applications,
-see Inputs).
+example), with MEE6's Automations as the reference.
 
-This plan proposes building E2 as the first use of a small, general
-**member automations** feature rather than as a `/rolecheck` of its own,
-and says what's in and out of scope. Nothing here is decided until the
-owner agrees; the decisions it needs are listed at the end.
+## The owner's calls (2026-12-10)
+
+- **Long term, a general automations feature like MEE6's** (option B
+  below), with the member automations (option C) built first **inside
+  B's structure**, not as a separate feature to migrate later.
+- The **Server Members Intent** is switched on for both the production
+  and the local-dev applications.
+- Each automation has a **checkbox** for whether changes made by the
+  bot can trigger it.
+- **Dashboard only** to build automations. A slash command as a
+  *trigger* (an admin defines `/joinfc`, and using it runs an
+  automation) is an idea to explore: see Slash commands as a trigger.
+- **No DMs.**
+- Waits: the owner asked whether minutes, hours and days would be
+  ideal. Yes (see Waits).
 
 ## What the reference does
 
@@ -26,270 +35,360 @@ renders client-side and returned nothing, so this list may be partial):
 - **Actions** ("then…"): give these roles, send a message in a channel
   (with a `{user}` variable), reply, delete a message.
 - Its limits: no DMs from automations; actions by bots (MEE6 included)
-  never trigger one; the article suggests adding delays between
-  actions to avoid rate limits, but documents no delay action or its
-  longest wait.
+  never trigger one; the article suggests adding delays between actions
+  for rate limits, but documents no delay action or its longest wait.
 
-Other common bots (Dyno, Carl-bot) offer join roles that are given the
-moment someone joins, which skips the server's rules screening (below).
+Dyno and Carl-bot give join roles the moment someone joins, which skips
+the server's rules screening (below).
 
-## What Discord gives us (verified 2026-12-10)
+## What Discord gives us
 
-From [Discord's Guild resource](https://docs.discord.com/developers/resources/guild):
+Verified 2026-12-10 unless marked:
 
-- A member's `pending` is "whether the user has not yet passed the
+- [Guild resource](https://docs.discord.com/developers/resources/guild):
+  a member's `pending` is "whether the user has not yet passed the
   guild's Membership Screening requirements", always present in
-  `GUILD_` events; passing screening is a member update with `pending`
-  turning false.
-- Giving a member any role **skips** rules screening: Discord's own FAQ
-  says so ("Granting a role to a new member will bypass this
-  requirement", quoted in Discord's support forum). A join role must
-  wait until the member isn't pending, or it defeats the server's gate.
-- Member flags: `DID_REJOIN`, `COMPLETED_ONBOARDING`,
-  `STARTED_ONBOARDING` (not editable), `BYPASSES_VERIFICATION`.
-- An onboarding option's `role_ids` are "assigned to a member when the
-  option is selected". **Still unverified:** whether that lands as a
-  member update the moment it's picked or when onboarding completes
-  (E2 already planned to check this on the dev server; the design below
-  works either way).
-- Adding a role needs **Manage Roles**. **Unverified this session:** the
-  role hierarchy rule (a bot can only give or take roles below its own
-  highest role, and never a managed role such as a bot's or a booster
-  role) is from Discord's Permissions page, not re-read today; check it
-  when building the role actions.
-- `GUILD_MEMBER_ADD`, `GUILD_MEMBER_UPDATE` and `GUILD_MEMBER_REMOVE`
-  need the privileged `GuildMembers` intent (verified 2026-11-20, in
-  Track E). The bot requests it in the same PR that first needs it,
-  after the switch is on for both applications (Track E's "Order
-  matters").
+  `GUILD_` events; passing it is a member update with `pending` false.
+  Member flags: `DID_REJOIN`, `COMPLETED_ONBOARDING`,
+  `STARTED_ONBOARDING`, `BYPASSES_VERIFICATION`. An onboarding option's
+  `role_ids` are "assigned to a member when the option is selected".
+  Adding a role needs **Manage Roles**.
+- Giving a member any role **skips** rules screening (Discord's FAQ,
+  quoted in its support forum: "Granting a role to a new member will
+  bypass this requirement"). So a join role waits for `pending` false.
+- [Application commands](https://docs.discord.com/developers/interactions/application-commands):
+  "Guild commands update **instantly**"; an app may have as many guild
+  commands per server as global ones (100 chat-input); "a global rate
+  limit of 200 application command creates per day, per guild"; a global
+  and a guild command may share a name.
+- [Audit log](https://docs.discord.com/developers/resources/audit-log):
+  a `MEMBER_ROLE_UPDATE` entry's `user_id` is the "User or app that made
+  the changes" (nullable); reading it needs **View Audit Log**; a
+  `GUILD_AUDIT_LOG_ENTRY_CREATE` gateway event fires per entry.
+- **Unverified:** that event's intent (believed `GuildModeration`, not
+  privileged); whether an onboarding pick lands as a member update when
+  picked or when onboarding completes; the role hierarchy rule (a bot
+  gives or takes only roles below its highest, never managed roles).
+  Each is checked on the dev server in the PR that needs it.
 
-## The options
+## The options, and why C fits inside B
 
-**A. Build E2 as planned (`/rolecheck`), and each later role feature on
-its own** (join roles as `/joinrole`, a role message as another
-command). Smallest first step, already designed. But each feature gets
-its own tables, events, due check and commands, and they overlap: a
-check-in *is* "member gains a role, wait 30 days, still has it, post a
-message". If automations come later, `/rolecheck`'s data and command
-would be migrated or kept as a second way to do the same thing.
+**A.** `/rolecheck` as Track E designed it, each later role feature on
+its own. Not taken: every feature would get its own tables, events and
+due check, and the check-in would be migrated when automations come.
 
-**B. A general automations engine like MEE6's.** Triggers on messages,
-reactions and buttons as well as members. Message triggers mean reading
-every message in every channel, which breaks decision 0006's promise
-that the bot reads only bridges' chat channels, and puts other people's
-chat through rules the owner doesn't control. It's a builder UI with
-nested conditions, a large feature on its own, and most of it isn't
-asked for.
+**B.** A general automations engine: any trigger, conditions, a list of
+steps. The owner's long-term choice.
 
-**C. Member automations: a fixed set of member triggers, one optional
-wait, a small set of actions** (recommended). Each automation is one
-rule:
+**C.** Member automations: join, gain or lose a role, an optional wait,
+post or change roles.
 
-> **When** a member *joins* / *gains a role* / *loses a role*
-> **after** *nothing* or *N days* (still holding the role, if the trigger was one)
-> **then** *post a message in a channel* / *DM them* / *give roles* / *take roles*
+C is B with fewer kinds of trigger and step filled in. If the structure
+is B's from the first PR (typed triggers, conditions and an ordered
+list of steps, with waits as a step), C is its first slice and nothing
+is migrated when message, reaction, button or command triggers arrive:
+each is a new kind in the same tables, the same runner and the same
+page. What would *not* fit is C's earlier shape (one trigger, one wait,
+one action in fixed columns), so that shape is dropped.
 
-The check-in is one of these ("gains Guest, after 30 days, post in
-#check-ins"), offered as a ready-made template. Join roles are another
-("joins, then give Member"), as is a welcome or role message. It reads
-no messages, needs no intent beyond `GuildMembers`, and has one table
-for rules, one for members' progress through them and one due check,
-whatever is added later.
+## The structure
 
-C costs more than A up front: the settings live on a dashboard page
-(a rule doesn't fit in slash command options), and the engine has to
-handle chains and failures generally rather than for one feature. It's
-the better trade because every later role feature becomes a new
-trigger or action, not a new feature, and the schema is cheapest to
-shape now, while the bot is pre-release (decision 0003).
+```
+ gateway events, interactions,          ┌──────────────┐
+ the scheduler's 60 s check     ──────► │ trigger kinds │  normalise into an AutomationEvent
+                                        └──────┬───────┘
+                                               ▼
+                       automations of that kind in that server, enabled,
+                       passing their "caused by the bot" checkbox
+                                               ▼
+                                 conditions (all must hold)
+                                               ▼
+                    a run: steps in order, persisted between steps
+                    post · reply · give roles · take roles · wait · check
+```
 
-## Shape of C
+### An automation
 
-### Triggers
+One row per automation. Its **trigger kind** is a column (the event
+handlers look automations up by server and kind); the rest is a
+**typed JSON spec**:
 
-| Trigger | Fires when | Notes |
-|---|---|---|
-| Joins | A member is in the server and no longer `pending` | On `GuildMemberAdd` if not pending, else on the update that clears `pending`. So join roles respect screening. Fires again if they leave and rejoin. |
-| Gains a role | The member holds the role and has no progress row for this rule | State-based, not old-vs-new roles (Track E's reasoning: discord.js only has the old state for cached members). |
-| Loses a role | The member has a progress row for this rule's role and no longer holds it | Only members whose gaining the bot saw, or seeded (see Turning a rule on). |
+```ts
+type AutomationSpec = {
+	version: 1;
+	trigger: Trigger;               // discriminated union on `kind`
+	conditions: Condition[];        // all must hold when it fires
+	steps: Step[];                  // run in order
+	botChangesTrigger: boolean;     // the owner's checkbox
+};
 
-**Not in this plan:** message, reaction and button triggers (option B's
-cost, and decision 0006); leaving the server (nothing useful to do to a
-member who's gone, except posting in a mod channel, a later candidate).
+type Trigger =
+	| { kind: 'member_joined' }                  // after screening (C)
+	| { kind: 'role_gained'; roleId: string }    // (C)
+	| { kind: 'role_lost'; roleId: string }      // (C)
+	| { kind: 'command_used'; commandId: string } // later, see below
+	| { kind: 'message_sent'; channelIds: string[]; contains?: string[] } // later, needs a decision
+	| { kind: 'button_clicked'; panelId: string; buttonId: string };      // later
 
-### The wait
+type Condition =
+	| { kind: 'has_roles'; roleIds: string[]; match: 'any' | 'all' }
+	| { kind: 'lacks_roles'; roleIds: string[] }
+	| { kind: 'in_channels'; channelIds: string[] };                     // for message and command triggers
 
-None, or 1 to 365 days (or hours too, if the owner wants it; Inputs).
-A delayed rule writes a due row and the scheduler's 60 s check acts on
-it, as E1's follow-ups do, so it survives restarts and deploys. When
-it's due the bot fetches the member: gone, or (for a role trigger) no
-longer holding the role, deletes the row and does nothing.
+type Step =
+	| { kind: 'wait'; minutes: number }
+	| { kind: 'check'; condition: Condition }    // stop the run if it fails
+	| { kind: 'post'; channelId: string; message: string }
+	| { kind: 'reply'; message: string; ephemeral: boolean }             // command and button triggers
+	| { kind: 'add_roles'; roleIds: string[] }
+	| { kind: 'remove_roles'; roleIds: string[] };
+```
 
-### Actions
+The check-in is then a template:
 
-| Action | Needs | When it can't |
-|---|---|---|
-| Post a message in a channel | Send Messages (and View Channel) there | The channel is gone or refuses the bot: pause the rule (E1's pattern), shown on the page; retried after it's fixed. |
-| DM the member | Nothing on the server | They don't accept DMs from the server (Discord error 50007): skip that member, mark it on their row, don't pause the rule. |
-| Give roles / take roles | Manage Roles, the roles below the bot's highest | Missing permission or hierarchy: pause the rule, shown on the page. |
+```
+trigger:  role_gained Guest
+steps:    wait 30 days → check has_roles Guest → post #check-ins "{user}, it's been {days} days…"
+```
 
-- One action per rule at first; several (post *and* give a role) is a
-  later step if it's wanted.
-- Messages take `{user}`, `{role}`, `{days}` and `{server}`, and may
-  include `<id:customize>` (Channels & Roles, verified 2026-11-20 in
-  Track E). `allowedMentions` is the member alone.
-- Network errors and 5xx retry on the next poll; a refusal that won't
-  change on its own pauses the rule, never retries every poll
-  (AGENTS.md's scheduler rule).
+and a join role is `member_joined → add_roles Member`.
 
-### Chains and loops
+**Why JSON for the spec, not a table per kind:** trigger, condition and
+step kinds will keep growing (that's B), and each new kind as columns
+or tables would be a migration and a join. The engine reads a server's
+automations of one kind (a few dozen at most) and never queries inside
+a spec, so SQL gains nothing from columns. The trade-off is that SQLite
+can't check the JSON: one validator in `src/automations/spec.ts` checks
+every spec on write and on read (a bad row is skipped and logged, not
+run), and `version` lets a later shape be upgraded in code. Hand-written,
+since a validation library would be a runtime dependency (the owner's
+call).
 
-A role the bot gives triggers "gains a role" like any other, and that's
-wanted ("joins → give Guest", then "gains Guest → after 30 days → check
-in"). The risk is a loop (rule 1 gives X, rule 2 takes X on gaining it,
-or two rules swapping roles). Options:
+### Runs
 
-- **Ignore the bot's own role changes** (MEE6's rule). Simple, but
-  breaks the chain above, which is the owner's main case.
-- **Allow chains, refuse loops when a rule is saved** (recommended):
-  the page rejects a rule whose action would trigger, through the
-  others, a rule that gives back what it takes. With one action and
-  three triggers that's a small graph check over a server's rules
-  (capped, below). As a backstop at run time, one member's immediate
-  actions stop after a few steps in one go, logged.
+A trigger that passes its conditions starts a **run**: the event's
+context (member, role, channel, command), the step it's on, and when
+it's due. Steps run straight through until a `wait`, which stores the
+due time; the scheduler's 60 s check picks up due runs (AGENTS.md's
+scheduler rules: one failed run doesn't stop the batch). So a 30-day
+wait survives restarts and deploys, as E1's follow-ups do.
 
-### Turning a rule on
+- A run whose member has left ends quietly (rows go on
+  `GuildMemberRemove` too).
+- One automation runs at most once per member at a time: a second
+  trigger while a run is waiting is ignored, so re-adding a role doesn't
+  stack check-ins. Removing and re-adding after the run ended starts a
+  new one (Track E's rule).
 
-Turning on a "gains a role" rule doesn't queue it for everyone who
-already holds the role (Track E's `enabled_at`): it seeds silent
-progress rows for current holders, so only gains from then on count,
-and "loses a role" works for them. The same pass, on startup, catches
-gains made while the bot was offline (Track E's reconcile, here per
-rule). This fetches every member of the server: fine at the sizes
-expected (up to about 2000 members, the owner, 2026-12-05), one
-request per 1000 members, done once per startup, not per poll.
+### Failures
+
+- **Refusals that won't fix themselves** (channel gone, Missing
+  Permissions, a role above the bot's): the automation pauses with the
+  reason, shown on the page, as E1's follow-ups pause; its waiting runs
+  stay and continue once it's resumed. Never retried every poll.
+- **Network errors and 5xx**: the step is retried on the next poll.
+- Per-member refusals don't pause the automation: the run ends,
+  logged on the run.
+
+### Waits
+
+Minutes, hours or days, chosen with a unit picker on the page and stored
+as minutes; at least 1 minute, at most 365 days. It's worth offering all
+three: it costs one number column whatever the unit, and short waits
+have uses ("joined 10 minutes ago and still has no role: post a nudge").
+What the page says plainly: a wait ends at the next 60 s poll, so a
+1-minute wait takes 1 to 2 minutes. An automation's waits together
+are capped at 365 days.
+
+### Detecting member triggers
+
+- **Joined**: `GuildMemberAdd` when not `pending`, otherwise the update
+  that clears `pending`, so join roles respect screening. Fires again if
+  they leave and rejoin.
+- **Gained / lost a role**: discord.js knows a member's old roles only
+  if it had them cached, so the engine keeps its own record of **who
+  holds each watched role** (a role some enabled automation triggers
+  on): `automation_role_holders`. A member update compares the member's
+  roles with that record, and the difference is the event. One record
+  per role, shared by every automation watching it.
+- **Startup catch-up**: when ready, fetch each server's members once
+  (one request per 1000; up to about 2000 members per server,
+  the owner, 2026-12-05) and compare with the record, so roles picked
+  while the bot was down still trigger. An automation's "run for
+  changes made while the bot was offline" is on by default.
+- **Turning an automation on** doesn't fire it for everyone who already
+  holds the role: the record is filled for current holders first
+  (Track E's `enabled_at` reasoning).
+- `Partials.GuildMember`, so an update for an uncached member still
+  arrives as `guildMemberUpdate` (Track E, checked in discord.js
+  14.27.0).
+
+### The "caused by the bot" checkbox
+
+A member update doesn't say who made the change. Two ways to know:
+
+- **The bot's own changes** (recommended now): when a step gives or
+  takes a role, the runner notes it (server, member, role, add or
+  remove) for 30 s, and the update that follows is marked as caused by
+  the bot. Exact, free, no new permission. With the checkbox off, those
+  events don't trigger this automation. Changes by *other* bots count
+  as a person's, which the page says.
+- **Any bot's changes**, through the audit log: View Audit Log, and the
+  audit log entry event (its intent unverified, above), to learn who
+  made each role change. It costs a permission servers must grant and
+  matching entries to updates as they arrive in either order. A later
+  step, if the owner wants "ignore Carl-bot's roles" too.
+
+With the checkbox on, chains work ("joins → give Guest", then "gains
+Guest → check-in in 30 days"), so loops are guarded twice:
+
+- **On save**, the page refuses an automation that, with the others
+  whose checkbox is on, could give and take the same role in a cycle
+  (a graph check over one server's automations).
+- **At run time**, an event carries how many automations led to it; past
+  3 it's dropped and logged.
+
+### Slash commands as a trigger (explored, for later)
+
+The owner's idea: an admin defines a command on the dashboard, and
+using it runs an automation. MEE6 has the same idea as custom commands.
+
+- **How**: the bot registers the server's defined commands as **guild
+  commands** (`guild.commands.set`), which appear at once. Its own
+  commands stay global and registered by the deploy; the two never
+  touch, since a guild bulk overwrite covers only that server's guild
+  commands. `interactionCreate` routes a name it doesn't know as a
+  global command to the server's automation commands.
+- **Uses**: `/joinfc` giving the invoker a role, `/rules` replying with
+  text, `/checkin-done` taking the Guest role off.
+- **Limits**: up to 100 per server (fewer in practice: cap at 25), 200
+  creates a day per server, so the bot syncs a server's commands only
+  when they change, not on every startup. Names may not clash with the
+  bot's own global commands (both would show, which confuses members).
+- **Who may use one**: the command's default member permissions, chosen
+  on the page, and Discord's own per-command overrides in Server
+  Settings → Integrations.
+- **Why later**: it adds a second way commands exist (today they're one
+  file each under `src/<area>/commands/`, AGENTS.md), so it needs a
+  decision record of its own, and the member triggers come first.
+
+### Message, reaction and button triggers (later)
+
+- **Message sent**: decision 0006 promises the bot reads only bridges'
+  chat channels. A message trigger limited to channels an admin picks
+  for it keeps that promise's spirit (opted in per channel, as a bridge
+  is), but changes its wording, so it needs a decision record
+  superseding 0006's line, before any code.
+- **Button clicked**: a panel message with buttons (button roles), posted
+  by the dashboard. Interactions only.
+- **Reaction added**: needs the `GuildMessageReactions` intent (not
+  privileged). Button roles cover the same need better.
 
 ### Who sets them up, and where
 
-- **The dashboard**, on a new Automations page under
-  `/servers/:guildId` in `/app` (decision 0019), `requires('admin')`
-  (decision 0025), checked fresh on every change (decision 0012).
-  Writes go through `src/automations/storage.ts` and tell the page's
-  stream (decision 0020).
-- A rule that gives or takes a role is refused unless the admin could
-  manage that role themselves (above it in the hierarchy, or the owner),
-  so the bot can't be used to hand out a role its user couldn't, in the
-  spirit of `/recruit config`'s "a role the moderator could ping
-  themselves".
-- The page warns, and still saves, when the bot lacks a permission or
-  sits below a role, and shows paused rules with the reason.
-- **No slash command to build rules.** A `/automation list` that links
-  to the page, and maybe `toggle`, is enough (Inputs). E2's planned
-  `/rolecheck` is replaced by the check-in template on the page.
+- A new **Automations** page under `/servers/:guildId` in `/app`
+  (decision 0019), `requires('admin')` (decision 0025), access checked
+  fresh on every change (decision 0012), the page's stream told of
+  changes (decision 0020). JSON under
+  `/api/servers/:guildId/automations`.
+- Templates to start from: role check-in, join role, role message.
+- A step that gives or takes a role is refused unless the admin could
+  manage that role themselves (above it, or the owner), so the bot
+  can't hand out a role its user couldn't.
+- Warns, and still saves, when the bot lacks a permission or sits below
+  a role; shows paused automations with the reason.
+- Messages take `{user}`, `{role}`, `{server}` and `{days}` (the wait),
+  and may include `<id:customize>` (Channels & Roles, verified
+  2026-11-20 in Track E). `allowedMentions` is the member alone.
+- No slash command to build or list automations (the owner's call).
+  E2's planned `/rolecheck` is replaced by the check-in template.
 
 ### Storage (a new area, `src/automations/`)
 
-One migration, pre-release (decision 0003, additive anyway):
+One migration (pre-release, decision 0003; additive anyway):
 
 ```sql
 CREATE TABLE automations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     guild_id TEXT NOT NULL,
     name TEXT NOT NULL,
-    trigger TEXT NOT NULL,          -- 'join' | 'role_gained' | 'role_lost'
-    trigger_role_id TEXT,           -- NULL for 'join'
-    delay_minutes INTEGER NOT NULL DEFAULT 0,
-    action TEXT NOT NULL,           -- 'post' | 'dm' | 'add_roles' | 'remove_roles'
-    channel_id TEXT,                -- for 'post'
-    message TEXT,                   -- for 'post' and 'dm'
-    role_ids TEXT,                  -- JSON array, for the role actions
+    trigger_kind TEXT NOT NULL,      -- copied from the spec, for lookups
+    spec TEXT NOT NULL,              -- AutomationSpec as JSON, validated in code
     enabled INTEGER NOT NULL DEFAULT 1,
-    paused_reason TEXT,             -- set when a refusal paused it
+    paused_reason TEXT,              -- set when a refusal paused it
     created_by TEXT NOT NULL,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
 );
+CREATE INDEX automations_by_trigger ON automations (guild_id, trigger_kind);
 
--- One row per member a rule is following: "has gained the role" for
--- role rules (so a second update doesn't fire again), and the due time
--- for delayed actions.
-CREATE TABLE automation_members (
+CREATE TABLE automation_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     automation_id INTEGER NOT NULL REFERENCES automations(id) ON DELETE CASCADE,
+    guild_id TEXT NOT NULL,
     user_id TEXT NOT NULL,
-    started_at INTEGER NOT NULL,
-    due_at INTEGER,                 -- NULL: nothing pending
-    done_at INTEGER,
-    skipped_reason TEXT,            -- e.g. DMs closed
-    PRIMARY KEY (automation_id, user_id)
+    context TEXT NOT NULL,           -- the event's ids, as JSON
+    step INTEGER NOT NULL,           -- the next step to run
+    due_at INTEGER,                  -- set while waiting
+    depth INTEGER NOT NULL DEFAULT 0 -- automations that led to it (loop guard)
+);
+CREATE UNIQUE INDEX automation_runs_one_per_member ON automation_runs (automation_id, user_id);
+CREATE INDEX automation_runs_due ON automation_runs (due_at) WHERE due_at IS NOT NULL;
+
+CREATE TABLE automation_role_holders (
+    guild_id TEXT NOT NULL,
+    role_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    PRIMARY KEY (guild_id, role_id, user_id)
 );
 ```
 
-Rows are deleted when the member leaves (`GuildMemberRemove`), and a
-server's all go on `GuildDelete`; a role's rules pause when the role is
-deleted (`roleDelete`, as the collections and settings areas do).
-Limits in the storage module: 25 rules per server, message up to 2000
-characters with placeholders filled in.
-
-## Later candidates (not in this plan's PRs)
-
-- **Button roles**: a panel message with buttons members click to take
-  or drop roles. Interactions only, no new intent. Overlaps with
-  Discord's own Channels & Roles onboarding, so only if the owner wants
-  it beyond that.
-- **Reaction roles**: the older form of the same; needs the
-  `GuildMessageReactions` intent (not privileged).
-- **Sticky roles**: give back a member's roles when they rejoin. Means
-  keeping their roles after they leave, a privacy question of its own.
-- **Repeat** a delayed action every N days while the role is held
-  (Track E's E-later: "repeat the check-in while someone is still a
-  Guest").
-- **Buttons on the check-in** ("Still a guest", "Joined the FC"),
-  Track E's E3.
-- Several actions per rule; a "leaves the server" trigger posting in a
-  mod channel; conditions beyond the trigger's role.
+A finished run is deleted (the page shows waiting runs, not history; a
+history is a later candidate). Rows go with the member
+(`GuildMemberRemove`) and the server (`GuildDelete`); a deleted role
+pauses the automations naming it (`roleDelete`, as collections and
+settings do), and drops its holders. Limits in `storage.ts`: 25
+automations per server, 10 steps each, 2000 characters per message
+after placeholders.
 
 ## Suggested pull request order
 
-Each passes `scripts/check.sh` on its own; the first is the only one
-with a deploy-time risk.
+Each passes `scripts/check.sh` on its own.
 
 1. **R0, decision records** (docs only): the `GuildMembers` intent and
-   `Partials.GuildMember` (Track E's planned record), and member
-   automations replacing E2's `/rolecheck`, each with the Why as
-   `TODO(Alex)`. Updates Track E to point here.
+   `Partials.GuildMember` (Track E's planned record); automations with
+   a typed JSON spec, replacing E2's `/rolecheck`. Each Why left as
+   `TODO(Alex)`.
 2. **R1, the intent**: `clientOptions.ts` requests `GuildMembers` with
    `Partials.GuildMember`; README's Local Setup and
    `ORACLE_CLOUD_DEPLOYMENT.md`'s privileged intents. Tried on the dev
-   application first (the login, and logging a member update when an
-   onboarding option is picked, to settle the unverified point above).
-   **Only after the switch is confirmed on the production application.**
+   application (the login, and a logged member update when an onboarding
+   option is picked). Both switches are on (the owner, 2026-12-10).
    Restarts the bot.
-3. **R2, storage and engine**: the migration, `src/automations/storage.ts`,
-   the member add, update and remove events, the due check in
-   `ready.ts`'s list, the startup seeding pass, the "post a message"
-   action only. Tested through `startScheduler` with fake timers and
-   fake members. Nothing configures rules yet, so nothing changes for
-   users.
-4. **R3, the API**: `/api/servers/:guildId/automations` routes (list,
-   create, edit, toggle, delete), admin, the loop check and the role
-   check, in `ROUTE_ACCESS`'s tests.
-5. **R4, the page**: the Automations page in `/app`, with the check-in
-   template, warnings and paused rules. Publishes the site. This is where
-   E2 is usable; README's Features and the roadmap's Done entry.
-6. **R5, the join trigger and role actions**: "joins" (after screening),
-   give and take roles, the Manage Roles warnings. Join roles are usable.
-7. **R6, DMs**, and `/automation list` if wanted.
+3. **R2, the spec and storage**: the migration, `spec.ts` (types and
+   validator), `storage.ts`. No behaviour change.
+4. **R3, the runner and member triggers**: role gained and lost, the
+   holders record, startup catch-up, runs with `wait`, `check` and
+   `post`, the due check in `ready.ts`'s list, the bot-caused marker and
+   depth guard. Tested through `startScheduler` with fake timers and
+   fake members.
+5. **R4, the API**: list, create, edit, toggle, delete; the validator,
+   the loop check, the role check; `ROUTE_ACCESS`'s tests.
+6. **R5, the page**: Automations in `/app`, with the check-in template.
+   Publishes the site. **E2 is usable here**; README's Features and the
+   roadmap's Done entry.
+7. **R6, join trigger and role steps**: joined (after screening),
+   `add_roles` and `remove_roles`, the Manage Roles warnings, the join
+   role template. **Join roles are usable here.**
+8. **Later, each with its own plan section or record first**: command
+   triggers and `reply`; button panels; the audit log for any bot's
+   changes; message triggers (a record superseding part of 0006); run
+   history; repeating a wait while a role is held (Track E's E-later).
 
-## Inputs needed from the owner
+## Inputs still needed from the owner
 
-1. **Option C over A?** (A: `/rolecheck` as designed, join roles
-   separately later; C: member automations, check-in as a template.)
-2. **The switch on both applications?** The intent must be on for the
-   production *and* the local-dev application before R1 merges, or the
-   bot can't log in after the deploy.
-3. **Chains**: allow a bot-given role to trigger another rule (with the
-   loop check), or ignore the bot's own changes as MEE6 does?
-4. **Waits in hours too**, or days only (the check-in needs days; a
-   "remind me to pick a role after 1 hour" needs hours)?
-5. **A slash command at all**, or the dashboard alone?
-6. **DMs**: in scope (MEE6 leaves them out; members who don't accept
-   them are simply skipped), or channel posts only?
+1. **The spec as JSON** validated in code, rather than tables per kind
+   (the trade-off above).
+2. **The checkbox covers the bot's own changes**, other bots counting as
+   people for now; the audit log later if wanted.
+3. **Command triggers after R6**, or sooner?

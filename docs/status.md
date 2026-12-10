@@ -7,14 +7,15 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-10 by claude
 - Issue: none
-- Branch: `claude/docs-role-automations-plan`: the plan for the role
-  check-in (Track E's E2), join roles and member automations, in
-  `docs/plans/role-automations.md`, with the roadmap's item 4 and Track
-  E pointing to it. Docs only; the PR waits on the owner's answers to
-  the plan's Inputs.
+- Branch: `claude/docs-role-automations-plan`: the plan for
+  automations (the owner chose a general, MEE6-like structure on
+  2026-12-10), built first for member triggers, with the role check-in
+  (Track E's E2) and join roles as templates, in
+  `docs/plans/role-automations.md`; the roadmap's item 4 and Track E
+  point to it. Docs only; waits on the owner's review and the plan's
+  three remaining Inputs.
 - Done: #167, the refactor left from B8, the last change on `main`.
-- Next: the owner answers the plan's Inputs (option C or A, the intent
-  on both applications, chains, hours, a slash command, DMs); then R0,
-  the decision records, and R1, the intent.
+- Next: R0, the decision records, then R1, the intent (switched on for
+  both applications, the owner, 2026-12-10).
 - Open questions: decision 0026 waits on the owner's Why to be
   accepted; the plan's Inputs.
