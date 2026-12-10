@@ -12,8 +12,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   2026-12-10), built first for member triggers, with the role check-in
   (Track E's E2) and join roles as templates, in
   `docs/plans/role-automations.md`; the roadmap's item 4 and Track E
-  point to it. Docs only; waits on the owner's review and the plan's
-  three remaining Inputs.
+  point to it. Docs only; the owner answered its Inputs (2026-12-10),
+  and it waits on review.
 - Done: #167, the refactor left from B8, the last change on `main`.
 - Next: R0, the decision records, then R1, the intent (switched on for
   both applications, the owner, 2026-12-10).

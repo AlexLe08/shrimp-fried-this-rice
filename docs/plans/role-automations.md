@@ -21,6 +21,9 @@ example), with MEE6's Automations as the reference.
 - **No DMs.**
 - Waits: the owner asked whether minutes, hours and days would be
   ideal. Yes (see Waits).
+- Specs stored as **JSON** (after weighing the alternatives below), the
+  checkbox covering **the bot's own changes** for now, and **command
+  triggers after R6** (the owner, 2026-12-10, second round).
 
 ## What the reference does
 
@@ -133,6 +136,7 @@ type Trigger =
 type Condition =
 	| { kind: 'has_roles'; roleIds: string[]; match: 'any' | 'all' }
 	| { kind: 'lacks_roles'; roleIds: string[] }
+	| { kind: 'is_bot'; value: boolean }         // Discord's own flag on the account
 	| { kind: 'in_channels'; channelIds: string[] };                     // for message and command triggers
 
 type Step =
@@ -153,16 +157,30 @@ steps:    wait 30 days → check has_roles Guest → post #check-ins "{user}, it
 
 and a join role is `member_joined → add_roles Member`.
 
-**Why JSON for the spec, not a table per kind:** trigger, condition and
-step kinds will keep growing (that's B), and each new kind as columns
-or tables would be a migration and a join. The engine reads a server's
-automations of one kind (a few dozen at most) and never queries inside
-a spec, so SQL gains nothing from columns. The trade-off is that SQLite
-can't check the JSON: one validator in `src/automations/spec.ts` checks
-every spec on write and on read (a bad row is skipped and logged, not
-run), and `version` lets a later shape be upgraded in code. Hand-written,
-since a validation library would be a runtime dependency (the owner's
-call).
+**How the spec is stored: JSON, checked twice.** Trigger, condition and
+step kinds will keep growing (that's B). The alternatives weighed with
+the owner:
+
+| Format | For | Against |
+|---|---|---|
+| **JSON in a `TEXT` column** (chosen) | Native to TypeScript (`JSON.parse`, no dependency); SQLite reads it (`json_extract`, `json_valid`); a new kind is code, not a migration; the `/app` page sends and receives it as is | SQLite checks only that it's JSON, not its shape |
+| Tables per kind (`automation_steps`, `automation_conditions`, …) | The database enforces every field; foreign keys to nothing else, though (role and channel ids are Discord's) | A migration and a join per new kind; reading one automation is several queries; ordering steps is a column to keep right |
+| YAML | Easier for people to write by hand, with comments | Nobody writes it by hand here: the page builds it. Needs a parser, a runtime dependency (the owner's call); SQLite can't read it; YAML's implicit typing turns `no` or `010` into other values. Its one real use would be exporting automations to share between servers, where JSON does as well |
+| SQLite's JSONB (binary JSON, available in the bundled 3.53.4) | Faster to read inside SQL, a little smaller | The engine parses each spec in JavaScript anyway, so it saves nothing here; harder to read in the `sqlite3` shell when debugging the VM's `bot.db` |
+| MessagePack or another binary format | Smaller | A dependency, unreadable in the shell, no gain at a few dozen rows per server |
+
+What makes JSON safe enough, tried on the bundled SQLite 3.53.4
+(2026-12-10):
+
+- `CHECK (json_valid(spec))` makes SQLite refuse malformed JSON itself.
+- `trigger_kind` is a **generated column** (`json_extract(spec,
+  '$.trigger.kind')`) with an index, so the lookup column can't drift
+  from the spec.
+- One hand-written validator in `src/automations/spec.ts` checks every
+  spec's shape on write (the API answers 400 with the field at fault)
+  and on read (a bad row is skipped and logged, not run). Hand-written,
+  since a validation library would be a runtime dependency (the owner's
+  call). `version` lets a later shape be upgraded in code.
 
 ### Runs
 
@@ -239,6 +257,15 @@ A member update doesn't say who made the change. Two ways to know:
   matching entries to updates as they arrive in either order. A later
   step, if the owner wants "ignore Carl-bot's roles" too.
 
+**A role marking other bots** (the owner's idea, 2026-12-10) answers a
+different question. Discord already marks every bot account (`bot` on
+the user, set by Discord), so the bot knows *who is a bot* without a
+role; what a member update lacks is *who made the change*, and a role on
+the bot that made it doesn't travel with the update. Only the audit log
+says that. What the `bot` flag does give is the `is_bot` condition:
+"joins → give Member" can skip bot accounts, and the join role template
+does by default, as most servers want.
+
 With the checkbox on, chains work ("joins → give Guest", then "gains
 Guest → check-in in 30 days"), so loops are guarded twice:
 
@@ -312,8 +339,8 @@ CREATE TABLE automations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     guild_id TEXT NOT NULL,
     name TEXT NOT NULL,
-    trigger_kind TEXT NOT NULL,      -- copied from the spec, for lookups
-    spec TEXT NOT NULL,              -- AutomationSpec as JSON, validated in code
+    spec TEXT NOT NULL CHECK (json_valid(spec)), -- AutomationSpec, shape validated in code
+    trigger_kind TEXT GENERATED ALWAYS AS (json_extract(spec, '$.trigger.kind')) VIRTUAL,
     enabled INTEGER NOT NULL DEFAULT 1,
     paused_reason TEXT,              -- set when a refusal paused it
     created_by TEXT NOT NULL,
@@ -351,6 +378,56 @@ settings do), and drops its holders. Limits in `storage.ts`: 25
 automations per server, 10 steps each, 2000 characters per message
 after placeholders.
 
+## Other features: automations or their own?
+
+The owner asked which features, built or planned, would be better as
+automations (2026-12-10). The test: an automation fits when the feature
+is "on an event, maybe after a wait, check something, post or change
+roles", configured per server by admins, with no state of its own
+beyond a run. A feature with its own data, commands members use, or a
+real-time path stays its own, and can still *feed* automations a
+trigger later.
+
+**Better as automations:**
+
+- **E2's role check-in**: a template (above).
+- **E3's buttons on the check-in** ("Still a guest", "Joined the FC"):
+  a `post` step with buttons, each click a `button_clicked` trigger with
+  `add_roles`/`remove_roles` steps. Button triggers are planned anyway,
+  so E3 needs no code of its own.
+- **E-later's repeat of the check-in** while someone is still a Guest: a
+  `repeat` step (back to step N while a `check` holds), the one new step
+  kind it needs. Capped, so a run can't loop forever.
+- **Welcome and role messages**: not on the roadmap, but the most common
+  use of the bots the owner named; `member_joined → post`.
+
+**Stay their own, possibly feeding a trigger later:**
+
+- **Reminders (`/reminder`, `/remindme`)**: their own data (labels,
+  snoozes, the status embed, the master switch) and commands members
+  depend on; `/remindme` is a DM, out of scope here. A `schedule`
+  trigger ("every Monday at 18:00, post") could come later for
+  dashboard-built posts, without moving reminders onto it.
+- **`/recruit` (E1)**: tracks in-game names with no Discord member, so no
+  member event to trigger on. Stays.
+- **Collections and their notices (B7, decisions 0023 and 0024)**: their
+  own data and rules about who is told what. Stay. The Later item about
+  telling members of other moderator actions stays theirs too.
+- **The Minecraft bridge's chat relay**: real time, both ways, with its
+  own catch-up (decision 0010); not an automation. Its **server state**
+  (decision 0015) could be a later trigger, "the Minecraft server went
+  down → post in #mods, ping @Admins", which the bridge doesn't do today
+  beyond its ⛔ in the chat channel.
+- **Lodestone news and maintenance events (Track C)**: its own polling,
+  storage and de-duplication. Built as planned, it could later emit a
+  `lodestone_posted` trigger, so a server can route news by category
+  through conditions ("maintenance → post in #announcements and ping
+  @FC") instead of Track C growing options for each case.
+- **Attachments on reminders**: a reminders feature; stays.
+
+Each "later trigger" above is a new kind in the same structure, planned
+in its own section when it's taken up.
+
 ## Suggested pull request order
 
 Each passes `scripts/check.sh` on its own.
@@ -380,15 +457,16 @@ Each passes `scripts/check.sh` on its own.
 7. **R6, join trigger and role steps**: joined (after screening),
    `add_roles` and `remove_roles`, the Manage Roles warnings, the join
    role template. **Join roles are usable here.**
-8. **Later, each with its own plan section or record first**: command
-   triggers and `reply`; button panels; the audit log for any bot's
-   changes; message triggers (a record superseding part of 0006); run
-   history; repeating a wait while a role is held (Track E's E-later).
+8. **R7, command triggers** (the owner's call: after R6), with
+   `reply`, after a decision record for commands defined per server.
+9. **Later, each with its own plan section or record first**: button
+   panels (and with them E3's check-in buttons); the `repeat` step
+   (Track E's E-later); the audit log for any bot's changes; message
+   triggers (a record superseding part of 0006); run history; the
+   triggers in Other features.
 
 ## Inputs still needed from the owner
 
-1. **The spec as JSON** validated in code, rather than tables per kind
-   (the trade-off above).
-2. **The checkbox covers the bot's own changes**, other bots counting as
-   people for now; the audit log later if wanted.
-3. **Command triggers after R6**, or sooner?
+None for R0 to R6. The `repeat` step, a `schedule` trigger and the
+bridge and Lodestone triggers above are candidates, each the owner's
+call when it's reached.
