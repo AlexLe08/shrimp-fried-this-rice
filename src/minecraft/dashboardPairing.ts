@@ -71,9 +71,8 @@ export interface PairingClient<M extends PairingMember> {
 }
 
 /**
- * Fetched from Discord, not the cache: the bot isn't told of role changes
- * without the Server Members intent, and a change checks access fresh
- * (decision 0012). Null for someone who isn't a member, or on any error.
+ * Fetched from Discord, not the cache: the cache misses role changes made
+ * while the bot was down, and a change checks access fresh (decision 0012). Null for someone who isn't a member, or on any error.
  */
 async function freshMember<M extends PairingMember>(guild: PairingServer<M>, userId: string): Promise<M | null> {
 	try {

@@ -9,7 +9,7 @@ export interface MemberName {
 export interface NamesGuild {
 	id: string;
 	members: {
-		/** Members the bot has met or fetched since it started; never told who leaves (no Server Members intent). */
+		/** Members the bot has met or fetched since it started; one who left while it was down stays in it. */
 		cache: { get(id: string): MemberName | undefined };
 		/** Request Guild Members by `user_ids` over the gateway; members Discord didn't find are absent. */
 		fetch(options: { user: string[]; time: number }): Promise<ReadonlyMap<string, MemberName>>;
@@ -38,8 +38,8 @@ export const MEMBER_IDS_PER_REQUEST = 100;
 // gateway would wait behind them. 20 keeps well clear; a 3000-member
 // collection needs 30, so it fills in over two minutes.
 export const MEMBER_REQUESTS_PER_MINUTE = 20;
-// Nicknames change and members leave without the bot hearing (no Server
-// Members intent), so an answer is kept this long.
+// Nicknames change and members leave; the member events (decision 0027)
+// reach discord.js's cache, not these answers, so one is kept this long.
 export const NAME_TTL_MS = 10 * 60_000;
 // A page doesn't wait on a large collection's every request: what's left
 // carries on, and the next view has it. Under the dashboard's 2 s grace at

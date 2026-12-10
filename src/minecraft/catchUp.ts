@@ -91,7 +91,7 @@ async function catchUp(
 		.slice(0, CATCH_UP_MAX_MESSAGES);
 
 	// Messages from the API come without their author's member, and after a
-	// restart few are cached (no Server Members intent), so each is asked for
+	// restart few are cached (the bot doesn't fetch every member), so each is asked for
 	// once: otherwise they'd show under their global name, not their server
 	// nickname. One who has left shows under their own name.
 	const authors = new Set(candidates.map((message) => message.author.id));

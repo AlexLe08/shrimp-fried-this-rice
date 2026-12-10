@@ -23,7 +23,7 @@ export interface Tiers {
  * A member's tiers in a server. One in timeout has none, as Discord refuses
  * them commands, though discord.js's permissions ignore it; the owner and
  * Administrators can't be timed out. The member should be fetched fresh, as
- * the bot isn't told of role changes (dashboard/access.ts). discord.js's
+ * the cache can miss role changes (dashboard/access.ts). discord.js's
  * `has` counts Administrator as every permission, so Manage Server is true for
  * them too, which changes nothing: they're admins anyway.
  */

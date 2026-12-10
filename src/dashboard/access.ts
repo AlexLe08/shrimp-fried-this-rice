@@ -27,8 +27,9 @@ export interface DashboardGuild {
 		/**
 		 * Members the bot has met (their messages, their commands) or asked
 		 * Discord to name (core/memberNames.ts, which adds every member it
-		 * fetches), emptied on a restart. Without the Server Members intent it
-		 * isn't told who leaves, so it names a member here but never says
+		 * fetches), emptied on a restart. A member who leaves is dropped
+		 * (the Server Members intent, decision 0027), but not one who left
+		 * while the bot was down, so it names a member here without saying
 		 * whether they still are one.
 		 */
 		cache: { get(id: string): CachedMember | undefined };
@@ -139,9 +140,9 @@ function seesUsernamesBy(settings: UsernameSettings, manageServer: boolean, memb
  * and the owner's own settings. A member in timeout is refused, as Discord
  * refuses them commands too, though discord.js's permissions ignore it.
  * Asked of Discord, not taken from the
- * cache: without the privileged Server Members intent the bot doesn't hear of
- * a member's role changes, so a cached member could keep a permission they've
- * lost. Anything else, an error included, is no: the guard answers the same
+ * cache: the bot hears of role changes (decision 0027), but not those made
+ * while it was down or reconnecting, so a cached member could keep a
+ * permission they've lost. Anything else, an error included, is no: the guard answers the same
  * 404 for all of them, so a manager sees "Not found" during a Discord outage
  * rather than a page that would say the bot is in that server. The same
  * fetch carries the member's roles and permissions, so every right is from it.
