@@ -7,19 +7,20 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-10 by claude
 - Issue: none
-- Branch: `claude/feat-automations-editor`: R5b of
-  `docs/plans/role-automations.md`: the editor and templates
-  (`web/src/AutomationEditor.tsx`, `automationDraft.ts`), saving
-  (`automations.ts`), the page's New automation and Edit, and the
-  navigation's link (`automations` in the server summary). README's
-  Features. Finished; the PR waits on review.
-- Done: #175, the page to read and switch automations, the last change
-  on `main`.
-- Next: try the check-in on the dev application (a short wait in
-  minutes); then R6, role steps: `add_roles` and `remove_roles` in the
-  runner (Manage Roles, the bot's place in the hierarchy), the
-  bot-caused marker and depth guard, the loop check on save, the
-  page's `botCanGive` and its "this bot's own changes" checkbox (the
-  check-in template saved it ticked, unseen until then: existing
-  check-ins show it so), the join role template.
+- Branch: `claude/feat-automations-role-steps`: R6 of
+  `docs/plans/role-automations.md`, one PR (the owner's call). Done so
+  far, the bot's side: migration 12 (runs' `depth`), the runner's
+  `add_roles`/`remove_roles` (`guild.members.addRole`/`removeRole`, the
+  automation's name as the audit log reason), the bot-caused marker
+  (`src/automations/botChanges.ts`) read by member events for the
+  checkbox and depth (past 3 dropped, logged), the loop check on save
+  (`src/automations/loops.ts`, every automation of the server, switched
+  off too: the owner's call), and `botCanGive`/`botManagesRoles` on the
+  API's page.
+- Done: #176, the editor and templates, the last change on `main`.
+- Next: the page: role steps in the editor (`web/src/automationDraft.ts`,
+  `AutomationEditor.tsx`), the "this bot's changes" checkbox shown, the
+  warnings where the bot can't give a role, the `loop` error, the join
+  role template; then README, the roadmap's Done entry, the plan's step
+  7 marked built; reviewer; PR.
 - Open questions: none.

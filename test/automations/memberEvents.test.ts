@@ -2,7 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { __resetForTests } from '../../src/core/database.ts';
 import type { MemberState } from '../../src/automations/conditions.ts';
 import type { AutomationSpec } from '../../src/automations/spec.ts';
+import { __resetBotChangesForTests, noteBotChange } from '../../src/automations/botChanges.ts';
 import {
+	MAX_CHAIN_DEPTH,
 	MAX_RUNS_PER_MINUTE,
 	__resetRateCapForTests,
 	catchUpServer,
@@ -55,6 +57,7 @@ function runsOf(userId: string, guildId = 'g1'): number[] {
 beforeEach(() => {
 	__resetForTests();
 	__resetRateCapForTests();
+	__resetBotChangesForTests();
 });
 
 afterEach(() => {
@@ -392,5 +395,54 @@ describe('what the review found', () => {
 		memberJoined(member('u1', [], { pending: true }), 1000);
 
 		expect(getPendingMembers('g1')).toEqual([]);
+	});
+});
+
+describe("this bot's own role changes", () => {
+	function withBox(trigger: AutomationSpec['trigger'], botChangesTrigger: boolean): AutomationSpec {
+		return { ...spec(trigger), botChangesTrigger };
+	}
+
+	it('start only the automations whose box is ticked, one deeper than the run that made them', () => {
+		const ticked = automation('ticked', withBox({ kind: 'role_gained', roleId: GUEST }, true));
+		automation('unticked', withBox({ kind: 'role_gained', roleId: GUEST }, false));
+		seedRole('g1', GUEST, [], 0);
+		noteBotChange('g1', 'u1', GUEST, true, 1, 1000);
+
+		memberUpdated(member('u1', [GUEST]), 1000);
+
+		expect(getMemberRuns('g1', 'u1').map((run) => [run.automation_id, run.depth])).toEqual([[ticked, 2]]);
+	});
+
+	it("count as a person's when the change went the other way, another member's, or the note expired", () => {
+		const unticked = automation('unticked', withBox({ kind: 'role_lost', roleId: GUEST }, false));
+		const gained = automation('gained', withBox({ kind: 'role_gained', roleId: GUEST }, false));
+		seedRole('g1', GUEST, ['u1'], 0);
+		noteBotChange('g1', 'u1', GUEST, true, 0, 0);
+		noteBotChange('g1', 'u9', GUEST, false, 0, 0);
+		noteBotChange('g1', 'u2', GUEST, true, 0, 0);
+
+		memberUpdated(member('u1', []), 1000);
+		memberUpdated(member('u2', [GUEST]), 31_000);
+
+		expect(getMemberRuns('g1', 'u1').map((run) => [run.automation_id, run.depth])).toEqual([[unticked, 0]]);
+		expect(getMemberRuns('g1', 'u2').map((run) => [run.automation_id, run.depth])).toEqual([[gained, 0]]);
+	});
+
+	it(`aren't followed past ${MAX_CHAIN_DEPTH} automations, logged`, () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const id = automation('ticked', withBox({ kind: 'role_gained', roleId: GUEST }, true));
+		seedRole('g1', GUEST, [], 0);
+		noteBotChange('g1', 'u1', GUEST, true, MAX_CHAIN_DEPTH - 1, 1000);
+		noteBotChange('g1', 'u2', GUEST, true, MAX_CHAIN_DEPTH, 1000);
+
+		memberUpdated(member('u1', [GUEST]), 1000);
+		memberUpdated(member('u2', [GUEST]), 1000);
+
+		expect(getMemberRuns('g1', 'u1').map((run) => run.depth)).toEqual([MAX_CHAIN_DEPTH]);
+		expect(runsOf('u2')).toEqual([]);
+		expect(warn).toHaveBeenCalledExactlyOnceWith(
+			`Automation ${id} wasn't started for member u2: ${MAX_CHAIN_DEPTH + 1} automations would have led to it, past ${MAX_CHAIN_DEPTH}.`,
+		);
 	});
 });

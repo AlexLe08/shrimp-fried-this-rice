@@ -15,6 +15,7 @@ import {
 	updateAutomation,
 } from '../../src/automations/storage.ts';
 import { discordError } from '../mocks.ts';
+import { __resetBotChangesForTests, takeBotChange } from '../../src/automations/botChanges.ts';
 
 const POLL_MS = 60_000;
 const DAY_MS = 24 * 60 * 60_000;
@@ -53,7 +54,16 @@ function fakeChannel(options: { sendable?: boolean | 'throws'; send?: () => Prom
 
 type FakeChannel = ReturnType<typeof fakeChannel>;
 
-function fakeGuild(channels: Record<string, FakeChannel>, members: Record<string, string[] | Error> = {}) {
+function fakeGuild(
+	channels: Record<string, FakeChannel>,
+	members: Record<string, string[] | Error> = {},
+	roleFails: Record<string, Error> = {},
+) {
+	const changeRole = async ({ role }: { user: string; role: string; reason: string }) => {
+		const refusal = roleFails[role];
+		if (refusal) throw refusal;
+		return {};
+	};
 	return {
 		id: 'g1',
 		name: 'Shrimp FC',
@@ -72,6 +82,8 @@ function fakeGuild(channels: Record<string, FakeChannel>, members: Record<string
 					roles: { cache: new Map(roles.map((r) => [r, {}])) },
 				};
 			}),
+			addRole: vi.fn(changeRole),
+			removeRole: vi.fn(changeRole),
 		},
 	} satisfies RunnerGuild;
 }
@@ -99,6 +111,7 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	vi.setSystemTime(1_000_000_000_000);
 	vi.spyOn(console, 'error').mockImplementation(() => {});
+	__resetBotChangesForTests();
 });
 
 afterEach(async () => {
@@ -292,15 +305,6 @@ describe('the automation runner', () => {
 		expect(runOf('u1')).toBeUndefined();
 	});
 
-	it('pauses on a role step, which comes in a later update', async () => {
-		const id = created(spec([{ kind: 'add_roles', roleIds: [GUEST] }], { kind: 'member_joined' }));
-		startRun(id, 'g1', 'u1', Date.now());
-
-		await poll(clientWith(fakeGuild({})));
-
-		expect(getAutomation('g1', id)?.pausedReason).toBe('giving and taking roles comes in a later update');
-	});
-
 	it("doesn't let one run's failure stop the others", async () => {
 		const failing = created(spec([{ kind: 'post', channelId: CHANNEL, message: 'a' }]), 'failing');
 		const working = created(spec([{ kind: 'post', channelId: OTHER_CHANNEL, message: 'b' }]), 'working');
@@ -462,5 +466,96 @@ describe('an edit while a step waits on Discord', () => {
 
 		expect(second.send).not.toHaveBeenCalled();
 		expect(runOf('u1')).toBeUndefined();
+	});
+});
+
+describe('role steps', () => {
+	const MEMBER = '555555555555555555';
+	const FC = '666666666666666666';
+	const joinRole = spec(
+		[
+			{ kind: 'add_roles', roleIds: [GUEST, FC] },
+			{ kind: 'remove_roles', roleIds: [MEMBER] },
+		],
+		{ kind: 'member_joined' },
+	);
+
+	it("gives and takes each role, with the automation's name in the audit log, and ends the run", async () => {
+		const id = created(joinRole, 'Join role');
+		startRun(id, 'g1', 'u1', Date.now());
+		const guild = fakeGuild({});
+
+		await poll(clientWith(guild));
+
+		const reason = 'Automation: Join role';
+		expect(guild.members.addRole.mock.calls.map(([o]) => o)).toEqual([
+			{ user: 'u1', role: GUEST, reason },
+			{ user: 'u1', role: FC, reason },
+		]);
+		expect(guild.members.removeRole).toHaveBeenCalledExactlyOnceWith({ user: 'u1', role: MEMBER, reason });
+		expect(runOf('u1')).toBeUndefined();
+	});
+
+	it("notes each change as the bot's, with the run's depth, for the member update that follows", async () => {
+		const id = created(joinRole);
+		startRun(id, 'g1', 'u1', Date.now(), 2);
+
+		await poll(clientWith(fakeGuild({})));
+
+		const now = Date.now();
+		expect(takeBotChange('g1', 'u1', GUEST, true, now)).toBe(2);
+		expect(takeBotChange('g1', 'u1', MEMBER, false, now)).toBe(2);
+		// Taken once, and only the way it went.
+		expect(takeBotChange('g1', 'u1', GUEST, true, now)).toBeNull();
+		expect(takeBotChange('g1', 'u1', FC, false, now)).toBeNull();
+	});
+
+	it('ends the run quietly when the member has left', async () => {
+		const id = created(joinRole);
+		startRun(id, 'g1', 'u1', Date.now());
+		const guild = fakeGuild({}, {}, { [GUEST]: discordError(RESTJSONErrorCodes.UnknownMember, 404) });
+
+		await poll(clientWith(guild));
+
+		expect(runOf('u1')).toBeUndefined();
+		expect(getAutomation('g1', id)?.pausedReason).toBeNull();
+		expect(guild.members.addRole).toHaveBeenCalledOnce();
+		expect(takeBotChange('g1', 'u1', GUEST, true, Date.now())).toBeNull();
+	});
+
+	it("pauses when Discord refuses (no Manage Roles, or a role above the bot's), the run kept at its step", async () => {
+		const id = created(joinRole);
+		startRun(id, 'g1', 'u1', Date.now());
+		const guild = fakeGuild({}, {}, { [FC]: discordError(RESTJSONErrorCodes.MissingPermissions, 403) });
+
+		await poll(clientWith(guild), 2);
+
+		expect(getAutomation('g1', id)?.pausedReason).toBe(`Discord refused to give role ${FC} (50013)`);
+		expect(runOf('u1')?.step).toBe(0);
+		// Once: the pause holds its runs.
+		expect(guild.members.addRole).toHaveBeenCalledTimes(2);
+		expect(takeBotChange('g1', 'u1', FC, true, Date.now())).toBeNull();
+	});
+
+	it('pauses when the role was deleted', async () => {
+		const id = created(joinRole);
+		startRun(id, 'g1', 'u1', Date.now());
+		const guild = fakeGuild({}, {}, { [MEMBER]: discordError(RESTJSONErrorCodes.UnknownRole, 404) });
+
+		await poll(clientWith(guild));
+
+		expect(getAutomation('g1', id)?.pausedReason).toBe(`role ${MEMBER} was deleted`);
+		expect(runOf('u1')?.step).toBe(1);
+	});
+
+	it('tries the step again a minute later after a network failure, without pausing', async () => {
+		const id = created(joinRole);
+		startRun(id, 'g1', 'u1', Date.now());
+		const guild = fakeGuild({}, {}, { [GUEST]: new Error('ECONNRESET') });
+
+		await poll(clientWith(guild));
+
+		expect(getAutomation('g1', id)?.pausedReason).toBeNull();
+		expect(runOf('u1')).toMatchObject({ step: 0, due_at: Date.now() + RETRY_AFTER_MS });
 	});
 });

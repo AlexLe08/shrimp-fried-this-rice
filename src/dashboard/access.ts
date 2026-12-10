@@ -38,8 +38,16 @@ export interface DashboardGuild {
 		 * without saying whether they still are one.
 		 */
 		cache: { get(id: string): CachedMember | undefined };
-		/** The bot itself; null before discord.js has it. */
-		me?: object | null;
+		/**
+		 * The bot itself; null before discord.js has it. Its highest role and
+		 * server-wide permissions say which roles it can give
+		 * (automationsApi.ts); optional for fakes, which then can give none.
+		 */
+		me?: {
+			id?: string;
+			roles?: { highest?: { id: string; position: number } };
+			permissions?: { has(permission: bigint): boolean };
+		} | null;
 	};
 	/** Kept current by the Guilds intent, so reading a channel's name, or the bot's permissions there, asks Discord nothing. */
 	channels: {

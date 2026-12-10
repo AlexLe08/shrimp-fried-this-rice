@@ -12,7 +12,7 @@ import {
 } from '../automations/spec.ts';
 import { MAX_AUTOMATIONS_PER_GUILD, MAX_AUTOMATION_NAME_LENGTH, type Automation } from '../automations/storage.ts';
 import { adminMayChoose, noticesChannelChoices, type NoticesGuild } from '../settings/noticesChannel.ts';
-import type { DashboardMember, DashboardRole } from './access.ts';
+import type { DashboardGuild, DashboardMember, DashboardRole } from './access.ts';
 
 // What the Automations page's routes check and send (decision 0028): the
 // body's shape here, the spec's in parseSpec, and against the server here.
@@ -41,6 +41,7 @@ export interface AutomationsGuild extends NoticesGuild {
 	id: string;
 	ownerId: string;
 	roles: { cache: { get(id: string): DashboardRole | undefined; values(): Iterable<DashboardRole> } };
+	members: { me?: Exclude<DashboardGuild['members']['me'], undefined> };
 }
 
 /**
@@ -65,6 +66,24 @@ export function canManageRole(guild: AutomationsGuild, admin: DashboardMember, r
 	if (admin.id === guild.ownerId) return true;
 	const highest = admin.roles.highest;
 	return !!highest && admin.permissions.has(PermissionFlagsBits.ManageRoles) && isAbove(highest, role);
+}
+
+/** Whether the bot has Manage Roles in the server (Administrator counts), which every role step needs. */
+export function botManagesRoles(guild: AutomationsGuild): boolean {
+	return !!guild.members.me?.permissions?.has(PermissionFlagsBits.ManageRoles);
+}
+
+/**
+ * Whether the bot can give or take the role now: Manage Roles, and the role
+ * below its own highest (Discord's hierarchy, which binds the owner's bot
+ * too). Never @everyone or an integration's. A save goes ahead without it, as
+ * the admin may fix it in Discord: the page warns (the plan's "Who sets them
+ * up"), and a run refused pauses the automation.
+ */
+export function botCanGive(guild: AutomationsGuild, role: DashboardRole): boolean {
+	if (role.id === guild.id || role.managed) return false;
+	const highest = guild.members.me?.roles?.highest;
+	return botManagesRoles(guild) && !!highest && isAbove(highest, role);
 }
 
 export type ServerProblem =
@@ -150,7 +169,13 @@ export function automationsPage(
 		roles: [...guild.roles.cache.values()]
 			.filter((role) => role.id !== guild.id)
 			.sort((a, b) => (isAbove(a, b) ? -1 : isAbove(b, a) ? 1 : 0))
-			.map((role) => ({ id: role.id, name: role.name, canGive: canManageRole(guild, admin, role) })),
+			.map((role) => ({
+				id: role.id,
+				name: role.name,
+				canGive: canManageRole(guild, admin, role),
+				botCanGive: botCanGive(guild, role),
+			})),
+		botManagesRoles: botManagesRoles(guild),
 		channels: noticesChannelChoices(guild, admin),
 		limits: {
 			automations: MAX_AUTOMATIONS_PER_GUILD,
