@@ -3,6 +3,7 @@ import type { Event } from '../types/event.ts';
 import { startScheduler } from '../scheduler.ts';
 import { dueReminderChecks } from '../../reminders/dueReminders.ts';
 import { recruitFollowUpCheck } from '../../ffxiv/recruit/followUps.ts';
+import { automationRunCheck } from '../../automations/runner.ts';
 import { backupDirectory, db } from '../database.ts';
 import { dailyBackupCheck } from '../backup.ts';
 import { offsiteBackupCheckFromEnv, ownerNotifier } from '../offsiteBackup.ts';
@@ -21,6 +22,7 @@ export default {
 		startScheduler([
 			...dueReminderChecks(client),
 			recruitFollowUpCheck(client),
+			automationRunCheck(client),
 			...(backups ? [dailyBackupCheck(db, backups)] : []),
 			...(offsite ? [offsite] : []),
 		]);

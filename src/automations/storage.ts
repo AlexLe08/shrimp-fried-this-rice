@@ -363,6 +363,40 @@ export function getMemberRuns(guildId: string, userId: string): RunRow[] {
 		.all(guildId, userId) as RunRow[];
 }
 
+/**
+ * Runs whose next step is due, soonest first, of automations switched on and
+ * not paused: a paused one's runs wait where they are until it's resumed.
+ */
+export function getDueRuns(now: number, limit: number): RunRow[] {
+	return db
+		.prepare(
+			`SELECT r.* FROM automation_runs r JOIN automations a ON a.id = r.automation_id
+			 WHERE r.due_at <= ? AND a.enabled = 1 AND a.paused_reason IS NULL
+			 ORDER BY r.due_at, r.id LIMIT ?`,
+		)
+		.all(now, limit) as RunRow[];
+}
+
+/**
+ * An automation's switch and pause, read without its spec: the runner asks
+ * before every step, as another run in the same batch may have paused it.
+ * Null when it's been deleted.
+ */
+export function getAutomationSwitch(id: number): { enabled: boolean; pausedReason: string | null } | null {
+	const row = db.prepare('SELECT enabled, paused_reason FROM automations WHERE id = ?').get(id) as
+		Pick<AutomationRow, 'enabled' | 'paused_reason'> | undefined;
+	return row ? { enabled: row.enabled === 1, pausedReason: row.paused_reason } : null;
+}
+
+/** Moves a run on to its next step, due when given; saved after each step, so a step done isn't done twice. */
+export function advanceRun(runId: number, step: number, dueAt: number): void {
+	db.prepare('UPDATE automation_runs SET step = ?, due_at = ? WHERE id = ?').run(step, dueAt, runId);
+}
+
+export function endRun(runId: number): void {
+	db.prepare('DELETE FROM automation_runs WHERE id = ?').run(runId);
+}
+
 export function runUnderWay(automationId: number, userId: string): boolean {
 	return !!db
 		.prepare('SELECT 1 FROM automation_runs WHERE automation_id = ? AND user_id = ?')

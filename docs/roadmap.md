@@ -1745,6 +1745,29 @@ Later item), not a follow-up.
   now R3a and R3b, and the bot-caused marker and depth guard move to
   R6, with the steps that change roles.
 
+- **Automations: the runner** (2026-12-10, R3b of
+  [`plans/role-automations.md`](plans/role-automations.md), decision
+  0028). The scheduler's 60 s check now carries due runs through their
+  steps, up to 100 a poll, soonest first: a `wait` sets when the next
+  step is due; a `check` fetches the member afresh (a check-in comes 30
+  days on) and ends the run quietly if it doesn't hold or they've left;
+  a `post` fills `{user}`, `{role}`, `{server}` and `{days}`, cuts to
+  2000 characters and pings only the member, filled in one pass with
+  the server's name shown as written. Progress is saved after each
+  step, so a step already posted isn't posted again. A channel gone or
+  a refusal (Missing Permissions, a deleted channel, a member lookup
+  refused) pauses the automation with its reason, the run waiting at
+  its step until an admin resumes it; each step first checks it's still
+  on and not paused, so one refusal in a batch is the only one. Network
+  errors and 5xx, a server in an outage or not found, put the run a
+  minute later, behind the others. A stored spec failing its check
+  pauses the automation and keeps its runs. A shutdown stops a run
+  between steps. Channels are looked up in the automation's own server
+  only. A step
+  edited away ends the run; a role step pauses ("comes in a later
+  update", R6). A run due now starts at the next poll, within a minute.
+  Still nothing creates an automation (R4, R5).
+
 ## Next up
 
 Feature work, in this order unless the owner says otherwise. Schema
@@ -1850,8 +1873,8 @@ them ahead of items 5 and 6.
    as a template on a dashboard page instead of `/rolecheck`. Its PR
    order is R0 to R6; command, button and message triggers come after.
    R0 (decisions 0027 and 0028, #169), R1, the intent, R2, the spec
-   and storage, and R3a, member events (Done above), are done; next is
-   R3b, the runner.
+   and storage, R3a, member events, and R3b, the runner (Done above),
+   are done; next is R4, the API.
    Then **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)).
 5. **File or audio attachments on reminders** (bundled sounds or user
