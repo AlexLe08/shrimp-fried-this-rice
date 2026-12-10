@@ -236,8 +236,9 @@ are capped at 365 days.
   they leave and rejoin.
 - **Gained / lost a role**: discord.js knows a member's old roles only
   if it had them cached, so the engine keeps its own record of **who
-  holds each watched role** (a role some enabled automation triggers
-  on): `automation_role_holders`. A member update compares the member's
+  holds each watched role** (a role some automation triggers on,
+  switched on or not, so the record stays right while one is off):
+  `automation_role_holders`. A member update compares the member's
   roles with that record, and the difference is the event. One record
   per role, shared by every automation watching it.
 - **Startup catch-up**: when ready, fetch each server's members once
@@ -344,6 +345,13 @@ using it runs an automation. MEE6 has the same idea as custom commands.
   E2's planned `/rolecheck` is replaced by the check-in template.
 
 ### Storage (a new area, `src/automations/`)
+
+As built, the tables differ from this sketch (the roadmap's R2 and R3a
+Done entries): no foreign keys; `automations` has a `name_key`;
+`automation_runs` has no `context` or `depth` yet (R6 adds `depth`, a
+new migration) and its `due_at` is always set; R3a adds
+`automation_watched_roles` (which roles are seeded) and
+`automation_pending_members` (joins waiting on rules screening).
 
 One migration (pre-release, decision 0003; additive anyway):
 
@@ -475,7 +483,11 @@ Each passes `scripts/check.sh` on its own.
    The bot-caused marker and depth guard move to R6: only a step that
    gives or takes a role makes a change the bot could trigger on.
 5. **R4, the API**: list, create, edit, toggle, delete; the validator,
-   the loop check, the role check; `ROUTE_ACCESS`'s tests.
+   the loop check, the role check; `ROUTE_ACCESS`'s tests. From R3a's
+   review: a save that starts watching a role seeds it (fetch the
+   members, then `catchUpServer`), else its events count only after the
+   next restart; each channel and role must belong to the server, and
+   @everyone (the server's own ID) is refused as a role.
 6. **R5, the page**: Automations in `/app`, with the check-in template.
    Publishes the site. **E2 is usable here**; README's Features and the
    roadmap's Done entry.

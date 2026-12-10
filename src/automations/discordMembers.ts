@@ -1,6 +1,6 @@
 import type { MemberState } from './conditions.ts';
 import { catchUpServer } from './memberEvents.ts';
-import { getAutomations } from './storage.ts';
+import { hasAutomations } from './storage.ts';
 
 /** What the automations read of a discord.js GuildMember, which fits it. */
 export interface AutomationMember {
@@ -11,11 +11,18 @@ export interface AutomationMember {
 	roles: { cache: { keys(): Iterable<string> } };
 }
 
+/**
+ * The member as the automations see them. discord.js counts @everyone among
+ * a member's roles (its ID is the server's); every member holds it, so it's
+ * left out, and can't make a "role gained" fire on every join, past screening.
+ */
 export function memberState(member: AutomationMember): MemberState {
+	const roleIds = new Set(member.roles.cache.keys());
+	roleIds.delete(member.guild.id);
 	return {
 		guildId: member.guild.id,
 		userId: member.id,
-		roleIds: new Set(member.roles.cache.keys()),
+		roleIds,
 		pending: member.pending,
 		isBot: member.user.bot,
 	};
@@ -27,7 +34,8 @@ export interface CatchUpClient {
 		cache: {
 			values(): Iterable<{
 				id: string;
-				members: { fetch(): Promise<{ values(): Iterable<AutomationMember> }> };
+				members: { fetch(): Promise<unknown>; cache: { values(): Iterable<AutomationMember> } };
+				roles: { cache: { keys(): Iterable<string> } };
 			}>;
 		};
 	};
@@ -36,15 +44,24 @@ export interface CatchUpClient {
 /**
  * Once the bot is ready: each server with automations fetches its member list
  * (one request per 1000 members, the Server Members intent, decision 0027) and
- * catches up on what changed while the bot was down. One server failing
- * doesn't stop the others; its record waits for the next startup.
+ * catches up on what changed while the bot was down. The members are read
+ * from the cache once the fetch is done, not from what it returned: the cache
+ * also has those who joined while it ran, and not those who left, whose live
+ * events the catch-up mustn't undo. One server failing doesn't stop the
+ * others; its record waits for the next startup.
  */
 export async function catchUpAutomations(client: CatchUpClient, now: () => number = Date.now): Promise<void> {
 	for (const guild of client.guilds.cache.values()) {
-		if (getAutomations(guild.id).length === 0) continue;
 		try {
-			const members = await guild.members.fetch();
-			catchUpServer(guild.id, [...members.values()].map(memberState), now());
+			// Inside the try: a shutdown can close the database while a fetch waits.
+			if (!hasAutomations(guild.id)) continue;
+			await guild.members.fetch();
+			catchUpServer(
+				guild.id,
+				[...guild.members.cache.values()].map(memberState),
+				new Set(guild.roles.cache.keys()),
+				now(),
+			);
 		} catch (error) {
 			console.error(`Couldn't catch up the automations of server ${guild.id}:`, error);
 		}

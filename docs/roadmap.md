@@ -1732,11 +1732,16 @@ Later item), not a follow-up.
   ends their runs and is forgotten; a deleted role pauses the
   automations naming it; leaving a server deletes everything. On
   startup each server with automations fetches its members and catches
-  up: unseeded roles seeded, gains and losses while the bot was down
-  fired, members gone forgotten, screening cleared joined. Joins while
+  up, in one transaction, from discord.js's cache once the fetch is
+  done (so members joining or leaving meanwhile aren't undone): a
+  watched role deleted meanwhile pauses its automations rather than
+  firing losses, unseeded roles are seeded, gains and losses while the
+  bot was down fire, members gone are forgotten, screening cleared
+  joins. @everyone isn't counted as a role. Joins while
   the bot was down aren't caught up: nothing records who was a member.
   One run a member per automation at a time; at most 30 runs an
-  automation a minute, the rest dropped and logged. The plan's R3 is
+  automation a minute, the first drop logged at once, the rest
+  counted. Screened joins are kept only in servers with automations. The plan's R3 is
   now R3a and R3b, and the bot-caused marker and depth guard move to
   R6, with the steps that change roles.
 

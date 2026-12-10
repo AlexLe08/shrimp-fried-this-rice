@@ -17,6 +17,7 @@ import {
 	getMemberRuns,
 	getPendingMembers,
 	getRoleHolders,
+	getAutomation,
 	getSeededRoles,
 	pauseAutomation,
 	seedRole,
@@ -27,6 +28,9 @@ import {
 const GUEST = '111111111111111111';
 const FC = '222222222222222222';
 const CHANNEL = '333333333333333333';
+
+/** The roles the test server has. */
+const ROLES = new Set([GUEST, FC]);
 
 const post = { kind: 'post', channelId: CHANNEL, message: 'hi {user}' } as const;
 
@@ -224,7 +228,7 @@ describe('catching up', () => {
 	it('seeds a role not yet seeded from the members now, firing nothing', () => {
 		automation('check-in', spec({ kind: 'role_gained', roleId: GUEST }));
 
-		catchUpServer('g1', [member('u1', [GUEST]), member('u2')], 1000);
+		catchUpServer('g1', [member('u1', [GUEST]), member('u2')], ROLES, 1000);
 
 		expect(getSeededRoles('g1')).toEqual(new Set([GUEST]));
 		expect(getRoleHolders('g1', GUEST)).toEqual(new Set(['u1']));
@@ -236,7 +240,7 @@ describe('catching up', () => {
 		const lost = automation('left guests', spec({ kind: 'role_lost', roleId: GUEST }));
 		seedRole('g1', GUEST, ['was-guest'], 0);
 
-		catchUpServer('g1', [member('was-guest'), member('new-guest', [GUEST])], 1000);
+		catchUpServer('g1', [member('was-guest'), member('new-guest', [GUEST])], ROLES, 1000);
 
 		expect(runsOf('new-guest')).toEqual([gained]);
 		expect(runsOf('was-guest')).toEqual([lost]);
@@ -247,7 +251,7 @@ describe('catching up', () => {
 		seedRole('g1', GUEST, ['gone'], 0);
 		memberJoined(member('gone-pending', [], { pending: true }), 0);
 
-		catchUpServer('g1', [member('stayed')], 1000);
+		catchUpServer('g1', [member('stayed')], ROLES, 1000);
 
 		expect(getRoleHolders('g1', GUEST)).toEqual(new Set());
 		expect(getPendingMembers('g1')).toEqual([]);
@@ -259,7 +263,7 @@ describe('catching up', () => {
 		const welcome = automation('welcome', spec({ kind: 'member_joined' }));
 		memberJoined(member('u1', [], { pending: true }), 0);
 
-		catchUpServer('g1', [member('u1')], 1000);
+		catchUpServer('g1', [member('u1')], ROLES, 1000);
 
 		expect(runsOf('u1')).toEqual([welcome]);
 	});
@@ -272,7 +276,7 @@ describe('catching up', () => {
 		expect(getSeededRoles('g1')).toEqual(new Set());
 
 		seedRole('g1', FC, ['u1'], 0);
-		catchUpServer('g1', [member('u1', [FC])], 1000);
+		catchUpServer('g1', [member('u1', [FC])], ROLES, 1000);
 		expect(getSeededRoles('g1')).toEqual(new Set());
 	});
 });
@@ -291,7 +295,11 @@ describe('the rate cap', () => {
 
 		memberJoined(member('a minute later'), 61_000);
 		expect(runsOf('a minute later')).toEqual([welcome]);
-		expect(warn).toHaveBeenCalledWith(`Automation ${welcome} dropped 5 runs over its ${MAX_RUNS_PER_MINUTE} a minute.`);
+		expect(warn).toHaveBeenCalledWith(
+			`Automation ${welcome} is dropping runs past its ${MAX_RUNS_PER_MINUTE} a minute.`,
+		);
+		expect(warn).toHaveBeenCalledWith(`Automation ${welcome} dropped 5 runs in all over its cap that minute.`);
+		expect(warn).toHaveBeenCalledTimes(2);
 	});
 
 	it('caps each automation on its own', () => {
@@ -339,5 +347,50 @@ describe('what the storage keeps for the member events', () => {
 		expect(getRoleHolders('g1', GUEST)).toEqual(new Set());
 		expect(getPendingMembers('g1')).toEqual([]);
 		expect(getRoleHolders('g2', GUEST)).toEqual(new Set(['u1']));
+	});
+});
+
+describe('what the review found', () => {
+	it('logs the first dropped run at once, with no later event to report it', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const welcome = automation('welcome', spec({ kind: 'member_joined' }));
+
+		for (let i = 0; i <= MAX_RUNS_PER_MINUTE; i++) memberJoined(member(`raider${i}`), 1000);
+
+		expect(warn).toHaveBeenCalledExactlyOnceWith(
+			`Automation ${welcome} is dropping runs past its ${MAX_RUNS_PER_MINUTE} a minute.`,
+		);
+	});
+
+	it("doesn't use a slot of the cap for a trigger ignored while the member's run waits", () => {
+		automation('check-in', spec({ kind: 'role_gained', roleId: GUEST }));
+		seedRole('g1', GUEST, [], 0);
+		memberUpdated(member('regular', [GUEST]), 1000);
+		for (let i = 0; i < MAX_RUNS_PER_MINUTE; i++) {
+			memberUpdated(member('regular', []), 1000);
+			memberUpdated(member('regular', [GUEST]), 1000);
+		}
+
+		memberUpdated(member('newcomer', [GUEST]), 1000);
+
+		expect(getMemberRuns('g1', 'newcomer')).toHaveLength(1);
+	});
+
+	it('pauses, rather than firing losses for, a watched role deleted while the bot was down', () => {
+		const lost = automation('left guests', spec({ kind: 'role_lost', roleId: GUEST }));
+		seedRole('g1', GUEST, ['u1', 'u2'], 0);
+
+		catchUpServer('g1', [member('u1'), member('u2')], new Set([FC]), 1000);
+
+		expect(runsOf('u1')).toEqual([]);
+		expect(runsOf('u2')).toEqual([]);
+		expect(getAutomation('g1', lost)?.pausedReason).toBe(`a role it names (${GUEST}) was deleted`);
+		expect(getSeededRoles('g1')).toEqual(new Set());
+	});
+
+	it('keeps no record of screened joins in a server without automations', () => {
+		memberJoined(member('u1', [], { pending: true }), 1000);
+
+		expect(getPendingMembers('g1')).toEqual([]);
 	});
 });

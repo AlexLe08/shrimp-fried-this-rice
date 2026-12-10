@@ -24,7 +24,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   Discord's 2000 characters (cut, or pause); channels are resolved
   through the automation's own server (`guild.channels`, never
   `client.channels`), and R4 checks each channel and role belongs to
-  the server; `pauseAutomation` and `pauseAutomationsUsingRole` tell
+  the server, refuses @everyone as a role, and seeds a newly watched
+  role on save (fetch the members, then `catchUpServer`);
+  `pauseAutomation` and `pauseAutomationsUsingRole` tell
   the page's stream themselves once R4 gives automations a topic
   (decision 0020).
 - Open questions: none.

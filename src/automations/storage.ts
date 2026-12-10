@@ -363,6 +363,26 @@ export function getMemberRuns(guildId: string, userId: string): RunRow[] {
 		.all(guildId, userId) as RunRow[];
 }
 
+export function runUnderWay(automationId: number, userId: string): boolean {
+	return !!db
+		.prepare('SELECT 1 FROM automation_runs WHERE automation_id = ? AND user_id = ?')
+		.get(automationId, userId);
+}
+
+/** Whether the server has any automation, switched on or not: what keeps members' records worth keeping. */
+export function hasAutomations(guildId: string): boolean {
+	return !!db.prepare('SELECT 1 FROM automations WHERE guild_id = ? LIMIT 1').get(guildId);
+}
+
+/**
+ * Runs `work` as one transaction: the catch-up's many writes land together or
+ * not at all. The functions above nest in it (better-sqlite3 makes theirs
+ * savepoints).
+ */
+export function inOneTransaction<T>(work: () => T): T {
+	return db.transaction(work)();
+}
+
 /** For a member who left: their runs end, and nothing is kept of them. */
 export function forgetMember(guildId: string, userId: string): void {
 	db.transaction(() => {
