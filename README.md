@@ -309,12 +309,13 @@ src/
     events/
       guildDelete.ts      # deletes the server's settings when the bot leaves it (not on an outage)
       roleDelete.ts       # takes a deleted role out of the admin and moderator roles
-  automations/            # rules admins build on the dashboard: a trigger, conditions and steps (decision 0028); runs start, nothing carries them out yet
+  automations/            # rules admins build on the dashboard: a trigger, conditions and steps (decision 0028); nothing creates one yet (R4, R5)
     spec.ts               # an automation's spec, its kinds and limits, parseSpec (the one check of its shape on every write and read), and the roles a spec names or changes
     storage.ts            # automations by server and trigger: create, update, the switch, pauses, deleting; a stored spec that fails its check is skipped, logged; who holds each watched role, members in screening, runs
     conditions.ts         # whether a spec's conditions hold for a member now
     memberEvents.ts       # member events to runs: a role gained or lost against the record, a join once past screening, leaving, the startup catch-up, the rate cap
     discordMembers.ts     # a discord.js member read for the automations, and the catch-up of each server with automations on startup
+    runner.ts             # the scheduler's check carrying due runs through their steps: waits, checks on the member fetched afresh, posts with placeholders filled and only the member pinged; a refusal pauses the automation, a network failure is tried next poll
     events/
       guildMemberAdd.ts   # a member joined (Server Members intent, decision 0027)
       guildMemberUpdate.ts # a member's roles or screening changed; only the new member is read
@@ -526,6 +527,7 @@ test/
     discordMembers.test.ts          # a member read, @everyone left out; the startup catch-up of servers with automations, one failing not stopping the others, members joining or leaving while the fetch runs
     conditions.test.ts              # each condition for a member, and all of them together
     events.test.ts                  # the event files: a join, an update read from the new member, a partial member leaving, a server left, a role deleted
+    runner.test.ts                  # through startScheduler with fake timers: a welcome posted, a 30-day check-in, checks ending runs, pauses on a gone channel or a refusal and resuming, network failures tried again, no post twice, edited steps, placeholders filled and cut
   minecraft/
     helperHub.test.ts               # with fake timers: held polls, messages kept 30 s and dropped past the cap, taking over, the lease, hanging up, ending a bridge's session, closing, the server's state (unknown before a report, without a live session, after a new connect or an end), when its outage began (kept across a reconnect, new after an up report), a helper away (not in the bot's first 2 minutes, from the lapse, not while a poll is held, until it connects, after an end)
     pairing.test.ts                 # who may pair, the channel and permission checks, cleaning up webhooks on every failure, regenerating (overlapping ones too), removing (links and pictures too, webhooks Discord kept, a database failure)
