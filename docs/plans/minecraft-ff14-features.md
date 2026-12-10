@@ -1039,6 +1039,8 @@ CREATE UNIQUE INDEX recruits_open_name
 
 ### E-role: check-in after choosing a role
 
+> **2026-12-10:** [`role-automations.md`](role-automations.md) plans this as a template of the automations feature the owner chose, replacing `/rolecheck` and the schema below. The intent and the pause-on-refusal reasoning below still hold; detection keeps its own record of who holds each watched role instead of a row per check-in.
+
 **What the member sees.** Thirty days after they receive a tracked role (Free Company or Guest), the bot posts in the configured channel, mentioning them: it has been 30 days, are you still a guest or have you joined the FC, please update your role. The wording is configurable, with `{user}`, `{role}` and `{days}` placeholders. The default message includes `<id:customize>`, Discord's link to the server's Channels & Roles tab with its onboarding prompts (verified 2026-11-20, [Discord: Message Formatting, Guild Navigation Types](https://docs.discord.com/developers/reference)). The member mention goes in the message content, with `allowedMentions` set to exactly that user.
 
 **The requirement this adds.** Noticing that a member gained a role needs the **Server Members Intent** (`GuildMembers`), a privileged intent the bot does not request today (`src/index.ts` asks for `Guilds` and `GuildExpressions`). `GUILD_MEMBER_UPDATE` and `GUILD_MEMBER_REMOVE` both need it (verified 2026-11-20, [Discord: Gateway Events](https://docs.discord.com/developers/events/gateway-events)).

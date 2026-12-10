@@ -1769,11 +1769,18 @@ them ahead of items 5 and 6.
    (importing a CSV, and the export without member IDs), all done
    (Done above). Left: trying B8d's Take out of a member who has left
    the server live, and the catalog's actions on the live dashboard.
-4. **Lodestone news and scheduled events**
-   ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
-   then the **role check-in** after onboarding
-   ([Track E, E2](plans/minecraft-ff14-features.md#e-role-check-in-after-choosing-a-role)),
-   which needs the Server Members Intent switched on first.
+4. **Role check-in, join roles and member automations**, moved ahead of
+   Track C by the owner (2026-12-10), with the Server Members Intent
+   switched on for both applications. Planned in
+   [`plans/role-automations.md`](plans/role-automations.md): a general
+   automations feature like MEE6's (triggers, conditions, steps with
+   waits; the owner's long-term choice), built first for member
+   triggers (joins, gains or loses a role), with Track E's
+   [E2](plans/minecraft-ff14-features.md#e-role-check-in-after-choosing-a-role)
+   as a template on a dashboard page instead of `/rolecheck`. Its PR
+   order is R0 to R6; command, button and message triggers come after.
+   Then **Lodestone news and scheduled events**
+   ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)).
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),
