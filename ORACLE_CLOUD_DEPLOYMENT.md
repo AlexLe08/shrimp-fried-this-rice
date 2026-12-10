@@ -235,7 +235,7 @@ set -e
 cd ~/shrimp-fried-this-rice
 git fetch
 git reset --hard origin/main
-# stop here, the bot still running, if nothing outside web/ changed since the
+# stop here, the bot still running, if nothing outside web/ but Markdown changed since the
 # commit in ~/.shrimp-bot-deployed
 npm ci
 restarted_at=$(date +%s)
@@ -248,7 +248,7 @@ sudo systemctl status discordbotshrimp --no-pager
 
 (Abridged; the full script is in `ci.yml`.) Then, on the GitHub runner, the job publishes the `/app` site when `web/` changed (section 14).
 
-**Restarting only when the bot changed** ([decision 0019](docs/decisions/0019-dashboard-pages-in-react-at-app.md)): a merge that changes only `web/` moves the VM's files to it but leaves the bot running. The comparison is with `~/.shrimp-bot-deployed`, the commit the bot last restarted on, not with the merge's own diff, so a deploy that failed or wasn't approved isn't missed. The file is written only after the bot logged in and its commands registered, outside the clone, which the reset rewrites. Without it, or with a commit not in the history, the deploy restarts the bot; to force a restart on the next deploy, delete it.
+**Restarting only when the bot changed** ([decision 0019](docs/decisions/0019-dashboard-pages-in-react-at-app.md)): a merge that changes only `web/`, or only Markdown (the docs, README, AGENTS.md), moves the VM's files to it but leaves the bot running. The comparison is with `~/.shrimp-bot-deployed`, the commit the bot last restarted on, not with the merge's own diff, so a deploy that failed or wasn't approved isn't missed. The file is written only after the bot logged in and its commands registered, outside the clone, which the reset rewrites. Without it, or with a commit not in the history, the deploy restarts the bot; to force a restart on the next deploy, delete it.
 
 What it needs, set up once:
 - The repository cloned at `~/shrimp-fried-this-rice` in `DEPLOY_USER`'s home on the VM (section 5), with its `.env`.

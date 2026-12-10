@@ -229,7 +229,8 @@ the workflow, indexed in its `README.md`.
 - Merging deploys: the `deploy` job runs after `test` on every push to
   `main`, waits for the owner's approval (the `production` environment),
   then on the VM resets to `origin/main` and, unless nothing outside
-  `web/` changed since the commit in `~/.shrimp-bot-deployed`, runs
+  `web/` but Markdown (docs) changed since the commit in
+  `~/.shrimp-bot-deployed`, runs
   `npm ci`, restarts the service, re-registers commands and waits until
   60 s after the restart for the bot to log in (the `Ready! Logged in as`
   line); the job fails if either step did. Then it publishes the `/app`
