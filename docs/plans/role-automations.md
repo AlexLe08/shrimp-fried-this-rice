@@ -433,9 +433,11 @@ in its own section when it's taken up.
 Each passes `scripts/check.sh` on its own.
 
 1. **R0, decision records** (docs only): the `GuildMembers` intent and
-   `Partials.GuildMember` (Track E's planned record); automations with
-   a typed JSON spec, replacing E2's `/rolecheck`. Each Why left as
-   `TODO(Alex)`.
+   `Partials.GuildMember` (Track E's planned record,
+   [0027](../decisions/0027-server-members-intent.md)); automations with
+   a typed JSON spec, replacing E2's `/rolecheck`
+   ([0028](../decisions/0028-automations-as-a-typed-json-spec.md)).
+   Each Why left as `TODO(Alex)`.
 2. **R1, the intent**: `clientOptions.ts` requests `GuildMembers` with
    `Partials.GuildMember`; README's Local Setup and
    `ORACLE_CLOUD_DEPLOYMENT.md`'s privileged intents. Tried on the dev

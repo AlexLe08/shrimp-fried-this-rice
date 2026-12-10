@@ -7,15 +7,14 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-10 by claude
 - Issue: none
-- Branch: `claude/docs-role-automations-plan`: the plan for
-  automations (the owner chose a general, MEE6-like structure on
-  2026-12-10), built first for member triggers, with the role check-in
-  (Track E's E2) and join roles as templates, in
-  `docs/plans/role-automations.md`; the roadmap's item 4 and Track E
-  point to it. Docs only; the owner answered its Inputs (2026-12-10),
-  and it waits on review.
-- Done: #167, the refactor left from B8, the last change on `main`.
-- Next: R0, the decision records, then R1, the intent (switched on for
-  both applications, the owner, 2026-12-10).
-- Open questions: decision 0026 waits on the owner's Why to be
-  accepted; the plan's Inputs.
+- Branch: `claude/docs-automations-decisions`: R0 of
+  `docs/plans/role-automations.md`, decision records 0027 (the Server
+  Members intent, with members as partials) and 0028 (automations as a
+  typed JSON spec, member triggers first), both Proposed with the Why
+  left as `TODO(Alex)`. Finished; the PR waits on review.
+- Done: #168, the automations plan, the last change on `main`.
+- Next: R1, the intent (`clientOptions.ts`, README's Local Setup,
+  `ORACLE_CLOUD_DEPLOYMENT.md`), tried on the dev application. Both
+  applications have the switch on (the owner, 2026-12-10).
+- Open questions: decisions 0026, 0027 and 0028 wait on the owner's Why
+  to be accepted.
