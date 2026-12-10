@@ -15,6 +15,12 @@ describe('findAreaModules', () => {
 	// index.ts has no test of its own, so this is what pins the events it listens to.
 	it('finds every event module in an area events folder', () => {
 		expect(relativeToSrc(findAreaModules('events'))).toEqual([
+			'automations/events/guildDelete.ts',
+			'automations/events/guildMemberAdd.ts',
+			'automations/events/guildMemberRemove.ts',
+			'automations/events/guildMemberUpdate.ts',
+			'automations/events/ready.ts',
+			'automations/events/roleDelete.ts',
 			'collections/events/guildDelete.ts',
 			'collections/events/roleDelete.ts',
 			'core/events/interactionCreate.ts',
@@ -33,7 +39,7 @@ describe('findAreaModules', () => {
 		const names = await Promise.all(
 			findAreaModules('events').map(async (fileUrl) => ((await import(fileUrl)) as { default: Event }).default.name),
 		);
-		expect(names.filter((name) => name === Events.GuildDelete)).toHaveLength(3);
+		expect(names.filter((name) => name === Events.GuildDelete)).toHaveLength(4);
 	});
 
 	it('finds every command module in an area commands folder', () => {
