@@ -5,15 +5,16 @@ The agent that just worked replaces the fields below in every commit
 (see "Handoff between agents" in [`AGENTS.md`](../AGENTS.md)); Git keeps
 the history. Plans live in [`roadmap.md`](roadmap.md).
 
-- Updated: 2026-12-09 by claude
+- Updated: 2026-12-10 by claude
 - Issue: none
-- Branch: `claude/refactor-left-from-b8`: what #165 and #166 left out.
-  `GuildCommandInteraction` declared once, in `core/types/command.ts`,
-  not in five helpers files; `/collection needs` counting members rather
-  than reading them; two moderator route tests that `servers.test.ts`'s
-  route matrix already covers removed. Finished; the PR waits on
-  review. Merging restarts the bot.
-- Done: the refactor after B8 (#165) and its test table (#166), the
-  last change on `main`.
-- Next: nothing picked. The roadmap's Next up holds the order.
-- Open questions: decision 0026 waits on the owner's Why to be accepted.
+- Branch: `claude/docs-role-automations-plan`: the plan for the role
+  check-in (Track E's E2), join roles and member automations, in
+  `docs/plans/role-automations.md`, with the roadmap's item 4 and Track
+  E pointing to it. Docs only; the PR waits on the owner's answers to
+  the plan's Inputs.
+- Done: #167, the refactor left from B8, the last change on `main`.
+- Next: the owner answers the plan's Inputs (option C or A, the intent
+  on both applications, chains, hours, a slash command, DMs); then R0,
+  the decision records, and R1, the intent.
+- Open questions: decision 0026 waits on the owner's Why to be
+  accepted; the plan's Inputs.
