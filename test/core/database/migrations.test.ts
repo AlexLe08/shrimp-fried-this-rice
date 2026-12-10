@@ -13,12 +13,15 @@ let dbPath: string;
 // 2 the /recruit tables, 3 dashboard_sessions, 4 the Minecraft bridge tables,
 // 5 minecraft_bridges.hidden_posts, 6 the bridges' down-mark settings, 7 the
 // collection tables, 8 who sees usernames on the collections page, 9 the
-// server's settings and roles (the bridges' allowed role becoming an admin role).
-const LATEST_VERSION = 10;
+// server's settings and roles (the bridges' allowed role becoming an admin
+// role), 10 automations.
+const LATEST_VERSION = 11;
 
 // Takes a database built at the latest back to before version 9's server
-// settings, with the table that held the bridges' allowed role till then.
+// settings, with the table that held the bridges' allowed role till then (and
+// without version 10's automations, which come after).
 const BEFORE_SERVER_SETTINGS = `
+	DROP TABLE automations;
 	DROP TABLE server_settings;
 	DROP TABLE server_roles;
 	CREATE TABLE minecraft_guild_settings (guild_id TEXT PRIMARY KEY, allowed_role_id TEXT);
@@ -442,6 +445,42 @@ describe('schema migrations', () => {
 		const table = after.prepare(`SELECT name FROM sqlite_master WHERE name = 'minecraft_guild_settings'`).get();
 		after.close();
 		expect(table).toBeUndefined();
+		expect(inspect().version).toBe(LATEST_VERSION);
+	});
+
+	it("takes a database at version 10 to the latest, adding automations and keeping the server's settings", async () => {
+		const fresh = await openStorage();
+		fresh.closeDatabase();
+		const db = new Database(dbPath);
+		db.exec(`
+			DROP TABLE automations;
+			INSERT INTO server_settings (guild_id, notices_channel_id) VALUES ('g1', 'c-notices');
+		`);
+		db.pragma('user_version = 10');
+		db.close();
+
+		const storage = await openStorage();
+		const settings = await import('../../../src/settings/storage.ts');
+		const automations = await import('../../../src/automations/storage.ts');
+		expect(settings.getServerSettings('g1').noticesChannelId).toBe('c-notices');
+		const created = automations.createAutomation(
+			'g1',
+			{
+				name: 'Join role',
+				spec: {
+					version: 1,
+					trigger: { kind: 'member_joined' },
+					conditions: [],
+					steps: [{ kind: 'add_roles', roleIds: ['222222222222222222'] }],
+					botChangesTrigger: false,
+				},
+			},
+			'u1',
+			1,
+		);
+		expect(created.ok).toBe(true);
+		expect(automations.getAutomationsTriggeredBy('g1', 'member_joined')).toHaveLength(1);
+		storage.closeDatabase();
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});
 });

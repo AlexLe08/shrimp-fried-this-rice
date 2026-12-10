@@ -103,9 +103,11 @@ the workflow, indexed in its `README.md`.
   ([decision 0020](docs/decisions/0020-live-updates-over-server-sent-events.md)).
 - `src/` is grouped by area: `core/` (bot plumbing and Discord helpers
   any area may use), `reminders/`, `ffxiv/`, `minecraft/`,
-  `collections/` (generic: nothing in it is specific to a game) and
+  `collections/` (generic: nothing in it is specific to a game),
   `settings/` (a server's settings every feature reads: its admin and
-  moderator roles, `tiersOf`, decision 0025), each holding its own
+  moderator roles, `tiersOf`, decision 0025) and `automations/` (rules
+  admins build on the dashboard, a typed spec each, decision 0028),
+  each holding its own
   commands, events, embeds and `storage.ts`.
   `dashboard/` holds the web dashboard, served on `127.0.0.1` behind
   `cloudflared` (decisions 0008 and 0009); no route of the bot's may

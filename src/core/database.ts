@@ -282,6 +282,29 @@ const MIGRATIONS = [
 	INSERT INTO server_roles (guild_id, role_id, tier)
 		SELECT guild_id, allowed_role_id, 'admin' FROM minecraft_guild_settings WHERE allowed_role_id IS NOT NULL;
 	DROP TABLE minecraft_guild_settings;`,
+	// Automations (decision 0028, src/automations/storage.ts): each a typed
+	// spec as JSON, whose shape automations/spec.ts checks on write and read.
+	// SQLite checks it's JSON at least, and keeps trigger_kind, which the
+	// member events look automations up by, derived from it so the two can't
+	// differ. enabled is the admin's switch; paused_reason is set when Discord
+	// refused a step for good, until an admin resumes it. name_key is the
+	// trimmed, lowercased name, unique per server. Times are epoch ms. Runs and
+	// the record of who holds each watched role come with the runner.
+	`CREATE TABLE automations (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		guild_id TEXT NOT NULL,
+		name TEXT NOT NULL,
+		name_key TEXT NOT NULL,
+		spec TEXT NOT NULL CHECK (json_valid(spec)),
+		trigger_kind TEXT GENERATED ALWAYS AS (json_extract(spec, '$.trigger.kind')) VIRTUAL,
+		enabled INTEGER NOT NULL DEFAULT 1,
+		paused_reason TEXT,
+		created_by TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL,
+		UNIQUE (guild_id, name_key)
+	);
+	CREATE INDEX automations_by_trigger ON automations (guild_id, trigger_kind);`,
 ];
 
 const schemaVersion = db.pragma('user_version', { simple: true }) as number;
@@ -325,5 +348,6 @@ export function __resetForTests(): void {
 	DELETE FROM collection_username_roles;
 	DELETE FROM server_settings;
 	DELETE FROM server_roles;
+	DELETE FROM automations;
 	`);
 }

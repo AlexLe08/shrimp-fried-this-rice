@@ -1693,6 +1693,32 @@ Later item), not a follow-up.
   findings). Not tried: the 4014 stop itself (it needs a switch turned
   off), and the production login, which the deploy checks.
 
+- **Automations' spec and storage** (2026-12-10, R2 of
+  [`plans/role-automations.md`](plans/role-automations.md), decision
+  0028). No behaviour change: nothing creates or runs an automation yet.
+  `src/automations/spec.ts` types the spec (the member triggers, the
+  `has_roles`, `lacks_roles` and `is_bot` conditions, and the `wait`,
+  `check`, `post`, `add_roles` and `remove_roles` steps) and
+  `parseSpec`, the one check of its shape: unknown kinds and fields are
+  refused, each refusal naming its field for the page; limits of 10
+  conditions, 10 steps, 10 roles a list, 2000-character messages and a
+  year of waits in all; at least one step that does something, and the
+  last step one (a trailing wait or check would hold the member's run
+  for nothing). `rolesNamedBy` (what a deleted role pauses) and
+  `rolesChangedBy` (what the admin saving must be able to manage) list
+  a spec's roles.
+  `src/automations/storage.ts` keeps them (migration 10): names unique
+  per server, 25 a server, the admin's switch apart from a pause (which
+  turning one on clears), pauses by a deleted role, and a stored spec
+  failing its check skipped and logged. SQLite refuses malformed JSON and
+  derives `trigger_kind` from the spec (a generated, indexed column).
+  Departures from the plan's sketch: no foreign keys, as elsewhere
+  (`foreign_keys` is off; storage deletes rows together); the runs and
+  role holders' tables come with the runner (R3), designed with it;
+  names unique per server; and the spec's shape limits beside
+  `parseSpec` in `spec.ts`, the server's own (25, names) in
+  `storage.ts`.
+
 ## Next up
 
 Feature work, in this order unless the owner says otherwise. Schema
@@ -1797,8 +1823,9 @@ them ahead of items 5 and 6.
    [E2](plans/minecraft-ff14-features.md#e-role-check-in-after-choosing-a-role)
    as a template on a dashboard page instead of `/rolecheck`. Its PR
    order is R0 to R6; command, button and message triggers come after.
-   R0 (decisions 0027 and 0028, #169) and R1, the intent (Done above),
-   are done; next is R2, the spec and storage.
+   R0 (decisions 0027 and 0028, #169), R1, the intent, and R2, the spec
+   and storage (Done above), are done; next is R3, the runner and the
+   member triggers.
    Then **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)).
 5. **File or audio attachments on reminders** (bundled sounds or user
