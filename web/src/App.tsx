@@ -2,6 +2,7 @@ import { CatalogPage } from './CatalogPage.tsx';
 import { CollectionPage } from './CollectionPage.tsx';
 import { CollectionSettingsPage } from './CollectionSettingsPage.tsx';
 import { CollectionsListPage } from './CollectionsListPage.tsx';
+import { AutomationsPage } from './AutomationsPage.tsx';
 import { ServerSettingsPage } from './ServerSettingsPage.tsx';
 import { routeOf, type Route } from './routes.ts';
 import { ServerNav } from './ServerNav.tsx';
@@ -38,6 +39,13 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 				<>
 					<h1>Server settings</h1>
 					<ServerSettingsPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
+				</>
+			);
+		case 'automations':
+			return (
+				<>
+					<h1>Automations</h1>
+					<AutomationsPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
 				</>
 			);
 		case 'collections':

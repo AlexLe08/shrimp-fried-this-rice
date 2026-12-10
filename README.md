@@ -391,7 +391,7 @@ web/                      # the dashboard's /app site (decision 0019): its own p
   src/
     main.tsx              # mounts the app
     App.tsx               # the page for the path, under whether the bot is reachable and a reload once it was redeployed
-    routes.ts             # which page a path is, matched by hand (no router library): /app, a server's settings, its collection settings, its collections, one collection, its catalog, else not found
+    routes.ts             # which page a path is, matched by hand (no router library): /app, a server's settings, its automations, its collection settings, its collections, one collection, its catalog, else not found
     collectionSettings.ts # the collection-settings routes' client: loads and saves who sees usernames, each refusal named
     CollectionSettingsPage.tsx # the owner's page choosing who sees usernames on the collections page (decision 0021)
     serverNav.ts          # a server's name and which of its pages the viewer may open, for the navigation; null on any failure
@@ -402,6 +402,8 @@ web/                      # the dashboard's /app site (decision 0019): its own p
     noticesChannel.ts     # the notices channel route's client: loads and saves the channel, each refusal named
     NoticesChannelSection.tsx # the settings page's notices channel: loaded on its own, the admin's channels, the bot's own marked, a channel set they can't see left unnamed
     CommandAccessSection.tsx # the settings page's command access: loaded after the page, again after a save or when asked, the step in Integrations
+    automations.ts        # the Automations routes' client: the page's types, switching and deleting with each refusal named, and each automation in words (its trigger, conditions and steps, waits in days, hours or minutes)
+    AutomationsPage.tsx   # a server's automations for its admins, live: each in words, on, off or paused with its reason, members part way through, Switch off, Resume, Delete after a confirmation; reached by its address until the editor comes (R5b)
     collections.ts        # the collections routes' client: the page's data and its bitsets, loading the list, joining, sending a batch of ticks, each refusal named
     CollectionsListPage.tsx # a server's collections, straight to the only one unless you're an admin, who gets New collection
     catalog.ts            # the catalog routes' client (B8e, B8f): loads a catalog, creates, renames and deletes a collection, adds, edits and removes items, each refusal named

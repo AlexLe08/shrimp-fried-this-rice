@@ -3,6 +3,7 @@ export type Route =
 	| { page: 'home' }
 	| { page: 'collection-settings'; guildId: string }
 	| { page: 'settings'; guildId: string }
+	| { page: 'automations'; guildId: string }
 	| { page: 'collections'; guildId: string }
 	| { page: 'collection'; guildId: string; collectionId: number }
 	| { page: 'catalog'; guildId: string; collectionId: number }
@@ -27,6 +28,7 @@ export function routeOf(pathname: string): Route {
 	if (rest.length === 3 && page === 'collection-settings') return { page: 'collection-settings', guildId };
 	if (rest.length === 3 && page === 'collections') return { page: 'collections', guildId };
 	if (rest.length === 3 && page === 'settings') return { page: 'settings', guildId };
+	if (rest.length === 3 && page === 'automations') return { page: 'automations', guildId };
 	if (rest.length === 4 && page === 'collections' && collectionId !== undefined && COLLECTION_ID.test(collectionId)) {
 		return { page: 'collection', guildId, collectionId: Number(collectionId) };
 	}
