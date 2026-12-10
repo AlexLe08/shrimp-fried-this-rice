@@ -79,6 +79,16 @@ fieldset {
 	border-color: darkorange;
 }
 
+/* A field the form or the bot found a problem with, beside the problem's notice. */
+.field-problem {
+	outline: 2px solid darkorange;
+	outline-offset: 2px;
+}
+
+.new-automation {
+	margin: 1rem 0;
+}
+
 main.wide {
 	max-width: 80rem;
 }

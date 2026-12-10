@@ -6,6 +6,8 @@ import {
 	describeTrigger,
 	formatWait,
 	isPage,
+	saveAutomation,
+	saveProblemText,
 	setEnabled,
 	type AutomationsPage,
 	type Names,
@@ -126,5 +128,61 @@ describe('the page’s changes', () => {
 	it('takes the page by its lists', () => {
 		expect(isPage(PAGE)).toBe(true);
 		expect(isPage({ automations: [] })).toBe(false);
+	});
+});
+
+describe('saving', () => {
+	const spec = {
+		version: 1 as const,
+		trigger: { kind: 'member_joined' as const },
+		conditions: [],
+		steps: [{ kind: 'post' as const, channelId: GENERAL, message: 'hi' }],
+		botChangesTrigger: false,
+	};
+
+	it('creates at the list, edits at the automation, sending the name and spec', async () => {
+		const fetchFn = answering(200, PAGE);
+
+		await saveAutomation(GUILD, null, 'Welcome', spec, fetchFn as unknown as typeof fetch);
+		await saveAutomation(GUILD, 7, 'Welcome', spec, fetchFn as unknown as typeof fetch);
+
+		expect(fetchFn.mock.calls.map((call) => (call as unknown as [string, RequestInit])[0])).toEqual([
+			`/api/servers/${GUILD}/automations`,
+			`/api/servers/${GUILD}/automations/7`,
+		]);
+		expect(JSON.parse((fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({
+			name: 'Welcome',
+			spec,
+		});
+	});
+
+	it.each([
+		[
+			400,
+			{ error: 'invalid-spec', path: 'spec.steps[0].message', problem: 'must be 1 to 2000 characters' },
+			'The bot refused it: steps[0].message must be 1 to 2000 characters.',
+		],
+		[
+			400,
+			{ error: 'unknown-role', roleId: GUEST },
+			"@Guest isn't one of this server's roles any more. Choose another.",
+		],
+		[
+			400,
+			{ error: 'role-not-yours', roleId: FC },
+			"It gives or takes @Free Company, which you can't give in Discord yourself.",
+		],
+		[
+			400,
+			{ error: 'unusable-channel', channelId: GENERAL },
+			"It posts in #general, where you can't post yourself. Choose another channel.",
+		],
+		[409, { error: 'duplicate' }, 'Another automation has that name. Choose another.'],
+		[409, { error: 'limit' }, 'This server has 25 automations already. Delete one first.'],
+	])('says a %i %j in words', async (status, body, words) => {
+		const answer = await saveAutomation(GUILD, null, 'x', spec, answering(status, body) as unknown as typeof fetch);
+
+		expect(answer.ok).toBe(false);
+		expect(!answer.ok && saveProblemText(answer.problem, names, 25)).toBe(words);
 	});
 });

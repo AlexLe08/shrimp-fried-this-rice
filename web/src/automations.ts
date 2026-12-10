@@ -226,3 +226,86 @@ export function describeStep(step: Step, names: Names): string {
 			return `Take ${roleList(names, step.roleIds, 'and')}`;
 	}
 }
+
+/**
+ * Why a save didn't work: the bot's refusals with what they name, or one of
+ * the changes' problems.
+ */
+export type SaveProblem =
+	| { kind: 'invalid-spec'; path: string; problem: string }
+	| { kind: 'unknown-role'; roleId: string }
+	| { kind: 'role-not-yours'; roleId: string }
+	| { kind: 'unusable-channel'; channelId: string }
+	| { kind: 'duplicate' }
+	| { kind: 'limit' }
+	| { kind: Exclude<AutomationsProblem, 'role-not-yours'> };
+
+export type SaveAnswer = { ok: true; page: AutomationsPage } | { ok: false; problem: SaveProblem };
+
+/** Creates one (`id` null) or replaces one's name and spec whole. */
+export async function saveAutomation(
+	guildId: string,
+	id: number | null,
+	name: string,
+	spec: AutomationSpec,
+	fetchFn: typeof fetch = fetch,
+): Promise<SaveAnswer> {
+	const url = id === null ? automationsUrl(guildId) : `${automationsUrl(guildId)}/${id}`;
+	let response: Response;
+	let answer: unknown;
+	try {
+		response = await fetchFn(url, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ name, spec }),
+		});
+		answer = await response.json();
+	} catch {
+		return { ok: false, problem: { kind: 'unreachable' } };
+	}
+	if (response.ok) return isPage(answer) ? { ok: true, page: answer } : { ok: false, problem: { kind: 'failed' } };
+	if (response.status === 401) return { ok: false, problem: { kind: 'signed-out' } };
+	if (response.status === 404) return { ok: false, problem: { kind: 'not-found' } };
+	if (response.status === 429) return { ok: false, problem: { kind: 'too-many-requests' } };
+	const body = isRecord(answer) ? answer : {};
+	const text = (key: string) => {
+		const value = body[key];
+		return typeof value === 'string' ? value : '';
+	};
+	switch (body['error']) {
+		case 'invalid-spec':
+			return { ok: false, problem: { kind: 'invalid-spec', path: text('path'), problem: text('problem') } };
+		case 'unknown-role':
+			return { ok: false, problem: { kind: 'unknown-role', roleId: text('roleId') } };
+		case 'role-not-yours':
+			return { ok: false, problem: { kind: 'role-not-yours', roleId: text('roleId') } };
+		case 'unusable-channel':
+			return { ok: false, problem: { kind: 'unusable-channel', channelId: text('channelId') } };
+		case 'duplicate':
+			return { ok: false, problem: { kind: 'duplicate' } };
+		case 'limit':
+			return { ok: false, problem: { kind: 'limit' } };
+		default:
+			return { ok: false, problem: { kind: 'failed' } };
+	}
+}
+
+/** A save's problem in words, naming the role or channel by name where the page has it. */
+export function saveProblemText(problem: SaveProblem, names: Names, limit: number | undefined): string {
+	switch (problem.kind) {
+		case 'invalid-spec':
+			return `The bot refused it: ${problem.path.replace(/^spec\./, '')} ${problem.problem}.`;
+		case 'unknown-role':
+			return `${roleName(names, problem.roleId)} isn't one of this server's roles any more. Choose another.`;
+		case 'role-not-yours':
+			return `It gives or takes ${roleName(names, problem.roleId)}, which you can't give in Discord yourself.`;
+		case 'unusable-channel':
+			return `It posts in ${channelName(names, problem.channelId)}, where you can't post yourself. Choose another channel.`;
+		case 'duplicate':
+			return 'Another automation has that name. Choose another.';
+		case 'limit':
+			return `This server has ${limit ?? 'the most'} automations already. Delete one first.`;
+		default:
+			return automationsProblemText(problem.kind);
+	}
+}

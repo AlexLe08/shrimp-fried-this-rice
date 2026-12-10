@@ -13,6 +13,14 @@ import {
 	type Names,
 } from './automations.ts';
 import { openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
+import { AutomationEditor } from './AutomationEditor.tsx';
+import { draftOf, template, type Draft, type TemplateName } from './automationDraft.ts';
+
+const TEMPLATES: { name: TemplateName; label: string }[] = [
+	{ name: 'check-in', label: 'Role check-in: asks members who took a role a while ago to update it' },
+	{ name: 'welcome', label: 'Welcome: greets each member who joins' },
+	{ name: 'blank', label: 'Blank' },
+];
 
 const LIVE_TEXT: Record<LiveStatus, string> = {
 	connecting: 'Connecting…',
@@ -42,6 +50,8 @@ function Automation({
 	onAskDelete,
 	onDelete,
 	onCancelDelete,
+	onEdit,
+	focusEdit,
 	final,
 }: {
 	automation: AutomationSummary;
@@ -53,12 +63,21 @@ function Automation({
 	onAskDelete: () => void;
 	onDelete: () => void;
 	onCancelDelete: () => void;
+	/** Undefined when the form can't show it (a post they can't see). */
+	onEdit: (() => void) | undefined;
+	/** Back from its form: focus returns to its Edit button. */
+	focusEdit: boolean;
 	final: boolean;
 }) {
 	const { name, spec, enabled, pausedReason, runsUnderWay } = automation;
 	const askRef = useRef<HTMLButtonElement>(null);
 	const confirmRef = useRef<HTMLButtonElement>(null);
 	const wasConfirming = useRef(false);
+	const editRef = useRef<HTMLButtonElement>(null);
+
+	useEffect(() => {
+		if (focusEdit) editRef.current?.focus();
+	}, [focusEdit]);
 
 	// The question replaces its button, so focus moves to it, and back on Cancel.
 	useEffect(() => {
@@ -116,6 +135,13 @@ function Automation({
 				</section>
 			) : (
 				<p>
+					{onEdit && (
+						<>
+							<button type="button" ref={editRef} onClick={onEdit} disabled={busy || final}>
+								Edit
+							</button>{' '}
+						</>
+					)}
 					<button type="button" onClick={onSwitch} disabled={busy || final}>
 						{state === 'on' ? 'Switch off' : state === 'paused' ? 'Resume' : 'Switch on'}
 					</button>{' '}
@@ -152,6 +178,12 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 	const streamPages = useRef(0);
 	// Where focus goes once a deleted automation, and the button it was on, has gone.
 	const statusRef = useRef<HTMLParagraphElement>(null);
+	// The form open: a new automation's (id null) or one's, from its draft.
+	const [editing, setEditing] = useState<{ id: number | null; draft: Draft } | null>(null);
+	const [startFrom, setStartFrom] = useState<TemplateName>('check-in');
+	// The automation whose form just closed, whose Edit button takes focus back.
+	const [backTo, setBackTo] = useState<number | null>(null);
+	const pagesAtSave = useRef(0);
 
 	useEffect(() => {
 		const deps: LiveDataDeps = { ...(fetchFn && { fetchFn }), ...(EventSourceImpl && { EventSourceImpl }) };
@@ -209,6 +241,33 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 	};
 
 	const names: Names = data;
+	const atLimit = data.automations.length >= (data.limits['automations'] ?? Infinity);
+	const closeEditor = (id: number | null) => {
+		setEditing(null);
+		setBackTo(id);
+		if (id === null) statusRef.current?.focus();
+	};
+	// A save's answer, shown unless the stream has brought a newer page since it was sent.
+	const noteSaving = () => {
+		pagesAtSave.current = streamPages.current;
+	};
+	const saved = (page: PageData, name: string, id: number | null) => {
+		if (streamPages.current === pagesAtSave.current) setData(page);
+		setSaid(id === null ? `Created ${name}.` : `Saved ${name}.`);
+		closeEditor(id);
+	};
+	const editorFor = (draft: Draft, automation: AutomationSummary | null) => (
+		<AutomationEditor
+			guildId={guildId}
+			page={data}
+			start={draft}
+			editing={automation && { id: automation.id, spec: automation.spec, runsUnderWay: automation.runsUnderWay }}
+			{...(fetchFn && { fetchFn })}
+			onSaving={noteSaving}
+			onSaved={saved}
+			onCancel={closeEditor}
+		/>
+	);
 	return (
 		<>
 			<p
@@ -222,38 +281,86 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 			<p aria-live="polite" className="visually-hidden">
 				{said}
 			</p>
+			{editing?.id === null ? (
+				editorFor(editing.draft, null)
+			) : (
+				<form
+					className="new-automation"
+					onSubmit={(event) => {
+						event.preventDefault();
+						setSaid('');
+						setEditing({ id: null, draft: template(startFrom) });
+					}}
+				>
+					<label>
+						Start from{' '}
+						<select value={startFrom} onChange={(event) => setStartFrom(event.target.value as TemplateName)}>
+							{TEMPLATES.map(({ name, label }) => (
+								<option key={name} value={name}>
+									{label}
+								</option>
+							))}
+						</select>
+					</label>{' '}
+					<button type="submit" disabled={final || atLimit || editing !== null}>
+						New automation
+					</button>
+					{atLimit && (
+						<p>This server has {data.automations.length} automations, the most it may. Delete one to make another.</p>
+					)}
+				</form>
+			)}
 			{data.automations.length === 0 ? (
 				<p>This server has no automations yet.</p>
 			) : (
 				<ul className="automations">
-					{data.automations.map((automation) => (
-						<Automation
-							key={automation.id}
-							automation={automation}
-							names={names}
-							busy={busy?.id === automation.id}
-							problem={problem?.id === automation.id ? problem.problem : null}
-							confirming={confirming === automation.id}
-							final={final}
-							onSwitch={() =>
-								void act(automation, 'switching', () =>
-									// A paused one is switched on to resume it, which clears the pause.
-									setEnabled(
-										guildId,
-										automation.id,
-										!(automation.enabled && automation.pausedReason === null),
-										fetchFn,
-									),
-								)
-							}
-							onAskDelete={() => {
-								setProblem(null);
-								setConfirming(automation.id);
-							}}
-							onCancelDelete={() => setConfirming(null)}
-							onDelete={() => void act(automation, 'deleting', () => deleteAutomation(guildId, automation.id, fetchFn))}
-						/>
-					))}
+					{data.automations.map((automation) =>
+						editing?.id === automation.id ? (
+							<li key={automation.id} className="automation">
+								{editorFor(editing.draft, automation)}
+							</li>
+						) : (
+							<Automation
+								key={automation.id}
+								automation={automation}
+								names={names}
+								busy={busy?.id === automation.id}
+								problem={problem?.id === automation.id ? problem.problem : null}
+								confirming={confirming === automation.id}
+								final={final}
+								onSwitch={() =>
+									void act(automation, 'switching', () =>
+										// A paused one is switched on to resume it, which clears the pause.
+										setEnabled(
+											guildId,
+											automation.id,
+											!(automation.enabled && automation.pausedReason === null),
+											fetchFn,
+										),
+									)
+								}
+								onAskDelete={() => {
+									setProblem(null);
+									setConfirming(automation.id);
+								}}
+								onCancelDelete={() => setConfirming(null)}
+								onDelete={() =>
+									void act(automation, 'deleting', () => deleteAutomation(guildId, automation.id, fetchFn))
+								}
+								onEdit={(() => {
+									const draft = automation.editable ? draftOf(automation.name, automation.spec) : null;
+									return draft && editing === null && !final
+										? () => {
+												setSaid('');
+												setBackTo(null);
+												setEditing({ id: automation.id, draft });
+											}
+										: undefined;
+								})()}
+								focusEdit={backTo === automation.id}
+							/>
+						),
+					)}
 				</ul>
 			)}
 		</>
