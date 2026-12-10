@@ -25,7 +25,7 @@ and Design notes sections; the history behind them is in
 
 | Record | Decision | Status |
 | --- | --- | --- |
-| [0001](0001-workflow-from-wol-character-panel.md) | Work the way wol-character-panel does: worktrees, small squash-merged PRs, a reviewer pass | Accepted · 2026-11-19 |
+| [0001](0001-workflow-from-wol-character-panel.md) | Work the way wol-character-panel does: worktrees, small squash-merged PRs, a reviewer pass | Accepted · 2026-11-19; superseded in part by 0026 (agents' branch names) |
 | [0002](0002-schema-migrations-with-user-version.md) | Schema migrations in `storage.ts`, versioned by SQLite's `user_version`, applied on startup | Accepted · 2026-11-19 |
 | [0003](0003-pre-release-schema-resets.md) | Before the bot has users, a breaking schema change may reset the database instead of migrating | Accepted · 2026-11-19 |
 | [0004](0004-feature-storage-modules.md) | `core/database.ts` opens SQLite and owns the schema; each area's storage module queries it | Accepted · 2026-11-20 |
@@ -50,4 +50,6 @@ and Design notes sections; the history behind them is in
 | [0023](0023-moderator-changes-ping-the-member.md) | A moderator's `/collectionadmin entry` or `member remove` that changes something pings the member in the open, in the command's channel; refused, with nothing changed, where the member can't see it | Accepted · 2026-12-06; superseded in part by 0024 (on the dashboard, one notice per Save in the server's notices channel) |
 | [0024](0024-dashboard-moderator-edits-saved-and-noticed-once.md) | On the dashboard, moderators and admins (0025) do what `/collectionadmin` does; a member's entries are changed by a Save that pings them once, in the server's notices channel, refused where they can't see it | Accepted · 2026-12-07 |
 | [0025](0025-server-settings-admin-and-moderator-roles.md) | A server settings page shared by every feature: admins (owner, Administrator, admin roles, and Manage Server once switched on, off by default) and moderators (admins and moderator roles), a notices channel, and which roles can't use the admin commands yet; the bridges' allowed role becomes an admin role | Accepted · 2026-12-07 |
-| [0026](0026-agent-handoff-through-status-file.md) | Agents (Claude Code, Codex CLI, free tools) follow `AGENTS.md`, hand off through `docs/status.md` updated in every commit, and work on branches named `<agent>/<type>-<what>` | Proposed · 2026-12-08 |
+| [0026](0026-agent-handoff-through-status-file.md) | Agents (Claude Code, Codex CLI, free tools) follow `AGENTS.md`, hand off through `docs/status.md` updated in every commit, and work on branches named `<agent>/<type>-<what>` | Accepted · 2026-12-10 |
+| [0027](0027-server-members-intent.md) | The bot requests the privileged Server Members intent, with members as partials, so joins, role changes and departures reach it | Accepted · 2026-12-10 |
+| [0028](0028-automations-as-a-typed-json-spec.md) | Automations: one typed JSON spec per rule (trigger, conditions, steps with waits), runs stored between steps, built by admins in `/app`; member triggers first, the role check-in and join roles as templates instead of `/rolecheck` | Accepted · 2026-12-10 |

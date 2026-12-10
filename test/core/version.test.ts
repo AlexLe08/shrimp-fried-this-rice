@@ -44,6 +44,19 @@ describe('readBotVersion', () => {
 		}
 	});
 
+	it('skips commits that changed only Markdown, the deploy restarting on neither', () => {
+		const repo = scratchRepo();
+		try {
+			mkdirSync(path.join(repo.dir, 'docs'));
+			const bot = repo.commit({ 'src/index.ts': '1' });
+			repo.commit({ 'README.md': 'a', 'docs/plan.md': 'a', 'src/notes.md': 'a' });
+
+			expect(readBotVersion(repo.dir)).toBe(bot);
+		} finally {
+			repo.remove();
+		}
+	});
+
 	it("reads the project's own checkout by default", () => {
 		expect(readBotVersion()).toMatch(/^[0-9a-f]{40}$/);
 	});

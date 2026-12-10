@@ -326,7 +326,9 @@ using it runs an automation. MEE6 has the same idea as custom commands.
   a role; shows paused automations with the reason.
 - Messages take `{user}`, `{role}`, `{server}` and `{days}` (the wait),
   and may include `<id:customize>` (Channels & Roles, verified
-  2026-11-20 in Track E). `allowedMentions` is the member alone.
+  2026-11-20 in Track E). `allowedMentions` is the member alone, so an
+  `@everyone` or role mention an admin writes shows as text and never
+  pings (decision 0028).
 - No slash command to build or list automations (the owner's call).
   E2's planned `/rolecheck` is replaced by the check-in template.
 
@@ -433,12 +435,16 @@ in its own section when it's taken up.
 Each passes `scripts/check.sh` on its own.
 
 1. **R0, decision records** (docs only): the `GuildMembers` intent and
-   `Partials.GuildMember` (Track E's planned record); automations with
-   a typed JSON spec, replacing E2's `/rolecheck`. Each Why left as
-   `TODO(Alex)`.
+   `Partials.GuildMember` (Track E's planned record,
+   [0027](../decisions/0027-server-members-intent.md)); automations with
+   a typed JSON spec, replacing E2's `/rolecheck`
+   ([0028](../decisions/0028-automations-as-a-typed-json-spec.md)).
+   Each Why left as `TODO(Alex)`.
 2. **R1, the intent**: `clientOptions.ts` requests `GuildMembers` with
    `Partials.GuildMember`; README's Local Setup and
-   `ORACLE_CLOUD_DEPLOYMENT.md`'s privileged intents. Tried on the dev
+   `ORACLE_CLOUD_DEPLOYMENT.md`'s privileged intents; a login refused
+   for a disallowed intent (close code 4014) logged as a line naming the
+   switch (decision 0027). Tried on the dev
    application (the login, and a logged member update when an onboarding
    option is picked). Both switches are on (the owner, 2026-12-10).
    Restarts the bot.
@@ -447,7 +453,8 @@ Each passes `scripts/check.sh` on its own.
 4. **R3, the runner and member triggers**: role gained and lost, the
    holders record, startup catch-up, runs with `wait`, `check` and
    `post`, the due check in `ready.ts`'s list, the bot-caused marker and
-   depth guard. Tested through `startScheduler` with fake timers and
+   depth guard, and a rate cap per automation (runs past it dropped and
+   counted, so a raid can't flood a channel; decision 0028). Tested through `startScheduler` with fake timers and
    fake members.
 5. **R4, the API**: list, create, edit, toggle, delete; the validator,
    the loop check, the role check; `ROUTE_ACCESS`'s tests.

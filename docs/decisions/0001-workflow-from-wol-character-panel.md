@@ -1,6 +1,6 @@
 # 0001: Work the way wol-character-panel does
 
-Status: Accepted · 2026-11-19
+Status: Accepted · 2026-11-19; superseded in part by 0026 (agents' branch names)
 
 ## Context
 

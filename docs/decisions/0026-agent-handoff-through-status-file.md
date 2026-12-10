@@ -1,6 +1,6 @@
 # 0026: Agents hand off through `docs/status.md`, on branches named for the agent
 
-Status: Proposed · 2026-12-08
+Status: Accepted · 2026-12-10
 
 ## Context
 
@@ -29,7 +29,7 @@ by hand stays `<type>/<what>`), and opens a PR without merging it or
 approving its deploy. Issues for agents carry an `agent:claude`,
 `agent:codex` or `agent:free` label.
 
-**Why:** TODO(Alex)
+**Why:** As I gradually move to multi-agent workflows, this is the first step towards implementing it and finding out what works best and what can be improved. The main problem that this is trying to resolve is my main dependency on Claude alone for code work as well as more personal life tasks. Splitting tasks among other agents should help save token costs and improve development time past Claude's hour and weekly limits where possible. If handoffs through status.md lose work, or another agent's PRs need more fixing than they save then this would be revisited.
 
 ## Consequences
 
@@ -40,9 +40,10 @@ approving its deploy. Issues for agents carry an `agent:claude`,
 - `docs/status.md` changes in almost every commit, so two branches open
   at once both change it and the second to merge has a conflict there to
   resolve. If that happens often, one file per branch would avoid it.
-- Agents' branch names no longer follow decision 0001's `<type>/…`; once
-  this is accepted, 0001 is superseded in part (agents' branch names).
-- A docs-only change like this one still restarts the bot on deploy, as
-  the deploy job restarts it for any change outside `web/`.
+- Agents' branch names no longer follow decision 0001's `<type>/…`, so
+  0001 is superseded in part (agents' branch names).
+- A docs-only change like this one restarted the bot on deploy, as the
+  deploy job restarted it for any change outside `web/`. Since #169 it
+  leaves the bot running when only Markdown changed.
 - Labels aren't stored in the repository; they were created once on
   GitHub.

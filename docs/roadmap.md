@@ -1799,6 +1799,10 @@ them ahead of items 5 and 6.
 
 ## Later (candidates, unordered)
 
+- Once the bot has the Server Members intent (decision 0027), a member
+  update drops that member's cached dashboard access answer, so a
+  demoted moderator loses access at once rather than within decision
+  0012's 30 s (from reviewing 0027's consequences, 2026-12-10).
 - Telling members of the other moderator actions that change their
   data, which decision 0023 leaves out: `/collectionadmin item remove`
   (every member's entry for an item), `/collectionadmin delete` (a
