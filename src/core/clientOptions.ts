@@ -7,6 +7,9 @@ import { GatewayIntentBits, Options, Partials, type ClientOptions } from 'discor
 // changing roles and leaving, for automations (decision 0027); the
 // GuildMember partial lets an update for a member it hasn't cached arrive as
 // guildMemberUpdate rather than guildMemberAvailable, its old state partial.
+// It also makes guild.members.me a partial member, with no roles, rather than
+// null when the bot's own member isn't cached, which doesn't happen: Discord
+// sends it with every server, and the member cache isn't limited.
 // Message Content and Server Members are privileged: an app without them
 // switched on in the Developer Portal is refused at login (gatewayClose.ts).
 //

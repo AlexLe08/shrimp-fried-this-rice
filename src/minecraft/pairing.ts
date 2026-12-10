@@ -105,7 +105,7 @@ export const BOT_PERMISSIONS: Record<BotPermission, bigint> = {
 /**
  * A server's admins (decision 0025, which folded in the role the owner
  * allowed under 0013), none in timeout. The member should be fetched fresh,
- * as the bot isn't told of role changes (dashboard/access.ts).
+ * as the cache can miss role changes (dashboard/access.ts).
  */
 export function canManageBridges(guild: { id: string; ownerId: string }, member: PairingMember): boolean {
 	return tiersOf(guild, member).admin;

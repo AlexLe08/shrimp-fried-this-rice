@@ -9,7 +9,7 @@ export interface MemberName {
 export interface NamesGuild {
 	id: string;
 	members: {
-		/** Members the bot has met or fetched since it started; one who left while it was down stays in it. */
+		/** Members the bot has met or fetched since it started; one who left during a gateway disconnection stays. */
 		cache: { get(id: string): MemberName | undefined };
 		/** Request Guild Members by `user_ids` over the gateway; members Discord didn't find are absent. */
 		fetch(options: { user: string[]; time: number }): Promise<ReadonlyMap<string, MemberName>>;
