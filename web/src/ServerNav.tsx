@@ -7,6 +7,7 @@ const LINKS: { page: keyof ServerPages; label: string; href: (guildId: string) =
 	{ page: 'reminders', label: 'Reminders', href: (id) => `/servers/${id}` },
 	{ page: 'minecraft', label: 'Minecraft servers', href: (id) => `/servers/${id}/minecraft` },
 	{ page: 'settings', label: 'Settings', href: (id) => `/app/servers/${id}/settings` },
+	{ page: 'automations', label: 'Automations', href: (id) => `/app/servers/${id}/automations` },
 	{ page: 'minecraftAccounts', label: 'My Minecraft accounts', href: (id) => `/servers/${id}/minecraft/accounts` },
 	{ page: 'collections', label: 'Collections', href: (id) => `/app/servers/${id}/collections` },
 	{ page: 'collectionSettings', label: 'Who sees usernames', href: (id) => `/app/servers/${id}/collection-settings` },

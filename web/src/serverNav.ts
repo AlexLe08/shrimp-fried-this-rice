@@ -1,6 +1,7 @@
 /** The server's pages the viewer may open: `GET /api/servers/<id>`, any member's. */
 export interface ServerPages {
 	settings: boolean;
+	automations: boolean;
 	reminders: boolean;
 	minecraft: boolean;
 	minecraftAccounts: boolean;
@@ -15,6 +16,7 @@ export interface ServerSummary {
 
 const PAGE_KEYS: (keyof ServerPages)[] = [
 	'settings',
+	'automations',
 	'reminders',
 	'minecraft',
 	'minecraftAccounts',

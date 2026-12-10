@@ -1809,6 +1809,25 @@ Later item), not a follow-up.
   changed. Reached by its address alone: the server's navigation links
   it in R5b, with the editor and templates, once admins can create one.
 
+- **Automations: the editor and templates, and with them the role
+  check-in** (2026-12-10, R5b of
+  [`plans/role-automations.md`](plans/role-automations.md), decision
+  0028; Track E's E2). The Automations page is in each server's
+  navigation for its admins (`automations` in the server summary), and
+  creates and edits them: a name, the trigger and its role, conditions,
+  and steps (a wait in minutes, hours or days, a check, a post with its
+  channel and the placeholders explained), each step moved or removed.
+  New automation starts from the **role check-in** (30 days after
+  getting a role, still holding it, a post asking them to update their
+  roles, linking Channels & Roles; the check follows the trigger's
+  role), a **welcome**, or nothing. The form names what's missing
+  before anything is sent, and the bot's refusals beside their field;
+  editing one whose trigger or steps change says first how many members
+  part way through it that ends. One with a post the admin can't see
+  isn't offered for editing. No role steps yet (R6), so the "this bot's
+  own changes" checkbox isn't shown either. Not tried on a live server
+  yet: the check-in's 30 days, and the post's look in Discord.
+
 ## Next up
 
 Feature work, in this order unless the owner says otherwise. Schema
@@ -1915,8 +1934,9 @@ them ahead of items 5 and 6.
    order is R0 to R6; command, button and message triggers come after.
    R0 (decisions 0027 and 0028, #169), R1, the intent, R2, the spec
    and storage, R3a, member events, R3b, the runner, and R4, the API
-   (Done above), are done, and R5a, the page to read and switch them;
-   next is R5b, the editor and templates.
+   (Done above), are done, with R5a and R5b, the page: the role check-in is usable as
+   a template (Done above). Next is R6, role steps (join roles), then
+   R7, command triggers.
    Then **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)).
 5. **File or audio attachments on reminders** (bundled sounds or user

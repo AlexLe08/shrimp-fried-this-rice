@@ -7,6 +7,7 @@ const GUILD = '123456789012345678';
 
 const ALL: ServerPages = {
 	settings: true,
+	automations: true,
 	reminders: true,
 	minecraft: true,
 	minecraftAccounts: true,
@@ -15,6 +16,7 @@ const ALL: ServerPages = {
 };
 const NONE: ServerPages = {
 	settings: false,
+	automations: false,
 	reminders: false,
 	minecraft: false,
 	minecraftAccounts: false,
@@ -75,6 +77,7 @@ describe('ServerNav', () => {
 		expect(links).toEqual({
 			Reminders: `/servers/${GUILD}`,
 			'Minecraft servers': `/servers/${GUILD}/minecraft`,
+			Automations: `/app/servers/${GUILD}/automations`,
 			'My Minecraft accounts': `/servers/${GUILD}/minecraft/accounts`,
 			Collections: `/app/servers/${GUILD}/collections`,
 			'Who sees usernames': `/app/servers/${GUILD}/collection-settings`,
@@ -87,6 +90,7 @@ describe('ServerNav', () => {
 
 		await screen.findByRole('navigation', { name: 'Shrimp Hall' });
 		expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
+		expect(screen.queryByRole('link', { name: 'Automations' })).toBeNull();
 		expect(screen.queryByRole('link', { name: 'Reminders' })).toBeNull();
 		expect(screen.getByRole('link', { name: 'My Minecraft accounts' })).toBeTruthy();
 		expect(screen.getByText('Collections').getAttribute('aria-current')).toBe('page');

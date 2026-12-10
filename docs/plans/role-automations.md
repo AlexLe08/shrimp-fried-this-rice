@@ -492,7 +492,7 @@ Each passes `scripts/check.sh` on its own.
    members, then `catchUpServer`), else its events count only after the
    next restart; each channel and role must belong to the server, and
    @everyone (the server's own ID) is refused as a role.
-6. **R5, the page**, in two PRs: R5a, the list (read, switch, delete, live), reached by its address; R5b, the editor and templates, with the navigation's link: Automations in `/app`, with the check-in template.
+6. **R5, the page** (built), in two PRs: R5a, the list (read, switch, delete, live), reached by its address; R5b, the editor and templates, with the navigation's link: Automations in `/app`, with the check-in template.
    Publishes the site. **E2 is usable here**; README's Features and the
    roadmap's Done entry.
 7. **R6, role steps**: `add_roles` and `remove_roles`, the bot-caused

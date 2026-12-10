@@ -118,6 +118,7 @@ describe('the shell page', () => {
 	it("puts the server's pages beside one about a server, and none beside the home page", async () => {
 		const pages = {
 			settings: true,
+			automations: true,
 			reminders: true,
 			minecraft: true,
 			minecraftAccounts: false,
