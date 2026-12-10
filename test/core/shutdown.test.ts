@@ -85,4 +85,28 @@ describe('shutdown function', () => {
 
 		expect(destroy).toHaveBeenCalledTimes(1);
 	});
+
+	it('resolves a second call only once the shutdown under way has closed the database', async () => {
+		let finishStopping!: () => void;
+		vi.mocked(stopScheduler).mockReturnValueOnce(
+			new Promise<void>((resolve) => {
+				finishStopping = resolve;
+			}),
+		);
+		const destroy = vi.fn().mockResolvedValue(undefined);
+		const first = shutdown({ destroy } as never, 'gateway close 4014');
+		let secondDone = false;
+		const second = shutdown({ destroy } as never, 'SIGTERM').then(() => {
+			secondDone = true;
+		});
+
+		await Promise.resolve();
+		expect(secondDone).toBe(false);
+
+		finishStopping();
+		await Promise.all([first, second]);
+		expect(secondDone).toBe(true);
+		expect(closeDatabase).toHaveBeenCalledTimes(1);
+		expect(destroy).toHaveBeenCalledTimes(1);
+	});
 });

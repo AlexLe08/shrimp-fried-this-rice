@@ -28,3 +28,42 @@ export function describeUnrecoverableClose(
 	const name = (GatewayCloseCodes as Record<number, string | undefined>)[code] ?? 'unknown';
 	return `The Discord gateway closed for good (close code ${code}, ${name}). ${stays}`;
 }
+
+/** What the gateway handling needs of the client: discord.js's Client fits it. */
+export interface GatewayEvents {
+	on(event: 'shardDisconnect', listener: (event: { code: number }, shardId: number) => void): unknown;
+}
+
+/**
+ * A connection Discord won't let reconnect (a refused intent, an invalid
+ * shard or API version) arrives as shardDisconnect. On the first login it then also rejects
+ * login(), a few microtasks later: the shard's `error` rejects the
+ * `once('ready')` it waits on (@discordjs/ws 1.2.3). After a login, only
+ * shardDisconnect comes. Either way the bot logs why and shuts down cleanly,
+ * `stop` exiting 0 so systemd's Restart=on-failure doesn't log in every 5 s
+ * against Discord's daily limit on session starts, refused each time; any
+ * other failed login exits 1, for systemd to retry (Discord down, the network).
+ */
+export function handleGatewayFailures(
+	client: GatewayEvents,
+	options: {
+		intents: BitFieldResolvable<keyof typeof GatewayIntentBits, number>;
+		stop: (reason: string) => void;
+		exit: (status: number) => void;
+	},
+): { onLoginFailure: (error: unknown) => void } {
+	let refused = false;
+	client.on('shardDisconnect', ({ code }) => {
+		refused = true;
+		console.error(describeUnrecoverableClose(code, options.intents));
+		options.stop(`gateway close ${code}`);
+	});
+	return {
+		onLoginFailure(error) {
+			// The stop under way exits 0 once the database is closed.
+			if (refused) return;
+			console.error('Login failed:', error);
+			options.exit(1);
+		},
+	};
+}
