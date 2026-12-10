@@ -2,7 +2,7 @@ import { PermissionFlagsBits } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/dashboard/app.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
-import { readAutomationInput, readEnabled } from '../../src/dashboard/automationsApi.ts';
+import { isAbove, readAutomationInput, readEnabled } from '../../src/dashboard/automationsApi.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import { saveRoleSettings } from '../../src/settings/storage.ts';
@@ -12,6 +12,8 @@ import {
 	getAutomation,
 	getMemberRuns,
 	pauseAutomation,
+	rolesWatchedBy,
+	seedRole,
 	startRun,
 } from '../../src/automations/storage.ts';
 import type { AutomationSpec, Step } from '../../src/automations/spec.ts';
@@ -56,12 +58,13 @@ function post(userId: string, body: unknown): RequestInit {
 	};
 }
 
-// Roles highest first: Admins (5), Above (4), Guest (3), Shrimp Booster (2,
-// an integration's), @everyone. u-owner owns the server; u-administrator is an
+// Roles highest first: Admins (6), Spare (5), Above (4), Guest (3), Shrimp
+// Booster (2, an integration's), @everyone. u-owner owns the server; u-administrator is an
 // Administrator whose highest role sits at 4, so they may give Guest but not
 // Above; u-admin is an admin by role with no Manage Roles. Both admins can
 // post in #general; #mod-only is the owner's alone.
-function automationsApp(seedAutomations = vi.fn(() => Promise.resolve())) {
+function automationsApp(seedAutomations = vi.fn<(guildId: string) => Promise<void>>(() => Promise.resolve())) {
+	const roles: Record<string, string[]> = { 'u-admin': [ADMINS] };
 	const guild = fakeGuild(
 		GUILD,
 		'Shrimp Hall',
@@ -69,7 +72,7 @@ function automationsApp(seedAutomations = vi.fn(() => Promise.resolve())) {
 		{ [GENERAL]: 'general', [MOD_ONLY]: 'mod-only' },
 		{
 			ownerId: 'u-owner',
-			roles: { 'u-admin': [ADMINS] },
+			roles,
 			serverRoles: {
 				[ADMINS]: 'Admins',
 				'910000000000000009': 'Spare',
@@ -85,7 +88,7 @@ function automationsApp(seedAutomations = vi.fn(() => Promise.resolve())) {
 	);
 	saveRoleSettings(GUILD, { manageServerIsAdmin: false, adminRoleIds: [ADMINS], moderatorRoleIds: [] });
 	const app = createApp({ auth, client: fakeClient([guild]), now: () => NOW, seedAutomations });
-	return { app, guild, seedAutomations };
+	return { app, guild, roles, seedAutomations };
 }
 
 function spec(steps: Step[], trigger: AutomationSpec['trigger'] = { kind: 'member_joined' }): AutomationSpec {
@@ -125,6 +128,15 @@ describe('reading what the page sends', () => {
 		expect(readAutomationInput([])).toBeNull();
 		expect(readEnabled({ enabled: false })).toBe(false);
 		expect(readEnabled({ enabled: 'no' })).toBeNull();
+	});
+});
+
+describe('isAbove', () => {
+	it('goes by position, and between equal positions the older (lower ID) role is above', () => {
+		expect(isAbove({ id: '20', position: 5 }, { id: '10', position: 4 })).toBe(true);
+		expect(isAbove({ id: '10', position: 5 }, { id: '20', position: 5 })).toBe(true);
+		expect(isAbove({ id: '20', position: 5 }, { id: '10', position: 5 })).toBe(false);
+		expect(isAbove({ id: '10', position: 5 }, { id: '10', position: 5 })).toBe(false);
 	});
 });
 
@@ -243,7 +255,7 @@ describe('the Automations page, /api/servers/:guildId/automations (decision 0028
 		const response = await app.request(base, post('u-admin', { name: 'welcome', spec: welcome }));
 
 		expect(response.status).toBe(409);
-		expect(await response.json()).toEqual({ error: 'duplicate-name' });
+		expect(await response.json()).toEqual({ error: 'duplicate' });
 	});
 
 	it("doesn't answer someone who isn't an admin", async () => {
@@ -285,8 +297,15 @@ describe('the Automations page, /api/servers/:guildId/automations (decision 0028
 	});
 
 	describe('seeding a role it starts watching', () => {
-		it("catches the server up when a save starts watching a role, and not when it doesn't", async () => {
-			const { app, seedAutomations } = automationsApp();
+		// As index.ts's seeder does once the members are fetched: every watched role seeded.
+		const seeder = () =>
+			vi.fn((guildId: string) => {
+				for (const roleId of rolesWatchedBy(guildId)) seedRole(guildId, roleId, [], NOW);
+				return Promise.resolve();
+			});
+
+		it("catches the server up when a save leaves a watched role unseeded, and not when it doesn't", async () => {
+			const { app, seedAutomations } = automationsApp(seeder());
 
 			await created(app, 'Welcome', welcome);
 			expect(seedAutomations).not.toHaveBeenCalled();
@@ -297,6 +316,56 @@ describe('the Automations page, /api/servers/:guildId/automations (decision 0028
 			await app.request(`${base}/${id}`, post('u-admin', { name: 'Check-in again', spec: checkIn }));
 			expect(seedAutomations).toHaveBeenCalledTimes(1);
 		});
+
+		it('tries a seed that failed again at the next save, logging the failure', async () => {
+			const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+			const seedAutomations = vi.fn<(guildId: string) => Promise<void>>(() =>
+				Promise.reject(new Error('Members timed out')),
+			);
+			const { app } = automationsApp(seedAutomations);
+
+			const id = await created(app, 'Check-in', checkIn);
+			await vi.waitFor(() => expect(error).toHaveBeenCalled());
+			await app.request(`${base}/${id}`, post('u-admin', { name: 'Check-in again', spec: checkIn }));
+
+			expect(seedAutomations).toHaveBeenCalledTimes(2);
+			expect(error).toHaveBeenCalledWith(`Couldn't seed the automations of server ${GUILD}:`, expect.any(Error));
+		});
+
+		it("doesn't start a second seed while one is under way", async () => {
+			let finish!: () => void;
+			const seedAutomations = vi.fn<(guildId: string) => Promise<void>>(
+				() =>
+					new Promise<void>((resolve) => {
+						finish = resolve;
+					}),
+			);
+			const { app } = automationsApp(seedAutomations);
+
+			const id = await created(app, 'Check-in', checkIn);
+			await app.request(`${base}/${id}`, post('u-admin', { name: 'Check-in again', spec: checkIn }));
+
+			expect(seedAutomations).toHaveBeenCalledTimes(1);
+			finish();
+		});
+	});
+
+	it('asks Discord afresh before a change, so an admin who lost the role within the 30 s answer is refused', async () => {
+		const { app, roles } = automationsApp();
+		const id = await created(app, 'Welcome', welcome);
+		expect((await app.request(base, { headers: signedIn('u-admin') })).status).toBe(200);
+
+		roles['u-admin'] = [];
+
+		for (const [path, body] of [
+			[base, { name: 'Another', spec: welcome }],
+			[`${base}/${id}`, { name: 'Renamed', spec: welcome }],
+			[`${base}/${id}/enabled`, { enabled: false }],
+			[`${base}/${id}/delete`, {}],
+		] as const) {
+			expect((await app.request(path, post('u-admin', body))).status).toBe(404);
+		}
+		expect(getAutomation(GUILD, id)).toMatchObject({ name: 'Welcome', enabled: true });
 	});
 
 	describe('the switch and deleting', () => {
@@ -313,6 +382,19 @@ describe('the Automations page, /api/servers/:guildId/automations (decision 0028
 
 			const on = await app.request(`${base}/${id}/enabled`, post('u-admin', { enabled: true }));
 			expect(((await on.json()) as Page).automations[0]).toMatchObject({ enabled: true, pausedReason: null });
+		});
+
+		it("refuses an admin switching on one that gives a role they couldn't give, but lets them switch it off", async () => {
+			const { app } = automationsApp();
+			const ownersOwn = await created(app, 'Give Above', spec([{ kind: 'add_roles', roleIds: [ABOVE] }]), 'u-owner');
+
+			const off = await app.request(`${base}/${ownersOwn}/enabled`, post('u-administrator', { enabled: false }));
+			expect(off.status).toBe(200);
+			const on = await app.request(`${base}/${ownersOwn}/enabled`, post('u-administrator', { enabled: true }));
+
+			expect(on.status).toBe(400);
+			expect(await on.json()).toEqual({ error: 'role-not-yours', roleId: ABOVE });
+			expect(getAutomation(GUILD, ownersOwn)?.enabled).toBe(false);
 		});
 
 		it('deletes one, a second delete (another tab) answering deleted: false', async () => {

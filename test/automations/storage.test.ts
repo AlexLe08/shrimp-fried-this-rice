@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { __resetForTests, db } from '../../src/core/database.ts';
+import { onChange } from '../../src/core/liveUpdates.ts';
 import {
 	MAX_AUTOMATIONS_PER_GUILD,
+	automationsTopic,
 	MAX_AUTOMATION_NAME_LENGTH,
 	createAutomation,
 	deleteAutomation,
@@ -310,5 +312,42 @@ describe('automations storage', () => {
 			).toThrow(/malformed JSON|CHECK constraint failed/);
 			expect(getAutomations('g1')).toEqual([]);
 		});
+	});
+});
+
+describe("telling the server's Automations page (decision 0020)", () => {
+	it('tells each change, once, and nothing when nothing changed', () => {
+		const told = vi.fn();
+		const stop = onChange(automationsTopic('g1'), told);
+		const id = created('g1', 'check-in').id;
+		expect(told).toHaveBeenCalledTimes(1);
+
+		updateAutomation('g1', id, { name: 'renamed', spec: checkIn }, 2);
+		setAutomationEnabled('g1', id, false, 3);
+		setAutomationEnabled('g1', 999, false, 3);
+		pauseAutomation(id, 'refused');
+		pauseAutomation(id, 'refused again');
+		pauseAutomationsUsingRole('g1', MEMBER, 'role deleted');
+		expect(told).toHaveBeenCalledTimes(4);
+
+		created('g1', 'join role', joinRole);
+		pauseAutomationsUsingRole('g1', MEMBER, 'role deleted');
+		deleteAutomation('g1', id);
+		deleteAutomation('g1', id);
+		deleteGuildAutomations('g1');
+		deleteGuildAutomations('g1');
+		stop();
+
+		expect(told).toHaveBeenCalledTimes(8);
+	});
+
+	it("doesn't tell another server's page", () => {
+		const told = vi.fn();
+		const stop = onChange(automationsTopic('g2'), told);
+
+		created('g1', 'check-in');
+		stop();
+
+		expect(told).not.toHaveBeenCalled();
 	});
 });

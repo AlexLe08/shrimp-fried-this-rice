@@ -19,7 +19,9 @@ import {
 	countRuns,
 	createAutomation,
 	deleteAutomation,
+	getAutomation,
 	getAutomations,
+	getSeededRoles,
 	rolesWatchedBy,
 	setAutomationEnabled,
 	updateAutomation,
@@ -348,9 +350,9 @@ const entriesLimit = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ er
 // Who sees usernames: a flag and at most 10 role ids of 20 digits. The
 // notices channel: one id.
 const settingsLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
-// The server's settings: a flag and at most 10 role ids a tier, of 20 digits.
 // A spec of ten steps with long messages, and its name: well under 32 KiB.
 const automationLimit = bodyLimit({ maxSize: 32 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+// The server's settings: a flag and at most 10 role ids a tier, of 20 digits.
 const roleSettingsLimit = bodyLimit({ maxSize: 2048, onError: (c) => c.json({ error: 'too-large' }, 413) });
 
 // /app's data (decision 0019): its guards answer in JSON, which fetch can act on.
@@ -1324,16 +1326,26 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const admin = fresh?.admin && guild ? await freshMember(guild, c.get('session').user_id) : null;
 		return guild && admin ? { guild, admin } : null;
 	};
-	// A save that starts watching a role catches the server up, which seeds the
-	// role, so it counts now rather than from the next restart. Not awaited:
-	// fetching every member can take seconds, and the page needn't wait.
-	const seedIfWatching = (guildId: string, watchedBefore: ReadonlySet<string>) => {
-		if (![...rolesWatchedBy(guildId)].some((roleId) => !watchedBefore.has(roleId))) return;
-		void options.seedAutomations?.(guildId);
+	// A save that leaves a watched role not yet seeded catches the server up,
+	// which seeds it, so it counts now rather than from the next restart; a
+	// seed that failed is tried again at the next save. One at a time a
+	// server: each fetches every member. Not awaited, as that can take
+	// seconds; one finishing after shutdown has closed the database fails,
+	// logged, as the startup catch-up would.
+	const seeding = new Set<string>();
+	const seedIfUnseeded = (guildId: string) => {
+		const seeded = getSeededRoles(guildId);
+		if (seeding.has(guildId) || ![...rolesWatchedBy(guildId)].some((roleId) => !seeded.has(roleId))) return;
+		if (!options.seedAutomations) return;
+		seeding.add(guildId);
+		options
+			.seedAutomations(guildId)
+			.catch((error: unknown) => console.error(`Couldn't seed the automations of server ${guildId}:`, error))
+			.finally(() => seeding.delete(guildId));
 	};
 	const SAVE_ERRORS = {
 		invalid_name: [400, 'invalid-name'],
-		duplicate: [409, 'duplicate-name'],
+		duplicate: [409, 'duplicate'],
 		limit: [409, 'limit'],
 	} as const;
 	const saveAutomation = async (c: Context<Env>, id: number | null) => {
@@ -1349,7 +1361,6 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const { guild, admin } = found;
 		const problem = problemWithServer(parsed.spec, guild, admin);
 		if (problem) return c.json(problem, 400);
-		const watchedBefore = rolesWatchedBy(server.id);
 		const userId = c.get('session').user_id;
 		const saving = { name: input.name, spec: parsed.spec };
 		const saved =
@@ -1360,7 +1371,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			const [status, error] = SAVE_ERRORS[saved.error];
 			return c.json({ error }, status);
 		}
-		seedIfWatching(server.id, watchedBefore);
+		seedIfUnseeded(server.id);
 		return c.json(automationsPageOf(guild, admin));
 	};
 
@@ -1392,6 +1403,15 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (enabled === null) return c.json({ error: 'invalid' }, 400);
 		const found = await adminAfresh(c);
 		if (!found) return notFound(c);
+		// Turning one on lets it give and take its roles again: only an admin
+		// who could save it may (decision 0028), so an admin can't switch on
+		// what a higher one switched off. Off is anyone's, to stop it.
+		if (enabled) {
+			const automation = getAutomation(found.guild.id, id);
+			if (!automation) return notFound(c);
+			const problem = problemWithServer(automation.spec, found.guild, found.admin);
+			if (problem?.error === 'role-not-yours') return c.json(problem, 400);
+		}
 		// Turning one on clears its pause: the admin says the refusal is fixed.
 		if (!setAutomationEnabled(found.guild.id, id, enabled, now())) return notFound(c);
 		return c.json(automationsPageOf(found.guild, found.admin));

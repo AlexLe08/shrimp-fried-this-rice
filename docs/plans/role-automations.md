@@ -485,7 +485,8 @@ Each passes `scripts/check.sh` on its own.
 5. **R4, the API** (built; the owner's calls still open on its PR: an
    edit to the trigger or steps ends the runs under way, and a run
    posts at most 3 times): list, create, edit, toggle, delete; the validator,
-   the loop check, the role check; `ROUTE_ACCESS`'s tests. From R3a's
+   the role check (the loop check moved to R6, with the steps that can
+   loop); `ROUTE_ACCESS`'s tests. From R3a's
    review: a save that starts watching a role seeds it (fetch the
    members, then `catchUpServer`), else its events count only after the
    next restart; each channel and role must belong to the server, and
@@ -494,7 +495,9 @@ Each passes `scripts/check.sh` on its own.
    Publishes the site. **E2 is usable here**; README's Features and the
    roadmap's Done entry.
 7. **R6, role steps**: `add_roles` and `remove_roles`, the bot-caused
-   marker and depth guard, the Manage Roles warnings, the join role
+   marker and depth guard, the loop check on save (from R4), the page
+   saying whether the bot can give each role (`botCanGive`, from R4's
+   review), the Manage Roles warnings, the join role
    template (the join trigger itself comes in R3a). **Join roles are
    usable here.**
 8. **R7, command triggers** (the owner's call: after R6), with

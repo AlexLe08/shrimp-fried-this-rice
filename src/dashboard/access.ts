@@ -13,7 +13,7 @@ export interface DashboardMember {
 	 * it (Discord's hierarchy). Optional for fakes; discord.js always has it, and
 	 * without it they manage no role (automationsApi.ts).
 	 */
-	roles: { cache: { has(roleId: string): boolean }; highest?: { position: number } };
+	roles: { cache: { has(roleId: string): boolean }; highest?: { id: string; position: number } };
 	permissions: { has(permission: bigint): boolean };
 	isCommunicationDisabled(): boolean;
 	/** Their picture in this server, then their own, then Discord's default (cdn.discordapp.com). */

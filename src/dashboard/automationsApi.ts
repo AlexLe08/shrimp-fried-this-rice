@@ -44,6 +44,16 @@ export interface AutomationsGuild extends NoticesGuild {
 }
 
 /**
+ * Whether role `a` sits above role `b` in Discord's hierarchy: by position,
+ * and between equal positions the older (lower ID) above, as discord.js's
+ * comparePositions has it.
+ */
+export function isAbove(a: { id: string; position: number }, b: { id: string; position: number }): boolean {
+	if (a.position !== b.position) return a.position > b.position;
+	return /^\d+$/.test(a.id) && /^\d+$/.test(b.id) && BigInt(a.id) < BigInt(b.id);
+}
+
+/**
  * Whether the admin could give or take the role in Discord themselves: the
  * owner any, others with Manage Roles (Administrator counts) a role below
  * their highest. Never @everyone, nor a role an integration holds, which no
@@ -53,8 +63,8 @@ export interface AutomationsGuild extends NoticesGuild {
 export function canManageRole(guild: AutomationsGuild, admin: DashboardMember, role: DashboardRole): boolean {
 	if (role.id === guild.id || role.managed) return false;
 	if (admin.id === guild.ownerId) return true;
-	const highest = admin.roles.highest?.position ?? 0;
-	return admin.permissions.has(PermissionFlagsBits.ManageRoles) && role.position < highest;
+	const highest = admin.roles.highest;
+	return !!highest && admin.permissions.has(PermissionFlagsBits.ManageRoles) && isAbove(highest, role);
 }
 
 export type ServerProblem =
@@ -109,7 +119,7 @@ export function automationsPage(
 		// integration holds can still be watched (gaining Server Booster), not given.
 		roles: [...guild.roles.cache.values()]
 			.filter((role) => role.id !== guild.id)
-			.sort((a, b) => b.position - a.position)
+			.sort((a, b) => (isAbove(a, b) ? -1 : isAbove(b, a) ? 1 : 0))
 			.map((role) => ({ id: role.id, name: role.name, canGive: canManageRole(guild, admin, role) })),
 		channels: noticesChannelChoices(guild, admin),
 		limits: {

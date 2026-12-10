@@ -19,6 +19,13 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   waits in minutes, hours or days), the check-in and welcome templates,
   the stream route (`automationsTopic`, decision 0020), README's
   Features and the roadmap's Done entry. The editor offers no role
-  steps until R6 (the runner pauses on them).
+  steps until R6 (the runner pauses on them). From R4's review: a
+  rebuild of the page after each change mustn't fetch the member for
+  every viewer; the API's errors are `invalid`, `invalid-spec` (with
+  `path`, `problem`), `unknown-role`, `role-not-yours`,
+  `unusable-channel`, `duplicate`, `limit`, and 404 for a refused fresh
+  check (as the notices channel). Open for the owner: an admin sees a
+  post's message for a channel they can't view (an ID and text, not its
+  name).
 - Open questions: the owner's calls on R4's PR (edits ending runs, 3
   posts a run).

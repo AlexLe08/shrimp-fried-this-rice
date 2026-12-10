@@ -59,7 +59,7 @@ export function fakeGuild(
 			id: user,
 			roles: {
 				cache: { has: (roleId: string) => people.roles?.[user]?.includes(roleId) ?? false },
-				highest: { position: people.highest?.[user] ?? 0 },
+				highest: { id: `highest-of-${user}`, position: people.highest?.[user] ?? 0 },
 			},
 			// discord.js's `has` counts Administrator as every permission.
 			permissions: {

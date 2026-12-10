@@ -1781,8 +1781,13 @@ Later item), not a follow-up.
   others with Manage Roles one below their highest; never an
   integration's, which can still be watched), each channel one they
   could post in. A save that starts watching a role catches the server
-  up (`seedAutomations`, not awaited), so it counts at once. Storage's
-  writers tell the page's topic, the runner's pauses included. Two
+  up (`seedAutomations`, not awaited, one at a time a server, tried
+  again at the next save if it failed), so it counts at once. Switching
+  one on checks its roles as a save does, so an admin can't switch on
+  what gives a role they couldn't; switching off is anyone's. Tied role
+  positions break by ID, as discord.js does. Storage's writers tell the
+  page's topic, the runner's pauses included; an edit while a run's
+  step waits on Discord stops that run's old steps. Two
   calls taken while the owner hadn't answered, flagged on the PR: an
   edit to the trigger or steps ends the runs under way (a name or
   conditions alone keeps them), and a run posts at most 3 times. Still

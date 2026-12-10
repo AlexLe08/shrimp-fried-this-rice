@@ -434,8 +434,8 @@ export function getAutomationSwitch(id: number): { enabled: boolean; pausedReaso
 }
 
 /** Moves a run on to its next step, due when given; saved after each step, so a step done isn't done twice. */
-export function advanceRun(runId: number, step: number, dueAt: number): void {
-	db.prepare('UPDATE automation_runs SET step = ?, due_at = ? WHERE id = ?').run(step, dueAt, runId);
+export function advanceRun(runId: number, step: number, dueAt: number): boolean {
+	return db.prepare('UPDATE automation_runs SET step = ?, due_at = ? WHERE id = ?').run(step, dueAt, runId).changes > 0;
 }
 
 export function endRun(runId: number): void {

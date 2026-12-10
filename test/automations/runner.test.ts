@@ -434,3 +434,33 @@ describe('what the review found', () => {
 		expect(fillMessage('in {server}', { ...values, serverName: '*Shrimp* _FC_' })).toBe('in \\*Shrimp\\* \\_FC\\_');
 	});
 });
+
+describe('an edit while a step waits on Discord', () => {
+	it("stops the run there: the old spec's next steps aren't taken", async () => {
+		const id = created(
+			spec([
+				{ kind: 'post', channelId: CHANNEL, message: 'first' },
+				{ kind: 'post', channelId: OTHER_CHANNEL, message: 'second' },
+			]),
+		);
+		startRun(id, 'g1', 'u1', Date.now());
+		const first = fakeChannel({
+			send: () => {
+				// The admin saves new steps while the post is on its way.
+				updateAutomation(
+					'g1',
+					id,
+					{ name: 'automation', spec: spec([{ kind: 'post', channelId: CHANNEL, message: 'new' }]) },
+					Date.now(),
+				);
+				return Promise.resolve({});
+			},
+		});
+		const second = fakeChannel();
+
+		await poll(clientWith(fakeGuild({ [CHANNEL]: first, [OTHER_CHANNEL]: second })));
+
+		expect(second.send).not.toHaveBeenCalled();
+		expect(runOf('u1')).toBeUndefined();
+	});
+});
