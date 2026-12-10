@@ -8,8 +8,9 @@ The bot requests `Guilds`, `GuildExpressions`, `GuildMessages` and the
 privileged `MessageContent` (`src/core/clientOptions.ts`; the last two
 for the Minecraft relay,
 [decision 0006](0006-discord-to-minecraft-chat.md)). It isn't told when
-a member joins, leaves or changes roles: the dashboard fetches a member
-fresh whenever it needs their roles
+a member joins, leaves or changes roles: the dashboard asks Discord for
+a member rather than trusting its cache, keeping the answer 30 s, and
+fresh for any change
 ([decision 0012](0012-dashboard-checks-server-access-itself.md)), and
 `settings/tiers.ts` says so ("the bot isn't told of role changes").
 
@@ -20,8 +21,10 @@ check-in, Track E's E2, and join roles first;
 member joining, passing rules screening, and gaining or losing a role.
 Those arrive as `GUILD_MEMBER_ADD`, `GUILD_MEMBER_UPDATE` and
 `GUILD_MEMBER_REMOVE`, which Discord sends only to an app with the
-privileged **Server Members Intent** (`GuildMembers`; verified
-2026-11-20, [Discord: Gateway Events](https://docs.discord.com/developers/events/gateway-events)).
+privileged **Server Members Intent** (`GuildMembers`; update and remove
+verified 2026-11-20 in Track E,
+[Discord: Gateway Events](https://docs.discord.com/developers/events/gateway-events);
+add, listed under the same intent there, to be confirmed in R1).
 The same intent is needed to list all of a server's members, which the
 automations' catch-up after a restart does.
 
@@ -51,9 +54,9 @@ never the old one discord.js may not have.
 - Member events can drive features (automations first), and a server's
   full member list can be fetched.
 - Both applications need the switch before a change requesting it
-  deploys; a new application (another developer's) needs it too. The
-  README's Local Setup and `ORACLE_CLOUD_DEPLOYMENT.md` say so beside
-  Message Content.
+  deploys; a new application (another developer's) needs it too. R1
+  adds it to the README's Local Setup and `ORACLE_CLOUD_DEPLOYMENT.md`,
+  beside Message Content.
 - It's a second privileged intent. Like Message Content, it's a switch
   while the bot is small; a bot that grows past Discord's verification
   threshold needs Discord's approval for each privileged intent, with a

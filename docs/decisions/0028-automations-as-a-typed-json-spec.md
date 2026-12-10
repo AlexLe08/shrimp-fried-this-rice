@@ -38,7 +38,7 @@ doesn't.
 Automations are one area, `src/automations/`. Each is a row holding a
 typed spec as JSON: a trigger, conditions that must all hold, and
 ordered steps (post, reply, give roles, take roles, wait, check), with
-the bot-caused checkbox. SQLite checks the JSON is valid
+the bot-caused checkbox and a `version` for the spec's shape. SQLite checks the JSON is valid
 (`CHECK (json_valid(spec))`) and derives the trigger kind from it (a
 generated, indexed column); one validator in code checks its shape on
 write and on read. A trigger that passes its conditions starts a run,
@@ -63,6 +63,9 @@ templates, and `/rolecheck` isn't built.
   bumps `version` and upgrades old specs in code.
 - Building an automation needs the dashboard; there's no slash command
   for it, so a server's admins need to reach `/app`.
+- A step that gives or takes a role is refused on save unless the admin
+  could manage that role themselves (above it, or the owner), so the
+  bot can't hand out a role its user couldn't.
 - Steps that give or take roles need Manage Roles and the bot above
   those roles. A refusal that won't fix itself pauses the automation,
   shown on the page, as `/recruit`'s follow-ups pause; network errors
@@ -79,5 +82,7 @@ templates, and `/rolecheck` isn't built.
 - Features with their own data and commands (reminders, `/recruit`,
   collections, the bridge's relay, Lodestone news) stay their own; some
   may later emit a trigger (the plan's Other features).
+- `src/automations/` is a new area: the R-step that creates it adds it
+  to AGENTS.md's Architecture rules list of areas.
 - Depends on [decision 0027](0027-server-members-intent.md) for the
   member events.
