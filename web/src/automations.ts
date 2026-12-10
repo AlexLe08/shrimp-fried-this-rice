@@ -177,7 +177,7 @@ function roleName(names: Names, id: string): string {
 /** A channel the admin can't post in (or one deleted) isn't among the choices, so it isn't named. */
 function channelName(names: Names, id: string): string {
 	const channel = names.channels.find((c) => c.id === id);
-	return channel ? `#${channel.name}` : 'a channel not among yours';
+	return channel ? `#${channel.name}` : "a channel you can't post in, or one since deleted";
 }
 
 function roleList(names: Names, ids: readonly string[], joiner: 'or' | 'and'): string {

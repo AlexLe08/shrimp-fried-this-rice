@@ -72,7 +72,7 @@ describe('the words for an automation', () => {
 			'Post in #general: “Still a guest?”',
 		);
 		expect(describeStep({ kind: 'post', channelId: '444', message: 'hi' }, names)).toBe(
-			'Post in a channel not among yours: “hi”',
+			"Post in a channel you can't post in, or one since deleted: “hi”",
 		);
 		expect(describeStep({ kind: 'post', hidden: true }, names)).toBe("Post in a channel you can't see");
 		expect(describeStep({ kind: 'add_roles', roleIds: [FC] }, names)).toBe('Give @Free Company');

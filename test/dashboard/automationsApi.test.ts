@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/dashboard/app.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { isAbove, readAutomationInput, readEnabled } from '../../src/dashboard/automationsApi.ts';
-import { startSession } from '../../src/dashboard/sessions.ts';
+import { endSession, startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import { saveRoleSettings } from '../../src/settings/storage.ts';
 import { onChange } from '../../src/core/liveUpdates.ts';
@@ -19,7 +19,7 @@ import {
 } from '../../src/automations/storage.ts';
 import type { AutomationSpec, Step } from '../../src/automations/spec.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
-import { LiveStreams, RECHECK_MS, SEND_DELAY_MS } from '../../src/dashboard/liveStreams.ts';
+import { KEEP_ALIVE_MS, LiveStreams, RECHECK_MS, SEND_DELAY_MS } from '../../src/dashboard/liveStreams.ts';
 import { ACCESS_CACHE_MS } from '../../src/dashboard/access.ts';
 
 const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
@@ -68,10 +68,16 @@ function post(userId: string, body: unknown): RequestInit {
 // post in #general; #mod-only is the owner's alone.
 function automationsApp(seedAutomations = vi.fn<(guildId: string) => Promise<void>>(() => Promise.resolve())) {
 	const roles: Record<string, string[]> = { 'u-admin': [ADMINS] };
+	const members: Record<string, boolean | Error> = {
+		'u-owner': false,
+		'u-administrator': true,
+		'u-admin': false,
+		'u-plain': false,
+	};
 	const guild = fakeGuild(
 		GUILD,
 		'Shrimp Hall',
-		{ 'u-owner': false, 'u-administrator': true, 'u-admin': false, 'u-plain': false },
+		members,
 		{ [GENERAL]: 'general', [MOD_ONLY]: 'mod-only' },
 		{
 			ownerId: 'u-owner',
@@ -91,7 +97,7 @@ function automationsApp(seedAutomations = vi.fn<(guildId: string) => Promise<voi
 	);
 	saveRoleSettings(GUILD, { manageServerIsAdmin: false, adminRoleIds: [ADMINS], moderatorRoleIds: [] });
 	const app = createApp({ auth, client: fakeClient([guild]), now: () => NOW, seedAutomations });
-	return { app, guild, roles, seedAutomations };
+	return { app, guild, roles, members, seedAutomations };
 }
 
 function spec(steps: Step[], trigger: AutomationSpec['trigger'] = { kind: 'member_joined' }): AutomationSpec {
@@ -511,7 +517,7 @@ function eventsOf(response: Response) {
 				if (end >= 0) {
 					const block = buffer.slice(0, end);
 					buffer = buffer.slice(end + 2);
-					if (block.startsWith(':')) continue;
+					if (block.startsWith(':')) return { event: 'comment', data: block.slice(1).trim() };
 					const event = { event: 'message', data: '' };
 					const data: string[] = [];
 					for (const line of block.split('\n')) {
@@ -543,10 +549,16 @@ describe("the page's live updates, /api/servers/:guildId/automations/events (dec
 	let clock = NOW;
 	function streamingApp() {
 		clock = NOW;
-		const { guild, roles } = automationsApp();
+		const { guild, roles, members } = automationsApp();
 		const app = createApp({ auth, client: fakeClient([guild]), now: () => clock, streams: new LiveStreams(() => 0.5) });
-		return { app, roles };
+		return { app, roles, members };
 	}
+	// The next event that isn't a keep-alive comment.
+	const nextPage = async (events: ReturnType<typeof eventsOf>) => {
+		let event = await events.next();
+		while (event !== 'closed' && event.event === 'comment') event = await events.next();
+		return event;
+	};
 
 	const pageOf = (event: { event: string; data: string } | 'closed') => {
 		if (event === 'closed' || event.event !== 'page') throw new Error(`not a page: ${JSON.stringify(event)}`);
@@ -562,12 +574,12 @@ describe("the page's live updates, /api/servers/:guildId/automations/events (dec
 		const response = await app.request(`${base}/events`, { headers: signedIn('u-admin') });
 		const events = eventsOf(response);
 
-		expect(pageOf(await events.next()).automations.map((a) => a.name)).toEqual(['Welcome']);
+		expect(pageOf(await nextPage(events)).automations.map((a) => a.name)).toEqual(['Welcome']);
 
 		pauseAutomation(welcomeId.value.id, 'channel gone');
 		await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
 
-		expect(pageOf(await events.next()).automations[0]?.pausedReason).toBe('channel gone');
+		expect(pageOf(await nextPage(events)).automations[0]?.pausedReason).toBe('channel gone');
 		await events.cancel();
 	});
 
@@ -581,7 +593,7 @@ describe("the page's live updates, /api/servers/:guildId/automations/events (dec
 		);
 		const events = eventsOf(await app.request(`${base}/events`, { headers: signedIn('u-admin') }));
 
-		const page = pageOf(await events.next());
+		const page = pageOf(await nextPage(events));
 
 		expect(page.automations[0]).toMatchObject({ editable: false, spec: { steps: [{ kind: 'post', hidden: true }] } });
 		await events.cancel();
@@ -591,14 +603,56 @@ describe("the page's live updates, /api/servers/:guildId/automations/events (dec
 		const { app, roles } = streamingApp();
 		expect((await app.request(`${base}/events`, { headers: signedIn('u-plain') })).status).toBe(404);
 		const events = eventsOf(await app.request(`${base}/events`, { headers: signedIn('u-admin') }));
-		await events.next();
+		await nextPage(events);
 
 		roles['u-admin'] = [];
 		clock += ACCESS_CACHE_MS + 1;
 		await vi.advanceTimersByTimeAsync(RECHECK_MS);
 
-		let event = await events.next();
-		while (event !== 'closed' && event.event === 'page') event = await events.next();
+		let event = await nextPage(events);
+		while (event !== 'closed' && event.event === 'page') event = await nextPage(events);
 		expect(event).toEqual({ event: 'end', data: JSON.stringify({ reason: 'not-found' }) });
+	});
+
+	it("sends the members part way through at the minute's recheck, which no change to the topic tells", async () => {
+		const { app } = streamingApp();
+		const created = createAutomation(GUILD, { name: 'Welcome', spec: welcome }, 'u-owner', NOW);
+		if (!created.ok) throw new Error(created.error);
+		const events = eventsOf(await app.request(`${base}/events`, { headers: signedIn('u-admin') }));
+		await nextPage(events);
+
+		startRun(created.value.id, GUILD, 'u9', NOW);
+		await vi.advanceTimersByTimeAsync(RECHECK_MS);
+
+		const page = pageOf(await nextPage(events)) as unknown as { automations: { runsUnderWay: number }[] };
+		expect(page.automations[0]?.runsUnderWay).toBe(1);
+		await events.cancel();
+	});
+
+	it('sends nothing at the recheck when nothing they see changed', async () => {
+		const { app } = streamingApp();
+		const events = eventsOf(await app.request(`${base}/events`, { headers: signedIn('u-admin') }));
+		await nextPage(events);
+
+		await vi.advanceTimersByTimeAsync(RECHECK_MS + KEEP_ALIVE_MS);
+
+		expect(await events.next()).toEqual({ event: 'comment', data: 'keep-alive' });
+		await events.cancel();
+	});
+
+	it("keeps going when Discord doesn't answer the recheck, and ends once they've signed out", async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { app, members } = streamingApp();
+		const { token } = startSession({ id: 'u-admin', username: 'Alex' }, NOW);
+		const events = eventsOf(await app.request(`${base}/events`, { headers: { Cookie: `__Host-session=${token}` } }));
+		await nextPage(events);
+
+		members['u-admin'] = new Error('socket hang up');
+		await vi.advanceTimersByTimeAsync(RECHECK_MS + KEEP_ALIVE_MS);
+		expect(await events.next()).toEqual({ event: 'comment', data: 'keep-alive' });
+
+		endSession(token);
+		await vi.advanceTimersByTimeAsync(RECHECK_MS);
+		expect(await nextPage(events)).toEqual({ event: 'end', data: JSON.stringify({ reason: 'signed-out' }) });
 	});
 });

@@ -76,7 +76,7 @@ function Automation({
 				{state === 'off' && 'Off: it does nothing until switched on.'}
 				{state === 'paused' && (
 					<>
-						Paused: {pausedReason}. Fix that in Discord, then resume it.
+						Paused: {pausedReason}. Once that's fixed, resume it.
 						{!enabled && ' It was also switched off.'}
 					</>
 				)}
@@ -144,10 +144,28 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 	const [busy, setBusy] = useState<Busy>(null);
 	const [problem, setProblem] = useState<Problem>(null);
 	const [confirming, setConfirming] = useState<number | null>(null);
+	// The last outcome, read out by an ever-present live region: a region
+	// mounted with its text often isn't announced.
+	const [said, setSaid] = useState('');
+	// Pages the stream has brought: an action's answer older than the latest
+	// isn't shown over it (another admin's change, or the runner pausing one).
+	const streamPages = useRef(0);
+	// Where focus goes once a deleted automation, and the button it was on, has gone.
+	const statusRef = useRef<HTMLParagraphElement>(null);
 
 	useEffect(() => {
 		const deps: LiveDataDeps = { ...(fetchFn && { fetchFn }), ...(EventSourceImpl && { EventSourceImpl }) };
-		return openLiveData<PageData>(automationsUrl(guildId), { onData: setData, onStatus: setStatus }, deps);
+		return openLiveData<PageData>(
+			automationsUrl(guildId),
+			{
+				onData: (next) => {
+					streamPages.current++;
+					setData(next);
+				},
+				onStatus: setStatus,
+			},
+			deps,
+		);
 	}, [guildId, fetchFn, EventSourceImpl]);
 
 	const final = status === 'signed-out' || status === 'not-found';
@@ -164,22 +182,45 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 		);
 	}
 
-	// Each answer is the whole page; the stream brings the same change to every other open page.
-	const act = async (id: number, doing: 'switching' | 'deleting', request: () => ReturnType<typeof setEnabled>) => {
+	// Each answer is the whole page, shown unless the stream has brought a
+	// newer one meanwhile; the stream brings the change to every other open page.
+	const act = async (
+		automation: AutomationSummary,
+		doing: 'switching' | 'deleting',
+		request: () => ReturnType<typeof setEnabled>,
+	) => {
+		const { id, name } = automation;
 		setBusy({ id, doing });
 		setProblem(null);
+		setSaid('');
+		const pagesBefore = streamPages.current;
 		const answer = await request();
 		setBusy(null);
 		if (!answer.ok) return setProblem({ id, problem: answer.problem });
-		setData(answer.page);
-		if (doing === 'deleting') setConfirming(null);
+		if (streamPages.current === pagesBefore) setData(answer.page);
+		if (doing === 'deleting') {
+			setConfirming(null);
+			setSaid(`Deleted ${name}.`);
+			statusRef.current?.focus();
+			return;
+		}
+		const now = answer.page.automations.find((a) => a.id === id);
+		setSaid(now?.enabled && now.pausedReason === null ? `Switched on ${name}.` : `Switched off ${name}.`);
 	};
 
 	const names: Names = data;
 	return (
 		<>
-			<p aria-live="polite" className={`status status-${status === 'live' ? 'up' : 'down'}`}>
+			<p
+				aria-live="polite"
+				className={`status status-${status === 'live' ? 'up' : 'down'}`}
+				ref={statusRef}
+				tabIndex={-1}
+			>
 				{LIVE_TEXT[status]}
+			</p>
+			<p aria-live="polite" className="visually-hidden">
+				{said}
 			</p>
 			{data.automations.length === 0 ? (
 				<p>This server has no automations yet.</p>
@@ -195,7 +236,7 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 							confirming={confirming === automation.id}
 							final={final}
 							onSwitch={() =>
-								void act(automation.id, 'switching', () =>
+								void act(automation, 'switching', () =>
 									// A paused one is switched on to resume it, which clears the pause.
 									setEnabled(
 										guildId,
@@ -210,9 +251,7 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 								setConfirming(automation.id);
 							}}
 							onCancelDelete={() => setConfirming(null)}
-							onDelete={() =>
-								void act(automation.id, 'deleting', () => deleteAutomation(guildId, automation.id, fetchFn))
-							}
+							onDelete={() => void act(automation, 'deleting', () => deleteAutomation(guildId, automation.id, fetchFn))}
 						/>
 					))}
 				</ul>

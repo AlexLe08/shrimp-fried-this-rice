@@ -106,7 +106,7 @@ describe('the Automations page', () => {
 		send(page([automation({ pausedReason: 'channel 333 was deleted' })]));
 
 		const shown = within(card('Guest check-in'));
-		expect(shown.getByText(/Paused: channel 333 was deleted\. Fix that in Discord, then resume it\./)).toBeTruthy();
+		expect(shown.getByText(/Paused: channel 333 was deleted\. Once that's fixed, resume it\./)).toBeTruthy();
 		await act(async () => fireEvent.click(shown.getByRole('button', { name: 'Resume' })));
 
 		expect(fetchFn).toHaveBeenCalledWith(`/api/servers/${GUILD}/automations/7/enabled`, {
@@ -148,7 +148,46 @@ describe('the Automations page', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Switch off' }));
 
 		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Switch off' }).disabled).toBe(true);
+		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Delete' }).disabled).toBe(true);
 		await act(async () => release());
+	});
+
+	it('says what was done, in a live region that was there all along', async () => {
+		renderPage({ status: 200, body: page([automation({ enabled: false })]) });
+		send(page());
+		const region = document.querySelector('p.visually-hidden')!;
+		expect(region.textContent).toBe('');
+
+		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Switch off' })));
+
+		expect(region.textContent).toBe('Switched off Guest check-in.');
+	});
+
+	it("doesn't show an action's answer over a newer page the stream brought meanwhile", async () => {
+		let release!: () => void;
+		const hold = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		// The answer predates the runner pausing it, which the stream brings while the answer is out.
+		renderPage({ status: 200, body: page([automation({ enabled: false })]) }, hold);
+		send(page());
+
+		fireEvent.click(screen.getByRole('button', { name: 'Switch off' }));
+		send(page([automation({ enabled: false, pausedReason: 'channel 333 was deleted' })]));
+		await act(async () => release());
+
+		expect(screen.getByText(/Paused: channel 333 was deleted/)).toBeTruthy();
+	});
+
+	it("says so when it isn't there any more, or they're no longer an admin", async () => {
+		renderPage({ status: 404, body: { error: 'not-found' } });
+		send(page());
+
+		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Switch off' })));
+
+		expect(
+			screen.getByText(/Automations are for the server's admins, and this one may have been deleted/),
+		).toBeTruthy();
 	});
 
 	describe('deleting', () => {
@@ -185,6 +224,9 @@ describe('the Automations page', () => {
 
 			expect(fetchFn).toHaveBeenCalledWith(`/api/servers/${GUILD}/automations/7/delete`, expect.anything());
 			expect(screen.getByText('This server has no automations yet.')).toBeTruthy();
+			// Its button has gone with it, so focus moves to the top of the page, and the deletion is said.
+			expect(document.activeElement).toBe(screen.getByText(/^Live:/));
+			expect(screen.getByText('Deleted Guest check-in.')).toBeTruthy();
 		});
 	});
 

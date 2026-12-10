@@ -125,6 +125,7 @@ import { dashboardEntriesNotice, memberRemovedNotice } from '../collections/mess
 import { MAX_IMPORT_BYTES, importCatalog } from '../collections/catalog.ts';
 import { exportCsv, exportFileName, readExport } from '../collections/exportCsv.ts';
 import { isNoLongerMember } from '../core/discord.ts';
+import { tiersOf } from '../settings/tiers.ts';
 import { commandAccessIn, type AccessRole, type CommandOverridesReader } from '../settings/commandAccess.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
@@ -1400,25 +1401,37 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		let admin = guild ? await freshMember(guild, userId) : null;
 		if (!guild || !admin) return notFound(c);
 		const pageJson = (seenBy: DashboardMember) => JSON.stringify(automationsPageOf(guild, seenBy));
+		// What the page last got: the members part way through change with every
+		// member event, which doesn't tell the topic (storage.ts), so the minute's
+		// recheck compares with this and sends any change.
+		let sent = '';
 		return streams.open(c, userId, {
 			topic: automationsTopic(server.id),
-			// Synchronous: nothing awaited before the database is read.
+			// Synchronous: nothing awaited before the database is read. Built for
+			// each stream, as each admin's differs; admins are few a server.
 			read() {
-				return Promise.resolve({ data: pageJson(admin!) });
+				sent = pageJson(admin!);
+				return Promise.resolve({ data: sent });
 			},
-			// The 30 s answer, as on a page load (decision 0012), and the session;
-			// then the admin afresh, as a role or a channel's permissions may have
-			// changed what they may give or see.
+			// The session, then the admin afresh: one call to Discord a minute,
+			// whose roles and permissions say both whether they're still an admin
+			// (settings/tiers.ts) and what they may give or see. Discord failing
+			// to answer keeps the stream as it is; only its saying they've left
+			// ends it.
 			async recheck(signal) {
 				if (!sessionFromToken(token, now())) return 'signed-out';
-				const rights = access && (await access.rightsIn(server.id, userId));
-				if (!rights?.admin) return 'not-found';
-				const fresh = await freshMember(guild, userId);
+				let fresh: DashboardMember;
+				try {
+					fresh = await guild.members.fetch({ user: userId, force: true, cache: false });
+				} catch (error) {
+					if (isNoLongerMember(error)) return 'not-found';
+					console.error(`Dashboard: couldn't recheck member ${userId} in ${guild.id}:`, error);
+					return null;
+				}
 				if (signal.aborted) return null;
-				if (!fresh) return 'not-found';
-				const before = pageJson(admin!);
+				if (!tiersOf(guild, fresh).admin) return 'not-found';
 				admin = fresh;
-				return pageJson(fresh) === before ? null : 'reread';
+				return pageJson(fresh) === sent ? null : 'reread';
 			},
 		});
 	});
