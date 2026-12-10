@@ -577,6 +577,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			name: server.name,
 			pages: {
 				settings: server.admin,
+				automations: server.admin,
 				reminders: server.admin,
 				minecraft: server.admin,
 				minecraftAccounts: hasBridges,

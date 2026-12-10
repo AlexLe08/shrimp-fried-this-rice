@@ -256,3 +256,175 @@ describe('the Automations page', () => {
 		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Switch off' }).disabled).toBe(true);
 	});
 });
+
+describe('the editor', () => {
+	const fill = (label: RegExp | string, value: string) =>
+		fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+	it('creates the role check-in from its template, the role chosen once', async () => {
+		const { fetchFn } = renderPage({ status: 200, body: page() });
+		send(page([]));
+
+		fireEvent.click(screen.getByRole('button', { name: 'New automation' }));
+		expect(document.activeElement).toBe(screen.getByLabelText('Name'));
+		fill('Role', GUEST);
+		fill(/Step 3: post in/, GENERAL);
+		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create' })));
+
+		const [url, init] = fetchFn.mock.calls[0]!;
+		expect(url).toBe(`/api/servers/${GUILD}/automations`);
+		const sent = JSON.parse(init!.body as string) as { name: string; spec: { trigger: unknown; steps: unknown[] } };
+		expect(sent.name).toBe('Role check-in');
+		expect(sent.spec.trigger).toEqual({ kind: 'role_gained', roleId: GUEST });
+		expect(sent.spec.steps[1]).toEqual({
+			kind: 'check',
+			condition: { kind: 'has_roles', roleIds: [GUEST], match: 'any' },
+		});
+		expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
+		expect(document.querySelector('p.visually-hidden')!.textContent).toBe('Created Role check-in.');
+	});
+
+	it("says what's missing before sending anything, with focus on the field", async () => {
+		const { fetchFn } = renderPage();
+		send(page([]));
+
+		fireEvent.click(screen.getByRole('button', { name: 'New automation' }));
+		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create' })));
+
+		expect(screen.getByText('Choose the role.')).toBeTruthy();
+		expect(document.activeElement).toBe(screen.getByLabelText('Role'));
+		expect(fetchFn).not.toHaveBeenCalled();
+	});
+
+	it("names the bot's refusal in words", async () => {
+		renderPage({ status: 400, body: { error: 'unusable-channel', channelId: GENERAL } });
+		send(page([]));
+
+		fireEvent.change(screen.getByLabelText('Start from'), { target: { value: 'welcome' } });
+		fireEvent.click(screen.getByRole('button', { name: 'New automation' }));
+		fill(/Step 1: post in/, GENERAL);
+		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create' })));
+
+		expect(
+			screen.getByText("It posts in #general, where you can't post yourself. Choose another channel."),
+		).toBeTruthy();
+	});
+
+	it('edits one in place, warning when its new steps end the members part way through', async () => {
+		const { fetchFn } = renderPage({ status: 200, body: page() });
+		send(page());
+
+		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+		expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Guest check-in');
+		expect(screen.queryByText(/ends the 2 members part way through it/)).toBeNull();
+
+		fill(/Step 1: wait/, '14');
+		expect(
+			screen.getByText(/Saving these changes to its trigger or steps ends the 2 members part way through it/),
+		).toBeTruthy();
+		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+
+		expect(fetchFn.mock.calls[0]![0]).toBe(`/api/servers/${GUILD}/automations/7`);
+		expect(document.querySelector('p.visually-hidden')!.textContent).toBe('Saved Guest check-in.');
+	});
+
+	it('goes back to its Edit button on Cancel, nothing sent', () => {
+		const { fetchFn } = renderPage();
+		send(page());
+
+		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit' }));
+		expect(fetchFn).not.toHaveBeenCalled();
+	});
+
+	it("offers no Edit for one with a post they can't see", () => {
+		renderPage();
+		send(
+			page([automation({ editable: false, spec: { ...automation().spec, steps: [{ kind: 'post', hidden: true }] } })]),
+		);
+
+		expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+	});
+});
+
+describe('the editor, from the review', () => {
+	it("moves a step, announcing it, with focus on the moved step's button", () => {
+		renderPage();
+		send(page());
+
+		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+		const down = screen.getByRole('button', { name: 'Move step 1 down' });
+		down.focus();
+		fireEvent.click(down);
+
+		expect((screen.getByLabelText(/Step 2: wait/) as HTMLInputElement).value).toBe('30');
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move step 2 down' }));
+		expect(screen.getByText('Step 1 moved down, to step 2.')).toBeTruthy();
+	});
+
+	it('moves focus on when the last step is removed, to the next control there', () => {
+		renderPage();
+		send(page());
+
+		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Remove step 3' }));
+
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove step 2' }));
+		expect(screen.getByText('Step 3 removed.')).toBeTruthy();
+	});
+
+	it("focuses a refusal that names no field the form shows, once it's on the page", async () => {
+		renderPage({ status: 409, body: { error: 'limit' } });
+		send(page([]));
+
+		fireEvent.change(screen.getByLabelText('Start from'), { target: { value: 'welcome' } });
+		fireEvent.click(screen.getByRole('button', { name: 'New automation' }));
+		fireEvent.change(screen.getByLabelText(/Step 1: post in/), { target: { value: GENERAL } });
+		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create' })));
+
+		const notice = screen.getByText(/automations already\. Delete one first\./).closest('section');
+		expect(document.activeElement).toBe(notice);
+	});
+
+	it('closes the form, and says so, when the automation being changed is deleted meanwhile', () => {
+		renderPage();
+		send(page());
+
+		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+		send(page([]));
+
+		expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+		expect(screen.getByText(/Guest check-in was deleted while you were changing it/)).toBeTruthy();
+		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'New automation' }).disabled).toBe(false);
+		expect(document.activeElement).toBe(screen.getByText(/^Live:/));
+	});
+
+	it("doesn't show a save's answer over a newer page the stream brought meanwhile", async () => {
+		let release!: () => void;
+		const hold = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		renderPage({ status: 200, body: page([automation({ name: 'From the answer' })]) }, hold);
+		send(page());
+
+		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+		send(page([automation({ name: 'From the stream' })]));
+		await act(async () => release());
+
+		expect(screen.getByRole('heading', { name: 'From the stream' })).toBeTruthy();
+		expect(screen.queryByRole('heading', { name: 'From the answer' })).toBeNull();
+	});
+
+	it('clears a role the server no longer has when the form opens, and says to choose again', () => {
+		renderPage();
+		send({ ...page(), roles: [] });
+
+		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+		expect(screen.getByText(/A role or channel it named is gone/)).toBeTruthy();
+		expect((screen.getByLabelText('Role') as HTMLSelectElement).value).toBe('');
+	});
+});

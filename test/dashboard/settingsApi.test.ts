@@ -529,6 +529,7 @@ describe('GET /api/servers/:guildId', () => {
 			name: 'Shrimp Hall',
 			pages: {
 				settings: true,
+				automations: true,
 				reminders: true,
 				minecraft: true,
 				minecraftAccounts: true,
@@ -541,6 +542,7 @@ describe('GET /api/servers/:guildId', () => {
 	it("gives an admin by role the admins' pages, not the owner's", async () => {
 		expect((await pagesFor('u-admin')).pages).toEqual({
 			settings: true,
+			automations: true,
 			reminders: true,
 			minecraft: true,
 			minecraftAccounts: false,
@@ -554,6 +556,7 @@ describe('GET /api/servers/:guildId', () => {
 		testBridge();
 		const none = {
 			settings: false,
+			automations: false,
 			reminders: false,
 			minecraft: false,
 			minecraftAccounts: true,

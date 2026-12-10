@@ -76,6 +76,8 @@ function serverPageOf(route: Route): { guildId: string; current: keyof ServerPag
 	switch (route.page) {
 		case 'settings':
 			return { guildId: route.guildId, current: 'settings' };
+		case 'automations':
+			return { guildId: route.guildId, current: 'automations' };
 		case 'collection-settings':
 			return { guildId: route.guildId, current: 'collectionSettings' };
 		case 'collections':

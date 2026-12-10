@@ -1809,6 +1809,38 @@ Later item), not a follow-up.
   changed. Reached by its address alone: the server's navigation links
   it in R5b, with the editor and templates, once admins can create one.
 
+- **Automations: the editor and templates, and with them the role
+  check-in** (2026-12-10, R5b of
+  [`plans/role-automations.md`](plans/role-automations.md), decision
+  0028; Track E's E2). The Automations page is in each server's
+  navigation for its admins (`automations` in the server summary), and
+  creates and edits them: a name, the trigger and its role, conditions,
+  and steps (a wait in minutes, hours or days, a check, a post with its
+  channel and the placeholders explained), each step moved or removed.
+  New automation starts from the **role check-in** (30 days after
+  getting a role, still holding it, a post asking whether it's still
+  right, worded for any server, linking Channels & Roles; the check
+  follows the trigger's role), a **welcome**, or nothing. The form names what's missing
+  before anything is sent (in its own numbering, the bot's limits on
+  a spec's shape included), and the bot's refusals beside their field;
+  roles and channels no longer offered are cleared as it opens, with a
+  note; moving and removing steps keep focus and say what they did;
+  one deleted while it's being changed closes its form, said;
+  editing one whose trigger or steps change says first how many members
+  part way through it that ends. One with a post the admin can't see
+  isn't offered for editing. No role steps yet (R6), so the "this bot's
+  own changes" checkbox isn't shown either. Tried end to end on the dev
+  application (2026-12-10, a check-in with a 2-minute wait, saved
+  through storage's checks as the API saves one): the startup catch-up
+  seeded the role with its holders and started nothing; removing and
+  adding the role back started a run; the wait, the check (the member
+  fetched afresh) and the post followed, about 3 minutes after; the
+  post's placeholders filled (`{user}` and `{role}` as mentions,
+  `{server}`, `{days}` 0), Discord recording only the member as
+  mentioned (no role, no @everyone). Not tried live: the editor against
+  the bot (its local login isn't set up; the web tests cover it), and
+  `<id:customize>`'s look.
+
 ## Next up
 
 Feature work, in this order unless the owner says otherwise. Schema
@@ -1915,8 +1947,9 @@ them ahead of items 5 and 6.
    order is R0 to R6; command, button and message triggers come after.
    R0 (decisions 0027 and 0028, #169), R1, the intent, R2, the spec
    and storage, R3a, member events, R3b, the runner, and R4, the API
-   (Done above), are done, and R5a, the page to read and switch them;
-   next is R5b, the editor and templates.
+   (Done above), are done, with R5a and R5b, the page: the role check-in is usable as
+   a template (Done above). Next is R6, role steps (join roles), then
+   R7, command triggers.
    Then **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)).
 5. **File or audio attachments on reminders** (bundled sounds or user

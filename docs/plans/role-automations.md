@@ -330,7 +330,7 @@ using it runs an automation. MEE6 has the same idea as custom commands.
   fresh on every change (decision 0012), the page's stream told of
   changes (decision 0020). JSON under
   `/api/servers/:guildId/automations`.
-- Templates to start from: role check-in, join role, role message.
+- Templates to start from: role check-in, join role, role message. As built in R5b: the role check-in, a welcome (standing in for a role message: a join's post), and a blank one; the join role comes with R6's role steps.
 - A step that gives or takes a role is refused unless the admin could
   manage that role themselves (above it, or the owner), so the bot
   can't hand out a role its user couldn't.
@@ -492,7 +492,7 @@ Each passes `scripts/check.sh` on its own.
    members, then `catchUpServer`), else its events count only after the
    next restart; each channel and role must belong to the server, and
    @everyone (the server's own ID) is refused as a role.
-6. **R5, the page**, in two PRs: R5a, the list (read, switch, delete, live), reached by its address; R5b, the editor and templates, with the navigation's link: Automations in `/app`, with the check-in template.
+6. **R5, the page** (built), in two PRs: R5a, the list (read, switch, delete, live), reached by its address; R5b, the editor and templates, with the navigation's link: Automations in `/app`, with the check-in template.
    Publishes the site. **E2 is usable here**; README's Features and the
    roadmap's Done entry.
 7. **R6, role steps**: `add_roles` and `remove_roles`, the bot-caused
