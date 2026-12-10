@@ -14,13 +14,22 @@ let dbPath: string;
 // 5 minecraft_bridges.hidden_posts, 6 the bridges' down-mark settings, 7 the
 // collection tables, 8 who sees usernames on the collections page, 9 the
 // server's settings and roles (the bridges' allowed role becoming an admin
-// role), 10 automations.
-const LATEST_VERSION = 11;
+// role), 10 automations, 11 what the automations keep of members.
+const LATEST_VERSION = 12;
+
+// Takes a database built at the latest back to before version 11.
+const BEFORE_AUTOMATION_MEMBERS = `
+	DROP TABLE automation_watched_roles;
+	DROP TABLE automation_role_holders;
+	DROP TABLE automation_pending_members;
+	DROP TABLE automation_runs;
+`;
 
 // Takes a database built at the latest back to before version 9's server
 // settings, with the table that held the bridges' allowed role till then (and
 // without version 10's automations, which come after).
 const BEFORE_SERVER_SETTINGS = `
+	${BEFORE_AUTOMATION_MEMBERS}
 	DROP TABLE automations;
 	DROP TABLE server_settings;
 	DROP TABLE server_roles;
@@ -453,6 +462,7 @@ describe('schema migrations', () => {
 		fresh.closeDatabase();
 		const db = new Database(dbPath);
 		db.exec(`
+			${BEFORE_AUTOMATION_MEMBERS}
 			DROP TABLE automations;
 			INSERT INTO server_settings (guild_id, notices_channel_id) VALUES ('g1', 'c-notices');
 		`);
@@ -480,6 +490,41 @@ describe('schema migrations', () => {
 		);
 		expect(created.ok).toBe(true);
 		expect(automations.getAutomationsTriggeredBy('g1', 'member_joined')).toHaveLength(1);
+		storage.closeDatabase();
+		expect(inspect().version).toBe(LATEST_VERSION);
+	});
+
+	it('takes a database at version 11 to the latest, adding what the automations keep of members and keeping its automations', async () => {
+		const fresh = await openStorage();
+		const automations = await import('../../../src/automations/storage.ts');
+		const created = automations.createAutomation(
+			'g1',
+			{
+				name: 'Welcome',
+				spec: {
+					version: 1,
+					trigger: { kind: 'member_joined' },
+					conditions: [],
+					steps: [{ kind: 'post', channelId: '333333333333333333', message: 'Welcome!' }],
+					botChangesTrigger: false,
+				},
+			},
+			'u1',
+			1,
+		);
+		expect(created.ok).toBe(true);
+		fresh.closeDatabase();
+		const db = new Database(dbPath);
+		db.exec(BEFORE_AUTOMATION_MEMBERS);
+		db.pragma('user_version = 11');
+		db.close();
+
+		const storage = await openStorage();
+		const after = await import('../../../src/automations/storage.ts');
+		expect(after.getAutomations('g1').map((a) => a.name)).toEqual(['Welcome']);
+		expect(after.startRun(created.ok ? created.value.id : 0, 'g1', 'u2', 5)).toBe(true);
+		after.seedRole('g1', '111111111111111111', ['u2'], 5);
+		expect(after.getRoleHolders('g1', '111111111111111111')).toEqual(new Set(['u2']));
 		storage.closeDatabase();
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});

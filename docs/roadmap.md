@@ -1719,6 +1719,32 @@ Later item), not a follow-up.
   `parseSpec` in `spec.ts`, the server's own (25, names) in
   `storage.ts`.
 
+- **Automations: member events** (2026-12-10, R3a of
+  [`plans/role-automations.md`](plans/role-automations.md), decisions
+  0027 and 0028). Member events start runs; nothing carries them out
+  yet (R3b), and nothing creates an automation (R4, R5). A role gained
+  or lost is told from the member's roles against a record of who
+  holds each watched role (migration 11), never from discord.js's old
+  member. A role starts counting once seeded, its holders recorded
+  without firing, so turning an automation on fires for nobody already
+  holding it. A join fires once past rules screening, on the update
+  that clears it if need be, even across a restart. A member leaving
+  ends their runs and is forgotten; a deleted role pauses the
+  automations naming it; leaving a server deletes everything. On
+  startup each server with automations fetches its members and catches
+  up, in one transaction, from discord.js's cache once the fetch is
+  done (so members joining or leaving meanwhile aren't undone): a
+  watched role deleted meanwhile pauses its automations rather than
+  firing losses, unseeded roles are seeded, gains and losses while the
+  bot was down fire, members gone are forgotten, screening cleared
+  joins. @everyone isn't counted as a role. Joins while
+  the bot was down aren't caught up: nothing records who was a member.
+  One run a member per automation at a time; at most 30 runs an
+  automation a minute, the first drop logged at once, the rest
+  counted. Screened joins are kept only in servers with automations. The plan's R3 is
+  now R3a and R3b, and the bot-caused marker and depth guard move to
+  R6, with the steps that change roles.
+
 ## Next up
 
 Feature work, in this order unless the owner says otherwise. Schema
@@ -1823,9 +1849,9 @@ them ahead of items 5 and 6.
    [E2](plans/minecraft-ff14-features.md#e-role-check-in-after-choosing-a-role)
    as a template on a dashboard page instead of `/rolecheck`. Its PR
    order is R0 to R6; command, button and message triggers come after.
-   R0 (decisions 0027 and 0028, #169), R1, the intent, and R2, the spec
-   and storage (Done above), are done; next is R3, the runner and the
-   member triggers.
+   R0 (decisions 0027 and 0028, #169), R1, the intent, R2, the spec
+   and storage, and R3a, member events (Done above), are done; next is
+   R3b, the runner.
    Then **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)).
 5. **File or audio attachments on reminders** (bundled sounds or user

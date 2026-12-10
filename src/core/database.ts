@@ -305,6 +305,47 @@ const MIGRATIONS = [
 		UNIQUE (guild_id, name_key)
 	);
 	CREATE INDEX automations_by_trigger ON automations (guild_id, trigger_kind);`,
+	// What the automations know of members (decision 0028), kept from member
+	// events so a role gained or lost is told from the member's roles now,
+	// never from discord.js's old member, which may be partial (decision
+	// 0027). A role is watched once some automation's trigger names it, and
+	// seeded (its holders recorded without firing anything) before its
+	// events count, so turning one on doesn't fire for everyone already
+	// holding the role. Members who joined while still in rules screening
+	// wait in automation_pending_members until it clears. A run is one
+	// automation working through its steps for one member, one at a time:
+	// step is the next to run, due_at when (epoch ms).
+	`CREATE TABLE automation_watched_roles (
+		guild_id TEXT NOT NULL,
+		role_id TEXT NOT NULL,
+		seeded_at INTEGER NOT NULL,
+		PRIMARY KEY (guild_id, role_id)
+	);
+	CREATE TABLE automation_role_holders (
+		guild_id TEXT NOT NULL,
+		role_id TEXT NOT NULL,
+		user_id TEXT NOT NULL,
+		PRIMARY KEY (guild_id, role_id, user_id)
+	);
+	CREATE INDEX automation_role_holders_member ON automation_role_holders (guild_id, user_id);
+	CREATE TABLE automation_pending_members (
+		guild_id TEXT NOT NULL,
+		user_id TEXT NOT NULL,
+		joined_at INTEGER NOT NULL,
+		PRIMARY KEY (guild_id, user_id)
+	);
+	CREATE TABLE automation_runs (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		automation_id INTEGER NOT NULL,
+		guild_id TEXT NOT NULL,
+		user_id TEXT NOT NULL,
+		step INTEGER NOT NULL DEFAULT 0,
+		due_at INTEGER NOT NULL,
+		started_at INTEGER NOT NULL,
+		UNIQUE (automation_id, user_id)
+	);
+	CREATE INDEX automation_runs_due ON automation_runs (due_at);
+	CREATE INDEX automation_runs_member ON automation_runs (guild_id, user_id);`,
 ];
 
 const schemaVersion = db.pragma('user_version', { simple: true }) as number;
@@ -349,5 +390,9 @@ export function __resetForTests(): void {
 	DELETE FROM server_settings;
 	DELETE FROM server_roles;
 	DELETE FROM automations;
+	DELETE FROM automation_watched_roles;
+	DELETE FROM automation_role_holders;
+	DELETE FROM automation_pending_members;
+	DELETE FROM automation_runs;
 	`);
 }
