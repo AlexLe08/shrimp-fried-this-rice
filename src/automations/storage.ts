@@ -176,8 +176,8 @@ export function createAutomation(
  * switch and pause stay. A change to its trigger or steps ends its runs: a
  * run's place is an index into the steps, which an edit could shift under it
  * (a post running without the check now before it). A change to the name or
- * conditions alone keeps them (proposed in R3b's review, 2026-12-10; the
- * owner's to confirm on R4's PR).
+ * conditions alone keeps them (the owner's call, 2026-12-10, from R3b's
+ * review).
  */
 export function updateAutomation(
 	guildId: string,

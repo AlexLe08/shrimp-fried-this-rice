@@ -16,8 +16,8 @@ export const MAX_CONDITIONS = 10;
 export const MAX_STEPS = 10;
 /**
  * Posts a run may make: a welcome or a check-in needs one or two; more is
- * likelier a mistake, and in a raid each run's posts multiply (proposed in
- * R3b's review, 2026-12-10; the owner's to confirm on R4's PR).
+ * likelier a mistake, and in a raid each run's posts multiply (the owner's
+ * call, 2026-12-10, from R3b's review).
  */
 export const MAX_POSTS = 3;
 export const MAX_ROLES_PER_LIST = 10;

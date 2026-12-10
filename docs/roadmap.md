@@ -1787,10 +1787,12 @@ Later item), not a follow-up.
   what gives a role they couldn't; switching off is anyone's. Tied role
   positions break by ID, as discord.js does. Storage's writers tell the
   page's topic, the runner's pauses included; an edit while a run's
-  step waits on Discord stops that run's old steps. Two
-  calls taken while the owner hadn't answered, flagged on the PR: an
-  edit to the trigger or steps ends the runs under way (a name or
-  conditions alone keeps them), and a run posts at most 3 times. Still
+  step waits on Discord stops that run's old steps. The owner's calls
+  (2026-12-10): an edit to the trigger or steps ends the runs under way
+  (a name or conditions alone keeps them); a run posts at most 3 times;
+  a post in a channel the admin can't view is shown to them as hidden,
+  neither its channel nor its message, and that automation isn't
+  editable by them (its switch and delete are). Still
   no page (R5) and no stream route for it.
 
 ## Next up

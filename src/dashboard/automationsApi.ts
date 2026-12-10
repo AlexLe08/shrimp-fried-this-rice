@@ -98,6 +98,36 @@ export function problemWithServer(
 	return null;
 }
 
+/**
+ * Whether the admin can't see the channel: it exists, and Discord doesn't let
+ * them view it. A channel gone isn't hidden (nothing's left to keep from them).
+ */
+function hiddenFrom(guild: AutomationsGuild, admin: DashboardMember, channelId: string): boolean {
+	const channel = guild.channels.cache.get(channelId);
+	return !!channel && !channel.permissionsFor?.(admin)?.has(PermissionFlagsBits.ViewChannel);
+}
+
+/** A post step the page shows without its channel or message. */
+export type HiddenPost = { kind: 'post'; hidden: true };
+
+/**
+ * The automation as this admin may see it: a post in a channel they can't
+ * view shows as a hidden post, neither its channel nor its message (the
+ * owner's call, 2026-12-10, as the notices setting hides such a channel).
+ * Then it isn't editable by them: a save sends the whole spec, which they
+ * don't have, and they couldn't choose that channel anyway. The switch and
+ * delete are still theirs.
+ */
+function asSeenBy(guild: AutomationsGuild, admin: DashboardMember, automation: Automation) {
+	let editable = true;
+	const steps = automation.spec.steps.map((step): AutomationSpec['steps'][number] | HiddenPost => {
+		if (step.kind !== 'post' || !hiddenFrom(guild, admin, step.channelId)) return step;
+		editable = false;
+		return { kind: 'post', hidden: true };
+	});
+	return { spec: { ...automation.spec, steps }, editable };
+}
+
 /** Everything the Automations page shows, for this admin. */
 export function automationsPage(
 	guild: AutomationsGuild,
@@ -109,7 +139,7 @@ export function automationsPage(
 		automations: automations.map((a) => ({
 			id: a.id,
 			name: a.name,
-			spec: a.spec,
+			...asSeenBy(guild, admin, a),
 			enabled: a.enabled,
 			pausedReason: a.pausedReason,
 			updatedAt: a.updatedAt,

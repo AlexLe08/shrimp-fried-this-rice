@@ -12,7 +12,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   (`dashboard/automationsApi.ts`, routes in `app.ts`), storage telling
   the page's topic and ending runs when steps change, at most 3 posts a
   run, `seedAutomations` from `index.ts`. Finished; the PR waits on
-  review and on the owner's two calls.
+  review; the owner's calls are in.
 - Done: #173, the runner, the last change on `main`.
 - Next: R5, the page in `/app`: the list (switch, delete, pause
   reasons, runs under way), the editor (trigger, conditions, steps with
@@ -24,8 +24,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   every viewer; the API's errors are `invalid`, `invalid-spec` (with
   `path`, `problem`), `unknown-role`, `role-not-yours`,
   `unusable-channel`, `duplicate`, `limit`, and 404 for a refused fresh
-  check (as the notices channel). Open for the owner: an admin sees a
-  post's message for a channel they can't view (an ID and text, not its
-  name).
-- Open questions: the owner's calls on R4's PR (edits ending runs, 3
-  posts a run).
+  check (as the notices channel). An automation with a post in a
+  channel the admin can't view comes as `editable: false`, that step as
+  `{ kind: 'post', hidden: true }`: the page shows it without its
+  channel or message, offers its switch and delete, not its editor.
+- Open questions: none.

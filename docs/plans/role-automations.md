@@ -482,9 +482,10 @@ Each passes `scripts/check.sh` on its own.
 
    The bot-caused marker and depth guard move to R6: only a step that
    gives or takes a role makes a change the bot could trigger on.
-5. **R4, the API** (built; the owner's calls still open on its PR: an
-   edit to the trigger or steps ends the runs under way, and a run
-   posts at most 3 times): list, create, edit, toggle, delete; the validator,
+5. **R4, the API** (built; the owner's calls of 2026-12-10: an edit to
+   the trigger or steps ends the runs under way, a run posts at most 3
+   times, and a post in a channel the admin can't view is hidden from
+   them): list, create, edit, toggle, delete; the validator,
    the role check (the loop check moved to R6, with the steps that can
    loop); `ROUTE_ACCESS`'s tests. From R3a's
    review: a save that starts watching a role seeds it (fetch the

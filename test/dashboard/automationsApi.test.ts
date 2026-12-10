@@ -9,6 +9,7 @@ import { saveRoleSettings } from '../../src/settings/storage.ts';
 import { onChange } from '../../src/core/liveUpdates.ts';
 import {
 	automationsTopic,
+	createAutomation,
 	getAutomation,
 	getMemberRuns,
 	pauseAutomation,
@@ -106,7 +107,15 @@ const checkIn = spec(
 );
 
 type Page = {
-	automations: { id: number; name: string; enabled: boolean; pausedReason: string | null; runsUnderWay: number }[];
+	automations: {
+		id: number;
+		name: string;
+		enabled: boolean;
+		pausedReason: string | null;
+		runsUnderWay: number;
+		editable: boolean;
+		spec: AutomationSpec;
+	}[];
 	roles: { id: string; name: string; canGive: boolean }[];
 	channels: { id: string; name: string; botCanPost: boolean }[];
 	limits: Record<string, number>;
@@ -366,6 +375,71 @@ describe('the Automations page, /api/servers/:guildId/automations (decision 0028
 			expect((await app.request(path, post('u-admin', body))).status).toBe(404);
 		}
 		expect(getAutomation(GUILD, id)).toMatchObject({ name: 'Welcome', enabled: true });
+	});
+
+	describe("posts in a channel the admin can't view (the owner's call, 2026-12-10)", () => {
+		const ownersPost = spec([
+			{ kind: 'post', channelId: MOD_ONLY, message: 'Kept for the owner: {user} joined' },
+			{ kind: 'post', channelId: GENERAL, message: 'Welcome {user}!' },
+		]);
+
+		it('shows them neither its channel nor its message, and not as editable', async () => {
+			const { app } = automationsApp();
+			const id = await created(app, 'Owner welcome', ownersPost, 'u-owner');
+
+			const page = (await (await app.request(base, { headers: signedIn('u-admin') })).json()) as Page & {
+				automations: { id: number; editable: boolean; spec: AutomationSpec }[];
+			};
+
+			const seen = page.automations.find((a) => a.id === id)!;
+			expect(seen.editable).toBe(false);
+			expect(seen.spec.steps).toEqual([
+				{ kind: 'post', hidden: true },
+				{ kind: 'post', channelId: GENERAL, message: 'Welcome {user}!' },
+			]);
+			expect(JSON.stringify(page)).not.toContain('Kept for the owner');
+			expect(JSON.stringify(page)).not.toContain(MOD_ONLY);
+		});
+
+		it('shows the owner all of it, editable', async () => {
+			const { app } = automationsApp();
+			const id = await created(app, 'Owner welcome', ownersPost, 'u-owner');
+
+			const page = (await (await app.request(base, { headers: signedIn('u-owner') })).json()) as {
+				automations: { id: number; editable: boolean; spec: AutomationSpec }[];
+			};
+
+			expect(page.automations.find((a) => a.id === id)).toMatchObject({ editable: true, spec: ownersPost });
+		});
+
+		it('still lets them switch it off and delete it', async () => {
+			const { app } = automationsApp();
+			const id = await created(app, 'Owner welcome', ownersPost, 'u-owner');
+
+			expect((await app.request(`${base}/${id}/enabled`, post('u-admin', { enabled: false }))).status).toBe(200);
+			expect((await app.request(`${base}/${id}/delete`, post('u-admin', {}))).status).toBe(200);
+			expect(getAutomation(GUILD, id)).toBeNull();
+		});
+
+		it("doesn't hide a post in a channel that's gone: there's nothing left to keep from them", async () => {
+			const { app } = automationsApp();
+			const gone = createAutomation(
+				GUILD,
+				{ name: 'Old', spec: spec([{ kind: 'post', channelId: ELSEWHERE, message: 'hi' }]) },
+				'u-owner',
+				NOW,
+			);
+			if (!gone.ok) throw new Error(gone.error);
+
+			const page = (await (await app.request(base, { headers: signedIn('u-admin') })).json()) as {
+				automations: { editable: boolean; spec: AutomationSpec }[];
+			};
+
+			expect(page.automations[0]).toMatchObject({
+				editable: true,
+				spec: { steps: [{ kind: 'post', channelId: ELSEWHERE, message: 'hi' }] },
+			});
+		});
 	});
 
 	describe('the switch and deleting', () => {
