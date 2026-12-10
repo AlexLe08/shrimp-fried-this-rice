@@ -19,6 +19,8 @@ import {
 } from '../../src/automations/storage.ts';
 import type { AutomationSpec, Step } from '../../src/automations/spec.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
+import { LiveStreams, RECHECK_MS, SEND_DELAY_MS } from '../../src/dashboard/liveStreams.ts';
+import { ACCESS_CACHE_MS } from '../../src/dashboard/access.ts';
 
 const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
 const NOW = 1_000_000;
@@ -494,5 +496,109 @@ describe('the Automations page, /api/servers/:guildId/automations (decision 0028
 		stop();
 
 		expect(told).toHaveBeenCalledTimes(3);
+	});
+});
+
+/** A server-sent event stream read one event at a time, comments skipped (as liveStreams.test.ts reads them). */
+function eventsOf(response: Response) {
+	const reader = response.body!.getReader();
+	const decoder = new TextDecoder();
+	let buffer = '';
+	return {
+		async next(): Promise<{ event: string; data: string } | 'closed'> {
+			for (;;) {
+				const end = buffer.indexOf('\n\n');
+				if (end >= 0) {
+					const block = buffer.slice(0, end);
+					buffer = buffer.slice(end + 2);
+					if (block.startsWith(':')) continue;
+					const event = { event: 'message', data: '' };
+					const data: string[] = [];
+					for (const line of block.split('\n')) {
+						const [field, ...rest] = line.split(': ');
+						if (field === 'event') event.event = rest.join(': ');
+						if (field === 'data') data.push(rest.join(': '));
+					}
+					event.data = data.join('\n');
+					return event;
+				}
+				const { value, done } = await reader.read();
+				if (done) return 'closed';
+				buffer += decoder.decode(value, { stream: true });
+			}
+		},
+		cancel: () => reader.cancel(),
+	};
+}
+
+describe("the page's live updates, /api/servers/:guildId/automations/events (decision 0020)", () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	// Moved on past the 30 s access answer, which the recheck reads (decision 0012).
+	let clock = NOW;
+	function streamingApp() {
+		clock = NOW;
+		const { guild, roles } = automationsApp();
+		const app = createApp({ auth, client: fakeClient([guild]), now: () => clock, streams: new LiveStreams(() => 0.5) });
+		return { app, roles };
+	}
+
+	const pageOf = (event: { event: string; data: string } | 'closed') => {
+		if (event === 'closed' || event.event !== 'page') throw new Error(`not a page: ${JSON.stringify(event)}`);
+		return JSON.parse(event.data) as {
+			automations: { name: string; pausedReason: string | null; editable: boolean; spec: AutomationSpec }[];
+		};
+	};
+
+	it('sends the page as it opens, and again after a change made elsewhere, such as the runner pausing one', async () => {
+		const { app } = streamingApp();
+		const welcomeId = createAutomation(GUILD, { name: 'Welcome', spec: welcome }, 'u-owner', NOW);
+		if (!welcomeId.ok) throw new Error(welcomeId.error);
+		const response = await app.request(`${base}/events`, { headers: signedIn('u-admin') });
+		const events = eventsOf(response);
+
+		expect(pageOf(await events.next()).automations.map((a) => a.name)).toEqual(['Welcome']);
+
+		pauseAutomation(welcomeId.value.id, 'channel gone');
+		await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
+
+		expect(pageOf(await events.next()).automations[0]?.pausedReason).toBe('channel gone');
+		await events.cancel();
+	});
+
+	it("sends each admin the page as they may see it: a post in a channel they can't view hidden", async () => {
+		const { app } = streamingApp();
+		createAutomation(
+			GUILD,
+			{ name: 'Owner', spec: spec([{ kind: 'post', channelId: MOD_ONLY, message: 'secret' }]) },
+			'u-owner',
+			NOW,
+		);
+		const events = eventsOf(await app.request(`${base}/events`, { headers: signedIn('u-admin') }));
+
+		const page = pageOf(await events.next());
+
+		expect(page.automations[0]).toMatchObject({ editable: false, spec: { steps: [{ kind: 'post', hidden: true }] } });
+		await events.cancel();
+	});
+
+	it("doesn't open for someone who isn't an admin, and ends once one no longer is", async () => {
+		const { app, roles } = streamingApp();
+		expect((await app.request(`${base}/events`, { headers: signedIn('u-plain') })).status).toBe(404);
+		const events = eventsOf(await app.request(`${base}/events`, { headers: signedIn('u-admin') }));
+		await events.next();
+
+		roles['u-admin'] = [];
+		clock += ACCESS_CACHE_MS + 1;
+		await vi.advanceTimersByTimeAsync(RECHECK_MS);
+
+		let event = await events.next();
+		while (event !== 'closed' && event.event === 'page') event = await events.next();
+		expect(event).toEqual({ event: 'end', data: JSON.stringify({ reason: 'not-found' }) });
 	});
 });

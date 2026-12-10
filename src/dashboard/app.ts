@@ -16,6 +16,7 @@ import {
 import { automationsPage, problemWithServer, readAutomationInput, readEnabled } from './automationsApi.ts';
 import { parseSpec } from '../automations/spec.ts';
 import {
+	automationsTopic,
 	countRuns,
 	createAutomation,
 	deleteAutomation,
@@ -269,6 +270,7 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/settings/notices-channel': 'admin',
 	'POST /api/servers/:guildId/settings/notices-channel': 'admin',
 	'GET /api/servers/:guildId/automations': 'admin',
+	'GET /api/servers/:guildId/automations/events': 'admin',
 	'POST /api/servers/:guildId/automations': 'admin',
 	'POST /api/servers/:guildId/automations/:automationId': 'admin',
 	'POST /api/servers/:guildId/automations/:automationId/enabled': 'admin',
@@ -1385,6 +1387,40 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const admin = guild && (await freshMember(guild, c.get('session').user_id));
 		if (!guild || !admin) return notFound(c);
 		return c.json(automationsPage(guild, admin, automations, (id) => runs.get(id) ?? 0));
+	});
+
+	// The page's live updates (decision 0020), for this admin: fetched once as
+	// the stream opens and at each minute's recheck, not at every change, so a
+	// busy server's changes don't each cost a call to Discord per open page.
+	app.get('/api/servers/:guildId/automations/events', requires('admin'), async (c) => {
+		const server = c.get('server');
+		const guild = guildIn(server.id);
+		const token = getCookie(c, SESSION_COOKIE, 'host');
+		const userId = c.get('session').user_id;
+		let admin = guild ? await freshMember(guild, userId) : null;
+		if (!guild || !admin) return notFound(c);
+		const pageJson = (seenBy: DashboardMember) => JSON.stringify(automationsPageOf(guild, seenBy));
+		return streams.open(c, userId, {
+			topic: automationsTopic(server.id),
+			// Synchronous: nothing awaited before the database is read.
+			read() {
+				return Promise.resolve({ data: pageJson(admin!) });
+			},
+			// The 30 s answer, as on a page load (decision 0012), and the session;
+			// then the admin afresh, as a role or a channel's permissions may have
+			// changed what they may give or see.
+			async recheck(signal) {
+				if (!sessionFromToken(token, now())) return 'signed-out';
+				const rights = access && (await access.rightsIn(server.id, userId));
+				if (!rights?.admin) return 'not-found';
+				const fresh = await freshMember(guild, userId);
+				if (signal.aborted) return null;
+				if (!fresh) return 'not-found';
+				const before = pageJson(admin!);
+				admin = fresh;
+				return pageJson(fresh) === before ? null : 'reread';
+			},
+		});
 	});
 
 	app.post('/api/servers/:guildId/automations', requires('admin'), automationLimit, (c) => saveAutomation(c, null));
