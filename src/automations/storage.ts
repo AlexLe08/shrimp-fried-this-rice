@@ -175,6 +175,9 @@ export function updateAutomation(
 			now,
 			id,
 		);
+		// Its runs carry on: an edited wait or message applies to the steps
+		// they haven't reached (the runner's to read).
+		forgetUnwatchedRoles(guildId);
 		return { ok: true, value: getAutomation(guildId, id)! };
 	})();
 }
@@ -209,11 +212,162 @@ export function pauseAutomationsUsingRole(guildId: string, roleId: string, reaso
 	})();
 }
 
+/** Deletes one with its runs, and what was kept of members only for it. */
 export function deleteAutomation(guildId: string, id: number): boolean {
-	return db.prepare('DELETE FROM automations WHERE guild_id = ? AND id = ?').run(guildId, id).changes > 0;
+	return db.transaction(() => {
+		const deleted = db.prepare('DELETE FROM automations WHERE guild_id = ? AND id = ?').run(guildId, id).changes > 0;
+		if (!deleted) return false;
+		db.prepare('DELETE FROM automation_runs WHERE automation_id = ?').run(id);
+		forgetUnwatchedRoles(guildId);
+		return true;
+	})();
 }
 
-/** For a server the bot left. */
+const MEMBER_TABLES = ['automation_runs', 'automation_role_holders', 'automation_pending_members'] as const;
+
+/** For a server the bot left: its automations and all they kept of its members. */
 export function deleteGuildAutomations(guildId: string): number {
-	return db.prepare('DELETE FROM automations WHERE guild_id = ?').run(guildId).changes;
+	return db.transaction(() => {
+		for (const table of [...MEMBER_TABLES, 'automation_watched_roles']) {
+			db.prepare(`DELETE FROM ${table} WHERE guild_id = ?`).run(guildId);
+		}
+		return db.prepare('DELETE FROM automations WHERE guild_id = ?').run(guildId).changes;
+	})();
+}
+
+// What the member events keep (decision 0028). A role is watched while some
+// automation's trigger names it, switched on or not, so the record stays
+// right while one is off and turning it back on fires only for what changes
+// after; only active automations fire (getAutomationsTriggeredBy).
+
+/** The roles some automation in the server is triggered by. */
+export function rolesWatchedBy(guildId: string): Set<string> {
+	const roles = new Set<string>();
+	for (const { spec } of getAutomations(guildId)) {
+		if (spec.trigger.kind !== 'member_joined') roles.add(spec.trigger.roleId);
+	}
+	return roles;
+}
+
+/** Watched roles whose holders are recorded, so their changes count. */
+export function getSeededRoles(guildId: string): Set<string> {
+	const rows = db.prepare('SELECT role_id FROM automation_watched_roles WHERE guild_id = ?').all(guildId) as {
+		role_id: string;
+	}[];
+	return new Set(rows.map((row) => row.role_id));
+}
+
+/** Records a role's holders as they are, firing nothing: before its changes count. */
+export function seedRole(guildId: string, roleId: string, holderIds: Iterable<string>, now: number): void {
+	db.transaction(() => {
+		db.prepare('DELETE FROM automation_role_holders WHERE guild_id = ? AND role_id = ?').run(guildId, roleId);
+		const insert = db.prepare('INSERT INTO automation_role_holders (guild_id, role_id, user_id) VALUES (?, ?, ?)');
+		for (const userId of holderIds) insert.run(guildId, roleId, userId);
+		db.prepare(
+			`INSERT INTO automation_watched_roles (guild_id, role_id, seeded_at) VALUES (?, ?, ?)
+			 ON CONFLICT (guild_id, role_id) DO UPDATE SET seeded_at = excluded.seeded_at`,
+		).run(guildId, roleId, now);
+	})();
+}
+
+export function getRoleHolders(guildId: string, roleId: string): Set<string> {
+	const rows = db
+		.prepare('SELECT user_id FROM automation_role_holders WHERE guild_id = ? AND role_id = ?')
+		.all(guildId, roleId) as { user_id: string }[];
+	return new Set(rows.map((row) => row.user_id));
+}
+
+/**
+ * Records whether the member now holds the role, answering whether that's a
+ * change from what was recorded: a gain or a loss.
+ */
+export function recordHolding(guildId: string, roleId: string, userId: string, holds: boolean): boolean {
+	const statement = holds
+		? 'INSERT OR IGNORE INTO automation_role_holders (guild_id, role_id, user_id) VALUES (?, ?, ?)'
+		: 'DELETE FROM automation_role_holders WHERE guild_id = ? AND role_id = ? AND user_id = ?';
+	return db.prepare(statement).run(guildId, roleId, userId).changes > 0;
+}
+
+/** Drops the record of roles no automation watches any more, so watching one again seeds it afresh. */
+export function forgetUnwatchedRoles(guildId: string): void {
+	const watched = rolesWatchedBy(guildId);
+	const recorded = db
+		.prepare(
+			`SELECT role_id FROM automation_watched_roles WHERE guild_id = ?
+			 UNION SELECT role_id FROM automation_role_holders WHERE guild_id = ?`,
+		)
+		.all(guildId, guildId) as { role_id: string }[];
+	for (const { role_id } of recorded) {
+		if (!watched.has(role_id)) forgetRole(guildId, role_id);
+	}
+}
+
+/** For a role Discord reports deleted, or one no longer watched. */
+export function forgetRole(guildId: string, roleId: string): void {
+	db.prepare('DELETE FROM automation_role_holders WHERE guild_id = ? AND role_id = ?').run(guildId, roleId);
+	db.prepare('DELETE FROM automation_watched_roles WHERE guild_id = ? AND role_id = ?').run(guildId, roleId);
+}
+
+/** A member who joined while still in rules screening, whose join fires once it clears. */
+export function addPendingMember(guildId: string, userId: string, now: number): void {
+	db.prepare('INSERT OR IGNORE INTO automation_pending_members (guild_id, user_id, joined_at) VALUES (?, ?, ?)').run(
+		guildId,
+		userId,
+		now,
+	);
+}
+
+/** Whether the member was waiting on screening; either way, no longer. */
+export function takePendingMember(guildId: string, userId: string): boolean {
+	return (
+		db.prepare('DELETE FROM automation_pending_members WHERE guild_id = ? AND user_id = ?').run(guildId, userId)
+			.changes > 0
+	);
+}
+
+export function getPendingMembers(guildId: string): string[] {
+	const rows = db.prepare('SELECT user_id FROM automation_pending_members WHERE guild_id = ?').all(guildId) as {
+		user_id: string;
+	}[];
+	return rows.map((row) => row.user_id);
+}
+
+export interface RunRow {
+	id: number;
+	automation_id: number;
+	guild_id: string;
+	user_id: string;
+	step: number;
+	due_at: number;
+	started_at: number;
+}
+
+/**
+ * Starts an automation's run for a member at its first step, due now; false
+ * when one is already under way for them, which carries on alone (a second
+ * trigger while a run waits is ignored, the plan's Runs).
+ */
+export function startRun(automationId: number, guildId: string, userId: string, now: number): boolean {
+	const { changes } = db
+		.prepare(
+			`INSERT OR IGNORE INTO automation_runs (automation_id, guild_id, user_id, step, due_at, started_at)
+			 VALUES (?, ?, ?, 0, ?, ?)`,
+		)
+		.run(automationId, guildId, userId, now, now);
+	return changes > 0;
+}
+
+export function getMemberRuns(guildId: string, userId: string): RunRow[] {
+	return db
+		.prepare('SELECT * FROM automation_runs WHERE guild_id = ? AND user_id = ? ORDER BY id')
+		.all(guildId, userId) as RunRow[];
+}
+
+/** For a member who left: their runs end, and nothing is kept of them. */
+export function forgetMember(guildId: string, userId: string): void {
+	db.transaction(() => {
+		for (const table of MEMBER_TABLES) {
+			db.prepare(`DELETE FROM ${table} WHERE guild_id = ? AND user_id = ?`).run(guildId, userId);
+		}
+	})();
 }
