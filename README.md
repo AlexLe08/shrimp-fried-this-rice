@@ -310,7 +310,7 @@ src/
       guildDelete.ts      # deletes the server's settings when the bot leaves it (not on an outage)
       roleDelete.ts       # takes a deleted role out of the admin and moderator roles
   automations/            # rules admins build on the dashboard: a trigger, conditions and steps (decision 0028); nothing runs them yet
-    spec.ts               # an automation's spec, its kinds and limits, and parseSpec, the one check of its shape on every write and read
+    spec.ts               # an automation's spec, its kinds and limits, parseSpec (the one check of its shape on every write and read), and the roles a spec names or changes
     storage.ts            # automations by server and trigger: create, update, the switch, pauses, deleting; a stored spec that fails its check is skipped, logged
   dashboard/              # the web dashboard (decisions 0008 and 0009)
     app.ts                # the Hono app and its routes: /health, the home page, Discord login and log-out, the server list, a server's reminders page, and its Minecraft page, the form adding one and each one's settings, regenerate and remove pages, and a member's own My Minecraft accounts page with its picture choices, and the bundled pictures for its previews; /app's collections data under /api/; who may reach each (ROUTE_ACCESS), the session and server guards (in JSON under /api/), each server route's own right check (`requires`), the server settings' command access (read of Discord, judged by settings/commandAccess.ts), CSRF, the Origin check on /api/'s writes, and security headers

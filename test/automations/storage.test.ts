@@ -239,6 +239,27 @@ describe('automations storage', () => {
 		});
 	});
 
+	it("pauses for a role only checked or conditioned on, and doesn't count one already paused", () => {
+		const inCheck = created('g1', 'checks a role', {
+			...joinRole,
+			steps: [
+				{ kind: 'check', condition: { kind: 'lacks_roles', roleIds: [GUEST] } },
+				{ kind: 'post', channelId: CHANNEL, message: 'hi' },
+			],
+		});
+		const inCondition = created('g1', 'conditioned on a role', {
+			...joinRole,
+			conditions: [{ kind: 'has_roles', roleIds: [GUEST], match: 'all' }],
+		});
+		const already = created('g1', 'already paused');
+		pauseAutomation(already.id, 'channel deleted');
+
+		expect(pauseAutomationsUsingRole('g1', GUEST, 'role deleted')).toBe(2);
+		expect(getAutomation('g1', inCheck.id)?.pausedReason).toBe('role deleted');
+		expect(getAutomation('g1', inCondition.id)?.pausedReason).toBe('role deleted');
+		expect(getAutomation('g1', already.id)?.pausedReason).toBe('channel deleted');
+	});
+
 	describe('deleting', () => {
 		it('deletes one in its own server only', () => {
 			const automation = created('g1', 'check-in');

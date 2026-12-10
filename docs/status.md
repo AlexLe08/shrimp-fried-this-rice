@@ -18,5 +18,12 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   tables (a new migration), the member add, update and remove events,
   catch-up on startup, `wait`, `check` and `post`, the due check, the
   bot-caused marker, depth guard and rate cap; guildDelete and
-  roleDelete for automations.
+  roleDelete for automations. From R2's review: a `post` fills its
+  placeholders, then must still fit Discord's 2000 characters (cut, or
+  pause); channels are resolved through the automation's own server
+  (`guild.channels`, never `client.channels`), and R4 checks each
+  channel and role belongs to the server; `pauseAutomation` and
+  `pauseAutomationsUsingRole` tell the page's stream themselves once R4
+  gives automations a topic (decision 0020), as the runner, not the
+  API, calls them.
 - Open questions: none.

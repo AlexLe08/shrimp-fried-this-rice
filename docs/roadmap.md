@@ -1702,15 +1702,22 @@ Later item), not a follow-up.
   `parseSpec`, the one check of its shape: unknown kinds and fields are
   refused, each refusal naming its field for the page; limits of 10
   conditions, 10 steps, 10 roles a list, 2000-character messages and a
-  year of waits in all; at least one step that does something.
+  year of waits in all; at least one step that does something, and the
+  last step one (a trailing wait or check would hold the member's run
+  for nothing). `rolesNamedBy` (what a deleted role pauses) and
+  `rolesChangedBy` (what the admin saving must be able to manage) list
+  a spec's roles.
   `src/automations/storage.ts` keeps them (migration 10): names unique
   per server, 25 a server, the admin's switch apart from a pause (which
   turning one on clears), pauses by a deleted role, and a stored spec
   failing its check skipped and logged. SQLite refuses malformed JSON and
   derives `trigger_kind` from the spec (a generated, indexed column).
-  Two departures from the plan's sketch: no foreign keys, as elsewhere
-  (`foreign_keys` is off; storage deletes rows together), and the runs
-  and role holders' tables come with the runner (R3), designed with it.
+  Departures from the plan's sketch: no foreign keys, as elsewhere
+  (`foreign_keys` is off; storage deletes rows together); the runs and
+  role holders' tables come with the runner (R3), designed with it;
+  names unique per server; and the spec's shape limits beside
+  `parseSpec` in `spec.ts`, the server's own (25, names) in
+  `storage.ts`.
 
 ## Next up
 

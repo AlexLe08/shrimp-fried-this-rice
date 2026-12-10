@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
+	MAX_CONDITIONS,
+	MAX_ROLES_PER_LIST,
 	MAX_STEPS,
 	MAX_WAIT_MINUTES,
 	parseSpec,
+	rolesChangedBy,
 	rolesNamedBy,
 	type AutomationSpec,
 } from '../../src/automations/spec.ts';
@@ -174,6 +177,82 @@ describe('parseSpec', () => {
 			'spec.botChangesTrigger',
 			'must be true or false',
 		],
+		[
+			'a channel that is not an ID',
+			withChange((s) => (s['steps'] = [{ kind: 'post', channelId: '#check-ins', message: 'hi' }])),
+			'spec.steps[0].channelId',
+			'must be a Discord ID',
+		],
+		[
+			'too many conditions',
+			withChange(
+				(s) => (s['conditions'] = Array.from({ length: MAX_CONDITIONS + 1 }, () => ({ kind: 'is_bot', value: false }))),
+			),
+			'spec.conditions',
+			`must list 0 to ${MAX_CONDITIONS}`,
+		],
+		[
+			'too many roles in a list',
+			withChange(
+				(s) =>
+					(s['steps'] = [
+						{
+							kind: 'add_roles',
+							roleIds: Array.from({ length: MAX_ROLES_PER_LIST + 1 }, (_, i) => `1${String(i).padStart(17, '0')}`),
+						},
+					]),
+			),
+			'spec.steps[0].roleIds',
+			`must list 1 to ${MAX_ROLES_PER_LIST} roles`,
+		],
+		[
+			'an unknown step',
+			withChange((s) => (s['steps'] = [{ kind: 'send_dm', message: 'hi' }])),
+			'spec.steps[0].kind',
+			'must be one of wait, check, post, add_roles, remove_roles',
+		],
+		[
+			'an unknown trigger with a field of its own, named by its kind',
+			withChange((s) => (s['trigger'] = { kind: 'command_used', commandId: '444444444444444444' })),
+			'spec.trigger.kind',
+			'must be one of member_joined, role_gained, role_lost',
+		],
+		[
+			'one wait over a year',
+			withChange(
+				(s) =>
+					(s['steps'] = [
+						{ kind: 'wait', minutes: MAX_WAIT_MINUTES + 1 },
+						{ kind: 'add_roles', roleIds: [MEMBER] },
+					]),
+			),
+			'spec.steps[0].minutes',
+			`must be a whole number of minutes from 1 to ${MAX_WAIT_MINUTES}`,
+		],
+		[
+			'a wait at the end',
+			withChange(
+				(s) =>
+					(s['steps'] = [
+						{ kind: 'add_roles', roleIds: [MEMBER] },
+						{ kind: 'wait', minutes: 60 },
+					]),
+			),
+			'spec.steps[1]',
+			"can't be a wait: the last step must do something",
+		],
+		[
+			'a check at the end',
+			withChange(
+				(s) =>
+					(s['steps'] = [
+						{ kind: 'add_roles', roleIds: [MEMBER] },
+						{ kind: 'check', condition: { kind: 'is_bot', value: false } },
+					]),
+			),
+			'spec.steps[1]',
+			"can't be a check: the last step must do something",
+		],
 	])('refuses %s, naming where', (_name, value, path, problem) => {
 		expect(problemOf(value)).toEqual({ path, problem });
 	});
@@ -204,5 +283,21 @@ describe('rolesNamedBy', () => {
 				botChangesTrigger: false,
 			}),
 		).toEqual([]);
+	});
+});
+
+describe('rolesChangedBy', () => {
+	it("names only the roles its steps give or take, not the trigger's or the checks'", () => {
+		const spec: AutomationSpec = {
+			...checkIn(),
+			conditions: [{ kind: 'lacks_roles', roleIds: [CHANNEL] }],
+			steps: [
+				...checkIn().steps.slice(0, 2),
+				{ kind: 'remove_roles', roleIds: [GUEST] },
+				{ kind: 'add_roles', roleIds: [MEMBER, GUEST] },
+			],
+		};
+		expect(rolesChangedBy(spec)).toEqual([GUEST, MEMBER]);
+		expect(rolesChangedBy(checkIn())).toEqual([]);
 	});
 });

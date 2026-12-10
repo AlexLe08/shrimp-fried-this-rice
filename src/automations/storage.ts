@@ -139,6 +139,8 @@ export function createAutomation(
 	return db.transaction((): SaveResult => {
 		const checked = checkSave(guildId, input.name, input.spec, null);
 		if (!checked.ok) return checked;
+		// Counts rows whose spec fails its check too, which getAutomations hides:
+		// only after a spec version change, and deleting them frees the room.
 		const { count } = db.prepare('SELECT COUNT(*) AS count FROM automations WHERE guild_id = ?').get(guildId) as {
 			count: number;
 		};

@@ -80,8 +80,10 @@ function object(value: unknown, path: string, keys: readonly string[]): Fields {
 	return value as Fields;
 }
 
-function kindOf(fields: Fields, path: string, kinds: readonly string[]): string {
-	const kind = fields['kind'];
+// Read before the fields are checked, so an unknown kind (a newer spec read
+// by older code) is named as one, not by a field only that kind has.
+function kindOf(value: unknown, path: string, kinds: readonly string[]): string {
+	const kind = object(value, path, Object.keys(value ?? {}))['kind'];
 	if (typeof kind !== 'string' || !kinds.includes(kind)) {
 		throw new Invalid(`${path}.kind`, `must be one of ${kinds.join(', ')}`);
 	}
@@ -110,7 +112,7 @@ function boolean(value: unknown, path: string): boolean {
 const TRIGGER_KINDS = ['member_joined', 'role_gained', 'role_lost'] as const;
 
 function trigger(value: unknown, path: string): Trigger {
-	const kind = kindOf(object(value, path, ['kind', 'roleId']), path, TRIGGER_KINDS);
+	const kind = kindOf(value, path, TRIGGER_KINDS);
 	if (kind === 'member_joined') {
 		object(value, path, ['kind']);
 		return { kind };
@@ -122,7 +124,7 @@ function trigger(value: unknown, path: string): Trigger {
 const CONDITION_KINDS = ['has_roles', 'lacks_roles', 'is_bot'] as const;
 
 function condition(value: unknown, path: string): Condition {
-	const kind = kindOf(object(value, path, ['kind', 'roleIds', 'match', 'value']), path, CONDITION_KINDS);
+	const kind = kindOf(value, path, CONDITION_KINDS);
 	switch (kind) {
 		case 'has_roles': {
 			const fields = object(value, path, ['kind', 'roleIds', 'match']);
@@ -144,11 +146,7 @@ function condition(value: unknown, path: string): Condition {
 const STEP_KINDS = ['wait', 'check', 'post', 'add_roles', 'remove_roles'] as const;
 
 function step(value: unknown, path: string): Step {
-	const kind = kindOf(
-		object(value, path, ['kind', 'minutes', 'condition', 'channelId', 'message', 'roleIds']),
-		path,
-		STEP_KINDS,
-	);
+	const kind = kindOf(value, path, STEP_KINDS);
 	switch (kind) {
 		case 'wait': {
 			const minutes = object(value, path, ['kind', 'minutes'])['minutes'];
@@ -194,7 +192,7 @@ function conditionRoles(c: Condition): string[] {
 	return c.kind === 'is_bot' ? [] : c.roleIds;
 }
 
-/** Every role a spec names, once each: what a deleted role pauses, and what the admin saving it must be able to manage. */
+/** Every role a spec names, once each: what a deleted role pauses. */
 export function rolesNamedBy(spec: AutomationSpec): string[] {
 	const roles = spec.trigger.kind === 'member_joined' ? [] : [spec.trigger.roleId];
 	roles.push(...spec.conditions.flatMap(conditionRoles));
@@ -203,6 +201,17 @@ export function rolesNamedBy(spec: AutomationSpec): string[] {
 		if (s.kind === 'add_roles' || s.kind === 'remove_roles') roles.push(...s.roleIds);
 	}
 	return [...new Set(roles)];
+}
+
+/**
+ * The roles a spec's steps give or take: what the admin saving it must be
+ * able to manage themselves (decision 0028). A role it only watches or checks
+ * gives nobody anything, so it may be above them.
+ */
+export function rolesChangedBy(spec: AutomationSpec): string[] {
+	return [
+		...new Set(spec.steps.flatMap((s) => (s.kind === 'add_roles' || s.kind === 'remove_roles' ? s.roleIds : []))),
+	];
 }
 
 /**
@@ -224,6 +233,13 @@ export function parseSpec(value: unknown): SpecResult {
 		// A run made only of waits and checks would do nothing.
 		if (!spec.steps.some((s) => s.kind !== 'wait' && s.kind !== 'check')) {
 			throw new Invalid('spec.steps', 'must include a step that does something (post, add or remove roles)');
+		}
+		// Trailing waits and checks would do nothing, yet hold the member's one
+		// run (a second trigger is ignored while one waits) until they end.
+		const last = spec.steps.length - 1;
+		const lastKind = spec.steps[last]!.kind;
+		if (lastKind === 'wait' || lastKind === 'check') {
+			throw new Invalid(`spec.steps[${last}]`, `can't be a ${lastKind}: the last step must do something`);
 		}
 		const waited = spec.steps.reduce((total, s) => total + (s.kind === 'wait' ? s.minutes : 0), 0);
 		if (waited > MAX_WAIT_MINUTES) {
