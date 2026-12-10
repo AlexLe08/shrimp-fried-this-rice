@@ -1,4 +1,5 @@
 import { db } from '../core/database.ts';
+import { notifyChange } from '../core/liveUpdates.ts';
 import { parseSpec, rolesNamedBy, type AutomationSpec, type SpecProblem, type TriggerKind } from './spec.ts';
 
 // Row shape, written by hand: query results are cast to it unchecked, so a
@@ -130,13 +131,27 @@ function checkSave(
 	return { ok: true, name: clean, spec: JSON.stringify(parsed.spec) };
 }
 
+/** What a server's open Automations page listens to (core/liveUpdates.ts, decision 0020). */
+export function automationsTopic(guildId: string): string {
+	return `automations:${guildId}`;
+}
+
+// Every write that changes what the page shows tells its open pages, after
+// the transaction and only when something changed, whoever made it: the
+// page, the runner pausing one, a deleted role (decision 0020). Runs aren't
+// told: they change with every member event.
+function told<T>(guildId: string | null, result: T): T {
+	if (guildId !== null) notifyChange(automationsTopic(guildId));
+	return result;
+}
+
 export function createAutomation(
 	guildId: string,
 	input: { name: string; spec: AutomationSpec },
 	createdBy: string,
 	now: number,
 ): SaveResult {
-	return db.transaction((): SaveResult => {
+	const result = db.transaction((): SaveResult => {
 		const checked = checkSave(guildId, input.name, input.spec, null);
 		if (!checked.ok) return checked;
 		// Counts rows whose spec fails its check too, which getAutomations hides:
@@ -153,16 +168,25 @@ export function createAutomation(
 			.run(guildId, checked.name, nameKey(checked.name), checked.spec, createdBy, now, now);
 		return { ok: true, value: getAutomation(guildId, Number(lastInsertRowid))! };
 	})();
+	return told(result.ok ? guildId : null, result);
 }
 
-/** Replaces an automation's name and spec whole, as the page sends them; its switch and pause stay. */
+/**
+ * Replaces an automation's name and spec whole, as the page sends them; its
+ * switch and pause stay. A change to its trigger or steps ends its runs: a
+ * run's place is an index into the steps, which an edit could shift under it
+ * (a post running without the check now before it). A change to the name or
+ * conditions alone keeps them (the owner's call, 2026-12-10, from R3b's
+ * review).
+ */
 export function updateAutomation(
 	guildId: string,
 	id: number,
 	input: { name: string; spec: AutomationSpec },
 	now: number,
 ): SaveResult {
-	return db.transaction((): SaveResult => {
+	const result = db.transaction((): SaveResult => {
+		const before = getAutomation(guildId, id);
 		if (!db.prepare('SELECT 1 FROM automations WHERE guild_id = ? AND id = ?').get(guildId, id)) {
 			return { ok: false, error: 'not_found' };
 		}
@@ -175,11 +199,16 @@ export function updateAutomation(
 			now,
 			id,
 		);
-		// Its runs carry on: an edited wait or message applies to the steps
-		// they haven't reached (the runner's to read).
+		const after = getAutomation(guildId, id)!;
+		const shape = (spec: AutomationSpec) => JSON.stringify([spec.trigger, spec.steps]);
+		// A spec that failed its check before (before is null) can't be compared.
+		if (!before || shape(before.spec) !== shape(after.spec)) {
+			db.prepare('DELETE FROM automation_runs WHERE automation_id = ?').run(id);
+		}
 		forgetUnwatchedRoles(guildId);
-		return { ok: true, value: getAutomation(guildId, id)! };
+		return { ok: true, value: after };
 	})();
+	return told(result.ok ? guildId : null, result);
 }
 
 /**
@@ -193,46 +222,62 @@ export function setAutomationEnabled(guildId: string, id: number, enabled: boole
 			 WHERE guild_id = ? AND id = ?`,
 		)
 		.run(enabled ? 1 : 0, enabled ? 1 : 0, now, guildId, id);
-	return changes > 0;
+	return told(changes > 0 ? guildId : null, changes > 0);
 }
 
 /** Pauses one after Discord refused a step for good, keeping the first reason given. */
 export function pauseAutomation(id: number, reason: string): void {
-	db.prepare('UPDATE automations SET paused_reason = ? WHERE id = ? AND paused_reason IS NULL').run(reason, id);
+	const row = db
+		.prepare('UPDATE automations SET paused_reason = ? WHERE id = ? AND paused_reason IS NULL RETURNING guild_id')
+		.get(reason, id) as { guild_id: string } | undefined;
+	told(row?.guild_id ?? null, undefined);
 }
 
 /** Pauses a server's automations naming a role Discord reports deleted; how many it paused. */
 export function pauseAutomationsUsingRole(guildId: string, roleId: string, reason: string): number {
-	return db.transaction(() => {
+	const paused = db.transaction(() => {
 		const using = getAutomations(guildId).filter(
 			(a) => a.pausedReason === null && rolesNamedBy(a.spec).includes(roleId),
 		);
-		for (const automation of using) pauseAutomation(automation.id, reason);
+		const pause = db.prepare('UPDATE automations SET paused_reason = ? WHERE id = ? AND paused_reason IS NULL');
+		for (const automation of using) pause.run(reason, automation.id);
 		return using.length;
 	})();
+	return told(paused > 0 ? guildId : null, paused);
 }
 
 /** Deletes one with its runs, and what was kept of members only for it. */
 export function deleteAutomation(guildId: string, id: number): boolean {
-	return db.transaction(() => {
+	const deleted = db.transaction(() => {
 		const deleted = db.prepare('DELETE FROM automations WHERE guild_id = ? AND id = ?').run(guildId, id).changes > 0;
 		if (!deleted) return false;
 		db.prepare('DELETE FROM automation_runs WHERE automation_id = ?').run(id);
 		forgetUnwatchedRoles(guildId);
 		return true;
 	})();
+	return told(deleted ? guildId : null, deleted);
 }
 
 const MEMBER_TABLES = ['automation_runs', 'automation_role_holders', 'automation_pending_members'] as const;
 
 /** For a server the bot left: its automations and all they kept of its members. */
 export function deleteGuildAutomations(guildId: string): number {
-	return db.transaction(() => {
+	const deleted = db.transaction(() => {
 		for (const table of [...MEMBER_TABLES, 'automation_watched_roles']) {
 			db.prepare(`DELETE FROM ${table} WHERE guild_id = ?`).run(guildId);
 		}
 		return db.prepare('DELETE FROM automations WHERE guild_id = ?').run(guildId).changes;
 	})();
+	return told(deleted > 0 ? guildId : null, deleted);
+}
+
+/** How many of an automation's runs are under way, for its page. */
+export function countRuns(automationId: number): number {
+	return (
+		db.prepare('SELECT COUNT(*) AS count FROM automation_runs WHERE automation_id = ?').get(automationId) as {
+			count: number;
+		}
+	).count;
 }
 
 // What the member events keep (decision 0028). A role is watched while some
@@ -389,8 +434,8 @@ export function getAutomationSwitch(id: number): { enabled: boolean; pausedReaso
 }
 
 /** Moves a run on to its next step, due when given; saved after each step, so a step done isn't done twice. */
-export function advanceRun(runId: number, step: number, dueAt: number): void {
-	db.prepare('UPDATE automation_runs SET step = ?, due_at = ? WHERE id = ?').run(step, dueAt, runId);
+export function advanceRun(runId: number, step: number, dueAt: number): boolean {
+	return db.prepare('UPDATE automation_runs SET step = ?, due_at = ? WHERE id = ?').run(step, dueAt, runId).changes > 0;
 }
 
 export function endRun(runId: number): void {

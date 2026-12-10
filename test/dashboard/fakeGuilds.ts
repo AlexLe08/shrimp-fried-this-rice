@@ -16,6 +16,8 @@ export interface FakeGuildPeople {
 	botCan?: Record<string, bigint[]>;
 	/** Members' permissions in cached channels, by user id then channel id; the owner and Administrators have every one, as in discord.js. */
 	memberCan?: Record<string, Record<string, bigint[]>>;
+	/** Members' highest role's position, by user id, for which roles they may give; 0 if not given. */
+	highest?: Record<string, number>;
 	/** Cached channels' types where not a text channel, by channel id. */
 	channelTypes?: Record<string, ChannelType>;
 	/** What Discord answers a message sent in a cached channel with, by channel id, where it refuses it. */
@@ -55,7 +57,10 @@ export function fakeGuild(
 		if (entry instanceof Error) throw entry;
 		return {
 			id: user,
-			roles: { cache: { has: (roleId: string) => people.roles?.[user]?.includes(roleId) ?? false } },
+			roles: {
+				cache: { has: (roleId: string) => people.roles?.[user]?.includes(roleId) ?? false },
+				highest: { id: `highest-of-${user}`, position: people.highest?.[user] ?? 0 },
+			},
 			// discord.js's `has` counts Administrator as every permission.
 			permissions: {
 				has: (permission: bigint) =>

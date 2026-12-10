@@ -13,6 +13,7 @@ import { createAnnouncer, postWithWebhook } from './minecraft/announcement.ts';
 import { bridgePairing } from './minecraft/dashboardPairing.ts';
 import { readBotVersion } from './core/version.ts';
 import { commandOverridesReader } from './settings/commandAccess.ts';
+import { seedAutomationsOf } from './automations/discordMembers.ts';
 
 const client = new Client(clientOptions);
 
@@ -58,6 +59,7 @@ if (dashboardPort !== null)
 		announcer: createAnnouncer({ post: postWithWebhook }),
 		version: readBotVersion(),
 		commandOverrides: commandOverridesReader(client),
+		seedAutomations: (guildId) => seedAutomationsOf(client, guildId),
 	});
 
 // A failed login (bad token, Discord down) exits nonzero for systemd to

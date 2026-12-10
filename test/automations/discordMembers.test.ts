@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { __resetForTests } from '../../src/core/database.ts';
-import { catchUpAutomations, memberState, type AutomationMember } from '../../src/automations/discordMembers.ts';
+import {
+	catchUpAutomations,
+	memberState,
+	seedAutomationsOf,
+	type AutomationMember,
+} from '../../src/automations/discordMembers.ts';
 import { __resetRateCapForTests, memberLeft } from '../../src/automations/memberEvents.ts';
 import {
 	createAutomation,
@@ -156,5 +161,28 @@ describe('catchUpAutomations', () => {
 
 		expect(getRoleHolders('g1', GUEST)).toEqual(new Set());
 		expect(getMemberRuns('g1', 'leaver')).toEqual([]);
+	});
+});
+
+describe('seedAutomationsOf', () => {
+	it('catches one server up, seeding its watched roles', async () => {
+		createAutomation('g1', { name: 'check-in', spec: checkIn }, 'admin', 0);
+
+		await seedAutomationsOf(clientWith(fakeGuild('g1', [fakeMember('g1', 'u1', [GUEST])])), 'g1', () => 1000);
+
+		expect(getSeededRoles('g1')).toEqual(new Set([GUEST]));
+		expect(getRoleHolders('g1', GUEST)).toEqual(new Set(['u1']));
+	});
+
+	it("does nothing for a server the bot isn't in, and logs a failed fetch rather than throwing", async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		createAutomation('g1', { name: 'check-in', spec: checkIn }, 'admin', 0);
+		const failure = new Error('Members timed out');
+
+		await seedAutomationsOf(clientWith(), 'g1');
+		await expect(seedAutomationsOf(clientWith(fakeGuild('g1', failure)), 'g1')).resolves.toBeUndefined();
+
+		expect(error).toHaveBeenCalledWith("Couldn't seed the automations of server g1:", failure);
+		expect(getSeededRoles('g1')).toEqual(new Set());
 	});
 });

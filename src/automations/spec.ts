@@ -14,6 +14,12 @@ const SNOWFLAKE = /^\d{17,20}$/;
 // storage.ts's.
 export const MAX_CONDITIONS = 10;
 export const MAX_STEPS = 10;
+/**
+ * Posts a run may make: a welcome or a check-in needs one or two; more is
+ * likelier a mistake, and in a raid each run's posts multiply (the owner's
+ * call, 2026-12-10, from R3b's review).
+ */
+export const MAX_POSTS = 3;
 export const MAX_ROLES_PER_LIST = 10;
 /** Discord's limit for a message's content. */
 export const MAX_MESSAGE_LENGTH = 2000;
@@ -240,6 +246,9 @@ export function parseSpec(value: unknown): SpecResult {
 		const lastKind = spec.steps[last]!.kind;
 		if (lastKind === 'wait' || lastKind === 'check') {
 			throw new Invalid(`spec.steps[${last}]`, `can't be a ${lastKind}: the last step must do something`);
+		}
+		if (spec.steps.filter((s) => s.kind === 'post').length > MAX_POSTS) {
+			throw new Invalid('spec.steps', `must post at most ${MAX_POSTS} times`);
 		}
 		const waited = spec.steps.reduce((total, s) => total + (s.kind === 'wait' ? s.minutes : 0), 0);
 		if (waited > MAX_WAIT_MINUTES) {

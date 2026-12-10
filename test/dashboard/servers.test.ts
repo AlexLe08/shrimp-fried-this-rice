@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAutomation } from '../../src/automations/storage.ts';
+import type { AutomationSpec } from '../../src/automations/spec.ts';
 import { PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
 import { __resetDownMarksForTests, markIfDown } from '../../src/minecraft/downMark.ts';
 import { discordError } from '../mocks.ts';
@@ -1906,15 +1908,34 @@ describe('route access', () => {
 
 	// A bridge's routes look it up after the guard, so where the guard answers
 	// any id will do; the tests that get past it pass a real one.
-	const withGuild = (route: string, bridgeId = 'b1', collectionId: number | string = 1) => {
+	const withGuild = (
+		route: string,
+		bridgeId = 'b1',
+		collectionId: number | string = 1,
+		automationId: number | string = 1,
+	) => {
 		const [method, path] = route.split(' ') as [string, string];
 		return {
 			method,
 			path: path
 				.replace(':guildId', 'g1')
 				.replace(':bridgeId', bridgeId)
-				.replace(':collectionId', String(collectionId)),
+				.replace(':collectionId', String(collectionId))
+				.replace(':automationId', String(automationId)),
 		};
+	};
+	// An automation for the routes on one to switch, edit and delete.
+	const WELCOME_SPEC: AutomationSpec = {
+		version: 1,
+		trigger: { kind: 'member_joined' },
+		conditions: [],
+		steps: [{ kind: 'post', channelId: '333333333333333333', message: 'Welcome {user}!' }],
+		botChangesTrigger: false,
+	};
+	const testAutomation = () => {
+		const created = createAutomation('g1', { name: 'Welcome', spec: WELCOME_SPEC }, 'u-owner', NOW);
+		if (!created.ok) throw new Error(created.error);
+		return created.value.id;
 	};
 
 	// A POST as the dashboard's own form sends it, so the CSRF check lets it
@@ -1941,21 +1962,27 @@ describe('route access', () => {
 	// duplicate and the edit renames it to itself; in the by-right walk it's
 	// Fox, so Kirin is added and Fox renamed to it.
 	const apiBody = (path: string, itemId = 1) =>
-		path.endsWith('/items')
-			? JSON.stringify({ name: 'Kirin', category: 'Trials' })
-			: path.endsWith('/items/edit')
-				? JSON.stringify({ item: itemId, name: 'Kirin' })
-				: path.endsWith('/items/remove')
-					? JSON.stringify({ items: [itemId] })
-					: path.endsWith('/collections') || path.endsWith('/rename')
-						? JSON.stringify({ name: 'Mounts' })
-						: path.endsWith('/collection-settings')
-							? JSON.stringify({ manageServer: true, roleIds: [] })
-							: path.endsWith('/settings')
-								? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
-								: path.endsWith('/notices-channel')
-									? JSON.stringify({ channelId: null })
-									: JSON.stringify({ obtained: [itemId], missing: [] });
+		path.includes('/automations')
+			? path.endsWith('/enabled')
+				? JSON.stringify({ enabled: false })
+				: path.endsWith('/delete')
+					? '{}'
+					: JSON.stringify({ name: 'Welcome back', spec: WELCOME_SPEC })
+			: path.endsWith('/items')
+				? JSON.stringify({ name: 'Kirin', category: 'Trials' })
+				: path.endsWith('/items/edit')
+					? JSON.stringify({ item: itemId, name: 'Kirin' })
+					: path.endsWith('/items/remove')
+						? JSON.stringify({ items: [itemId] })
+						: path.endsWith('/collections') || path.endsWith('/rename')
+							? JSON.stringify({ name: 'Mounts' })
+							: path.endsWith('/collection-settings')
+								? JSON.stringify({ manageServer: true, roleIds: [] })
+								: path.endsWith('/settings')
+									? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
+									: path.endsWith('/notices-channel')
+										? JSON.stringify({ channelId: null })
+										: JSON.stringify({ obtained: [itemId], missing: [] });
 	const json = (method: string, headers: Record<string, string> = {}, body = '{"obtained":[1],"missing":[]}') =>
 		method === 'GET'
 			? { method, headers }
@@ -2067,7 +2094,8 @@ describe('route access', () => {
 	// Decision 0019: one Origin check on every /api/ write, as Hono's CSRF
 	// check skips JSON.
 	describe('api writes', () => {
-		const apiPath = (route: string, collectionId: number | string = 1) => withGuild(route, 'b1', collectionId).path;
+		const apiPath = (route: string, collectionId: number | string = 1, automationId: number | string = 1) =>
+			withGuild(route, 'b1', collectionId, automationId).path;
 		const writes = declared
 			.map(([route]) => route)
 			.filter((route) => isApiPath(route.split(' ')[1]!) && !route.startsWith('GET '));
@@ -2103,7 +2131,7 @@ describe('route access', () => {
 				if (!collection.ok) throw new Error(collection.error);
 				const kirin = addItem('g1', collection.value.id, { name: 'Kirin', category: 'Trials' });
 				if (!kirin.ok) throw new Error(kirin.error);
-				const path = apiPath(route, collection.value.id);
+				const path = apiPath(route, collection.value.id, testAutomation());
 				const body = apiBody(path, kirin.value.id);
 				// Ticks only once joined (B6f).
 				joinCollection('g1', collection.value.id, 'u2', NOW);
@@ -2138,6 +2166,10 @@ describe('route access', () => {
 		// Reached, not the Origin check's 403: an import takes text/csv, not
 		// this walk's JSON; catalog.test.ts imports a file.
 		'POST /api/servers/:guildId/collections/:collectionId/import': 415,
+		// Reached, not the Origin check's 403: the fake server's channels aren't
+		// Discord IDs, so the post's is refused; automationsApi.test.ts saves one.
+		'POST /api/servers/:guildId/automations': 400,
+		'POST /api/servers/:guildId/automations/:automationId': 400,
 		'POST /api/servers/:guildId/collections/:collectionId/members/entries': 400,
 		'POST /api/servers/:guildId/collections/:collectionId/members/remove': 400,
 	};
@@ -2188,6 +2220,10 @@ describe('route access', () => {
 			'POST /api/servers/:guildId/collections': 409,
 			// Reached, not the guard's 404: an import takes text/csv, not JSON.
 			'POST /api/servers/:guildId/collections/:collectionId/import': 415,
+			// Reached, not the guard's 404: the fake server's channels aren't
+			// Discord IDs, so the post's is refused; automationsApi.test.ts saves one.
+			'POST /api/servers/:guildId/automations': 400,
+			'POST /api/servers/:guildId/automations/:automationId': 400,
 		};
 		const guarded = declared.filter((entry): entry is [string, keyof typeof levels] => entry[1] in levels);
 
@@ -2205,7 +2241,7 @@ describe('route access', () => {
 			if (!collection.ok) throw new Error(collection.error);
 			const fox = addItem('g1', collection.value.id, { name: 'Fox', category: 'Hunts' });
 			if (!fox.ok) throw new Error(fox.error);
-			const { method, path } = withGuild(route, bridge.id, collection.value.id);
+			const { method, path } = withGuild(route, bridge.id, collection.value.id, testAutomation());
 
 			// A form's POST carries the token its page gave this user (formTokens.ts).
 			const page =

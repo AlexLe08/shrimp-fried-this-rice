@@ -8,7 +8,12 @@ import { getUsernameSettings, type UsernameSettings } from '../collections/stora
 /** What the dashboard uses of a member; discord.js's GuildMember fits it. */
 export interface DashboardMember {
 	id: string;
-	roles: { cache: { has(roleId: string): boolean } };
+	/**
+	 * `highest`: their highest role, which a role must be below for them to give
+	 * it (Discord's hierarchy). Optional for fakes; discord.js always has it, and
+	 * without it they manage no role (automationsApi.ts).
+	 */
+	roles: { cache: { has(roleId: string): boolean }; highest?: { id: string; position: number } };
 	permissions: { has(permission: bigint): boolean };
 	isCommunicationDisabled(): boolean;
 	/** Their picture in this server, then their own, then Discord's default (cdn.discordapp.com). */

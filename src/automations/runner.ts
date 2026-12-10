@@ -93,7 +93,10 @@ async function carryOn(client: RunnerClient, run: RunRow, signal: AbortSignal, n
 	}
 	// Not in the server any more, or in an outage: tried again later, behind the others.
 	const guild = client.guilds.cache.get(run.guild_id);
-	if (!guild || !guild.available) return advanceRun(run.id, run.step, now() + RETRY_AFTER_MS);
+	if (!guild || !guild.available) {
+		advanceRun(run.id, run.step, now() + RETRY_AFTER_MS);
+		return;
+	}
 
 	for (let index = run.step; ; index++) {
 		// Stopping between steps is safe, as each step's progress is saved:
@@ -103,21 +106,31 @@ async function carryOn(client: RunnerClient, run: RunRow, signal: AbortSignal, n
 		// off: its runs wait where they are.
 		const current = getAutomationSwitch(automation.id);
 		if (!current || !current.enabled || current.pausedReason !== null) return;
-		// Steps edited away since the run started end it there.
+		// Steps edited away end the run (an edit between polls ends it anyway).
 		const step = automation.spec.steps[index];
 		if (!step) return endRun(run.id);
 		const outcome = await take(step, guild, automation, run, index, now());
 		if (outcome === 'next') {
-			advanceRun(run.id, index + 1, run.due_at);
+			// An edit to its trigger or steps while this step waited on Discord
+			// ended the run (storage's updateAutomation): the rest of the old
+			// steps aren't taken.
+			if (!advanceRun(run.id, index + 1, run.due_at)) return;
 			continue;
 		}
 		if (outcome === 'end') return endRun(run.id);
-		if (outcome === 'retry') return advanceRun(run.id, index, now() + RETRY_AFTER_MS);
-		if ('waitUntil' in outcome) return advanceRun(run.id, index + 1, outcome.waitUntil);
+		if (outcome === 'retry') {
+			advanceRun(run.id, index, now() + RETRY_AFTER_MS);
+			return;
+		}
+		if ('waitUntil' in outcome) {
+			advanceRun(run.id, index + 1, outcome.waitUntil);
+			return;
+		}
 		console.error(`Pausing automation ${automation.id} in server ${guild.id}: ${outcome.pause}.`);
 		pauseAutomation(automation.id, outcome.pause);
 		// The run stays at this step, to carry on once an admin resumes it.
-		return advanceRun(run.id, index, run.due_at);
+		advanceRun(run.id, index, run.due_at);
+		return;
 	}
 }
 
