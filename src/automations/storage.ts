@@ -377,6 +377,17 @@ export function getDueRuns(now: number, limit: number): RunRow[] {
 		.all(now, limit) as RunRow[];
 }
 
+/**
+ * An automation's switch and pause, read without its spec: the runner asks
+ * before every step, as another run in the same batch may have paused it.
+ * Null when it's been deleted.
+ */
+export function getAutomationSwitch(id: number): { enabled: boolean; pausedReason: string | null } | null {
+	const row = db.prepare('SELECT enabled, paused_reason FROM automations WHERE id = ?').get(id) as
+		Pick<AutomationRow, 'enabled' | 'paused_reason'> | undefined;
+	return row ? { enabled: row.enabled === 1, pausedReason: row.paused_reason } : null;
+}
+
 /** Moves a run on to its next step, due when given; saved after each step, so a step done isn't done twice. */
 export function advanceRun(runId: number, step: number, dueAt: number): void {
 	db.prepare('UPDATE automation_runs SET step = ?, due_at = ? WHERE id = ?').run(step, dueAt, runId);

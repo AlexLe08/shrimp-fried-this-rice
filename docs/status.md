@@ -22,5 +22,11 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   that starts watching a role seeds it (fetch the members, then
   `catchUpServer`); a topic for live updates (decision 0020), told by
   `storage.ts`'s writers, `pauseAutomation` included; the loop check
-  waits for R6's role steps.
+  waits for R6's role steps. From R3b's review: an edit that keeps a
+  spec's length runs the new step at the old index (a post could run
+  without the check now before it), so either end an automation's runs
+  when its steps change, or store a revision on each run; and one
+  automation can post up to 300 messages a minute in a raid (30 runs
+  of 10 posts), so ask the owner whether to bound posts per run or per
+  channel.
 - Open questions: none.

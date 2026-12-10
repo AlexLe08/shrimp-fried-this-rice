@@ -1752,12 +1752,18 @@ Later item), not a follow-up.
   step is due; a `check` fetches the member afresh (a check-in comes 30
   days on) and ends the run quietly if it doesn't hold or they've left;
   a `post` fills `{user}`, `{role}`, `{server}` and `{days}`, cuts to
-  2000 characters and pings only the member. Progress is saved after
-  each step, so a failure never posts twice. A channel gone or a
-  refusal (Missing Permissions, a deleted channel) pauses the
-  automation with its reason, the run waiting at its step until an
-  admin resumes it; network errors and 5xx are tried again next poll.
-  Channels are looked up in the automation's own server only. A step
+  2000 characters and pings only the member, filled in one pass with
+  the server's name shown as written. Progress is saved after each
+  step, so a step already posted isn't posted again. A channel gone or
+  a refusal (Missing Permissions, a deleted channel, a member lookup
+  refused) pauses the automation with its reason, the run waiting at
+  its step until an admin resumes it; each step first checks it's still
+  on and not paused, so one refusal in a batch is the only one. Network
+  errors and 5xx, a server in an outage or not found, put the run a
+  minute later, behind the others. A stored spec failing its check
+  pauses the automation and keeps its runs. A shutdown stops a run
+  between steps. Channels are looked up in the automation's own server
+  only. A step
   edited away ends the run; a role step pauses ("comes in a later
   update", R6). A run due now starts at the next poll, within a minute.
   Still nothing creates an automation (R4, R5).

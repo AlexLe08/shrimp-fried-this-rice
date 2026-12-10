@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { RESTJSONErrorCodes, type MessageCreateOptions } from 'discord.js';
 import { startScheduler, stopScheduler } from '../../src/core/scheduler.ts';
-import { __resetForTests } from '../../src/core/database.ts';
-import { automationRunCheck, fillMessage, type RunnerGuild } from '../../src/automations/runner.ts';
+import { __resetForTests, db } from '../../src/core/database.ts';
+import { RETRY_AFTER_MS, automationRunCheck, fillMessage, type RunnerGuild } from '../../src/automations/runner.ts';
 import type { AutomationMember } from '../../src/automations/discordMembers.ts';
 import type { AutomationSpec, Step } from '../../src/automations/spec.ts';
 import {
@@ -57,6 +57,7 @@ function fakeGuild(channels: Record<string, FakeChannel>, members: Record<string
 	return {
 		id: 'g1',
 		name: 'Shrimp FC',
+		available: true as boolean,
 		channels: { cache: new Map(Object.entries(channels)) },
 		members: {
 			fetch: vi.fn(async ({ user }: { user: string }): Promise<AutomationMember> => {
@@ -180,9 +181,11 @@ describe('the automation runner', () => {
 		await poll(clientWith(fakeGuild({ [CHANNEL]: fakeChannel({ sendable: false }) })));
 
 		expect(getAutomation('g1', gone)?.pausedReason).toBe(
-			`channel ${OTHER_CHANNEL} is gone, or the bot can't post there`,
+			`channel ${OTHER_CHANNEL} isn't one of this server's channels the bot can post in`,
 		);
-		expect(getAutomation('g1', closed)?.pausedReason).toBe(`channel ${CHANNEL} is gone, or the bot can't post there`);
+		expect(getAutomation('g1', closed)?.pausedReason).toBe(
+			`channel ${CHANNEL} isn't one of this server's channels the bot can post in`,
+		);
 		expect(getMemberRuns('g1', 'u1')).toHaveLength(2);
 	});
 
@@ -338,5 +341,96 @@ describe('fillMessage', () => {
 		expect(filled.length).toBe(2000);
 		expect(filled.endsWith('…')).toBe(true);
 		expect(filled.startsWith('<@123456789012345678>')).toBe(true);
+	});
+});
+
+describe('what the review found', () => {
+	it('sends once when the first of many runs is refused, the rest waiting on the pause', async () => {
+		const id = created(spec([{ kind: 'post', channelId: CHANNEL, message: 'hi' }]));
+		for (const user of ['u1', 'u2', 'u3', 'u4']) startRun(id, 'g1', user, Date.now());
+		const channel = fakeChannel({
+			send: () => Promise.reject(discordError(RESTJSONErrorCodes.MissingPermissions, 403)),
+		});
+
+		await poll(clientWith(fakeGuild({ [CHANNEL]: channel })));
+
+		expect(channel.send).toHaveBeenCalledTimes(1);
+		expect(getMemberRuns('g1', 'u4')).toHaveLength(1);
+	});
+
+	it('pauses, not retries every poll, when Discord refuses to look up a member', async () => {
+		const id = created(spec([checkIn.steps[1]!, checkIn.steps[2]!]));
+		startRun(id, 'g1', 'u1', Date.now());
+		const guild = fakeGuild({ [CHANNEL]: fakeChannel() }, { u1: discordError(RESTJSONErrorCodes.MissingAccess, 403) });
+
+		await poll(clientWith(guild), 3);
+
+		expect(guild.members.fetch).toHaveBeenCalledTimes(1);
+		expect(getAutomation('g1', id)?.pausedReason).toBe('Discord refused to look up a member (50001)');
+		expect(runOf('u1')).toMatchObject({ step: 0 });
+	});
+
+	it("waits out a server's outage instead of pausing as if its channel were gone", async () => {
+		const id = created(spec([{ kind: 'post', channelId: CHANNEL, message: 'hi' }]));
+		startRun(id, 'g1', 'u1', Date.now());
+		const guild = { ...fakeGuild({}), available: false };
+
+		await poll(clientWith(guild));
+
+		expect(getAutomation('g1', id)?.pausedReason).toBeNull();
+		expect(runOf('u1')!.due_at).toBeGreaterThan(Date.now() - POLL_MS);
+	});
+
+	it("puts a run it couldn't carry on behind the others, due a minute later", async () => {
+		const id = created(spec([{ kind: 'post', channelId: CHANNEL, message: 'hi' }]));
+		startRun(id, 'g1', 'u1', Date.now());
+
+		await poll(clientWith());
+
+		expect(runOf('u1')!.due_at).toBe(Date.now() + RETRY_AFTER_MS);
+	});
+
+	it('stops between steps once the scheduler is stopping, the next step kept for after the restart', async () => {
+		const id = created(
+			spec([
+				{ kind: 'post', channelId: CHANNEL, message: 'first' },
+				{ kind: 'post', channelId: OTHER_CHANNEL, message: 'second' },
+			]),
+		);
+		startRun(id, 'g1', 'u1', Date.now());
+		let stopping: Promise<void> | undefined;
+		const first = fakeChannel({
+			send: () => {
+				stopping = stopScheduler();
+				return Promise.resolve({});
+			},
+		});
+		const second = fakeChannel();
+
+		startScheduler([automationRunCheck(clientWith(fakeGuild({ [CHANNEL]: first, [OTHER_CHANNEL]: second })))]);
+		await vi.advanceTimersByTimeAsync(POLL_MS);
+		await stopping;
+
+		expect(first.send).toHaveBeenCalledTimes(1);
+		expect(second.send).not.toHaveBeenCalled();
+		expect(runOf('u1')).toMatchObject({ step: 1 });
+	});
+
+	it('pauses an automation whose saved spec fails its check, keeping its runs', async () => {
+		const id = created(checkIn);
+		startRun(id, 'g1', 'u1', Date.now());
+		db.prepare('UPDATE automations SET spec = ? WHERE id = ?').run(JSON.stringify({ ...checkIn, version: 0 }), id);
+
+		await poll(clientWith(fakeGuild({})));
+
+		expect(runOf('u1')).toBeDefined();
+		const row = db.prepare('SELECT paused_reason FROM automations WHERE id = ?').get(id);
+		expect(row).toEqual({ paused_reason: 'its saved settings no longer pass their check' });
+	});
+
+	it("keeps a server's name as written: $ patterns, placeholders and markdown in it", () => {
+		const values = { userId: 'u1', roleId: 'r1', minutesWaited: 0 };
+		expect(fillMessage('in {server}!', { ...values, serverName: "x$&y$$z$'{role}" })).toBe("in x$&y$$z$'{role}!");
+		expect(fillMessage('in {server}', { ...values, serverName: '*Shrimp* _FC_' })).toBe('in \\*Shrimp\\* \\_FC\\_');
 	});
 });
