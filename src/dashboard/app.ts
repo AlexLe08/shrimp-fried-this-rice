@@ -16,6 +16,7 @@ import {
 import { automationsPage, problemWithServer, readAutomationInput, readEnabled } from './automationsApi.ts';
 import { parseSpec } from '../automations/spec.ts';
 import {
+	automationsTopic,
 	countRuns,
 	createAutomation,
 	deleteAutomation,
@@ -124,6 +125,7 @@ import { dashboardEntriesNotice, memberRemovedNotice } from '../collections/mess
 import { MAX_IMPORT_BYTES, importCatalog } from '../collections/catalog.ts';
 import { exportCsv, exportFileName, readExport } from '../collections/exportCsv.ts';
 import { isNoLongerMember } from '../core/discord.ts';
+import { tiersOf } from '../settings/tiers.ts';
 import { commandAccessIn, type AccessRole, type CommandOverridesReader } from '../settings/commandAccess.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
@@ -269,6 +271,7 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/settings/notices-channel': 'admin',
 	'POST /api/servers/:guildId/settings/notices-channel': 'admin',
 	'GET /api/servers/:guildId/automations': 'admin',
+	'GET /api/servers/:guildId/automations/events': 'admin',
 	'POST /api/servers/:guildId/automations': 'admin',
 	'POST /api/servers/:guildId/automations/:automationId': 'admin',
 	'POST /api/servers/:guildId/automations/:automationId/enabled': 'admin',
@@ -1385,6 +1388,52 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const admin = guild && (await freshMember(guild, c.get('session').user_id));
 		if (!guild || !admin) return notFound(c);
 		return c.json(automationsPage(guild, admin, automations, (id) => runs.get(id) ?? 0));
+	});
+
+	// The page's live updates (decision 0020), for this admin: fetched once as
+	// the stream opens and at each minute's recheck, not at every change, so a
+	// busy server's changes don't each cost a call to Discord per open page.
+	app.get('/api/servers/:guildId/automations/events', requires('admin'), async (c) => {
+		const server = c.get('server');
+		const guild = guildIn(server.id);
+		const token = getCookie(c, SESSION_COOKIE, 'host');
+		const userId = c.get('session').user_id;
+		let admin = guild ? await freshMember(guild, userId) : null;
+		if (!guild || !admin) return notFound(c);
+		const pageJson = (seenBy: DashboardMember) => JSON.stringify(automationsPageOf(guild, seenBy));
+		// What the page last got: the members part way through change with every
+		// member event, which doesn't tell the topic (storage.ts), so the minute's
+		// recheck compares with this and sends any change.
+		let sent = '';
+		return streams.open(c, userId, {
+			topic: automationsTopic(server.id),
+			// Synchronous: nothing awaited before the database is read. Built for
+			// each stream, as each admin's differs; admins are few a server.
+			read() {
+				sent = pageJson(admin!);
+				return Promise.resolve({ data: sent });
+			},
+			// The session, then the admin afresh: one call to Discord a minute,
+			// whose roles and permissions say both whether they're still an admin
+			// (settings/tiers.ts) and what they may give or see. Discord failing
+			// to answer keeps the stream as it is; only its saying they've left
+			// ends it.
+			async recheck(signal) {
+				if (!sessionFromToken(token, now())) return 'signed-out';
+				let fresh: DashboardMember;
+				try {
+					fresh = await guild.members.fetch({ user: userId, force: true, cache: false });
+				} catch (error) {
+					if (isNoLongerMember(error)) return 'not-found';
+					console.error(`Dashboard: couldn't recheck member ${userId} in ${guild.id}:`, error);
+					return null;
+				}
+				if (signal.aborted) return null;
+				if (!tiersOf(guild, fresh).admin) return 'not-found';
+				admin = fresh;
+				return pageJson(fresh) === sent ? null : 'reread';
+			},
+		});
 	});
 
 	app.post('/api/servers/:guildId/automations', requires('admin'), automationLimit, (c) => saveAutomation(c, null));

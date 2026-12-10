@@ -1795,6 +1795,20 @@ Later item), not a follow-up.
   editable by them (its switch and delete are). Still
   no page (R5) and no stream route for it.
 
+- **Automations: the page, read and switch** (2026-12-10, R5a of
+  [`plans/role-automations.md`](plans/role-automations.md), decisions
+  0019, 0020 and 0028). `/app/servers/:guildId/automations`, for
+  admins, live over `GET /api/servers/:guildId/automations/events`:
+  each automation in words (its trigger, conditions and steps, waits in
+  days, hours or minutes, roles and channels by name, a post in a
+  channel they can't view as hidden), on, off or paused with its
+  reason, the members part way through it; Switch off, Resume (a paused
+  one switched on, clearing the pause), Delete after a confirmation.
+  The stream fetches the admin as it opens and at each minute's
+  recheck, not at every change, rereading only when what they'd see
+  changed. Reached by its address alone: the server's navigation links
+  it in R5b, with the editor and templates, once admins can create one.
+
 ## Next up
 
 Feature work, in this order unless the owner says otherwise. Schema
@@ -1901,7 +1915,8 @@ them ahead of items 5 and 6.
    order is R0 to R6; command, button and message triggers come after.
    R0 (decisions 0027 and 0028, #169), R1, the intent, R2, the spec
    and storage, R3a, member events, R3b, the runner, and R4, the API
-   (Done above), are done; next is R5, the page.
+   (Done above), are done, and R5a, the page to read and switch them;
+   next is R5b, the editor and templates.
    Then **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)).
 5. **File or audio attachments on reminders** (bundled sounds or user

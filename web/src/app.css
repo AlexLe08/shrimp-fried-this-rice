@@ -54,6 +54,31 @@ fieldset {
 	border-color: darkorange;
 }
 
+/* Each automation its own block, marked on the left as the status line is: on, off or paused. */
+.automations {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.automation {
+	border-left: 4px solid gray;
+	margin: 1.5rem 0;
+	padding: 0 1rem;
+}
+
+.automation h2 {
+	margin-bottom: 0.25rem;
+}
+
+.automation-on {
+	border-color: green;
+}
+
+.automation-paused {
+	border-color: darkorange;
+}
+
 main.wide {
 	max-width: 80rem;
 }
