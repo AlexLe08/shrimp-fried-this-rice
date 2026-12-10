@@ -1829,8 +1829,17 @@ Later item), not a follow-up.
   editing one whose trigger or steps change says first how many members
   part way through it that ends. One with a post the admin can't see
   isn't offered for editing. No role steps yet (R6), so the "this bot's
-  own changes" checkbox isn't shown either. Not tried on a live server
-  yet: the check-in's 30 days, and the post's look in Discord.
+  own changes" checkbox isn't shown either. Tried end to end on the dev
+  application (2026-12-10, a check-in with a 2-minute wait, saved
+  through storage's checks as the API saves one): the startup catch-up
+  seeded the role with its holders and started nothing; removing and
+  adding the role back started a run; the wait, the check (the member
+  fetched afresh) and the post followed, about 3 minutes after; the
+  post's placeholders filled (`{user}` and `{role}` as mentions,
+  `{server}`, `{days}` 0), Discord recording only the member as
+  mentioned (no role, no @everyone). Not tried live: the editor against
+  the bot (its local login isn't set up; the web tests cover it), and
+  `<id:customize>`'s look.
 
 ## Next up
 
