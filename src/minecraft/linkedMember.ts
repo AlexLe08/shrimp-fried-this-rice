@@ -16,9 +16,9 @@ export interface LinkedMemberGuild {
 
 /**
  * The member behind a link, or null to fall back to the bridge's own
- * pictures (decision 0007). Asked of Discord, not the cache: without the
- * privileged Server Members intent the bot isn't told when someone leaves,
- * so a cached member would outlive their membership. Fetching one member
+ * pictures (decision 0007). Asked of Discord, not the cache: the bot isn't
+ * told of someone leaving while the gateway was disconnected (a new session, not a resumed one),
+ * so a cached member could outlive their membership. Fetching one member
  * needs no intent (checked in Discord's docs, 2026-11-24; only listing
  * members does).
  *

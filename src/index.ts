@@ -2,6 +2,7 @@ import { Client, Collection, type GuildMember } from 'discord.js';
 import 'dotenv/config';
 
 import { clientOptions } from './core/clientOptions.ts';
+import { handleGatewayFailures } from './core/gatewayClose.ts';
 import { shutdown } from './core/shutdown.ts';
 import { toEventListener } from './core/eventListener.ts';
 import { findAreaModules, loadCommands } from './core/loadCommands.ts';
@@ -59,11 +60,16 @@ if (dashboardPort !== null)
 		commandOverrides: commandOverridesReader(client),
 	});
 
-// A failed login (bad token, Discord down) exits nonzero; systemd restarts it.
-client.login(process.env['DISCORD_TOKEN']).catch((error: unknown) => {
-	console.error('Login failed:', error);
-	process.exit(1);
+// A failed login (bad token, Discord down) exits nonzero for systemd to
+// restart it; a connection Discord refuses for good (a privileged intent not
+// switched on, decision 0027) logs the switch and stops with exit 0 instead
+// (core/gatewayClose.ts).
+const gateway = handleGatewayFailures(client, {
+	intents: clientOptions.intents,
+	stop: handleShutdownSignal,
+	exit: (status) => process.exit(status),
 });
+client.login(process.env['DISCORD_TOKEN']).catch(gateway.onLoginFailure);
 
 // SIGTERM: systemctl stop/restart (every deploy). SIGINT: Ctrl+C locally.
 process.on('SIGTERM', () => handleShutdownSignal('SIGTERM'));

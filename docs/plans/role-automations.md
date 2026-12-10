@@ -68,11 +68,22 @@ Verified 2026-12-10 unless marked:
   a `MEMBER_ROLE_UPDATE` entry's `user_id` is the "User or app that made
   the changes" (nullable); reading it needs **View Audit Log**; a
   `GUILD_AUDIT_LOG_ENTRY_CREATE` gateway event fires per entry.
+- **Onboarding, tried in R1** (2026-12-10, the dev application,
+  logging raw gateway packets): a role ticked in the member list arrives
+  as `GUILD_MEMBER_UPDATE` at once, and discord.js emits
+  `guildMemberUpdate` for the uncached member, its old member partial.
+  Completing onboarding for real arrives as a member update with the
+  `COMPLETED_ONBOARDING` flag set (`pending` false), carrying the roles
+  its options give. Previewing the server as a role changes nothing on
+  the member and sends nothing. So a later "completed onboarding"
+  trigger is possible, read from that flag.
 - **Unverified:** that event's intent (believed `GuildModeration`, not
-  privileged); whether an onboarding pick lands as a member update when
-  picked or when onboarding completes; the role hierarchy rule (a bot
-  gives or takes only roles below its highest, never managed roles).
-  Each is checked on the dev server in the PR that needs it.
+  privileged); whether a role picked partway through onboarding arrives
+  before it completes, in an update of its own (automations don't depend
+  on it: "gains a role" fires on whichever update brings the role); the
+  role hierarchy rule (a bot gives or takes only roles below its
+  highest, never managed roles). Each is checked on the dev server in
+  the PR that needs it.
 
 ## The options, and why C fits inside B
 

@@ -16,9 +16,8 @@ export default {
 		// Names from the bot's cache only, as the dashboard's links page does:
 		// asking Discord for each member would queue a call per row behind the
 		// reminders, and the ID column names everyone anyway. Someone who left
-		// the server isn't in it either: without the Server Members intent the
-		// bot isn't told, and they stay members until /collectionadmin member
-		// remove.
+		// the server isn't in it either, and they stay members until
+		// /collectionadmin member remove.
 		const nameOf = (userId: string) => interaction.guild.members.cache.get(userId)?.displayName ?? '';
 		const members = getMembers(collection.id);
 		const unnamed = members.filter((member) => nameOf(member.user_id) === '').length;

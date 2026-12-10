@@ -3,13 +3,18 @@ import { stopScheduler } from './scheduler.ts';
 import { closeDatabase } from './database.ts';
 import { stopDashboard } from '../dashboard/server.ts';
 
-let isShuttingDown = false;
+let underway: Promise<void> | null = null;
 
-export async function shutdown(client: Client, signal: string): Promise<void> {
-	// A second signal (Ctrl+C twice, or SIGTERM during SIGINT) is ignored.
-	if (isShuttingDown) return;
-	isShuttingDown = true;
+// A second call (Ctrl+C twice, SIGTERM during SIGINT, or a deploy's SIGTERM
+// while a refused gateway shuts the bot down) waits for the shutdown under
+// way rather than starting another, and resolves only once it's done, so its
+// caller can't exit before the database is closed.
+export function shutdown(client: Client, signal: string): Promise<void> {
+	underway ??= shutDown(client, signal);
+	return underway;
+}
 
+async function shutDown(client: Client, signal: string): Promise<void> {
 	console.log(`\nReceived ${signal}, shutting down gracefully...`);
 
 	// First, so no request reaches a destroyed client or a closed database.
@@ -38,5 +43,5 @@ export async function shutdown(client: Client, signal: string): Promise<void> {
 
 /** Test-only: resets the shutdown guard between tests. Not used in application code. */
 export function __resetShutdownStateForTests(): void {
-	isShuttingDown = false;
+	underway = null;
 }

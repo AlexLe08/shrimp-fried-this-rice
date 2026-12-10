@@ -12,8 +12,9 @@ import {
 } from './helpers.ts';
 import { itemCount, memberRemovedNotice, shown } from '../messages.ts';
 
-// The bot has no Server Members intent, so it isn't told when someone
-// leaves the server: they stay in "who needs this" until removed here.
+// Nothing acts on someone leaving the server (the bot hears of it, decision
+// 0027, but collections keep their members): they stay in "who needs this"
+// until removed here.
 export default {
 	group: 'member',
 	name: 'remove',

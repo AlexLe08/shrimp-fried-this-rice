@@ -1054,7 +1054,7 @@ CREATE UNIQUE INDEX recruits_open_name
 - On a member update: for each tracked role the member holds with no row yet, insert a row due in `delay_days`. For each row whose role the member no longer holds, delete it.
 - On a member leaving: delete their rows.
 - Enable `Partials.GuildMember`. Checked in the installed discord.js 14.27.0 (`src/client/actions/GuildMemberUpdate.js`): without it, an update for a member that isn't cached emits `guildMemberAvailable`, not `guildMemberUpdate`. With it, `guildMemberUpdate` fires and the old member is a partial, which this handler ignores anyway.
-- **Unverified:** whether picking an onboarding option fires a member update as soon as it is picked or only when onboarding completes. Discord documents an option's `role_ids` as "roles assigned to a member when the option is selected". Either way the handler above works; confirm on the dev server in E2 and correct the wording here.
+- **Tried 2026-12-10** (R1 of [`role-automations.md`](role-automations.md), which has the details): completing onboarding arrives as a member update with the `COMPLETED_ONBOARDING` flag, carrying its options' roles. Still unverified: whether a role picked partway through arrives before completion. Either way the handler above works.
 
 Consequences of that rule: switching from Guest to FC starts a fresh 30 days for the new role and cancels the old one; removing and re-adding a role restarts the clock.
 

@@ -1675,6 +1675,24 @@ Later item), not a follow-up.
   and two moderator-route tests that repeated `servers.test.ts`'s "by
   right" (a member with no right answered 404) are gone.
 
+- **The Server Members intent** (2026-12-10, R1 of
+  [`plans/role-automations.md`](plans/role-automations.md), decision
+  0027). The bot requests `GuildMembers` with `Partials.GuildMember`;
+  nothing listens to member events yet. A connection Discord refuses for
+  good (a privileged intent not switched on, close code 4014) logs the
+  Developer Portal switches to turn on and stops with exit 0
+  (`core/gatewayClose.ts`), so systemd doesn't log in every 5 s against
+  Discord's daily session-start limit: on the first login a 4014 also
+  rejects `login()` (found by the reviewer), which no longer exits 1. A
+  second shutdown waits for the one under way. Comments that said the
+  bot isn't told of members leaving or changing roles now name the real
+  gap, a gateway disconnection starting a new session. Tried on the dev
+  application: the login with the intent, a role change arriving as
+  `guildMemberUpdate` for an uncached member, and completing onboarding
+  arriving as a member update with `COMPLETED_ONBOARDING` (the plan's
+  findings). Not tried: the 4014 stop itself (it needs a switch turned
+  off), and the production login, which the deploy checks.
+
 ## Next up
 
 Feature work, in this order unless the owner says otherwise. Schema
@@ -1779,6 +1797,8 @@ them ahead of items 5 and 6.
    [E2](plans/minecraft-ff14-features.md#e-role-check-in-after-choosing-a-role)
    as a template on a dashboard page instead of `/rolecheck`. Its PR
    order is R0 to R6; command, button and message triggers come after.
+   R0 (decisions 0027 and 0028, #169) and R1, the intent (Done above),
+   are done; next is R2, the spec and storage.
    Then **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)).
 5. **File or audio attachments on reminders** (bundled sounds or user
