@@ -1779,6 +1779,8 @@ them ahead of items 5 and 6.
    [E2](plans/minecraft-ff14-features.md#e-role-check-in-after-choosing-a-role)
    as a template on a dashboard page instead of `/rolecheck`. Its PR
    order is R0 to R6; command, button and message triggers come after.
+   R0 (decisions 0027 and 0028, #169) is done; R1, the intent, is under
+   way.
    Then **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)).
 5. **File or audio attachments on reminders** (bundled sounds or user

@@ -74,7 +74,7 @@ Slash commands are registered **globally** (via `deploycommands`), so they're av
 ## Local Setup
 
 1. **Create a dedicated local-dev Discord Application** (do not reuse the production one — see the warning above):
-   - **Bot tab:** switch on the privileged **Message Content Intent** (Privileged Gateway Intents). The bot requests `Guilds`, `GuildExpressions` (keeps each server's emoji list current for the custom-emoji warning), and `GuildMessages` with `MessageContent`, to read Minecraft bridges' chat channels for two-way chat ([decision 0006](docs/decisions/0006-discord-to-minecraft-chat.md)). Discord refuses the login of an app that asks for a privileged intent not switched on (gateway close code 4014, disallowed intents), so the bot won't start without it.
+   - **Bot tab:** switch on the privileged **Message Content Intent** and **Server Members Intent** (Privileged Gateway Intents). The bot requests `Guilds`, `GuildExpressions` (keeps each server's emoji list current for the custom-emoji warning), `GuildMessages` with `MessageContent`, to read Minecraft bridges' chat channels for two-way chat ([decision 0006](docs/decisions/0006-discord-to-minecraft-chat.md)), and `GuildMembers`, to hear of members joining, changing roles and leaving, for automations ([decision 0027](docs/decisions/0027-server-members-intent.md)). Discord refuses the connection of an app that asks for a privileged intent not switched on (gateway close code 4014, disallowed intents): the bot then logs which switches to turn on and stops.
    - **OAuth2 → URL Generator → Scopes:** `bot`, `applications.commands`
    - **Bot Permissions:** Send Messages, Embed Links (reminders and the `/reminder status` embed are embeds), Read Message History (required to fetch/delete previously-posted status embeds), View Channel; optionally Use External Emojis, for reminders that use emoji from another server the bot is in
    - Use the generated URL to invite this dev bot to your test server.
@@ -243,7 +243,8 @@ src/
     backup.ts             # snapshots of the database in backups/: before migrating, and a daily scheduled check
     offsiteBackup.ts      # the daily snapshot, encrypted with age, uploaded to Oracle Object Storage; a DM to the owner when uploads stop
     loadCommands.ts       # finds every area's commands/ and events/ files; the one command list for index.ts and deploy-commands.ts
-    clientOptions.ts      # the client's intents (Message Content among them) and caches (no messages)
+    clientOptions.ts      # the client's intents (Message Content and Server Members among them), partials and caches (no messages)
+    gatewayClose.ts       # the log line when Discord won't let the gateway reconnect (a refused intent names its switch)
     shutdown.ts           # graceful SIGTERM/SIGINT handling — stops the dashboard and the scheduler, destroys the client, closes the database
     scheduler.ts          # polling loop — runs a list of named checks every 60 s, one at a time each, and waits for them on shutdown
     eventListener.ts      # wraps each event handler so a rejection is logged, not an unhandled crash
@@ -251,7 +252,7 @@ src/
     customEmoji.ts        # finds custom emoji in a reminder's text that the bot can't use where it sends
     confirm.ts            # asks before something that can't be undone: an ephemeral reply with Confirm and Cancel, a minute to answer
     liveUpdates.ts        # the in-process notifier: an area tells a topic (a collection's) after a write, and the dashboard's open streams listening to it read again
-    memberNames.ts        # members' names asked of Discord by ID (no Server Members intent): 100 per request, 20 requests a minute in all, answers kept 10 minutes
+    memberNames.ts        # members' names asked of Discord by ID: 100 per request, 20 requests a minute in all, answers kept 10 minutes
     usernames.ts          # an "Unknown member"'s username asked of Discord by ID (Get User), for those who may see usernames: 10 a minute in all, answers kept an hour
     discord.ts            # shared Discord helpers: ephemeral replies, timestamps, fitting text under Discord's limits, refused requests, failures described without their URL, members gone, autocomplete ranking
     types/
@@ -421,7 +422,8 @@ test/
       databasePath.test.ts          # the default database path is bot.db in the project root
       filePermissions.test.ts       # bot.db and its -wal and -shm files are made owner-only, new or existing; a failed chmod is logged
     loadCommands.test.ts            # which command and event files are found, and the commands they load
-    clientOptions.test.ts           # the intents asked for, and no message cached
+    clientOptions.test.ts           # the intents and partials asked for, and no message cached
+    gatewayClose.test.ts            # the refused intent's log line names the switches
     shutdown.test.ts                # gracefulShutdown orchestration tests (mocked dashboard, scheduler + database)
     backup.test.ts                  # snapshots (owner-only) and pruning on a real file; the daily check through the scheduler with fake timers
     offsiteBackup.test.ts           # uploads decrypted with a test key (mocked fetch), retries, shutdown, the stale-upload DM, .env and the owner lookup

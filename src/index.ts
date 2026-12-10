@@ -1,7 +1,8 @@
-import { Client, Collection, type GuildMember } from 'discord.js';
+import { Client, Collection, Events, type GuildMember } from 'discord.js';
 import 'dotenv/config';
 
 import { clientOptions } from './core/clientOptions.ts';
+import { describeUnrecoverableClose } from './core/gatewayClose.ts';
 import { shutdown } from './core/shutdown.ts';
 import { toEventListener } from './core/eventListener.ts';
 import { findAreaModules, loadCommands } from './core/loadCommands.ts';
@@ -58,6 +59,16 @@ if (dashboardPort !== null)
 		version: readBotVersion(),
 		commandOverrides: commandOverridesReader(client),
 	});
+
+// A refused privileged intent doesn't fail login(): discord.js gives up on the
+// connection and emits shardDisconnect, leaving a process that never logs in
+// and that systemd sees as running. It shuts down instead, exiting 0 so
+// Restart=on-failure doesn't log in every 5 s against Discord's daily limit
+// on session starts, refused each time; its log names the switch to turn on.
+client.on(Events.ShardDisconnect, ({ code }) => {
+	console.error(describeUnrecoverableClose(code, clientOptions.intents));
+	handleShutdownSignal(`gateway close ${code}`);
+});
 
 // A failed login (bad token, Discord down) exits nonzero; systemd restarts it.
 client.login(process.env['DISCORD_TOKEN']).catch((error: unknown) => {

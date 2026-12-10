@@ -7,16 +7,17 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-10 by claude
 - Issue: none
-- Branch: `claude/docs-automations-decisions`: R0 of
-  `docs/plans/role-automations.md`, decision records 0027 (the Server
-  Members intent) and 0028 (automations as a typed JSON spec), accepted
-  with 0026 by the owner (2026-12-10), 0001 superseded in part by 0026;
-  consequences the owner chose to address noted in the records, plan and
-  roadmap; and the deploy leaving the bot running when only Markdown
-  changed (`ci.yml`, `core/version.ts` with a test, the docs). Finished;
-  the PR waits on review.
-- Done: #168, the automations plan, the last change on `main`.
-- Next: R1, the intent (`clientOptions.ts`, README's Local Setup,
-  `ORACLE_CLOUD_DEPLOYMENT.md`), tried on the dev application. Both
-  applications have the switch on (the owner, 2026-12-10).
+- Branch: `claude/feat-server-members-intent`: R1 of
+  `docs/plans/role-automations.md` (decision 0027). The bot requests
+  `GuildMembers` with `Partials.GuildMember`; a gateway close Discord
+  won't let reconnect (a refused intent, 4014) logs the switches to turn
+  on and shuts down with exit 0 (`core/gatewayClose.ts`, `index.ts`);
+  comments that said the bot lacks the intent reworded; README and
+  `ORACLE_CLOUD_DEPLOYMENT.md`. Code finished; not yet tried on the dev
+  application (asks the owner before `npm run dev`).
+- Done: #169, decisions 0026 to 0028 accepted and Markdown-only merges
+  leaving the bot running, the last change on `main`.
+- Next: try R1 on the dev application (the login with the intent, and
+  when an onboarding pick arrives as a member update), then R2, the
+  automations' spec and storage.
 - Open questions: none.
