@@ -1768,6 +1768,26 @@ Later item), not a follow-up.
   update", R6). A run due now starts at the next poll, within a minute.
   Still nothing creates an automation (R4, R5).
 
+- **Automations: the API** (2026-12-10, R4 of
+  [`plans/role-automations.md`](plans/role-automations.md), decisions
+  0012, 0020, 0025 and 0028). `/api/servers/:guildId/automations`, for
+  admins: the page (the server's automations with their runs under way,
+  every role but @everyone with whether this admin may give it, the
+  channels they may post in, and the limits), create, edit, the switch
+  and delete. Every change checks the admin afresh and fetches them for
+  their roles and permissions: the spec through `parseSpec` (a refusal
+  names its field), each role the server's and not @everyone, each role
+  a step gives or takes one they could give in Discord (the owner any;
+  others with Manage Roles one below their highest; never an
+  integration's, which can still be watched), each channel one they
+  could post in. A save that starts watching a role catches the server
+  up (`seedAutomations`, not awaited), so it counts at once. Storage's
+  writers tell the page's topic, the runner's pauses included. Two
+  calls taken while the owner hadn't answered, flagged on the PR: an
+  edit to the trigger or steps ends the runs under way (a name or
+  conditions alone keeps them), and a run posts at most 3 times. Still
+  no page (R5) and no stream route for it.
+
 ## Next up
 
 Feature work, in this order unless the owner says otherwise. Schema
@@ -1873,8 +1893,8 @@ them ahead of items 5 and 6.
    as a template on a dashboard page instead of `/rolecheck`. Its PR
    order is R0 to R6; command, button and message triggers come after.
    R0 (decisions 0027 and 0028, #169), R1, the intent, R2, the spec
-   and storage, R3a, member events, and R3b, the runner (Done above),
-   are done; next is R4, the API.
+   and storage, R3a, member events, R3b, the runner, and R4, the API
+   (Done above), are done; next is R5, the page.
    Then **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)).
 5. **File or audio attachments on reminders** (bundled sounds or user

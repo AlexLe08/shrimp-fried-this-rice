@@ -482,7 +482,9 @@ Each passes `scripts/check.sh` on its own.
 
    The bot-caused marker and depth guard move to R6: only a step that
    gives or takes a role makes a change the bot could trigger on.
-5. **R4, the API**: list, create, edit, toggle, delete; the validator,
+5. **R4, the API** (built; the owner's calls still open on its PR: an
+   edit to the trigger or steps ends the runs under way, and a run
+   posts at most 3 times): list, create, edit, toggle, delete; the validator,
    the loop check, the role check; `ROUTE_ACCESS`'s tests. From R3a's
    review: a save that starts watching a role seeds it (fetch the
    members, then `catchUpServer`), else its events count only after the

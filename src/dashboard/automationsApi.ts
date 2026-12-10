@@ -1,0 +1,126 @@
+import { PermissionFlagsBits } from 'discord.js';
+import {
+	MAX_CONDITIONS,
+	MAX_MESSAGE_LENGTH,
+	MAX_POSTS,
+	MAX_ROLES_PER_LIST,
+	MAX_STEPS,
+	MAX_WAIT_MINUTES,
+	rolesChangedBy,
+	rolesNamedBy,
+	type AutomationSpec,
+} from '../automations/spec.ts';
+import { MAX_AUTOMATIONS_PER_GUILD, MAX_AUTOMATION_NAME_LENGTH, type Automation } from '../automations/storage.ts';
+import { adminMayChoose, noticesChannelChoices, type NoticesGuild } from '../settings/noticesChannel.ts';
+import type { DashboardMember, DashboardRole } from './access.ts';
+
+// What the Automations page's routes check and send (decision 0028): the
+// body's shape here, the spec's in parseSpec, and against the server here.
+
+/**
+ * An automation as the page sends it, `{ name, spec }`, or null if it isn't
+ * that. The name's length and the spec's shape are storage's and parseSpec's
+ * to check, each saying what's wrong.
+ */
+export function readAutomationInput(body: unknown): { name: string; spec: unknown } | null {
+	if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
+	const { name, spec } = body as Record<string, unknown>;
+	if (typeof name !== 'string' || spec === undefined) return null;
+	return { name, spec };
+}
+
+/** The switch as the page sends it, `{ enabled }`, or null. */
+export function readEnabled(body: unknown): boolean | null {
+	if (typeof body !== 'object' || body === null) return null;
+	const { enabled } = body as Record<string, unknown>;
+	return typeof enabled === 'boolean' ? enabled : null;
+}
+
+/** The server as the checks read it; discord.js's Guild fits it. */
+export interface AutomationsGuild extends NoticesGuild {
+	id: string;
+	ownerId: string;
+	roles: { cache: { get(id: string): DashboardRole | undefined; values(): Iterable<DashboardRole> } };
+}
+
+/**
+ * Whether the admin could give or take the role in Discord themselves: the
+ * owner any, others with Manage Roles (Administrator counts) a role below
+ * their highest. Never @everyone, nor a role an integration holds, which no
+ * one can give. An automation can't hand out a role its admin couldn't
+ * (decision 0028).
+ */
+export function canManageRole(guild: AutomationsGuild, admin: DashboardMember, role: DashboardRole): boolean {
+	if (role.id === guild.id || role.managed) return false;
+	if (admin.id === guild.ownerId) return true;
+	const highest = admin.roles.highest?.position ?? 0;
+	return admin.permissions.has(PermissionFlagsBits.ManageRoles) && role.position < highest;
+}
+
+export type ServerProblem =
+	| { error: 'unknown-role'; roleId: string }
+	| { error: 'role-not-yours'; roleId: string }
+	| { error: 'unusable-channel'; channelId: string };
+
+/**
+ * What in a spec, checked for its shape, the server or the admin refuses:
+ * every role must be one of the server's (not @everyone: every member holds
+ * it), every role a step gives or takes one the admin could manage, and every
+ * channel one they could post in (as for the notices channel, decision 0025).
+ * Channels and roles of another server aren't found here.
+ */
+export function problemWithServer(
+	spec: AutomationSpec,
+	guild: AutomationsGuild,
+	admin: DashboardMember,
+): ServerProblem | null {
+	for (const roleId of rolesNamedBy(spec)) {
+		if (roleId === guild.id || !guild.roles.cache.get(roleId)) return { error: 'unknown-role', roleId };
+	}
+	for (const roleId of rolesChangedBy(spec)) {
+		if (!canManageRole(guild, admin, guild.roles.cache.get(roleId)!)) return { error: 'role-not-yours', roleId };
+	}
+	for (const step of spec.steps) {
+		if (step.kind === 'post' && !adminMayChoose(guild, admin, step.channelId)) {
+			return { error: 'unusable-channel', channelId: step.channelId };
+		}
+	}
+	return null;
+}
+
+/** Everything the Automations page shows, for this admin. */
+export function automationsPage(
+	guild: AutomationsGuild,
+	admin: DashboardMember,
+	automations: readonly Automation[],
+	runsOf: (automationId: number) => number,
+) {
+	return {
+		automations: automations.map((a) => ({
+			id: a.id,
+			name: a.name,
+			spec: a.spec,
+			enabled: a.enabled,
+			pausedReason: a.pausedReason,
+			updatedAt: a.updatedAt,
+			runsUnderWay: runsOf(a.id),
+		})),
+		// Every role but @everyone, highest first, as Discord lists them: one an
+		// integration holds can still be watched (gaining Server Booster), not given.
+		roles: [...guild.roles.cache.values()]
+			.filter((role) => role.id !== guild.id)
+			.sort((a, b) => b.position - a.position)
+			.map((role) => ({ id: role.id, name: role.name, canGive: canManageRole(guild, admin, role) })),
+		channels: noticesChannelChoices(guild, admin),
+		limits: {
+			automations: MAX_AUTOMATIONS_PER_GUILD,
+			nameLength: MAX_AUTOMATION_NAME_LENGTH,
+			conditions: MAX_CONDITIONS,
+			steps: MAX_STEPS,
+			posts: MAX_POSTS,
+			rolesPerList: MAX_ROLES_PER_LIST,
+			messageLength: MAX_MESSAGE_LENGTH,
+			waitMinutes: MAX_WAIT_MINUTES,
+		},
+	};
+}

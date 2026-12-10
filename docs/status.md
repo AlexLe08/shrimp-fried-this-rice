@@ -7,26 +7,18 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-10 by claude
 - Issue: none
-- Branch: `claude/feat-automations-runner`: R3b of
-  `docs/plans/role-automations.md`: `src/automations/runner.ts`, the
-  scheduler's check carrying due runs through `wait`, `check` and
-  `post` (refusals pause, network errors retry, progress saved per
-  step), in `ready.ts`'s list. Finished; the PR waits on review.
-- Done: #172, member events starting runs, the last change on `main`.
-- Next: R4, the API: `/api/servers/:guildId/automations` (list,
-  create, edit, switch, delete), admin (decision 0025), checked fresh
-  (decision 0012), in `ROUTE_ACCESS`'s tests; `parseSpec`'s problems as
-  400s naming the field; the role check (`rolesChangedBy`: the admin
-  must be able to manage each role a step gives or takes); each
-  channel and role belongs to the server, @everyone refused; a save
-  that starts watching a role seeds it (fetch the members, then
-  `catchUpServer`); a topic for live updates (decision 0020), told by
-  `storage.ts`'s writers, `pauseAutomation` included; the loop check
-  waits for R6's role steps. From R3b's review: an edit that keeps a
-  spec's length runs the new step at the old index (a post could run
-  without the check now before it), so either end an automation's runs
-  when its steps change, or store a revision on each run; and one
-  automation can post up to 300 messages a minute in a raid (30 runs
-  of 10 posts), so ask the owner whether to bound posts per run or per
-  channel.
-- Open questions: none.
+- Branch: `claude/feat-automations-api`: R4 of
+  `docs/plans/role-automations.md`: the Automations API
+  (`dashboard/automationsApi.ts`, routes in `app.ts`), storage telling
+  the page's topic and ending runs when steps change, at most 3 posts a
+  run, `seedAutomations` from `index.ts`. Finished; the PR waits on
+  review and on the owner's two calls.
+- Done: #173, the runner, the last change on `main`.
+- Next: R5, the page in `/app`: the list (switch, delete, pause
+  reasons, runs under way), the editor (trigger, conditions, steps with
+  waits in minutes, hours or days), the check-in and welcome templates,
+  the stream route (`automationsTopic`, decision 0020), README's
+  Features and the roadmap's Done entry. The editor offers no role
+  steps until R6 (the runner pauses on them).
+- Open questions: the owner's calls on R4's PR (edits ending runs, 3
+  posts a run).

@@ -6,7 +6,24 @@ import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
 import { secureHeaders } from 'hono/secure-headers';
 import { DiscordRateLimitedError, authorizeUrl, discordUserFromCode, type AuthConfig, type Fetch } from './auth.ts';
-import { serverAccess, type DashboardClient, type DashboardGuild, type ServerRights } from './access.ts';
+import {
+	serverAccess,
+	type DashboardClient,
+	type DashboardGuild,
+	type DashboardMember,
+	type ServerRights,
+} from './access.ts';
+import { automationsPage, problemWithServer, readAutomationInput, readEnabled } from './automationsApi.ts';
+import { parseSpec } from '../automations/spec.ts';
+import {
+	countRuns,
+	createAutomation,
+	deleteAutomation,
+	getAutomations,
+	rolesWatchedBy,
+	setAutomationEnabled,
+	updateAutomation,
+} from '../automations/storage.ts';
 import { createFormTokens } from './formTokens.ts';
 import { createLoginGate } from './loginGate.ts';
 import {
@@ -167,6 +184,12 @@ export interface AppOptions {
 	streams?: LiveStreams;
 	/** Reads a server's command permissions for the settings page; without it, the page gives the step alone. */
 	commandOverrides?: CommandOverridesReader;
+	/**
+	 * Catches a server's automations up with its members (fetching them all),
+	 * after a save starts watching a role; without it, a newly watched role
+	 * counts from the next restart (decision 0028).
+	 */
+	seedAutomations?: (guildId: string) => Promise<void>;
 }
 
 type Env = {
@@ -243,6 +266,11 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/settings/command-access': 'admin',
 	'GET /api/servers/:guildId/settings/notices-channel': 'admin',
 	'POST /api/servers/:guildId/settings/notices-channel': 'admin',
+	'GET /api/servers/:guildId/automations': 'admin',
+	'POST /api/servers/:guildId/automations': 'admin',
+	'POST /api/servers/:guildId/automations/:automationId': 'admin',
+	'POST /api/servers/:guildId/automations/:automationId/enabled': 'admin',
+	'POST /api/servers/:guildId/automations/:automationId/delete': 'admin',
 	'POST /minecraft/connect': 'helper',
 	'POST /minecraft/poll': 'helper',
 	'POST /minecraft/link': 'helper',
@@ -321,6 +349,8 @@ const entriesLimit = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ er
 // notices channel: one id.
 const settingsLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
 // The server's settings: a flag and at most 10 role ids a tier, of 20 digits.
+// A spec of ten steps with long messages, and its name: well under 32 KiB.
+const automationLimit = bodyLimit({ maxSize: 32 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
 const roleSettingsLimit = bodyLimit({ maxSize: 2048, onError: (c) => c.json({ error: 'too-large' }, 413) });
 
 // /app's data (decision 0019): its guards answer in JSON, which fetch can act on.
@@ -1274,6 +1304,107 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		}
 		setNoticesChannel(server.id, sent.channelId);
 		return c.json(noticesChannelOf(guild, admin, sent.channelId));
+	});
+
+	// Automations (decision 0028), the admins' to see and change (decision
+	// 0025). Each answer is the whole page, for this admin, whose roles and
+	// channels are fetched afresh: what they may give and post in depends on
+	// them, as for the notices channel.
+	const automationIdOf = (c: Context) => {
+		const id = c.req.param('automationId') ?? '';
+		return /^\d{1,15}$/.test(id) ? Number(id) : null;
+	};
+	const automationsPageOf = (guild: DashboardGuild, admin: DashboardMember) =>
+		automationsPage(guild, admin, getAutomations(guild.id), countRuns);
+	// A change checks with Discord (decision 0012), then fetches the admin for
+	// their roles and permissions, which the rights don't keep.
+	const adminAfresh = async (c: Context<Env>) => {
+		const fresh = await freshRights(c);
+		const guild = guildIn(c.get('server').id);
+		const admin = fresh?.admin && guild ? await freshMember(guild, c.get('session').user_id) : null;
+		return guild && admin ? { guild, admin } : null;
+	};
+	// A save that starts watching a role catches the server up, which seeds the
+	// role, so it counts now rather than from the next restart. Not awaited:
+	// fetching every member can take seconds, and the page needn't wait.
+	const seedIfWatching = (guildId: string, watchedBefore: ReadonlySet<string>) => {
+		if (![...rolesWatchedBy(guildId)].some((roleId) => !watchedBefore.has(roleId))) return;
+		void options.seedAutomations?.(guildId);
+	};
+	const SAVE_ERRORS = {
+		invalid_name: [400, 'invalid-name'],
+		duplicate: [409, 'duplicate-name'],
+		limit: [409, 'limit'],
+	} as const;
+	const saveAutomation = async (c: Context<Env>, id: number | null) => {
+		const server = c.get('server');
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const input = readAutomationInput(body);
+		if (!input) return c.json({ error: 'invalid' }, 400);
+		const parsed = parseSpec(input.spec);
+		if (!parsed.ok) return c.json({ error: 'invalid-spec', ...parsed.error }, 400);
+		const found = await adminAfresh(c);
+		if (!found) return notFound(c);
+		const { guild, admin } = found;
+		const problem = problemWithServer(parsed.spec, guild, admin);
+		if (problem) return c.json(problem, 400);
+		const watchedBefore = rolesWatchedBy(server.id);
+		const userId = c.get('session').user_id;
+		const saving = { name: input.name, spec: parsed.spec };
+		const saved =
+			id === null ? createAutomation(server.id, saving, userId, now()) : updateAutomation(server.id, id, saving, now());
+		if (!saved.ok) {
+			if (saved.error === 'not_found') return notFound(c);
+			if (saved.error === 'invalid_spec') return c.json({ error: 'invalid-spec', ...saved.problem }, 400);
+			const [status, error] = SAVE_ERRORS[saved.error];
+			return c.json({ error }, status);
+		}
+		seedIfWatching(server.id, watchedBefore);
+		return c.json(automationsPageOf(guild, admin));
+	};
+
+	app.get('/api/servers/:guildId/automations', requires('admin'), async (c) => {
+		const server = c.get('server');
+		const guild = guildIn(server.id);
+		// Read before Discord is asked, which may answer after shutdown has
+		// closed the database.
+		const automations = getAutomations(server.id);
+		const runs = new Map(automations.map((a) => [a.id, countRuns(a.id)]));
+		const admin = guild && (await freshMember(guild, c.get('session').user_id));
+		if (!guild || !admin) return notFound(c);
+		return c.json(automationsPage(guild, admin, automations, (id) => runs.get(id) ?? 0));
+	});
+
+	app.post('/api/servers/:guildId/automations', requires('admin'), automationLimit, (c) => saveAutomation(c, null));
+
+	app.post('/api/servers/:guildId/automations/:automationId', requires('admin'), automationLimit, (c) => {
+		const id = automationIdOf(c);
+		return id === null ? notFound(c) : saveAutomation(c, id);
+	});
+
+	app.post('/api/servers/:guildId/automations/:automationId/enabled', requires('admin'), settingsLimit, async (c) => {
+		const id = automationIdOf(c);
+		if (id === null) return notFound(c);
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const enabled = readEnabled(body);
+		if (enabled === null) return c.json({ error: 'invalid' }, 400);
+		const found = await adminAfresh(c);
+		if (!found) return notFound(c);
+		// Turning one on clears its pause: the admin says the refusal is fixed.
+		if (!setAutomationEnabled(found.guild.id, id, enabled, now())) return notFound(c);
+		return c.json(automationsPageOf(found.guild, found.admin));
+	});
+
+	app.post('/api/servers/:guildId/automations/:automationId/delete', requires('admin'), settingsLimit, async (c) => {
+		const id = automationIdOf(c);
+		if (id === null) return notFound(c);
+		const found = await adminAfresh(c);
+		if (!found) return notFound(c);
+		// As a collection's delete: already gone (another tab's) isn't an error.
+		const deleted = deleteAutomation(found.guild.id, id);
+		return c.json({ deleted, ...automationsPageOf(found.guild, found.admin) });
 	});
 
 	const pairingOff = (c: Context) =>
