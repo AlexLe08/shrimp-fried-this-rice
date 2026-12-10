@@ -19,6 +19,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   minutes); then R6, role steps: `add_roles` and `remove_roles` in the
   runner (Manage Roles, the bot's place in the hierarchy), the
   bot-caused marker and depth guard, the loop check on save, the
-  page's `botCanGive` and its "this bot's own changes" checkbox, the
-  join role template.
+  page's `botCanGive` and its "this bot's own changes" checkbox (the
+  check-in template saved it ticked, unseen until then: existing
+  check-ins show it so), the join role template.
 - Open questions: none.

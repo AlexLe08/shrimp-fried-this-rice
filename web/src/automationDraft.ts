@@ -95,42 +95,72 @@ function conditionSpec(condition: ConditionDraft): Condition | null {
 	}
 }
 
+/** The bot's limits the form checks itself, from the page; any left out aren't checked here. */
+export interface FormLimits {
+	waitMinutes?: number;
+	rolesPerList?: number;
+}
+
 /**
- * The spec the form describes, or the first gap in it. Only what the form can
- * tell (a role chosen, a whole number of minutes, a message written); the
- * limits and the server's own checks are the bot's, whose answer names any.
+ * The spec the form describes, or the first gap in it, in the form's own words
+ * and numbering (Step 1, not the bot's steps[0]): a role chosen, a whole
+ * number to wait, a message written, and what the bot refuses of a spec's
+ * shape (a last step that does nothing, the waits' year, a list's roles). The
+ * server's own checks (each role and channel) are the bot's, whose answer names any.
  */
-export function toSpec(draft: Draft): { ok: true; spec: AutomationSpec } | { ok: false; problem: DraftProblem } {
-	if (draft.name.trim() === '') return { ok: false, problem: { field: 'name', text: 'Give it a name.' } };
-	if (draft.trigger !== 'member_joined' && draft.roleId === '') {
-		return { ok: false, problem: { field: 'role', text: 'Choose the role.' } };
-	}
+export function toSpec(
+	draft: Draft,
+	limits: FormLimits = {},
+): { ok: true; spec: AutomationSpec } | { ok: false; problem: DraftProblem } {
+	const gap = (field: string, text: string) => ({ ok: false as const, problem: { field, text } });
+	const maxRoles = limits.rolesPerList ?? Infinity;
+	const maxWait = limits.waitMinutes ?? Infinity;
+	if (draft.name.trim() === '') return gap('name', 'Give it a name.');
+	if (draft.trigger !== 'member_joined' && draft.roleId === '') return gap('role', 'Choose the role.');
 	const conditions: Condition[] = [];
 	for (const [index, condition] of draft.conditions.entries()) {
+		const field = `conditions[${index}]`;
+		if ('roleIds' in condition && condition.roleIds.length > maxRoles) {
+			return gap(field, `Condition ${index + 1}: choose at most ${maxRoles} roles.`);
+		}
 		const spec = conditionSpec(condition);
-		if (!spec) return { ok: false, problem: { field: `conditions[${index}]`, text: 'Choose at least one role.' } };
+		if (!spec) return gap(field, `Condition ${index + 1}: choose at least one role.`);
 		conditions.push(spec);
 	}
 	const steps: Step[] = [];
+	let waited = 0;
 	for (const [index, step] of draft.steps.entries()) {
 		const field = `steps[${index}]`;
+		const place = `Step ${index + 1}`;
 		if (step.kind === 'wait') {
-			const amount = Number(step.amount);
-			if (!Number.isInteger(amount) || amount < 1) {
-				return { ok: false, problem: { field, text: 'Wait a whole number, 1 or more.' } };
-			}
-			steps.push({ kind: 'wait', minutes: amount * UNIT_MINUTES[step.unit] });
+			// Digits only: Number() would take 1e3 or 0x10.
+			const amount = /^\d+$/.test(step.amount.trim()) ? Number(step.amount) : NaN;
+			if (!Number.isSafeInteger(amount) || amount < 1) return gap(field, `${place}: wait a whole number, 1 or more.`);
+			const minutes = amount * UNIT_MINUTES[step.unit];
+			if (minutes > maxWait) return gap(field, `${place}: wait a year at most.`);
+			waited += minutes;
+			steps.push({ kind: 'wait', minutes });
 		} else if (step.kind === 'check') {
+			if ('roleIds' in step.condition && step.condition.roleIds.length > maxRoles) {
+				return gap(field, `${place}: choose at most ${maxRoles} roles.`);
+			}
 			const condition = conditionSpec(step.condition);
-			if (!condition) return { ok: false, problem: { field, text: 'Choose at least one role.' } };
+			if (!condition) return gap(field, `${place}: choose at least one role.`);
 			steps.push({ kind: 'check', condition });
 		} else {
-			if (step.channelId === '') return { ok: false, problem: { field, text: 'Choose the channel.' } };
-			if (step.message.trim() === '') return { ok: false, problem: { field, text: 'Write the message.' } };
+			if (step.channelId === '') return gap(field, `${place}: choose the channel.`);
+			if (step.message.trim() === '') return gap(field, `${place}: write the message.`);
 			steps.push({ kind: 'post', channelId: step.channelId, message: step.message });
 		}
 	}
-	if (steps.length === 0) return { ok: false, problem: { field: 'steps', text: 'Add a step.' } };
+	if (steps.length === 0) return gap('steps', 'Add a step.');
+	if (!steps.some((step) => step.kind === 'post'))
+		return gap('steps', 'Add a post: waits and checks alone do nothing.');
+	const last = steps.length - 1;
+	if (steps[last]!.kind !== 'post') {
+		return gap(`steps[${last}]`, `Step ${last + 1}: the last step must do something. End with a post.`);
+	}
+	if (waited > maxWait) return gap('steps', 'The waits add up to more than a year.');
 	const trigger: AutomationSpec['trigger'] =
 		draft.trigger === 'member_joined' ? { kind: 'member_joined' } : { kind: draft.trigger, roleId: draft.roleId };
 	return {
@@ -139,18 +169,52 @@ export function toSpec(draft: Draft): { ok: true; spec: AutomationSpec } | { ok:
 	};
 }
 
+/**
+ * The form without the roles and channels the page no longer offers (deleted
+ * since, or a channel the admin can no longer post in), which it couldn't show
+ * or untick; whether any went, for the form to say so.
+ */
+export function withoutMissing(
+	draft: Draft,
+	roles: readonly { id: string }[],
+	channels: readonly { id: string }[],
+): { draft: Draft; dropped: boolean } {
+	const roleIds = new Set(roles.map((role) => role.id));
+	const channelIds = new Set(channels.map((channel) => channel.id));
+	let dropped = false;
+	const keepRoles = (ids: string[]) => {
+		const kept = ids.filter((id) => roleIds.has(id));
+		if (kept.length !== ids.length) dropped = true;
+		return kept;
+	};
+	const condition = (c: ConditionDraft): ConditionDraft =>
+		'roleIds' in c ? { ...c, roleIds: keepRoles(c.roleIds) } : c;
+	const roleId = draft.roleId === '' || roleIds.has(draft.roleId) ? draft.roleId : '';
+	if (roleId !== draft.roleId) dropped = true;
+	const steps = draft.steps.map((step): StepDraft => {
+		if (step.kind === 'check') return { ...step, condition: condition(step.condition) };
+		if (step.kind === 'post' && step.channelId !== '' && !channelIds.has(step.channelId)) {
+			dropped = true;
+			return { ...step, channelId: '' };
+		}
+		return step;
+	});
+	return { draft: { ...draft, roleId, conditions: draft.conditions.map(condition), steps }, dropped };
+}
+
 /** Whether saving `next` ends the runs under way, as the bot does when its trigger or steps change. */
 export function endsRuns(before: AutomationSpec, next: AutomationSpec): boolean {
 	return JSON.stringify([before.trigger, before.steps]) !== JSON.stringify([next.trigger, next.steps]);
 }
 
 /**
- * The check-in's message by default: Discord's own link to the server's
- * Channels & Roles (`<id:customize>`, verified 2026-11-20 in Track E), where
- * members change the roles onboarding gave them.
+ * The check-in's message by default, worded for any server: Discord's own
+ * link to the server's Channels & Roles (`<id:customize>`, verified 2026-11-20
+ * in Track E), where members change the roles onboarding gave them. An admin
+ * words it for their own (a guest asked whether they've joined the FC).
  */
 export const CHECK_IN_MESSAGE =
-	"{user}, it's been {days} days since you got {role}. Still a guest, or have you joined? Update your roles in <id:customize>.";
+	"{user}, it's been {days} days since you got {role}. Is that still right? If not, update your roles in <id:customize>.";
 
 export type TemplateName = 'blank' | 'check-in' | 'welcome';
 
@@ -171,6 +235,9 @@ export function template(name: TemplateName): Draft {
 					{ kind: 'check', condition: { kind: 'has_any', roleIds: [] } },
 					{ kind: 'post', channelId: '', message: CHECK_IN_MESSAGE },
 				],
+				// Not shown until R6 brings steps that give roles: then a role a
+				// join automation gave (Guest) starts the check-in too, as the plan's
+				// chain has it, and the form shows the box ticked.
 				botChangesTrigger: true,
 			};
 		case 'welcome':

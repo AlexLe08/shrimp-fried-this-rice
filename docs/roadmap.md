@@ -1818,10 +1818,14 @@ Later item), not a follow-up.
   and steps (a wait in minutes, hours or days, a check, a post with its
   channel and the placeholders explained), each step moved or removed.
   New automation starts from the **role check-in** (30 days after
-  getting a role, still holding it, a post asking them to update their
-  roles, linking Channels & Roles; the check follows the trigger's
-  role), a **welcome**, or nothing. The form names what's missing
-  before anything is sent, and the bot's refusals beside their field;
+  getting a role, still holding it, a post asking whether it's still
+  right, worded for any server, linking Channels & Roles; the check
+  follows the trigger's role), a **welcome**, or nothing. The form names what's missing
+  before anything is sent (in its own numbering, the bot's limits on
+  a spec's shape included), and the bot's refusals beside their field;
+  roles and channels no longer offered are cleared as it opens, with a
+  note; moving and removing steps keep focus and say what they did;
+  one deleted while it's being changed closes its form, said;
   editing one whose trigger or steps change says first how many members
   part way through it that ends. One with a post the admin can't see
   isn't offered for editing. No role steps yet (R6), so the "this bot's

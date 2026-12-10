@@ -160,7 +160,7 @@ describe('saving', () => {
 		[
 			400,
 			{ error: 'invalid-spec', path: 'spec.steps[0].message', problem: 'must be 1 to 2000 characters' },
-			'The bot refused it: steps[0].message must be 1 to 2000 characters.',
+			"The bot refused it: step 1's message must be 1 to 2000 characters.",
 		],
 		[
 			400,

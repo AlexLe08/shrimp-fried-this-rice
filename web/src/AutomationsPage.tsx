@@ -184,6 +184,16 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 	// The automation whose form just closed, whose Edit button takes focus back.
 	const [backTo, setBackTo] = useState<number | null>(null);
 	const pagesAtSave = useRef(0);
+	// The automation being changed was deleted meanwhile (another admin, another
+	// tab): its form has nothing left to save, so the page is as if it closed.
+	const editedGone =
+		data !== null && editing !== null && editing.id !== null && !data.automations.some((a) => a.id === editing.id);
+	const open = editedGone ? null : editing;
+
+	// Its form, and the focus in it, went with it: focus moves to the top.
+	useEffect(() => {
+		if (editedGone) statusRef.current?.focus();
+	}, [editedGone]);
 
 	useEffect(() => {
 		const deps: LiveDataDeps = { ...(fetchFn && { fetchFn }), ...(EventSourceImpl && { EventSourceImpl }) };
@@ -242,6 +252,11 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 
 	const names: Names = data;
 	const atLimit = data.automations.length >= (data.limits['automations'] ?? Infinity);
+	const goneNotice = editedGone && editing && (
+		<section aria-live="polite" className="notice">
+			<p>{editing.draft.name} was deleted while you were changing it, by another admin or in another tab.</p>
+		</section>
+	);
 	const closeEditor = (id: number | null) => {
 		setEditing(null);
 		setBackTo(id);
@@ -281,8 +296,9 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 			<p aria-live="polite" className="visually-hidden">
 				{said}
 			</p>
-			{editing?.id === null ? (
-				editorFor(editing.draft, null)
+			{goneNotice}
+			{open?.id === null ? (
+				editorFor(open.draft, null)
 			) : (
 				<form
 					className="new-automation"
@@ -302,7 +318,7 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 							))}
 						</select>
 					</label>{' '}
-					<button type="submit" disabled={final || atLimit || editing !== null}>
+					<button type="submit" disabled={final || atLimit || open !== null}>
 						New automation
 					</button>
 					{atLimit && (
@@ -315,9 +331,9 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 			) : (
 				<ul className="automations">
 					{data.automations.map((automation) =>
-						editing?.id === automation.id ? (
+						open?.id === automation.id ? (
 							<li key={automation.id} className="automation">
-								{editorFor(editing.draft, automation)}
+								{editorFor(open.draft, automation)}
 							</li>
 						) : (
 							<Automation
@@ -349,7 +365,7 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 								}
 								onEdit={(() => {
 									const draft = automation.editable ? draftOf(automation.name, automation.spec) : null;
-									return draft && editing === null && !final
+									return draft && open === null && !final
 										? () => {
 												setSaid('');
 												setBackTo(null);

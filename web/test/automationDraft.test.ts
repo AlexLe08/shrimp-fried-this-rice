@@ -7,6 +7,7 @@ import {
 	toSpec,
 	waitParts,
 	withTriggerRole,
+	withoutMissing,
 	type Draft,
 } from '../src/automationDraft.ts';
 import type { AutomationSpec } from '../src/automations.ts';
@@ -71,22 +72,22 @@ describe('toSpec', () => {
 		[
 			'a condition with no role',
 			{ conditions: [{ kind: 'lacks' as const, roleIds: [] }] },
-			{ field: 'conditions[0]', text: 'Choose at least one role.' },
+			{ field: 'conditions[0]', text: 'Condition 1: choose at least one role.' },
 		],
 		[
 			'a wait that is not a whole number',
 			{ steps: [{ kind: 'wait' as const, amount: '1.5', unit: 'days' as const }] },
-			{ field: 'steps[0]', text: 'Wait a whole number, 1 or more.' },
+			{ field: 'steps[0]', text: 'Step 1: wait a whole number, 1 or more.' },
 		],
 		[
 			'a post with no channel',
 			{ steps: [{ kind: 'post' as const, channelId: '', message: 'hi' }] },
-			{ field: 'steps[0]', text: 'Choose the channel.' },
+			{ field: 'steps[0]', text: 'Step 1: choose the channel.' },
 		],
 		[
 			'a post with no message',
 			{ steps: [{ kind: 'post' as const, channelId: GENERAL, message: ' ' }] },
-			{ field: 'steps[0]', text: 'Write the message.' },
+			{ field: 'steps[0]', text: 'Step 1: write the message.' },
 		],
 		['no steps', { steps: [] }, { field: 'steps', text: 'Add a step.' }],
 	])('finds %s', (_case, change, problem) => {
@@ -144,5 +145,71 @@ describe('endsRuns', () => {
 		expect(endsRuns(spec, { ...spec, conditions: [] })).toBe(false);
 		expect(endsRuns(spec, { ...spec, steps: spec.steps.slice(1) })).toBe(true);
 		expect(endsRuns(spec, { ...spec, trigger: { kind: 'role_lost', roleId: GUEST } })).toBe(true);
+	});
+});
+
+describe("toSpec against what the bot refuses of a spec's shape", () => {
+	const limits = { waitMinutes: 365 * 24 * 60, rolesPerList: 2 };
+	const post = { kind: 'post' as const, channelId: GENERAL, message: 'hi' };
+	const wait = (amount: string, unit: 'minutes' | 'hours' | 'days' = 'days') => ({
+		kind: 'wait' as const,
+		amount,
+		unit,
+	});
+
+	it.each([
+		[
+			'a last step that does nothing',
+			{ steps: [post, wait('1')] },
+			{ field: 'steps[1]', text: 'Step 2: the last step must do something. End with a post.' },
+		],
+		[
+			'waits and checks alone',
+			{ steps: [wait('1')] },
+			{ field: 'steps', text: 'Add a post: waits and checks alone do nothing.' },
+		],
+		[
+			'one wait over a year',
+			{ steps: [wait('366'), post] },
+			{ field: 'steps[0]', text: 'Step 1: wait a year at most.' },
+		],
+		[
+			'waits over a year in all',
+			{ steps: [wait('300'), wait('100'), post] },
+			{ field: 'steps', text: 'The waits add up to more than a year.' },
+		],
+		[
+			'a wait written as hex',
+			{ steps: [wait('0x10'), post] },
+			{ field: 'steps[0]', text: 'Step 1: wait a whole number, 1 or more.' },
+		],
+		[
+			'more roles in a list than the bot takes',
+			{ conditions: [{ kind: 'has_any' as const, roleIds: [GUEST, FC, '444444444444444444'] }] },
+			{ field: 'conditions[0]', text: 'Condition 1: choose at most 2 roles.' },
+		],
+	])("finds %s, in the form's numbering", (_case, change, problem) => {
+		expect(toSpec({ ...filledCheckIn(), ...change }, limits)).toEqual({ ok: false, problem });
+	});
+});
+
+describe('withoutMissing', () => {
+	it('clears the roles and channels the page no longer offers, saying some went', () => {
+		const roles = [{ id: FC }];
+		const channels: { id: string }[] = [];
+
+		const { draft, dropped } = withoutMissing(filledCheckIn(), roles, channels);
+
+		expect(dropped).toBe(true);
+		expect(draft.roleId).toBe('');
+		expect(draft.steps[1]).toEqual({ kind: 'check', condition: { kind: 'has_any', roleIds: [] } });
+		expect(draft.steps[2]).toMatchObject({ kind: 'post', channelId: '' });
+	});
+
+	it('leaves one whose roles and channels are all there as it was', () => {
+		const { draft, dropped } = withoutMissing(filledCheckIn(), [{ id: GUEST }], [{ id: GENERAL }]);
+
+		expect(dropped).toBe(false);
+		expect(draft).toEqual(filledCheckIn());
 	});
 });

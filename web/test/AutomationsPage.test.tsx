@@ -348,3 +348,83 @@ describe('the editor', () => {
 		expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
 	});
 });
+
+describe('the editor, from the review', () => {
+	it("moves a step, announcing it, with focus on the moved step's button", () => {
+		renderPage();
+		send(page());
+
+		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+		const down = screen.getByRole('button', { name: 'Move step 1 down' });
+		down.focus();
+		fireEvent.click(down);
+
+		expect((screen.getByLabelText(/Step 2: wait/) as HTMLInputElement).value).toBe('30');
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move step 2 down' }));
+		expect(screen.getByText('Step 1 moved down, to step 2.')).toBeTruthy();
+	});
+
+	it('moves focus on when the last step is removed, to the next control there', () => {
+		renderPage();
+		send(page());
+
+		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Remove step 3' }));
+
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove step 2' }));
+		expect(screen.getByText('Step 3 removed.')).toBeTruthy();
+	});
+
+	it("focuses a refusal that names no field the form shows, once it's on the page", async () => {
+		renderPage({ status: 409, body: { error: 'limit' } });
+		send(page([]));
+
+		fireEvent.change(screen.getByLabelText('Start from'), { target: { value: 'welcome' } });
+		fireEvent.click(screen.getByRole('button', { name: 'New automation' }));
+		fireEvent.change(screen.getByLabelText(/Step 1: post in/), { target: { value: GENERAL } });
+		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create' })));
+
+		const notice = screen.getByText(/automations already\. Delete one first\./).closest('section');
+		expect(document.activeElement).toBe(notice);
+	});
+
+	it('closes the form, and says so, when the automation being changed is deleted meanwhile', () => {
+		renderPage();
+		send(page());
+
+		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+		send(page([]));
+
+		expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+		expect(screen.getByText(/Guest check-in was deleted while you were changing it/)).toBeTruthy();
+		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'New automation' }).disabled).toBe(false);
+		expect(document.activeElement).toBe(screen.getByText(/^Live:/));
+	});
+
+	it("doesn't show a save's answer over a newer page the stream brought meanwhile", async () => {
+		let release!: () => void;
+		const hold = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		renderPage({ status: 200, body: page([automation({ name: 'From the answer' })]) }, hold);
+		send(page());
+
+		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+		send(page([automation({ name: 'From the stream' })]));
+		await act(async () => release());
+
+		expect(screen.getByRole('heading', { name: 'From the stream' })).toBeTruthy();
+		expect(screen.queryByRole('heading', { name: 'From the answer' })).toBeNull();
+	});
+
+	it('clears a role the server no longer has when the form opens, and says to choose again', () => {
+		renderPage();
+		send({ ...page(), roles: [] });
+
+		fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+		expect(screen.getByText(/A role or channel it named is gone/)).toBeTruthy();
+		expect((screen.getByLabelText('Role') as HTMLSelectElement).value).toBe('');
+	});
+});

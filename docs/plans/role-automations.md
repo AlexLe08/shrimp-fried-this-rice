@@ -330,7 +330,7 @@ using it runs an automation. MEE6 has the same idea as custom commands.
   fresh on every change (decision 0012), the page's stream told of
   changes (decision 0020). JSON under
   `/api/servers/:guildId/automations`.
-- Templates to start from: role check-in, join role, role message.
+- Templates to start from: role check-in, join role, role message. As built in R5b: the role check-in, a welcome (standing in for a role message: a join's post), and a blank one; the join role comes with R6's role steps.
 - A step that gives or takes a role is refused unless the admin could
   manage that role themselves (above it, or the owner), so the bot
   can't hand out a role its user couldn't.

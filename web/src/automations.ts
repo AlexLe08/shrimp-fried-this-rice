@@ -237,6 +237,7 @@ export type SaveProblem =
 	| { kind: 'role-not-yours'; roleId: string }
 	| { kind: 'unusable-channel'; channelId: string }
 	| { kind: 'duplicate' }
+	| { kind: 'invalid-name' }
 	| { kind: 'limit' }
 	| { kind: Exclude<AutomationsProblem, 'role-not-yours'> };
 
@@ -283,6 +284,8 @@ export async function saveAutomation(
 			return { ok: false, problem: { kind: 'unusable-channel', channelId: text('channelId') } };
 		case 'duplicate':
 			return { ok: false, problem: { kind: 'duplicate' } };
+		case 'invalid-name':
+			return { ok: false, problem: { kind: 'invalid-name' } };
 		case 'limit':
 			return { ok: false, problem: { kind: 'limit' } };
 		default:
@@ -294,15 +297,26 @@ export async function saveAutomation(
 export function saveProblemText(problem: SaveProblem, names: Names, limit: number | undefined): string {
 	switch (problem.kind) {
 		case 'invalid-spec':
-			return `The bot refused it: ${problem.path.replace(/^spec\./, '')} ${problem.problem}.`;
-		case 'unknown-role':
-			return `${roleName(names, problem.roleId)} isn't one of this server's roles any more. Choose another.`;
+			// Its paths count from 0 (steps[2].message); the form numbers from 1 (step 3's message).
+			return `The bot refused it: ${problem.path
+				.replace(/^spec\./, '')
+				.replace(
+					/(steps|conditions)\[(\d+)\](?:\.(\w+))?/g,
+					(_all, list: string, index: string, field: string | undefined) =>
+						`${list === 'steps' ? 'step' : 'condition'} ${Number(index) + 1}${field ? `'s ${field}` : ''}`,
+				)} ${problem.problem}.`;
+		case 'unknown-role': {
+			const role = roleName(names, problem.roleId);
+			return `${role[0]!.toUpperCase()}${role.slice(1)} isn't one of this server's roles any more. Choose another.`;
+		}
 		case 'role-not-yours':
 			return `It gives or takes ${roleName(names, problem.roleId)}, which you can't give in Discord yourself.`;
 		case 'unusable-channel':
 			return `It posts in ${channelName(names, problem.channelId)}, where you can't post yourself. Choose another channel.`;
 		case 'duplicate':
 			return 'Another automation has that name. Choose another.';
+		case 'invalid-name':
+			return 'Give it a name of at most 100 characters.';
 		case 'limit':
 			return `This server has ${limit ?? 'the most'} automations already. Delete one first.`;
 		default:

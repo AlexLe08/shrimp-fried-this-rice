@@ -4,6 +4,7 @@ import {
 	endsRuns,
 	toSpec,
 	withTriggerRole,
+	withoutMissing,
 	type ConditionDraft,
 	type Draft,
 	type StepDraft,
@@ -44,33 +45,42 @@ function withKind(condition: ConditionDraft, kind: ConditionDraft['kind']): Cond
 function RoleChecklist({
 	roles,
 	selected,
+	max,
 	onChange,
 	legend,
 }: {
 	roles: readonly RoleChoice[];
 	selected: readonly string[];
+	max: number;
 	onChange: (ids: string[]) => void;
 	legend: string;
 }) {
+	const full = selected.length >= max;
 	return (
 		<fieldset>
 			<legend>{legend}</legend>
 			<ul className="choices">
-				{roles.map((role) => (
-					<li key={role.id}>
-						<label>
-							<input
-								type="checkbox"
-								checked={selected.includes(role.id)}
-								onChange={(event) =>
-									onChange(event.target.checked ? [...selected, role.id] : selected.filter((id) => id !== role.id))
-								}
-							/>{' '}
-							{role.name}
-						</label>
-					</li>
-				))}
+				{roles.map((role) => {
+					const checked = selected.includes(role.id);
+					return (
+						<li key={role.id}>
+							<label>
+								<input
+									type="checkbox"
+									checked={checked}
+									// At the most a list may name, only ticked ones can change.
+									disabled={full && !checked}
+									onChange={(event) =>
+										onChange(event.target.checked ? [...selected, role.id] : selected.filter((id) => id !== role.id))
+									}
+								/>{' '}
+								{role.name}
+							</label>
+						</li>
+					);
+				})}
 			</ul>
+			{full && <p className="hint">{max} roles is the most one list may name.</p>}
 		</fieldset>
 	);
 }
@@ -78,13 +88,18 @@ function RoleChecklist({
 function ConditionFields({
 	condition,
 	roles,
+	maxRoles,
 	onChange,
 	label,
+	place,
 }: {
 	condition: ConditionDraft;
 	roles: readonly RoleChoice[];
+	maxRoles: number;
 	onChange: (next: ConditionDraft) => void;
 	label: string;
+	/** Which condition or step, for its checklist's name: "Condition 1", "Step 2". */
+	place: string;
 }) {
 	return (
 		<>
@@ -103,8 +118,9 @@ function ConditionFields({
 			</label>
 			{'roleIds' in condition && (
 				<RoleChecklist
-					legend="Roles"
+					legend={`${place}'s roles`}
 					roles={roles}
+					max={maxRoles}
 					selected={condition.roleIds}
 					onChange={(roleIds) => onChange({ kind: condition.kind, roleIds })}
 				/>
@@ -116,16 +132,20 @@ function ConditionFields({
 function StepFields({
 	step,
 	index,
+	trigger,
 	roles,
 	channels,
 	messageLength,
+	maxRoles,
 	onChange,
 }: {
 	step: StepDraft;
 	index: number;
+	trigger: TriggerKind;
 	roles: readonly RoleChoice[];
 	channels: readonly ChannelChoice[];
 	messageLength: number;
+	maxRoles: number;
 	onChange: (next: StepDraft) => void;
 }) {
 	const place = `Step ${index + 1}`;
@@ -136,16 +156,15 @@ function StepFields({
 					<label>
 						{place}: wait{' '}
 						<input
-							type="number"
-							min={1}
-							step={1}
+							type="text"
 							inputMode="numeric"
+							size={6}
 							value={step.amount}
 							onChange={(event) => onChange({ ...step, amount: event.target.value })}
 						/>
 					</label>{' '}
 					<label>
-						<span className="visually-hidden">Unit</span>
+						<span className="visually-hidden">{place}'s unit</span>
 						<select value={step.unit} onChange={(event) => onChange({ ...step, unit: event.target.value as WaitUnit })}>
 							{UNITS.map((unit) => (
 								<option key={unit} value={unit}>
@@ -160,8 +179,10 @@ function StepFields({
 			return (
 				<ConditionFields
 					label={`${place}: stop unless`}
+					place={place}
 					condition={step.condition}
 					roles={roles}
+					maxRoles={maxRoles}
 					onChange={(condition) => onChange({ kind: 'check', condition })}
 				/>
 			);
@@ -184,7 +205,7 @@ function StepFields({
 					</p>
 					<p>
 						<label>
-							Message
+							{place}'s message
 							<br />
 							<textarea
 								rows={4}
@@ -196,8 +217,9 @@ function StepFields({
 						</label>
 					</p>
 					<p className="hint">
-						{step.message.length} of {messageLength} characters. {'{user}'} mentions the member (the only one pinged),{' '}
-						{'{role}'} shows the trigger's role, {'{server}'} the server's name, and {'{days}'} the days waited so far.
+						{step.message.length} of {messageLength} characters. {'{user}'} mentions the member (the only one pinged),
+						{trigger === 'member_joined' ? '' : " {role} shows the trigger's role,"} {'{server}'} the server's name, and{' '}
+						{'{days}'} the days waited so far.
 					</p>
 				</>
 			);
@@ -218,20 +240,76 @@ export interface EditorProps {
 	onCancel: (id: number | null) => void;
 }
 
+/** The form's field a problem is about: one it names, or the first that uses a role or channel the bot refused. */
+function fieldOf(problem: SaveProblem, draft: Draft): string | null {
+	switch (problem.kind) {
+		case 'duplicate':
+			return 'name';
+		case 'invalid-spec': {
+			const match = /^spec\.(steps|conditions)\[(\d+)\]/.exec(problem.path);
+			return match ? `${match[1]}[${match[2]}]` : problem.path === 'spec.steps' ? 'steps' : null;
+		}
+		case 'unknown-role':
+		case 'role-not-yours': {
+			if (draft.roleId === problem.roleId) return 'role';
+			const has = (c: ConditionDraft) => 'roleIds' in c && c.roleIds.includes(problem.roleId);
+			const condition = draft.conditions.findIndex(has);
+			if (condition >= 0) return `conditions[${condition}]`;
+			const step = draft.steps.findIndex((s) => s.kind === 'check' && has(s.condition));
+			return step >= 0 ? `steps[${step}]` : null;
+		}
+		case 'unusable-channel': {
+			const step = draft.steps.findIndex((s) => s.kind === 'post' && s.channelId === problem.channelId);
+			return step >= 0 ? `steps[${step}]` : null;
+		}
+		default:
+			return null;
+	}
+}
+
 /** A new automation's form, or one's to change (decision 0028); the bot checks it again on save. */
 export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSaving, onSaved, onCancel }: EditorProps) {
-	const [draft, setDraft] = useState(start);
+	// Roles and channels the page no longer offers are cleared, which the form
+	// couldn't show or untick, and the admin told to choose again.
+	const [opened] = useState(() => withoutMissing(start, page.roles, page.channels));
+	const [draft, setDraft] = useState(opened.draft);
 	const [saving, setSaving] = useState(false);
+	// Each problem a new object, so the same one met twice is focused again.
 	const [problem, setProblem] = useState<{ text: string; field: string | null } | null>(null);
+	// What a move or a removal did, read out in the form's own live region.
+	const [said, setSaid] = useState('');
+	// The control to focus after the render a move or removal makes, by its
+	// data-focus name; a new object each time, so the same one asked twice is focused.
+	const [focusNext, setFocusNext] = useState<{ name: string } | null>(null);
 	const formId = useId();
 	const formRef = useRef<HTMLFormElement>(null);
 	const nameRef = useRef<HTMLInputElement>(null);
 	const limits = page.limits;
+	const maxRoles = limits['rolesPerList'] ?? Infinity;
+	const formLimits = {
+		...(limits['waitMinutes'] !== undefined && { waitMinutes: limits['waitMinutes'] }),
+		...(limits['rolesPerList'] !== undefined && { rolesPerList: limits['rolesPerList'] }),
+	};
 
 	// Opened from a button that's now gone (New automation, Edit): focus moves into the form.
 	useEffect(() => {
 		nameRef.current?.focus();
 	}, []);
+
+	// Once React has rendered the problem: the field at fault, else the problem itself.
+	useEffect(() => {
+		if (!problem) return;
+		const form = formRef.current;
+		const field = problem.field
+			? form?.querySelector<HTMLElement>(`[data-field="${problem.field}"] :is(input, select, textarea)`)
+			: null;
+		(field ?? form?.querySelector<HTMLElement>('.notice-problem'))?.focus();
+	}, [problem]);
+
+	useEffect(() => {
+		if (!focusNext) return;
+		formRef.current?.querySelector<HTMLElement>(`[data-focus="${focusNext.name}"]`)?.focus();
+	}, [focusNext]);
 
 	const update = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
 	const setStep = (index: number, next: StepDraft) =>
@@ -241,40 +319,56 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 		const [step] = steps.splice(index, 1);
 		steps.splice(index + by, 0, step!);
 		update({ steps });
+		const to = index + by;
+		// The same button on the moved step, or the other if it's now at that end.
+		const edge = (by === -1 && to === 0) || (by === 1 && to === steps.length - 1);
+		setFocusNext({ name: `${edge ? (by === -1 ? 'down' : 'up') : by === -1 ? 'up' : 'down'}-${to}` });
+		setSaid(`Step ${index + 1} moved ${by === -1 ? 'up' : 'down'}, to step ${to + 1}.`);
+	};
+	const removeStep = (index: number) => {
+		update({ steps: draft.steps.filter((_, i) => i !== index) });
+		// The step now in its place, else the one before, else Add a wait.
+		const left = draft.steps.length - 1;
+		setFocusNext({ name: left === 0 ? 'add-step' : `remove-step-${Math.min(index, left - 1)}` });
+		setSaid(`Step ${index + 1} removed.`);
+	};
+	const removeCondition = (index: number) => {
+		update({ conditions: draft.conditions.filter((_, i) => i !== index) });
+		const left = draft.conditions.length - 1;
+		setFocusNext({ name: left === 0 ? 'add-condition' : `remove-condition-${Math.min(index, left - 1)}` });
+		setSaid(`Condition ${index + 1} removed.`);
 	};
 	const setCondition = (index: number, next: ConditionDraft) =>
 		update({ conditions: draft.conditions.map((condition, i) => (i === index ? next : condition)) });
 
-	const checked = toSpec(draft);
+	const checked = toSpec(draft, formLimits);
 	const ending =
 		editing !== null && editing.runsUnderWay > 0 && checked.ok && endsRuns(editing.spec, checked.spec)
 			? editing.runsUnderWay
 			: 0;
 	const postCount = draft.steps.filter((step) => step.kind === 'post').length;
-
-	const showProblem = (text: string, field: string | null) => {
-		setProblem({ text, field });
-		// The field at fault, where the form can tell it; else the problem itself.
-		const target = field
-			? formRef.current?.querySelector<HTMLElement>(`[data-field="${field}"] :is(input, select, textarea)`)
-			: null;
-		(target ?? formRef.current?.querySelector<HTMLElement>('.notice-problem'))?.focus();
-	};
+	const atStepLimit = draft.steps.length >= (limits['steps'] ?? Infinity);
 
 	const save = async (event: FormEvent) => {
 		event.preventDefault();
 		if (saving) return;
-		if (!checked.ok) return showProblem(checked.problem.text, checked.problem.field);
+		if (!checked.ok) return setProblem({ text: checked.problem.text, field: checked.problem.field });
 		setSaving(true);
 		setProblem(null);
 		onSaving?.();
 		const answer = await saveAutomation(guildId, editing?.id ?? null, draft.name, checked.spec, fetchFn);
 		setSaving(false);
-		if (!answer.ok)
-			return showProblem(saveProblemText(answer.problem, page, limits['automations']), fieldOf(answer.problem));
+		if (!answer.ok) {
+			return setProblem({
+				text: saveProblemText(answer.problem, page, limits['automations']),
+				field: fieldOf(answer.problem, draft),
+			});
+		}
 		onSaved(answer.page, draft.name.trim(), editing?.id ?? null);
 	};
 
+	// Names a control a move or removal may focus next.
+	const focusAttr = (name: string) => ({ 'data-focus': name });
 	const fieldProps = (field: string) => ({
 		'data-field': field,
 		className: problem?.field === field ? 'field-problem' : undefined,
@@ -286,11 +380,24 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 			onSubmit={(event) => void save(event)}
 			aria-labelledby={`${formId}-title`}
 			className="automation-editor"
+			// The form's own checks say what's wrong, in its words, rather than the browser's.
+			noValidate
 		>
 			<h2 id={`${formId}-title`}>{editing ? `Change ${start.name}` : 'New automation'}</h2>
-			{problem && (
-				<section aria-live="polite" className="notice notice-problem" tabIndex={-1}>
-					<p>{problem.text}</p>
+			<div aria-live="polite">
+				{problem && (
+					<section className="notice notice-problem" tabIndex={-1}>
+						<p>{problem.text}</p>
+					</section>
+				)}
+				<p className="visually-hidden">{said}</p>
+			</div>
+			{opened.dropped && (
+				<section className="notice">
+					<p>
+						A role or channel it named is gone, or no longer one you can choose: it's cleared below. Choose again before
+						saving.
+					</p>
 				</section>
 			)}
 			<p {...fieldProps('name')}>
@@ -342,14 +449,13 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 						<li key={index} {...fieldProps(`conditions[${index}]`)}>
 							<ConditionFields
 								label={`Condition ${index + 1}:`}
+								place={`Condition ${index + 1}`}
 								condition={condition}
 								roles={page.roles}
+								maxRoles={maxRoles}
 								onChange={(next) => setCondition(index, next)}
 							/>
-							<button
-								type="button"
-								onClick={() => update({ conditions: draft.conditions.filter((_, i) => i !== index) })}
-							>
+							<button type="button" {...focusAttr(`remove-condition-${index}`)} onClick={() => removeCondition(index)}>
 								Remove condition {index + 1}
 							</button>
 						</li>
@@ -357,6 +463,7 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 				</ol>
 				<button
 					type="button"
+					{...focusAttr('add-condition')}
 					disabled={draft.conditions.length >= (limits['conditions'] ?? Infinity)}
 					onClick={() => update({ conditions: [...draft.conditions, { kind: 'not_bot' }] })}
 				>
@@ -372,19 +479,31 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 							<StepFields
 								step={step}
 								index={index}
+								trigger={draft.trigger}
 								roles={page.roles}
 								channels={page.channels}
 								messageLength={limits['messageLength'] ?? 2000}
+								maxRoles={maxRoles}
 								onChange={(next) => setStep(index, next)}
 							/>
 							<p>
-								<button type="button" disabled={index === 0} onClick={() => moveStep(index, -1)}>
+								<button
+									type="button"
+									{...focusAttr(`up-${index}`)}
+									disabled={index === 0}
+									onClick={() => moveStep(index, -1)}
+								>
 									Move step {index + 1} up
 								</button>{' '}
-								<button type="button" disabled={index === draft.steps.length - 1} onClick={() => moveStep(index, 1)}>
+								<button
+									type="button"
+									{...focusAttr(`down-${index}`)}
+									disabled={index === draft.steps.length - 1}
+									onClick={() => moveStep(index, 1)}
+								>
 									Move step {index + 1} down
 								</button>{' '}
-								<button type="button" onClick={() => update({ steps: draft.steps.filter((_, i) => i !== index) })}>
+								<button type="button" {...focusAttr(`remove-step-${index}`)} onClick={() => removeStep(index)}>
 									Remove step {index + 1}
 								</button>
 							</p>
@@ -394,19 +513,27 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 				<p>
 					<button
 						type="button"
-						disabled={draft.steps.length >= (limits['steps'] ?? Infinity)}
+						{...focusAttr('add-step')}
+						disabled={atStepLimit}
 						onClick={() => update({ steps: [...draft.steps, { kind: 'wait', amount: '1', unit: 'days' }] })}
 					>
 						Add a wait
 					</button>{' '}
 					<button
 						type="button"
-						disabled={draft.steps.length >= (limits['steps'] ?? Infinity)}
+						disabled={atStepLimit}
 						onClick={() =>
 							update({
 								steps: [
 									...draft.steps,
-									{ kind: 'check', condition: { kind: 'has_any', roleIds: draft.roleId ? [draft.roleId] : [] } },
+									// A role trigger's role to start with (the check-in's "do they still have it?").
+									{
+										kind: 'check',
+										condition: {
+											kind: 'has_any',
+											roleIds: draft.trigger !== 'member_joined' && draft.roleId ? [draft.roleId] : [],
+										},
+									},
 								],
 							})
 						}
@@ -415,7 +542,7 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 					</button>{' '}
 					<button
 						type="button"
-						disabled={draft.steps.length >= (limits['steps'] ?? Infinity) || postCount >= (limits['posts'] ?? Infinity)}
+						disabled={atStepLimit || postCount >= (limits['posts'] ?? Infinity)}
 						onClick={() => update({ steps: [...draft.steps, { kind: 'post', channelId: '', message: '' }] })}
 					>
 						Add a post
@@ -423,7 +550,8 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 				</p>
 				<p className="hint">
 					A wait counts from when the step before it ran; the longest in all is a year ({UNIT_MINUTES.days * 365}{' '}
-					minutes). A check ends the run quietly when it doesn't hold. The last step must do something.
+					minutes). A check ends the run quietly when it doesn't hold. The last step must be a post. At most{' '}
+					{limits['posts'] ?? 3} posts.
 				</p>
 			</fieldset>
 			{ending > 0 && (
@@ -444,11 +572,4 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 			</p>
 		</form>
 	);
-}
-
-/** The form's field a refusal is about, where it names one the form shows. */
-function fieldOf(problem: SaveProblem): string | null {
-	if (problem.kind !== 'invalid-spec') return problem.kind === 'duplicate' ? 'name' : null;
-	const match = /^spec\.(steps|conditions)\[(\d+)\]/.exec(problem.path);
-	return match ? `${match[1]}[${match[2]}]` : problem.path === 'spec.steps' ? 'steps' : null;
 }
