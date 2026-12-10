@@ -309,6 +309,9 @@ src/
     events/
       guildDelete.ts      # deletes the server's settings when the bot leaves it (not on an outage)
       roleDelete.ts       # takes a deleted role out of the admin and moderator roles
+  automations/            # rules admins build on the dashboard: a trigger, conditions and steps (decision 0028); nothing runs them yet
+    spec.ts               # an automation's spec, its kinds and limits, and parseSpec, the one check of its shape on every write and read
+    storage.ts            # automations by server and trigger: create, update, the switch, pauses, deleting; a stored spec that fails its check is skipped, logged
   dashboard/              # the web dashboard (decisions 0008 and 0009)
     app.ts                # the Hono app and its routes: /health, the home page, Discord login and log-out, the server list, a server's reminders page, and its Minecraft page, the form adding one and each one's settings, regenerate and remove pages, and a member's own My Minecraft accounts page with its picture choices, and the bundled pictures for its previews; /app's collections data under /api/; who may reach each (ROUTE_ACCESS), the session and server guards (in JSON under /api/), each server route's own right check (`requires`), the server settings' command access (read of Discord, judged by settings/commandAccess.ts), CSRF, the Origin check on /api/'s writes, and security headers
     settingsApi.ts        # reading the server settings page's roles and notices channel (decision 0025)
@@ -506,6 +509,9 @@ test/
     commandAccess.test.ts           # Discord's flowchart per role (Administrator, the command's entries, the bot's, the default), channels, the admin commands' Manage Server default, the reader
     events.test.ts                  # a deleted role taken out, a server's settings deleted when the bot leaves it
     roles.ts                        # sets a server's roles as the settings page saves them, a tier at a time, for the tests
+  automations/
+    spec.test.ts                    # the check-in and a join role accepted; each refusal names its field (unknown kinds and fields, IDs, waits, limits, no action); the roles a spec names
+    storage.test.ts                 # created, listed by name, looked up by trigger (switched off or paused left out); names unique per server; the limit; updates, the switch clearing a pause, pauses by deleted role; deleting; a stored spec failing its check skipped, malformed JSON refused by SQLite
   minecraft/
     helperHub.test.ts               # with fake timers: held polls, messages kept 30 s and dropped past the cap, taking over, the lease, hanging up, ending a bridge's session, closing, the server's state (unknown before a report, without a live session, after a new connect or an end), when its outage began (kept across a reconnect, new after an up report), a helper away (not in the bot's first 2 minutes, from the lapse, not while a poll is held, until it connects, after an end)
     pairing.test.ts                 # who may pair, the channel and permission checks, cleaning up webhooks on every failure, regenerating (overlapping ones too), removing (links and pictures too, webhooks Discord kept, a database failure)
