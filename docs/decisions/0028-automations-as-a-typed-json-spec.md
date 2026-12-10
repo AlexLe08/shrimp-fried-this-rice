@@ -1,6 +1,6 @@
 # 0028: Automations, one typed spec per rule, member triggers first
 
-Status: Proposed · 2026-12-10
+Status: Accepted · 2026-12-10
 
 ## Context
 
@@ -50,7 +50,7 @@ The first triggers are a member joining (after rules screening) and
 gaining or losing a role; the role check-in and join roles are
 templates, and `/rolecheck` isn't built.
 
-**Why:** TODO(Alex)
+**Why:** This is a large major feature and doing it right will need more effort, especially if it serves as the foundation for the planned role check-in and other future features. This system should ideally turn planned items into templates instead of code (the check-in, its buttons, repeating it) as well as allow more "features" without needing direct code changes in the repository as its own features, allowing server owners to invite the bot and set up their ideal conditions instead of depending on the developer.
 
 ## Consequences
 
@@ -72,6 +72,12 @@ templates, and `/rolecheck` isn't built.
   are retried at the next poll.
 - With the checkbox on, one automation's role change can trigger
   another: loops are refused when saved and cut off at run time.
+- A raid (hundreds joining in a minute) would run "joins → post" once
+  each: each automation has a rate cap, runs past it dropped and counted
+  on the page, so the bot can't be made to flood a channel.
+- Admins write the messages, which may contain `@everyone` or role
+  mentions: `allowedMentions` is the member alone, so those show as text
+  and never ping, and automations can't be used to mass-ping.
 - Join roles wait until the member passes rules screening, since
   Discord lets a member with any role skip it.
 - Command triggers add a second way commands exist (defined per server,
