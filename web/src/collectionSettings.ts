@@ -1,8 +1,5 @@
-/** A role the owner may choose, as the bot offers it (highest first). */
-export interface RoleChoice {
-	id: string;
-	name: string;
-}
+import { askBot, isRecord, namedErrors, postJson } from './api.ts';
+import type { RoleChoice } from './choices.ts';
 
 /**
  * Who sees members' usernames on the collections page, besides the server's
@@ -49,53 +46,28 @@ export function saveSettings(
 	change: UsernameSettingsChange,
 	fetchFn: typeof fetch = fetch,
 ): Promise<SettingsAnswer> {
-	return ask(fetchFn, settingsUrl(guildId), {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ manageServer: change.manageServer, roleIds: change.roleIds }),
-	});
+	return ask(fetchFn, settingsUrl(guildId), postJson({ manageServer: change.manageServer, roleIds: change.roleIds }));
 }
 
 async function ask(fetchFn: typeof fetch, url: string, init: RequestInit): Promise<SettingsAnswer> {
-	let response: Response;
-	let body: unknown;
-	try {
-		response = await fetchFn(url, init);
-		body = await response.json();
-	} catch {
-		// Not the bot's JSON: Cloudflare's page while the bot restarts, or no answer at all.
-		return { ok: false, problem: 'unreachable' };
-	}
-	if (response.ok) {
-		return isSettings(body) ? { ok: true, settings: body } : { ok: false, problem: 'failed' };
-	}
-	return { ok: false, problem: problemOf(response.status, body) };
-}
-
-function problemOf(status: number, body: unknown): SettingsProblem {
-	if (status === 401) return 'signed-out';
-	if (status === 404) return 'not-found';
-	if (status === 429) return 'too-many-requests';
-	const error = typeof body === 'object' && body !== null && 'error' in body ? body.error : undefined;
-	if (error === 'unknown-role' || error === 'too-many-roles') return error;
-	return 'failed';
+	const answer = await askBot(fetchFn, url, init, isSettings, namedErrors(['unknown-role', 'too-many-roles']));
+	return answer.ok ? { ok: true, settings: answer.value } : answer;
 }
 
 function isSettings(body: unknown): body is UsernameSettings {
-	if (typeof body !== 'object' || body === null) return false;
-	const value = body as Record<string, unknown>;
+	if (!isRecord(body)) return false;
 	return (
-		typeof value['manageServer'] === 'boolean' &&
-		Array.isArray(value['roleIds']) &&
-		value['roleIds'].every((id) => typeof id === 'string') &&
-		Array.isArray(value['choices']) &&
-		value['choices'].every(
+		typeof body['manageServer'] === 'boolean' &&
+		Array.isArray(body['roleIds']) &&
+		body['roleIds'].every((id) => typeof id === 'string') &&
+		Array.isArray(body['choices']) &&
+		body['choices'].every(
 			(choice: unknown) =>
 				typeof choice === 'object' &&
 				choice !== null &&
 				typeof (choice as Record<string, unknown>)['id'] === 'string' &&
 				typeof (choice as Record<string, unknown>)['name'] === 'string',
 		) &&
-		typeof value['maxRoles'] === 'number'
+		typeof body['maxRoles'] === 'number'
 	);
 }

@@ -1,3 +1,4 @@
+import { askBot, isRecord, namedErrors, postJson } from './api.ts';
 import { collectionUrl, type CollectionItem } from './collections.ts';
 
 // A moderator's edit of another member's entries on the collections page
@@ -67,7 +68,7 @@ export type SaveProblem =
 	| 'unreachable'
 	| 'failed';
 
-const NAMED_ERRORS = new Set<string>([
+const NAMED_ERRORS = [
 	'timed-out',
 	'not-moderator',
 	'members-changed',
@@ -78,13 +79,11 @@ const NAMED_ERRORS = new Set<string>([
 	'member-left',
 	'member-cannot-see',
 	'unavailable',
-]);
-
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+] as const;
 
 function isSaveResult(body: unknown): body is SaveResult {
 	return (
-		isObject(body) &&
+		isRecord(body) &&
 		typeof body['changed'] === 'number' &&
 		typeof body['skipped'] === 'number' &&
 		typeof body['told'] === 'boolean'
@@ -103,7 +102,7 @@ export interface TakeOutResult {
 
 function isTakeOutResult(body: unknown): body is TakeOutResult {
 	return (
-		isObject(body) &&
+		isRecord(body) &&
 		typeof body['entries'] === 'number' &&
 		(body['notice'] === 'sent' || body['notice'] === 'refused' || body['notice'] === 'left-server')
 	);
@@ -112,34 +111,13 @@ function isTakeOutResult(body: unknown): body is TakeOutResult {
 export type TakeOutAnswer = { ok: true; value: TakeOutResult } | { ok: false; problem: SaveProblem };
 
 // A moderator's request about one member: a Save and a Take out are refused alike.
-async function postAboutMember<T>(
+function postAboutMember<T>(
 	url: string,
 	body: object,
 	isResult: (body: unknown) => body is T,
 	fetchFn: typeof fetch,
 ): Promise<{ ok: true; value: T } | { ok: false; problem: SaveProblem }> {
-	let response: Response;
-	let answer: unknown;
-	try {
-		response = await fetchFn(url, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(body),
-		});
-		answer = await response.json();
-	} catch {
-		// Not the bot's JSON: Cloudflare's page while the bot restarts, or no answer at all.
-		return { ok: false, problem: 'unreachable' };
-	}
-	if (response.ok) return isResult(answer) ? { ok: true, value: answer } : { ok: false, problem: 'failed' };
-	if (response.status === 401) return { ok: false, problem: 'signed-out' };
-	if (response.status === 404) return { ok: false, problem: 'not-found' };
-	if (response.status === 429) return { ok: false, problem: 'too-many-requests' };
-	const error = isObject(answer) ? answer['error'] : undefined;
-	return {
-		ok: false,
-		problem: typeof error === 'string' && NAMED_ERRORS.has(error) ? (error as SaveProblem) : 'failed',
-	};
+	return askBot(fetchFn, url, postJson(body), isResult, namedErrors(NAMED_ERRORS));
 }
 
 export function saveMemberEntries(

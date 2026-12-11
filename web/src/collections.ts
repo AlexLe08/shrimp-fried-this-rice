@@ -1,3 +1,5 @@
+import { askBot, isRecord, postJson } from './api.ts';
+
 /** A server's collection, as `GET /api/servers/<id>/collections` lists it. */
 export interface CollectionSummary {
 	id: number;
@@ -92,42 +94,24 @@ export type CollectionsProblem =
 
 export type Answer<T> = { ok: true; value: T } | { ok: false; problem: CollectionsProblem };
 
-function problemOf(status: number, body: unknown): CollectionsProblem {
-	if (status === 401) return 'signed-out';
-	if (status === 404) return 'not-found';
-	if (status === 429) return 'too-many-requests';
-	const error = typeof body === 'object' && body !== null && 'error' in body ? body.error : undefined;
-	if (status === 403 && (error === 'timed-out' || error === 'not-joined')) return error;
-	return 'failed';
-}
-
 async function ask<T>(
 	fetchFn: typeof fetch,
 	url: string,
 	init: RequestInit,
 	valid: (body: unknown) => body is T,
 ): Promise<Answer<T>> {
-	let response: Response;
-	let body: unknown;
-	try {
-		response = await fetchFn(url, init);
-		body = await response.json();
-	} catch {
-		// Not the bot's JSON: Cloudflare's page while the bot restarts, or no answer at all.
-		return { ok: false, problem: 'unreachable' };
-	}
-	if (!response.ok) return { ok: false, problem: problemOf(response.status, body) };
-	return valid(body) ? { ok: true, value: body } : { ok: false, problem: 'failed' };
+	return askBot(fetchFn, url, init, valid, (status, body) => {
+		const error = body['error'];
+		return status === 403 && (error === 'timed-out' || error === 'not-joined') ? error : undefined;
+	});
 }
-
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 function isCollectionList(body: unknown): body is { collections: CollectionSummary[] } {
 	return (
-		isObject(body) &&
+		isRecord(body) &&
 		Array.isArray(body['collections']) &&
 		body['collections'].every(
-			(c: unknown) => isObject(c) && typeof c['id'] === 'number' && typeof c['name'] === 'string',
+			(c: unknown) => isRecord(c) && typeof c['id'] === 'number' && typeof c['name'] === 'string',
 		)
 	);
 }
@@ -149,7 +133,7 @@ export async function loadCollections(guildId: string, fetchFn: typeof fetch = f
 }
 
 function isJoinResult(body: unknown): body is { joined: boolean } {
-	return isObject(body) && typeof body['joined'] === 'boolean';
+	return isRecord(body) && typeof body['joined'] === 'boolean';
 }
 
 /**
@@ -178,7 +162,7 @@ export interface TickResult {
 }
 
 function isTickResult(body: unknown): body is TickResult {
-	return isObject(body) && typeof body['changed'] === 'number' && typeof body['skipped'] === 'number';
+	return isRecord(body) && typeof body['changed'] === 'number' && typeof body['skipped'] === 'number';
 }
 
 /**
@@ -196,12 +180,7 @@ export function sendTicks(
 	return ask(
 		fetchFn,
 		`${collectionUrl(guildId, collectionId)}/entries`,
-		{
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(batch),
-			keepalive: true,
-		},
+		postJson(batch, { keepalive: true }),
 		isTickResult,
 	);
 }

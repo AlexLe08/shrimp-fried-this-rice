@@ -3,6 +3,9 @@
 // dashboard/automationsApi.ts, the page's changes, and each automation in
 // words.
 
+import { askBot, isRecord, namedErrors, postJson } from './api.ts';
+import type { ChannelChoice, RoleChoice as OfferedRole } from './choices.ts';
+
 export type Trigger =
 	{ kind: 'member_joined' } | { kind: 'role_gained'; roleId: string } | { kind: 'role_lost'; roleId: string };
 
@@ -42,20 +45,14 @@ export interface AutomationSummary {
 	runsUnderWay: number;
 }
 
-export interface RoleChoice {
-	id: string;
-	name: string;
+export interface RoleChoice extends OfferedRole {
 	/** Whether this admin could give or take it in Discord themselves. */
 	canGive: boolean;
 	/** Whether the bot can give or take it now: Manage Roles, and the role below the bot's highest. */
 	botCanGive: boolean;
 }
 
-export interface ChannelChoice {
-	id: string;
-	name: string;
-	botCanPost: boolean;
-}
+export type { ChannelChoice };
 
 /** What the page shows, for this admin. */
 export interface AutomationsPage {
@@ -103,28 +100,9 @@ export function deleteAutomation(
 }
 
 async function send(fetchFn: typeof fetch, url: string, body: unknown): Promise<AutomationsAnswer> {
-	let response: Response;
-	let answer: unknown;
-	try {
-		response = await fetchFn(url, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(body),
-		});
-		answer = await response.json();
-	} catch {
-		// Not the bot's JSON: Cloudflare's page while the bot restarts, or no answer at all.
-		return { ok: false, problem: 'unreachable' };
-	}
-	if (response.ok) return isPage(answer) ? { ok: true, page: answer } : { ok: false, problem: 'failed' };
-	if (response.status === 401) return { ok: false, problem: 'signed-out' };
-	if (response.status === 404) return { ok: false, problem: 'not-found' };
-	if (response.status === 429) return { ok: false, problem: 'too-many-requests' };
-	const error = isRecord(answer) ? answer['error'] : undefined;
-	return { ok: false, problem: error === 'role-not-yours' ? 'role-not-yours' : 'failed' };
+	const answer = await askBot(fetchFn, url, postJson(body), isPage, namedErrors(['role-not-yours']));
+	return answer.ok ? { ok: true, page: answer.value } : answer;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 /** Enough of the page to show it; the stream's data is the bot's own, so its shape is trusted past this. */
 export function isPage(body: unknown): body is AutomationsPage {
@@ -282,49 +260,41 @@ export async function saveAutomation(
 	fetchFn: typeof fetch = fetch,
 ): Promise<SaveAnswer> {
 	const url = id === null ? automationsUrl(guildId) : `${automationsUrl(guildId)}/${id}`;
-	let response: Response;
-	let answer: unknown;
-	try {
-		response = await fetchFn(url, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ name, spec }),
-		});
-		answer = await response.json();
-	} catch {
-		return { ok: false, problem: { kind: 'unreachable' } };
-	}
-	if (response.ok) return isPage(answer) ? { ok: true, page: answer } : { ok: false, problem: { kind: 'failed' } };
-	if (response.status === 401) return { ok: false, problem: { kind: 'signed-out' } };
-	if (response.status === 404) return { ok: false, problem: { kind: 'not-found' } };
-	if (response.status === 429) return { ok: false, problem: { kind: 'too-many-requests' } };
-	const body = isRecord(answer) ? answer : {};
+	const answer = await askBot(fetchFn, url, postJson({ name, spec }), isPage, saveRefusal);
+	if (answer.ok) return { ok: true, page: answer.value };
+	return { ok: false, problem: typeof answer.problem === 'string' ? { kind: answer.problem } : answer.problem };
+}
+
+/** The bot's refusals of a save, with what each names. */
+function saveRefusal(_status: number, body: Record<string, unknown>): SaveProblem | undefined {
 	const text = (key: string) => {
 		const value = body[key];
 		return typeof value === 'string' ? value : '';
 	};
 	switch (body['error']) {
 		case 'invalid-spec':
-			return { ok: false, problem: { kind: 'invalid-spec', path: text('path'), problem: text('problem') } };
+			return { kind: 'invalid-spec', path: text('path'), problem: text('problem') };
 		case 'unknown-role':
-			return { ok: false, problem: { kind: 'unknown-role', roleId: text('roleId') } };
+			return { kind: 'unknown-role', roleId: text('roleId') };
 		case 'role-not-yours':
-			return { ok: false, problem: { kind: 'role-not-yours', roleId: text('roleId') } };
+			return { kind: 'role-not-yours', roleId: text('roleId') };
 		case 'unusable-channel':
-			return { ok: false, problem: { kind: 'unusable-channel', channelId: text('channelId') } };
+			return { kind: 'unusable-channel', channelId: text('channelId') };
 		case 'duplicate':
-			return { ok: false, problem: { kind: 'duplicate' } };
+			return { kind: 'duplicate' };
 		case 'invalid-name':
-			return { ok: false, problem: { kind: 'invalid-name' } };
+			return { kind: 'invalid-name' };
 		case 'limit':
-			return { ok: false, problem: { kind: 'limit' } };
+			return { kind: 'limit' };
 		case 'loop': {
 			const names = body['names'];
-			const list = Array.isArray(names) ? names.filter((name): name is string => typeof name === 'string') : [];
-			return { ok: false, problem: { kind: 'loop', names: list } };
+			return {
+				kind: 'loop',
+				names: Array.isArray(names) ? names.filter((name): name is string => typeof name === 'string') : [],
+			};
 		}
 		default:
-			return { ok: false, problem: { kind: 'failed' } };
+			return undefined;
 	}
 }
 
