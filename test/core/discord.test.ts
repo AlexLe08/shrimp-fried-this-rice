@@ -7,8 +7,11 @@ import {
 	discordTime,
 	fitLines,
 	fitTo,
+	highestFirst,
+	isAbove,
 	isNoLongerMember,
 	isRefusedByDiscord,
+	isSnowflake,
 	rankChoices,
 	replyEphemeral,
 	DISCORD_MESSAGE_LIMIT,
@@ -142,5 +145,46 @@ describe('rankChoices', () => {
 	it("offers everything for nothing typed, up to Discord's 25", () => {
 		const items = Array.from({ length: 30 }, (_, i) => `item${String(i).padStart(2, '0')}`);
 		expect(rankChoices(items, '', key)).toEqual(items.slice(0, MAX_CHOICES));
+	});
+});
+
+describe('isAbove', () => {
+	it('goes by position, and between equal positions the older (lower ID) role is above', () => {
+		expect(isAbove({ id: '20', position: 5 }, { id: '10', position: 4 })).toBe(true);
+		expect(isAbove({ id: '10', position: 5 }, { id: '20', position: 5 })).toBe(true);
+		expect(isAbove({ id: '20', position: 5 }, { id: '10', position: 5 })).toBe(false);
+		expect(isAbove({ id: '10', position: 5 }, { id: '10', position: 5 })).toBe(false);
+	});
+});
+
+describe('highestFirst', () => {
+	it('lists roles highest first, the older of two at one position first', () => {
+		const roles = [
+			{ id: '30', position: 1 },
+			{ id: '20', position: 5 },
+			{ id: '10', position: 5 },
+			{ id: '40', position: 9 },
+		];
+		expect(roles.sort(highestFirst).map((role) => role.id)).toEqual(['40', '10', '20', '30']);
+	});
+});
+
+describe('isSnowflake', () => {
+	it('takes 17 to 20 digits as a string', () => {
+		expect(isSnowflake('12345678901234567')).toBe(true);
+		expect(isSnowflake('12345678901234567890')).toBe(true);
+	});
+
+	it('refuses anything else', () => {
+		for (const value of [
+			'1234567890123456',
+			'123456789012345678901',
+			'1234567890123456a',
+			' 12345678901234567',
+			123456789012345678,
+			null,
+		]) {
+			expect(isSnowflake(value)).toBe(false);
+		}
 	});
 });

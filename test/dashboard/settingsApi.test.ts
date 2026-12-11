@@ -122,6 +122,33 @@ describe('GET /api/servers/:guildId/settings (decision 0025)', () => {
 		expect(await response.json()).toEqual({ error: 'not-found' });
 	});
 
+	it('lists two roles at one position older (lower ID) first, as Discord does', async () => {
+		const guild = fakeGuild(
+			'g1',
+			'Shrimp Hall',
+			{ 'u-owner': false },
+			{},
+			{
+				ownerId: 'u-owner',
+				serverRoles: {
+					'222222222222222222': { name: 'Newer', position: 3 },
+					'111111111111111111': { name: 'Older', position: 3 },
+					g1: '@everyone',
+				},
+			},
+		);
+		const app = createApp({ auth, client: fakeClient([guild]), now: () => NOW });
+
+		const response = await app.request(path, { headers: signedIn('u-owner') });
+
+		expect(await response.json()).toMatchObject({
+			choices: [
+				{ id: '111111111111111111', name: 'Older' },
+				{ id: '222222222222222222', name: 'Newer' },
+			],
+		});
+	});
+
 	it('leaves out a role the server no longer has', async () => {
 		saveRoles(['r-admin', 'r-gone'], ['r-mod']);
 

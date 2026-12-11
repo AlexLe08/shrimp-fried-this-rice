@@ -5,10 +5,9 @@
 // are here: command, button and message triggers join the unions as they're
 // built, each a new kind rather than a migration.
 
-export const SPEC_VERSION = 1;
+import { DISCORD_MESSAGE_LIMIT, isSnowflake } from '../core/discord.ts';
 
-/** A Discord snowflake as the API sends it. */
-const SNOWFLAKE = /^\d{17,20}$/;
+export const SPEC_VERSION = 1;
 
 // Shape limits. A server's own limits (how many automations, names) are
 // storage.ts's.
@@ -21,8 +20,6 @@ export const MAX_STEPS = 10;
  */
 export const MAX_POSTS = 3;
 export const MAX_ROLES_PER_LIST = 10;
-/** Discord's limit for a message's content. */
-export const MAX_MESSAGE_LENGTH = 2000;
 /** A year, the longest a run waits in all (the plan's Waits). */
 export const MAX_WAIT_MINUTES = 365 * 24 * 60;
 
@@ -97,7 +94,7 @@ function kindOf(value: unknown, path: string, kinds: readonly string[]): string 
 }
 
 function snowflake(value: unknown, path: string): string {
-	if (typeof value !== 'string' || !SNOWFLAKE.test(value)) throw new Invalid(path, 'must be a Discord ID');
+	if (!isSnowflake(value)) throw new Invalid(path, 'must be a Discord ID');
 	return value;
 }
 
@@ -169,8 +166,8 @@ function step(value: unknown, path: string): Step {
 		case 'post': {
 			const fields = object(value, path, ['kind', 'channelId', 'message']);
 			const message = fields['message'];
-			if (typeof message !== 'string' || message.trim() === '' || message.length > MAX_MESSAGE_LENGTH) {
-				throw new Invalid(`${path}.message`, `must be 1 to ${MAX_MESSAGE_LENGTH} characters`);
+			if (typeof message !== 'string' || message.trim() === '' || message.length > DISCORD_MESSAGE_LIMIT) {
+				throw new Invalid(`${path}.message`, `must be 1 to ${DISCORD_MESSAGE_LIMIT} characters`);
 			}
 			return { kind, channelId: snowflake(fields['channelId'], `${path}.channelId`), message };
 		}
@@ -192,6 +189,11 @@ function list<T>(
 		throw new Invalid(path, `must list ${min} to ${max}`);
 	}
 	return value.map((item, i) => each(item, `${path}[${i}]`));
+}
+
+/** The minutes a run waits before the step at `index`: all of them, at the steps' length. */
+export function minutesWaitedBefore(spec: Pick<AutomationSpec, 'steps'>, index: number): number {
+	return spec.steps.slice(0, index).reduce((total, s) => total + (s.kind === 'wait' ? s.minutes : 0), 0);
 }
 
 function conditionRoles(c: Condition): string[] {
@@ -250,8 +252,7 @@ export function parseSpec(value: unknown): SpecResult {
 		if (spec.steps.filter((s) => s.kind === 'post').length > MAX_POSTS) {
 			throw new Invalid('spec.steps', `must post at most ${MAX_POSTS} times`);
 		}
-		const waited = spec.steps.reduce((total, s) => total + (s.kind === 'wait' ? s.minutes : 0), 0);
-		if (waited > MAX_WAIT_MINUTES) {
+		if (minutesWaitedBefore(spec, spec.steps.length) > MAX_WAIT_MINUTES) {
 			throw new Invalid('spec.steps', `must wait ${MAX_WAIT_MINUTES} minutes (a year) at most in all`);
 		}
 		return { ok: true, spec };

@@ -7,14 +7,19 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-11 by claude
 - Issue: none
-- Branch: `claude/docs-automation-commands-record`, docs only: command
-  triggers taken out of the automations plan (the owner, 2026-12-11:
-  automations stay dashboard-only; a slash command builder would be a
-  feature of its own). The proposed record 0029 is withdrawn; the plan
-  and roadmap say so. Finished; the PR waits on review.
-- Done: #177, role steps and join roles, the last change on `main`.
-- Next: the roadmap's next item after automations, Lodestone news and
-  scheduled events (Track C). Not tried live from R6: a join role after
-  screening, a chain with the box on and off, a role above the bot
-  pausing.
+- Branch: `claude/refactor-shared-discord-values`, PR 1 of the refactor
+  after automations (the owner, 2026-12-11): shared Discord values in
+  `core/discord.ts` (`isSnowflake`, `isAbove`, `highestFirst`,
+  `DISCORD_MESSAGE_LIMIT` in the spec) and `minutesWaitedBefore`.
+  Finished; the PR waits on review.
+- Done: #178, the last change on `main`.
+- Next: the rest of the series the owner approved, each its own PR:
+  2, one request-body reader (`fieldsOf`) for the dashboard's JSON
+  APIs; 3, channel choices for any feature out of
+  `settings/noticesChannel.ts` into `core/`; 4, one request helper and
+  shared choice types in `web/`; 5, the automations routes out of
+  `dashboard/app.ts`. Then three settings moved onto the server
+  settings page (the owner, 2026-12-11): who sees usernames on the
+  collections page, `/recruit config`'s channel and role, and
+  `/reminder master`.
 - Open questions: none.

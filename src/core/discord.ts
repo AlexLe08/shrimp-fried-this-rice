@@ -9,6 +9,32 @@ import {
 // Discord refuses a message or reply longer than this.
 export const DISCORD_MESSAGE_LIMIT = 2000;
 
+/** A Discord ID (snowflake) as the API sends it: 17 to 20 digits. */
+export function isSnowflake(value: unknown): value is string {
+	return typeof value === 'string' && /^\d{17,20}$/.test(value);
+}
+
+/** What the role order reads of a role; discord.js's Role fits it. */
+export interface RankedRole {
+	id: string;
+	position: number;
+}
+
+/**
+ * Whether role `a` sits above role `b` in Discord's hierarchy: by position,
+ * and between equal positions the older (lower ID) above, as discord.js's
+ * comparePositions has it.
+ */
+export function isAbove(a: RankedRole, b: RankedRole): boolean {
+	if (a.position !== b.position) return a.position > b.position;
+	return /^\d+$/.test(a.id) && /^\d+$/.test(b.id) && BigInt(a.id) < BigInt(b.id);
+}
+
+/** A sort comparator listing roles highest first, as Discord lists them. */
+export function highestFirst(a: RankedRole, b: RankedRole): number {
+	return isAbove(a, b) ? -1 : isAbove(b, a) ? 1 : 0;
+}
+
 // Code shows its text as typed, so a mention, link or emoji in it is only text.
 export const CODE = /```[\s\S]*?```|`[^`\n]*`/g;
 
