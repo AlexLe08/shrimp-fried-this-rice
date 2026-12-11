@@ -1297,7 +1297,9 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	// All of the server's reminders on or off, as /reminder master does
 	// (decision 0030). The status embed is rebuilt after answering, as the
-	// command does after its reply: it asks Discord, and logs its own failures.
+	// command does after its reply: it asks Discord, and logs its own failures;
+	// one finishing after shutdown has closed the database fails, logged, as
+	// the automations' seed does.
 	app.get('/api/servers/:guildId/settings/reminders', requires('admin'), (c) =>
 		c.json({ enabled: isGuildMasterEnabled(c.get('server').id) }),
 	);
