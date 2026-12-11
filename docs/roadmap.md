@@ -1888,7 +1888,11 @@ Later item), not a follow-up.
   for an object their own way). In `/app`, one way of asking the bot,
   `web/src/api.ts` (`askBot`, `namedErrors`, `postJson`, `isRecord`), in
   place of seven modules' copies, each module keeping its own answers;
-  and the role and channel choices' types in `web/src/choices.ts`.
+  and the role and channel choices' types in `web/src/choices.ts`. Then
+  the channels an admin may point the bot at, in `core/postChannels.ts`
+  (`channelChoices`, `adminMayChoose`, `botCanPostIn`, `memberCanView`):
+  the Automations page's post steps used the notices channel's, from
+  `settings/noticesChannel.ts`, which keeps the setting itself.
 
 ## Next up
 

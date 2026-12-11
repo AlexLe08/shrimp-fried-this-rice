@@ -255,6 +255,7 @@ src/
     liveUpdates.ts        # the in-process notifier: an area tells a topic (a collection's) after a write, and the dashboard's open streams listening to it read again
     memberNames.ts        # members' names asked of Discord by ID: 100 per request, 20 requests a minute in all, answers kept 10 minutes
     usernames.ts          # an "Unknown member"'s username asked of Discord by ID (Get User), for those who may see usernames: 10 a minute in all, answers kept an hour
+    postChannels.ts       # the channels an admin may point the bot at (text or announcement, theirs to view and send in), for the notices channel and automations' posts; whether the bot can post there, and whether a member can view one
     discord.ts            # shared Discord helpers: Discord IDs, roles in Discord's order (highest first, the older of a tie first), ephemeral replies, timestamps, fitting text under Discord's limits, refused requests, failures described without their URL, members gone, autocomplete ranking
     types/
       command.ts          # shared Command interface
@@ -305,7 +306,7 @@ src/
   settings/               # a server's settings every feature reads (decision 0025)
     storage.ts            # whether Manage Server counts as admin, the notices channel, and the admin and moderator roles (one tier a role)
     tiers.ts              # a member's tiers from those: admin, moderator, and who may change the admins (the owner and Administrators)
-    noticesChannel.ts     # the notices channel: which channels an admin may choose (text or announcement, theirs to view and send in), whether the bot can post there, and the setting as one admin sees it
+    noticesChannel.ts     # the notices channel: the setting as one admin sees it, and the channel a moderator's Save posts in (which channels may be chosen is core/postChannels.ts's)
     commandAccess.ts      # the admin commands' tiers, which roles of each tier can't use them in Discord (by Discord's flowchart), and reading a server's command permissions with the bot's token
     events/
       guildDelete.ts      # deletes the server's settings when the bot leaves it (not on an outage)
@@ -461,6 +462,7 @@ test/
     customEmoji.test.ts             # which custom emoji are warned about, per server, channel permission and DM
     confirm.test.ts                 # Confirm, Cancel, no answer within a minute, only the caller's click, other failures let through
     discord.test.ts                 # the shared Discord helpers in core/discord.ts
+    postChannels.test.ts            # the channels an admin may choose (text and announcement, theirs to view and send in), the bot's own, a member's view
     events/
       ready.test.ts
       interactionCreate.test.ts     # includes a direct regression test for the production crash incident
