@@ -1,4 +1,5 @@
 import { askBot, isRecord, postJson } from './api.ts';
+
 /** A server's collection, as `GET /api/servers/<id>/collections` lists it. */
 export interface CollectionSummary {
 	id: number;
