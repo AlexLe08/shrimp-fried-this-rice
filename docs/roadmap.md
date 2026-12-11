@@ -1892,7 +1892,11 @@ Later item), not a follow-up.
   the channels an admin may point the bot at, in `core/postChannels.ts`
   (`channelChoices`, `adminMayChoose`, `botCanPostIn`, `memberCanView`):
   the Automations page's post steps used the notices channel's, from
-  `settings/noticesChannel.ts`, which keeps the setting itself.
+  `settings/noticesChannel.ts`, which keeps the setting itself. Last,
+  the Automations routes out of `dashboard/app.ts` (2006 lines), word
+  for word, into `dashboard/automationsRoutes.ts`, registered as the
+  Minecraft helper's are, with what they share with the other routes
+  passed in.
 
 ## Next up
 
