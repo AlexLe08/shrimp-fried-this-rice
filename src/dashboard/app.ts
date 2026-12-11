@@ -105,7 +105,9 @@ import { dashboardEntriesNotice, memberRemovedNotice } from '../collections/mess
 import { MAX_IMPORT_BYTES, importCatalog } from '../collections/catalog.ts';
 import { exportCsv, exportFileName, readExport } from '../collections/exportCsv.ts';
 import { highestFirst, isNoLongerMember } from '../core/discord.ts';
-import { jsonBody, notJson, readEnabled } from './requestBody.ts';
+import { fieldsOf, jsonBody, notJson, readEnabled } from './requestBody.ts';
+import { followUpRefusal, followUpsPage, readFollowUpChange } from '../ffxiv/recruit/followUpSettings.ts';
+import { getRecruitSettings, setRecruitSettings } from '../ffxiv/recruit/storage.ts';
 import { commandAccessIn, type AccessRole, type CommandOverridesReader } from '../settings/commandAccess.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
@@ -255,6 +257,8 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/settings/command-access': 'admin',
 	'GET /api/servers/:guildId/settings/notices-channel': 'admin',
 	'POST /api/servers/:guildId/settings/notices-channel': 'admin',
+	'GET /api/servers/:guildId/settings/follow-ups': 'admin',
+	'POST /api/servers/:guildId/settings/follow-ups': 'admin',
 	'GET /api/servers/:guildId/settings/reminders': 'admin',
 	'POST /api/servers/:guildId/settings/reminders': 'admin',
 	'GET /api/servers/:guildId/automations': 'admin',
@@ -1293,6 +1297,37 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		}
 		setNoticesChannel(server.id, sent.channelId);
 		return c.json(noticesChannelOf(guild, admin, sent.channelId));
+	});
+
+	// Trial member follow-ups, as /recruit config sets them (decision 0030).
+	// Which channels and roles the admin may choose depends on their own
+	// permissions, which the 30 s answer doesn't hold, so they're fetched
+	// afresh, as for the notices channel.
+	app.get('/api/servers/:guildId/settings/follow-ups', requires('admin'), async (c) => {
+		const server = c.get('server');
+		const guild = guildIn(server.id);
+		// Read before Discord is asked, which may answer after shutdown has
+		// closed the database.
+		const settings = getRecruitSettings(server.id);
+		const admin = guild && (await freshMember(guild, c.get('session').user_id));
+		if (!guild || !admin) return notFound(c);
+		return c.json(followUpsPage(guild, admin, settings));
+	});
+
+	app.post('/api/servers/:guildId/settings/follow-ups', requires('admin'), settingsLimit, async (c) => {
+		const server = c.get('server');
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const change = readFollowUpChange(fieldsOf(body));
+		if (!change) return c.json({ error: 'invalid' }, 400);
+		const fresh = await freshRights(c);
+		const guild = guildIn(server.id);
+		const admin = fresh?.admin && guild ? await freshMember(guild, c.get('session').user_id) : null;
+		if (!guild || !admin) return notFound(c);
+		const refusal = followUpRefusal(guild, admin, change);
+		if (refusal) return c.json({ error: refusal }, 400);
+		const saved = setRecruitSettings(server.id, change);
+		return c.json(followUpsPage(guild, admin, saved));
 	});
 
 	// All of the server's reminders on or off, as /reminder master does
