@@ -7,15 +7,14 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-11 by claude
 - Issue: none
-- Branch: `claude/refactor-shared-discord-values`, PR 1 of the refactor
-  after automations (the owner, 2026-12-11): shared Discord values in
-  `core/discord.ts` (`isSnowflake`, `isAbove`, `highestFirst`,
-  `DISCORD_MESSAGE_LIMIT` in the spec) and `minutesWaitedBefore`.
-  Finished; the PR waits on review.
+- Branch: `claude/refactor-dashboard-body-reader`, PR 2 of the refactor
+  after automations (the owner, 2026-12-11), stacked on PR 1
+  (`claude/refactor-shared-discord-values`, #179): `/api`'s body
+  helpers in `dashboard/requestBody.ts`. Finished; the PR waits on
+  review.
 - Done: #178, the last change on `main`.
 - Next: the rest of the series the owner approved, each its own PR:
-  2, one request-body reader (`fieldsOf`) for the dashboard's JSON
-  APIs; 3, channel choices for any feature out of
+  3, channel choices for any feature out of
   `settings/noticesChannel.ts` into `core/`; 4, one request helper and
   shared choice types in `web/`; 5, the automations routes out of
   `dashboard/app.ts`. Then three settings moved onto the server

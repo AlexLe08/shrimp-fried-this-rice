@@ -126,6 +126,7 @@ import { dashboardEntriesNotice, memberRemovedNotice } from '../collections/mess
 import { MAX_IMPORT_BYTES, importCatalog } from '../collections/catalog.ts';
 import { exportCsv, exportFileName, readExport } from '../collections/exportCsv.ts';
 import { highestFirst, isNoLongerMember } from '../core/discord.ts';
+import { jsonBody, notJson } from './requestBody.ts';
 import { tiersOf } from '../settings/tiers.ts';
 import { commandAccessIn, type AccessRole, type CommandOverridesReader } from '../settings/commandAccess.ts';
 import { reminderState } from '../reminders/reminderState.ts';
@@ -599,14 +600,6 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const id = c.req.param('collectionId') ?? '';
 		return /^\d{1,15}$/.test(id) ? Number(id) : null;
 	};
-
-	// /api's writes take only JSON (the CSV import aside), which a page
-	// elsewhere can't send without the browser asking first. The body is read
-	// before Discord is asked; undefined if it wasn't sent as JSON, null if it
-	// doesn't parse.
-	const jsonBody = async (c: Context<Env>) =>
-		c.req.header('content-type')?.startsWith('application/json') ? await c.req.json().catch(() => null) : undefined;
-	const notJson = (c: Context<Env>) => c.json({ error: 'unsupported-content-type' }, 415);
 
 	// The member afresh before a write (decision 0012): leaving, a timeout or a
 	// role taken away within the 30 s answer counts. A member in timeout is

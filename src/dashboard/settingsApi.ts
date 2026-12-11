@@ -1,5 +1,6 @@
 import { isSnowflake } from '../core/discord.ts';
 import type { RoleSettings } from '../settings/storage.ts';
+import { fieldsOf } from './requestBody.ts';
 
 // Bounded only: the route checks each against the server's roles.
 const isRoleId = (value: unknown): value is string =>
@@ -16,8 +17,7 @@ const isRoleList = (value: unknown): value is string[] =>
  * and storage's to check (decision 0025).
  */
 export function readRoleSettings(body: unknown): RoleSettings | null {
-	if (typeof body !== 'object' || body === null) return null;
-	const { manageServerIsAdmin, adminRoleIds, moderatorRoleIds } = body as Record<string, unknown>;
+	const { manageServerIsAdmin, adminRoleIds, moderatorRoleIds } = fieldsOf(body);
 	if (typeof manageServerIsAdmin !== 'boolean' || !isRoleList(adminRoleIds) || !isRoleList(moderatorRoleIds)) {
 		return null;
 	}
@@ -30,8 +30,7 @@ export function readRoleSettings(body: unknown): RoleSettings | null {
  * channel is the route's to check, with the channel's permissions.
  */
 export function readNoticesChannel(body: unknown): { channelId: string | null } | null {
-	if (typeof body !== 'object' || body === null) return null;
-	const { channelId } = body as Record<string, unknown>;
+	const { channelId } = fieldsOf(body);
 	if (channelId !== null && !isSnowflake(channelId)) return null;
 	return { channelId };
 }

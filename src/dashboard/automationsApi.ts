@@ -13,6 +13,7 @@ import {
 import { MAX_AUTOMATIONS_PER_GUILD, MAX_AUTOMATION_NAME_LENGTH, type Automation } from '../automations/storage.ts';
 import { adminMayChoose, noticesChannelChoices, type NoticesGuild } from '../settings/noticesChannel.ts';
 import type { DashboardGuild, DashboardMember, DashboardRole } from './access.ts';
+import { fieldsOf } from './requestBody.ts';
 
 // What the Automations page's routes check and send (decision 0028): the
 // body's shape here, the spec's in parseSpec, and against the server here.
@@ -23,16 +24,14 @@ import type { DashboardGuild, DashboardMember, DashboardRole } from './access.ts
  * to check, each saying what's wrong.
  */
 export function readAutomationInput(body: unknown): { name: string; spec: unknown } | null {
-	if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
-	const { name, spec } = body as Record<string, unknown>;
+	const { name, spec } = fieldsOf(body);
 	if (typeof name !== 'string' || spec === undefined) return null;
 	return { name, spec };
 }
 
 /** The switch as the page sends it, `{ enabled }`, or null. */
 export function readEnabled(body: unknown): boolean | null {
-	if (typeof body !== 'object' || body === null) return null;
-	const { enabled } = body as Record<string, unknown>;
+	const { enabled } = fieldsOf(body);
 	return typeof enabled === 'boolean' ? enabled : null;
 }
 

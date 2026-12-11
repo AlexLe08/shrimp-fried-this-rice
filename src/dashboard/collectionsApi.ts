@@ -1,4 +1,5 @@
 import type { CachedMember } from './access.ts';
+import { fieldsOf } from './requestBody.ts';
 import {
 	MAX_ITEMS_PER_COLLECTION,
 	getCategories,
@@ -12,11 +13,6 @@ import {
 	getObtainedCounts,
 	type UsernameSettings,
 } from '../collections/storage.ts';
-
-// A request body's fields, none if it isn't an object, so that each reader's
-// own checks refuse it.
-const fieldsOf = (body: unknown): Record<string, unknown> =>
-	typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
 
 /**
  * A collection as its Catalog page edits it (B8e): its items without anyone's
