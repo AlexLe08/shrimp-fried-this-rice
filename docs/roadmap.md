@@ -1893,7 +1893,7 @@ Later item), not a follow-up.
   (`channelChoices`, `adminMayChoose`, `botCanPostIn`, `memberCanView`):
   the Automations page's post steps used the notices channel's, from
   `settings/noticesChannel.ts`, which keeps the setting itself. Last,
-  the Automations routes out of `dashboard/app.ts` (2006 lines), word
+  the Automations routes out of `dashboard/app.ts` (1993 lines, 1812 after), word
   for word, into `dashboard/automationsRoutes.ts`, registered as the
   Minecraft helper's are, with what they share with the other routes
   passed in.

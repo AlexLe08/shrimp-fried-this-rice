@@ -32,7 +32,7 @@ import { SESSION_COOKIE, sessionFromToken } from './sessions.ts';
 // A spec of ten steps with long messages, and its name: well under 32 KiB.
 const automationLimit = bodyLimit({ maxSize: 32 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
 
-/** What the routes use of createApp's: its clock, streams, guards and member lookups. */
+/** What the routes use of createApp's: its clock, streams, guards, member lookups, 404, a body limit and the seeder. */
 export interface AutomationRouteOptions {
 	now: () => number;
 	streams: LiveStreams;
