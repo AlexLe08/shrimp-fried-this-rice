@@ -1882,7 +1882,10 @@ Later item), not a follow-up.
   the Automations page and Discord do), and the spec's message limit as
   `DISCORD_MESSAGE_LIMIT`; the spec's waits added up once
   (`minutesWaitedBefore`, for `parseSpec`'s year and the runner's
-  `{days}`).
+  `{days}`). Then one reader of `/api`'s JSON bodies,
+  `dashboard/requestBody.ts` (`jsonBody`, `notJson`, and `fieldsOf`, now
+  also behind the automations and settings readers, which each checked
+  for an object their own way).
 
 ## Next up
 
