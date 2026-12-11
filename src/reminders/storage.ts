@@ -54,7 +54,7 @@ export function getGuildSettings(guildId: string): GuildSettings | undefined {
 }
 
 // No row means enabled (the column's default): the row exists only once
-// /reminder master has been used.
+// /reminder master, or the settings page's switch, has been used.
 export function isGuildMasterEnabled(guildId: string): boolean {
 	const settings = getGuildSettings(guildId);
 	return settings ? settings.master_enabled === 1 : true;

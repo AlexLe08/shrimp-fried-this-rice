@@ -2125,7 +2125,8 @@ runtime dependency is the owner's decision.
   is ever found querying another's tables (decision 0004; new tooling,
   so only for a real case).
 - Tidy the schema while pre-release, when a feature touches it:
-  `guild_settings` has no row until `/reminder master` is used, which is
+  `guild_settings` has no row until `/reminder master` (or the settings
+  page's switch) is used, which is
   why the due query needs the `LEFT JOIN` with `NULL` handling; and
   `last_sent_at = 0` stands for "never sent".
 - The status embed after a snooze ends: it's rebuilt only when a reminder
