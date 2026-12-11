@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
 	loadSettings,
 	saveSettings,
@@ -17,7 +17,7 @@ function problemText(problem: SettingsProblem, maxRoles: number): string {
 		case 'signed-out':
 			return "You're signed out. Sign in on the dashboard, then open this page again.";
 		case 'not-found':
-			return "Not found. This page is for the server's owner, in a server the bot is in. If that's you, Discord may not have answered: try again in a minute.";
+			return "Not found. Who sees usernames is the server's owner's to choose. If that's you, Discord may not have answered: try again in a minute.";
 		case 'unknown-role':
 			return 'A role you chose is no longer in the server. The list is up to date now: check your choices and save again.';
 		case 'too-many-roles':
@@ -38,12 +38,13 @@ function sameChoices(a: UsernameSettingsChange, b: UsernameSettingsChange): bool
 }
 
 /**
- * The owner's page choosing who sees members' usernames on the collections
- * page (decision 0021). The bot checks everything again on save; what this
- * page enforces (the cap on roles, only roles offered) only saves the owner
- * a refusal.
+ * The owner's section of the settings page choosing who sees members'
+ * usernames on the collections page (decision 0021; on the settings page,
+ * decision 0030). Loaded on its own, as the notices channel is. The bot
+ * checks everything again on save; what this enforces (the cap on roles,
+ * only roles offered) only saves the owner a refusal.
  */
-export function CollectionSettingsPage({ guildId, fetchFn }: { guildId: string; fetchFn?: typeof fetch }) {
+export function UsernamesSection({ guildId, fetchFn }: { guildId: string; fetchFn?: typeof fetch | undefined }) {
 	const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
 	const [form, setForm] = useState<UsernameSettingsChange>({ manageServer: false, roleIds: [] });
 	const [saving, setSaving] = useState(false);
@@ -68,29 +69,36 @@ export function CollectionSettingsPage({ guildId, fetchFn }: { guildId: string; 
 		};
 	}, [guildId, fetchFn, attempt]);
 
-	if (loaded.state === 'loading') return <p>Loading the settings…</p>;
+	if (loaded.state === 'loading')
+		return (
+			<Section>
+				<p>Loading who sees usernames…</p>
+			</Section>
+		);
 
 	if (loaded.state === 'problem') {
 		const final = loaded.problem === 'signed-out' || loaded.problem === 'not-found';
 		return (
-			<section aria-live="polite" className="notice notice-problem">
-				<p>{problemText(loaded.problem, 0)}</p>
-				{final ? (
-					<p>
-						<a href="/">Go to the dashboard</a>
-					</p>
-				) : (
-					<button
-						type="button"
-						onClick={() => {
-							setLoaded({ state: 'loading' });
-							setAttempt((count) => count + 1);
-						}}
-					>
-						Try again
-					</button>
-				)}
-			</section>
+			<Section>
+				<div aria-live="polite" className="notice notice-problem">
+					<p>{problemText(loaded.problem, 0)}</p>
+					{final ? (
+						<p>
+							<a href="/">Go to the dashboard</a>
+						</p>
+					) : (
+						<button
+							type="button"
+							onClick={() => {
+								setLoaded({ state: 'loading' });
+								setAttempt((count) => count + 1);
+							}}
+						>
+							Try again
+						</button>
+					)}
+				</div>
+			</Section>
 		);
 	}
 
@@ -137,61 +145,72 @@ export function CollectionSettingsPage({ guildId, fetchFn }: { guildId: string; 
 	};
 
 	return (
-		<form onSubmit={(event) => void save(event)}>
-			<p>
-				The server's owner always sees members' usernames on the collections page. Choose who else does. No one sees
-				them while in timeout.
-			</p>
-			<fieldset disabled={saving}>
-				<legend>Permission</legend>
-				<label>
-					<input
-						type="checkbox"
-						checked={form.manageServer}
-						onChange={(event) => edit({ ...form, manageServer: event.target.checked })}
-					/>{' '}
-					Members with Manage Server
-				</label>
-			</fieldset>
-			<fieldset disabled={saving}>
-				<legend>
-					Roles ({form.roleIds.length} of {saved.maxRoles} chosen)
-				</legend>
-				{saved.choices.length === 0 ? (
-					<p>The server has no roles to choose.</p>
-				) : (
-					<ul className="choices">
-						{saved.choices.map((choice) => (
-							<li key={choice.id}>
-								<label>
-									<input
-										type="checkbox"
-										checked={chosen.has(choice.id)}
-										disabled={!chosen.has(choice.id) && full}
-										onChange={() => toggleRole(choice.id)}
-									/>{' '}
-									{choice.name}
-								</label>
-							</li>
-						))}
-					</ul>
-				)}
-				<p className="hint">
-					Anyone who can give one of these roles can let themselves, or anyone else, see usernames. @everyone and roles
-					an integration holds aren't offered.
+		<Section>
+			<form onSubmit={(event) => void save(event)}>
+				<p>
+					The server's owner always sees members' usernames on the collections page. Choose who else does. No one sees
+					them while in timeout.
 				</p>
-			</fieldset>
-			<button type="submit" disabled={saving || !changed}>
-				{saving ? 'Saving…' : 'Save'}
-			</button>
-			<div aria-live="polite">
-				{notice === 'saved' && (
-					<p className="notice notice-saved">Saved. Open collection pages show the change within a minute or two.</p>
-				)}
-				{notice !== null && notice !== 'saved' && (
-					<p className="notice notice-problem">{problemText(notice, saved.maxRoles)}</p>
-				)}
-			</div>
-		</form>
+				<fieldset disabled={saving}>
+					<legend>Permission</legend>
+					<label>
+						<input
+							type="checkbox"
+							checked={form.manageServer}
+							onChange={(event) => edit({ ...form, manageServer: event.target.checked })}
+						/>{' '}
+						Members with Manage Server
+					</label>
+				</fieldset>
+				<fieldset disabled={saving}>
+					<legend>
+						Roles ({form.roleIds.length} of {saved.maxRoles} chosen)
+					</legend>
+					{saved.choices.length === 0 ? (
+						<p>The server has no roles to choose.</p>
+					) : (
+						<ul className="choices">
+							{saved.choices.map((choice) => (
+								<li key={choice.id}>
+									<label>
+										<input
+											type="checkbox"
+											checked={chosen.has(choice.id)}
+											disabled={!chosen.has(choice.id) && full}
+											onChange={() => toggleRole(choice.id)}
+										/>{' '}
+										{choice.name}
+									</label>
+								</li>
+							))}
+						</ul>
+					)}
+					<p className="hint">
+						Anyone who can give one of these roles can let themselves, or anyone else, see usernames. @everyone and
+						roles an integration holds aren't offered.
+					</p>
+				</fieldset>
+				<button type="submit" disabled={saving || !changed}>
+					{saving ? 'Saving…' : 'Save'}
+				</button>
+				<div aria-live="polite">
+					{notice === 'saved' && (
+						<p className="notice notice-saved">Saved. Open collection pages show the change within a minute or two.</p>
+					)}
+					{notice !== null && notice !== 'saved' && (
+						<p className="notice notice-problem">{problemText(notice, saved.maxRoles)}</p>
+					)}
+				</div>
+			</form>
+		</Section>
+	);
+}
+
+function Section({ children }: { children: ReactNode }) {
+	return (
+		<section aria-labelledby="usernames-heading">
+			<h2 id="usernames-heading">Who sees usernames on the collections page</h2>
+			{children}
+		</section>
 	);
 }

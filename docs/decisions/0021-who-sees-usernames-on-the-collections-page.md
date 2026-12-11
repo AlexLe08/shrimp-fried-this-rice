@@ -1,6 +1,6 @@
 # 0021: On the collections page, members' usernames are for the server's owner, the roles they choose, and Manage Server if they allow it
 
-Status: Accepted · 2026-12-04
+Status: Accepted · 2026-12-04; superseded in part by [0030](0030-feature-settings-on-the-server-settings-page.md) (the owner chooses on the settings page)
 
 ## Context
 

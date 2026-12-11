@@ -12,7 +12,6 @@ const ALL: ServerPages = {
 	minecraft: true,
 	minecraftAccounts: true,
 	collections: true,
-	collectionSettings: true,
 };
 const NONE: ServerPages = {
 	settings: false,
@@ -21,7 +20,6 @@ const NONE: ServerPages = {
 	minecraft: false,
 	minecraftAccounts: false,
 	collections: false,
-	collectionSettings: false,
 };
 
 function answering(answer: Response | Error) {
@@ -80,7 +78,6 @@ describe('ServerNav', () => {
 			Automations: `/app/servers/${GUILD}/automations`,
 			'My Minecraft accounts': `/servers/${GUILD}/minecraft/accounts`,
 			Collections: `/app/servers/${GUILD}/collections`,
-			'Who sees usernames': `/app/servers/${GUILD}/collection-settings`,
 			'All your servers': '/servers',
 		});
 	});

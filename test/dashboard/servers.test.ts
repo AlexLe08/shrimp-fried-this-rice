@@ -155,18 +155,15 @@ describe('servers', () => {
 		expect(text).toContain('No servers to show');
 	});
 
-	it("links the owner's choice of who sees usernames, and only for the owner", async () => {
+	it('links the owner to the settings page, where who sees usernames now is, and to no page of its own (decision 0030)', async () => {
 		createCollection('g1', 'FF14 Mounts', NOW);
 		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: true, u2: true }, {}, { ownerId: 'u1' })]);
 
 		const owner = await (await app.request('/servers', { headers: signedIn('u1') })).text();
-		const manager = await (await app.request('/servers', { headers: signedIn('u2') })).text();
 
-		expect(owner).toContain(
-			'<a href="/app/servers/g1/collections">Collections</a> · <a href="/app/servers/g1/collection-settings">Who sees usernames</a>',
-		);
-		expect(manager).toContain('<a href="/app/servers/g1/collections">Collections</a>');
-		expect(manager).not.toContain('collection-settings');
+		expect(owner).toContain('<a href="/app/servers/g1/settings">Settings</a>');
+		expect(owner).toContain('<a href="/app/servers/g1/collections">Collections</a>');
+		expect(owner).not.toContain('collection-settings');
 	});
 
 	it('links both pages of a server to an Administrator who also has the admin role', async () => {

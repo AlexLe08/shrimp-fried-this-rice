@@ -111,8 +111,9 @@ describe('GET /api/servers/:guildId/settings (decision 0025)', () => {
 			choices,
 			maxRoles: MAX_ROLES_PER_TIER,
 			canChangeAdmins: true,
+			isOwner: true,
 		});
-		expect(await byRole.json()).toMatchObject({ canChangeAdmins: false });
+		expect(await byRole.json()).toMatchObject({ canChangeAdmins: false, isOwner: false });
 	});
 
 	it.each(['u-mod', 'u-manager', 'u-plain'])('answers 404 to %s, who is no admin', async (userId) => {
@@ -561,12 +562,11 @@ describe('GET /api/servers/:guildId', () => {
 				minecraft: true,
 				minecraftAccounts: true,
 				collections: true,
-				collectionSettings: true,
 			},
 		});
 	});
 
-	it("gives an admin by role the admins' pages, not the owner's", async () => {
+	it("gives an admin by role the admins' pages", async () => {
 		expect((await pagesFor('u-admin')).pages).toEqual({
 			settings: true,
 			automations: true,
@@ -575,7 +575,6 @@ describe('GET /api/servers/:guildId', () => {
 			minecraftAccounts: false,
 			// With none yet, to create the first (B8e).
 			collections: true,
-			collectionSettings: false,
 		});
 	});
 
@@ -588,7 +587,6 @@ describe('GET /api/servers/:guildId', () => {
 			minecraft: false,
 			minecraftAccounts: true,
 			collections: false,
-			collectionSettings: false,
 		};
 
 		expect((await pagesFor('u-mod')).pages).toEqual(none);

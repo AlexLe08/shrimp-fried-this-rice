@@ -1897,6 +1897,17 @@ Later item), not a follow-up.
   for word, into `dashboard/automationsRoutes.ts`, registered as the
   Minecraft helper's are, with what they share with the other routes
   passed in.
+- **Who sees usernames on the settings page** (2026-12-11, the first of
+  three settings the owner moved onto the server settings page that day;
+  decision 0030, proposed, superseding 0021 in part). The owner's own
+  section of the settings page (`web/src/UsernamesSection.tsx`, from the
+  page it had), shown when the settings answer's new `isOwner` is true
+  and loaded on its own, as the notices channel is; its routes are
+  unchanged. Its page goes: `/app/servers/<id>/collection-settings`
+  opens the settings page, and the navigation (`collectionSettings` out
+  of `GET /api/servers/<id>`'s pages) and `/servers` lose its link. A
+  settings answer from a bot without `isOwner` counts as not the owner.
+  Not tried live.
 
 ## Next up
 

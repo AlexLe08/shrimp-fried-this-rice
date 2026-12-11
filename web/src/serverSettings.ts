@@ -16,6 +16,8 @@ export interface ServerSettings {
 	maxRoles: number;
 	/** The owner or an Administrator: only they may change the admin roles and the switch. */
 	canChangeAdmins: boolean;
+	/** The server's owner, whose section chooses who sees usernames (decision 0030); false from a bot that doesn't say. */
+	isOwner: boolean;
 }
 
 /** What the page sends: the switch and both tiers whole, as the bot replaces them whole. */
@@ -82,13 +84,15 @@ async function ask(fetchFn: typeof fetch, url: string, init: RequestInit): Promi
 		isServerSettings,
 		namedErrors(['unknown-role', 'too-many-roles', 'role-in-both', 'admins-not-yours']),
 	);
-	return answer.ok ? { ok: true, settings: answer.value } : answer;
+	if (!answer.ok) return answer;
+	// A bot from before decision 0030 doesn't say: no owner's section, then.
+	return { ok: true, settings: { ...answer.value, isOwner: answer.value.isOwner === true } };
 }
 
 const isStringList = (value: unknown): value is string[] =>
 	Array.isArray(value) && value.every((item) => typeof item === 'string');
 
-function isServerSettings(body: unknown): body is ServerSettings {
+function isServerSettings(body: unknown): body is Omit<ServerSettings, 'isOwner'> & { isOwner?: unknown } {
 	if (!isRecord(body)) return false;
 	return (
 		typeof body['manageServerIsAdmin'] === 'boolean' &&

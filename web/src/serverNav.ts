@@ -6,7 +6,6 @@ export interface ServerPages {
 	minecraft: boolean;
 	minecraftAccounts: boolean;
 	collections: boolean;
-	collectionSettings: boolean;
 }
 
 export interface ServerSummary {
@@ -21,7 +20,6 @@ const PAGE_KEYS: (keyof ServerPages)[] = [
 	'minecraft',
 	'minecraftAccounts',
 	'collections',
-	'collectionSettings',
 ];
 
 /**

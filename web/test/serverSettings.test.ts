@@ -13,6 +13,7 @@ const SETTINGS: ServerSettings = {
 	],
 	maxRoles: 10,
 	canChangeAdmins: true,
+	isOwner: false,
 };
 
 function answering(response: Response | Error) {
@@ -30,6 +31,17 @@ describe('loadServerSettings', () => {
 
 		expect(await loadServerSettings(GUILD, fetchFn)).toEqual({ ok: true, settings: SETTINGS });
 		expect(fetchFn).toHaveBeenCalledWith(`/api/servers/${GUILD}/settings`, { cache: 'no-store' });
+	});
+
+	it("counts a bot that doesn't say whether the viewer is the owner as not", async () => {
+		const older: Partial<ServerSettings> = { ...SETTINGS };
+		delete older.isOwner;
+
+		expect(await loadServerSettings(GUILD, answering(json(older)))).toEqual({ ok: true, settings: SETTINGS });
+		expect(await loadServerSettings(GUILD, answering(json({ ...older, isOwner: true })))).toEqual({
+			ok: true,
+			settings: { ...SETTINGS, isOwner: true },
+		});
 	});
 
 	it.each([

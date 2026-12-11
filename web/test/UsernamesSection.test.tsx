@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CollectionSettingsPage } from '../src/CollectionSettingsPage.tsx';
+import { UsernamesSection } from '../src/UsernamesSection.tsx';
 import type { UsernameSettings } from '../src/collectionSettings.ts';
 
 const GUILD = '123456789012345678';
@@ -40,14 +40,14 @@ function posted(fetchFn: ReturnType<typeof bot>): unknown[] {
 }
 
 async function renderPage(fetchFn: ReturnType<typeof bot>) {
-	render(<CollectionSettingsPage guildId={GUILD} fetchFn={fetchFn as unknown as typeof fetch} />);
+	render(<UsernamesSection guildId={GUILD} fetchFn={fetchFn as unknown as typeof fetch} />);
 	await screen.findByRole('button', { name: 'Save' });
 }
 
 const checkbox = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
 const save = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Save' });
 
-describe("the owner's collection settings page", () => {
+describe("the owner's section choosing who sees usernames (decision 0030)", () => {
 	afterEach(() => {
 		cleanup();
 	});
@@ -141,7 +141,7 @@ describe("the owner's collection settings page", () => {
 				? new Promise<Response>((resolve) => (answer = resolve))
 				: Promise.resolve(new Response(JSON.stringify(SETTINGS))),
 		);
-		render(<CollectionSettingsPage guildId={GUILD} fetchFn={fetchFn as unknown as typeof fetch} />);
+		render(<UsernamesSection guildId={GUILD} fetchFn={fetchFn as unknown as typeof fetch} />);
 		await screen.findByRole('button', { name: 'Save' });
 
 		fireEvent.click(checkbox('Mods'));
@@ -177,7 +177,7 @@ describe("the owner's collection settings page", () => {
 		[{ status: 401, body: { error: 'signed-out' } }, /You're signed out/],
 		[{ status: 404, body: { error: 'not-found' } }, /^Not found\./],
 	])('sends a visitor who may not load it to the dashboard (%j)', async (answer, text) => {
-		render(<CollectionSettingsPage guildId={GUILD} fetchFn={bot([answer]) as unknown as typeof fetch} />);
+		render(<UsernamesSection guildId={GUILD} fetchFn={bot([answer]) as unknown as typeof fetch} />);
 
 		expect(await screen.findByText(text)).toBeTruthy();
 		expect(screen.getByRole('link', { name: 'Go to the dashboard' }).getAttribute('href')).toBe('/');
@@ -186,7 +186,7 @@ describe("the owner's collection settings page", () => {
 
 	it("offers to try again when the bot didn't answer", async () => {
 		const fetchFn = bot(['down', ok(SETTINGS)]);
-		render(<CollectionSettingsPage guildId={GUILD} fetchFn={fetchFn as unknown as typeof fetch} />);
+		render(<UsernamesSection guildId={GUILD} fetchFn={fetchFn as unknown as typeof fetch} />);
 
 		fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
 

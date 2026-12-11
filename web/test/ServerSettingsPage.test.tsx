@@ -17,6 +17,7 @@ const SETTINGS: ServerSettings = {
 	],
 	maxRoles: 10,
 	canChangeAdmins: true,
+	isOwner: false,
 };
 
 type Answer = { status: number; body: unknown } | 'down';
@@ -32,6 +33,11 @@ const ok = (body: unknown): Answer => ({ status: 200, body });
 function bot(gets: Answer[], posts: Answer[] = [], access: Answer = { status: 503, body: { error: 'unavailable' } }) {
 	const counts = { GET: 0, POST: 0 };
 	return vi.fn((url: string, init?: RequestInit) => {
+		if (url.endsWith('/collection-settings')) {
+			return Promise.resolve(
+				new Response(JSON.stringify({ manageServer: false, roleIds: [], choices: [], maxRoles: 10 })),
+			);
+		}
 		if (url.endsWith('/notices-channel')) {
 			return Promise.resolve(new Response(JSON.stringify({ current: { state: 'unset' }, choices: [] })));
 		}
@@ -68,6 +74,22 @@ const save = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Save' 
 describe('the server settings page (decision 0025)', () => {
 	afterEach(() => {
 		cleanup();
+	});
+
+	it('gives the owner who sees usernames as a section of the page (decision 0030), loaded on its own', async () => {
+		const fetchFn = bot([ok({ ...SETTINGS, isOwner: true })]);
+		await renderPage(fetchFn);
+
+		expect(await screen.findByRole('heading', { name: 'Who sees usernames on the collections page' })).toBeTruthy();
+		expect(fetchFn).toHaveBeenCalledWith(`/api/servers/${GUILD}/collection-settings`, { cache: 'no-store' });
+	});
+
+	it("leaves who sees usernames out for an admin who isn't the owner, and doesn't ask for it", async () => {
+		const fetchFn = bot([ok(SETTINGS)]);
+		await renderPage(fetchFn);
+
+		expect(screen.queryByRole('heading', { name: 'Who sees usernames on the collections page' })).toBeNull();
+		expect(fetchFn.mock.calls.some(([url]) => url.endsWith('/collection-settings'))).toBe(false);
 	});
 
 	it('shows each role in its tier, the switch, and how many of each are chosen', async () => {

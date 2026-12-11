@@ -556,7 +556,6 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 				minecraftAccounts: hasBridges,
 				// An admin's way to create the first (B8e).
 				collections: server.admin || getCollections(server.id).length > 0,
-				collectionSettings: server.owner,
 			},
 		});
 	});
@@ -1160,16 +1159,19 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			moderatorRoleIds: settings.moderatorRoleIds.filter((id) => offered.has(id)),
 		};
 	};
-	const settingsPageOf = (guildId: string, canChangeAdmins: boolean) => ({
+	// `isOwner`: who sees usernames on the collections page is the owner's
+	// section of the page (decision 0021, its place moved by 0030).
+	const settingsPageOf = (guildId: string, rights: { changeAdmins: boolean; owner: boolean }) => ({
 		...roleSettingsOf(guildId),
 		choices: roleChoices(guildId),
 		maxRoles: MAX_ROLES_PER_TIER,
-		canChangeAdmins,
+		canChangeAdmins: rights.changeAdmins,
+		isOwner: rights.owner,
 	});
 
 	app.get('/api/servers/:guildId/settings', requires('admin'), (c) => {
 		const server = c.get('server');
-		return c.json(settingsPageOf(server.id, server.changeAdmins));
+		return c.json(settingsPageOf(server.id, server));
 	});
 
 	app.post('/api/servers/:guildId/settings', requires('admin'), roleSettingsLimit, async (c) => {
@@ -1196,7 +1198,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (adminsChanged && !fresh.changeAdmins) return c.json({ error: 'admins-not-yours' }, 403);
 		const saved = saveRoleSettings(server.id, sent);
 		if (!saved.ok) return c.json({ error: saved.error }, 400);
-		return c.json(settingsPageOf(server.id, fresh.changeAdmins));
+		return c.json(settingsPageOf(server.id, fresh));
 	});
 
 	// Which admin and moderator roles can't use the admin commands in Discord
