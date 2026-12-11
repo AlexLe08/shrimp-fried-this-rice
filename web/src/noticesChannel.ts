@@ -1,9 +1,8 @@
+import { askBot, isRecord, namedErrors, postJson } from './api.ts';
+import type { ChannelChoice } from './choices.ts';
+
 /** A channel the admin may choose, and whether the bot can post there now. */
-export interface NoticesChannelChoice {
-	id: string;
-	name: string;
-	botCanPost: boolean;
-}
+export type NoticesChannelChoice = ChannelChoice;
 
 /**
  * The setting as this admin sees it: `unset`; `missing` (deleted, or no longer
@@ -54,32 +53,13 @@ export function saveNoticesChannel(
 	channelId: string | null,
 	fetchFn: typeof fetch = fetch,
 ): Promise<NoticesChannelAnswer> {
-	return ask(fetchFn, noticesChannelUrl(guildId), {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ channelId }),
-	});
+	return ask(fetchFn, noticesChannelUrl(guildId), postJson({ channelId }));
 }
 
 async function ask(fetchFn: typeof fetch, url: string, init: RequestInit): Promise<NoticesChannelAnswer> {
-	let response: Response;
-	let body: unknown;
-	try {
-		response = await fetchFn(url, init);
-		body = await response.json();
-	} catch {
-		// Not the bot's JSON: Cloudflare's page while the bot restarts, or no answer at all.
-		return { ok: false, problem: 'unreachable' };
-	}
-	if (response.ok) return isNoticesChannel(body) ? { ok: true, setting: body } : { ok: false, problem: 'failed' };
-	if (response.status === 401) return { ok: false, problem: 'signed-out' };
-	if (response.status === 404) return { ok: false, problem: 'not-found' };
-	if (response.status === 429) return { ok: false, problem: 'too-many-requests' };
-	const error = isRecord(body) ? body['error'] : undefined;
-	return { ok: false, problem: error === 'unusable-channel' ? 'unusable-channel' : 'failed' };
+	const answer = await askBot(fetchFn, url, init, isNoticesChannel, namedErrors(['unusable-channel']));
+	return answer.ok ? { ok: true, setting: answer.value } : answer;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 function isChoice(value: unknown): value is NoticesChannelChoice {
 	return (
