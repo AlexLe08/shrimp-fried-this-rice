@@ -1918,6 +1918,18 @@ Later item), not a follow-up.
   (`refreshReminderStatus`, from `index.ts`). `readEnabled` moved to
   `dashboard/requestBody.ts`, shared with the automations' switch. Not
   tried live.
+- **Trial member follow-ups on the settings page** (2026-12-11, the
+  last setting of decision 0030). A **Trial member follow-ups** section
+  of the server settings page (`web/src/FollowUpsSection.tsx`) sets
+  where `/recruit` posts a follow-up, the role it pings and the days,
+  as `/recruit config` does, which stays, by its rules
+  (`ffxiv/recruit/followUpSettings.ts`: a text channel the admin can
+  send in, a role they could ping themselves, never `@everyone`);
+  saving resumes paused follow-ups, and the section says when the bot
+  can't post there or reach the role, or the role was deleted.
+  `GET`/`POST /api/servers/<id>/settings/follow-ups`, an admin's, asking
+  Discord afresh before saving; the dashboard's roles now carry
+  `mentionable`. Not tried live.
 
 ## Next up
 

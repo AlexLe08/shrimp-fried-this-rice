@@ -8,6 +8,7 @@ import {
 } from './serverSettings.ts';
 import { CommandAccessSection } from './CommandAccessSection.tsx';
 import { NoticesChannelSection } from './NoticesChannelSection.tsx';
+import { FollowUpsSection } from './FollowUpsSection.tsx';
 import { RemindersSection } from './RemindersSection.tsx';
 import { UsernamesSection } from './UsernamesSection.tsx';
 
@@ -303,6 +304,7 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 			</form>
 			<NoticesChannelSection guildId={guildId} fetchFn={fetchFn} />
 			<RemindersSection guildId={guildId} fetchFn={fetchFn} />
+			<FollowUpsSection guildId={guildId} fetchFn={fetchFn} />
 			{saved.isOwner && <UsernamesSection guildId={guildId} fetchFn={fetchFn} />}
 			<CommandAccessSection
 				guildId={guildId}

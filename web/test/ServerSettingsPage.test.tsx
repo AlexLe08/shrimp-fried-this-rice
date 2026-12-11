@@ -38,6 +38,9 @@ function bot(gets: Answer[], posts: Answer[] = [], access: Answer = { status: 50
 				new Response(JSON.stringify({ manageServer: false, roleIds: [], choices: [], maxRoles: 10 })),
 			);
 		}
+		if (url.endsWith('/settings/follow-ups')) {
+			return Promise.resolve(new Response(JSON.stringify({ error: 'not-found' }), { status: 404 }));
+		}
 		if (url.endsWith('/settings/reminders')) {
 			return Promise.resolve(new Response(JSON.stringify({ enabled: true })));
 		}
@@ -85,6 +88,14 @@ describe('the server settings page (decision 0025)', () => {
 
 		expect(await screen.findByRole('heading', { name: 'Who sees usernames on the collections page' })).toBeTruthy();
 		expect(fetchFn).toHaveBeenCalledWith(`/api/servers/${GUILD}/collection-settings`, { cache: 'no-store' });
+	});
+
+	it('gives every admin trial member follow-ups as a section, loaded on its own (decision 0030)', async () => {
+		const fetchFn = bot([ok(SETTINGS)]);
+		await renderPage(fetchFn);
+
+		expect(screen.getByRole('heading', { name: 'Trial member follow-ups' })).toBeTruthy();
+		expect(fetchFn).toHaveBeenCalledWith(`/api/servers/${GUILD}/settings/follow-ups`, { cache: 'no-store' });
 	});
 
 	it("gives every admin the reminders' switch as a section (decision 0030)", async () => {
