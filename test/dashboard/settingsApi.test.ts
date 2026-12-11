@@ -856,7 +856,7 @@ describe("the reminders' switch, /api/servers/:guildId/settings/reminders (decis
 	beforeEach(() => saveRoles(['r-admin'], ['r-mod']));
 
 	function remindersApp(roles: Record<string, string[]> = { 'u-admin': ['r-admin'], 'u-mod': ['r-mod'] }) {
-		const refreshReminderStatus = vi.fn((_guildId: string) => Promise.resolve());
+		const refreshReminderStatus = vi.fn<(guildId: string) => Promise<void>>(() => Promise.resolve());
 		const guild = fakeGuild(
 			'g1',
 			'Shrimp Hall',
