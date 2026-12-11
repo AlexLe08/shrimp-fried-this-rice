@@ -90,20 +90,19 @@ const isStringList = (value: unknown): value is string[] =>
 
 function isServerSettings(body: unknown): body is ServerSettings {
 	if (!isRecord(body)) return false;
-	const value = body;
 	return (
-		typeof value['manageServerIsAdmin'] === 'boolean' &&
-		isStringList(value['adminRoleIds']) &&
-		isStringList(value['moderatorRoleIds']) &&
-		Array.isArray(value['choices']) &&
-		value['choices'].every(
+		typeof body['manageServerIsAdmin'] === 'boolean' &&
+		isStringList(body['adminRoleIds']) &&
+		isStringList(body['moderatorRoleIds']) &&
+		Array.isArray(body['choices']) &&
+		body['choices'].every(
 			(choice: unknown) =>
 				typeof choice === 'object' &&
 				choice !== null &&
 				typeof (choice as Record<string, unknown>)['id'] === 'string' &&
 				typeof (choice as Record<string, unknown>)['name'] === 'string',
 		) &&
-		typeof value['maxRoles'] === 'number' &&
-		typeof value['canChangeAdmins'] === 'boolean'
+		typeof body['maxRoles'] === 'number' &&
+		typeof body['canChangeAdmins'] === 'boolean'
 	);
 }
