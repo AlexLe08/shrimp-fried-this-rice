@@ -26,8 +26,10 @@ function canStart(from: AutomationSpec, to: AutomationSpec): boolean {
  * order they'd run, or null if none could. A server has at most 25.
  */
 export function findLoop(automations: readonly LoopCandidate[]): string[] | null {
-	// Never itself: it starts on gaining (or losing) the role, so giving (or
+	// Not itself: it starts on gaining (or losing) the role, so giving (or
 	// taking) that same role changes nothing the holders' record would see.
+	// One that takes the role and gives it back in its own steps can start
+	// itself again; the depth guard ends that after a few runs.
 	const next = automations.map((from, self) =>
 		automations.flatMap((to, index) => (index !== self && canStart(from.spec, to.spec) ? [index] : [])),
 	);

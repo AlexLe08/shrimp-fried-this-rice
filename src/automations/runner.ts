@@ -7,7 +7,7 @@ import {
 	isRefusedByDiscord,
 } from '../core/discord.ts';
 import type { ScheduledCheck } from '../core/scheduler.ts';
-import { dropBotChange, noteBotChange } from './botChanges.ts';
+import { dropBotChange, noteBotChange, renewBotChange } from './botChanges.ts';
 import { conditionHolds } from './conditions.ts';
 import { memberState, type AutomationMember } from './discordMembers.ts';
 import type { AutomationSpec, Step } from './spec.ts';
@@ -114,7 +114,7 @@ async function carryOn(client: RunnerClient, run: RunRow, signal: AbortSignal, n
 		// Steps edited away end the run (an edit between polls ends it anyway).
 		const step = automation.spec.steps[index];
 		if (!step) return endRun(run.id);
-		const outcome = await take(step, guild, automation, run, index, now());
+		const outcome = await take(step, guild, automation, run, index, now);
 		if (outcome === 'next') {
 			// An edit to its trigger or steps while this step waited on Discord
 			// ended the run (storage's updateAutomation): the rest of the old
@@ -145,11 +145,11 @@ async function take(
 	automation: Automation,
 	run: RunRow,
 	index: number,
-	now: number,
+	now: () => number,
 ): Promise<Outcome> {
 	switch (step.kind) {
 		case 'wait':
-			return { waitUntil: now + step.minutes * 60_000 };
+			return { waitUntil: now() + step.minutes * 60_000 };
 		case 'check':
 			return check(step.condition, guild, run.user_id);
 		case 'post':
@@ -160,12 +160,31 @@ async function take(
 	}
 }
 
+/** Discord's limit for an audit log reason, counted URL-encoded (its Audit Logs page, checked 2026-12-10). */
+const AUDIT_LOG_REASON_LIMIT = 512;
+
+/**
+ * The automation named as the reason in the server's audit log. A name of 100
+ * characters outside ASCII (Japanese, say) can pass 512 once URL-encoded,
+ * which Discord would refuse, pausing the automation: it's cut until it fits.
+ */
+export function auditLogReason(name: string): string {
+	const chars = [...`Automation: ${name}`];
+	while (encodeURIComponent(chars.join('')).length > AUDIT_LOG_REASON_LIMIT) chars.pop();
+	return chars.join('');
+}
+
 /**
  * Gives or takes the member each role, one request a role (Discord's own
  * add and remove: no fetch, and giving a role they have changes nothing, so
  * a step tried again after a failure part way is safe). Each change is noted
  * first as the bot's (botChanges.ts), as its member update can come before
- * Discord's answer. The reason shows in the server's audit log.
+ * Discord's answer, and its 30 s counted again from that answer, as
+ * discord.js may have waited out rate limits and retries first. A failure
+ * Discord didn't refuse (a timeout, a 5xx) may still have changed the role,
+ * so its note is left to lapse rather than dropped: otherwise that update
+ * would count as a person's, starting unticked automations and losing the
+ * chain's depth. The reason shows in the server's audit log.
  */
 async function changeRoles(
 	roleIds: readonly string[],
@@ -173,17 +192,18 @@ async function changeRoles(
 	guild: RunnerGuild,
 	automation: Automation,
 	run: RunRow,
-	now: number,
+	now: () => number,
 ): Promise<Outcome> {
-	// A name is at most 100 characters, well inside the reason's 512.
-	const reason = `Automation: ${automation.name}`;
+	const reason = auditLogReason(automation.name);
 	for (const roleId of roleIds) {
-		noteBotChange(guild.id, run.user_id, roleId, add, run.depth, now);
+		noteBotChange(guild.id, run.user_id, roleId, add, run.depth, now());
 		try {
 			const options = { user: run.user_id, role: roleId, reason };
 			await (add ? guild.members.addRole(options) : guild.members.removeRole(options));
+			renewBotChange(guild.id, run.user_id, roleId, add, now());
 		} catch (error) {
-			dropBotChange(guild.id, run.user_id, roleId, add);
+			if (isNoLongerMember(error) || isRefusedByDiscord(error)) dropBotChange(guild.id, run.user_id, roleId, add);
+			else renewBotChange(guild.id, run.user_id, roleId, add, now());
 			if (isNoLongerMember(error)) return 'end';
 			const doing = add ? 'give' : 'take';
 			console.error(

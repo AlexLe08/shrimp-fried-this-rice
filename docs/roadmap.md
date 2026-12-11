@@ -1849,7 +1849,10 @@ Later item), not a follow-up.
   Permissions: no Manage Roles, or the role at or above the bot's; a
   role deleted) pauses the automation, a network failure is tried a
   minute later. Each change is noted first as the bot's
-  (`automations/botChanges.ts`, 30 s, in memory), so the member update
+  (`automations/botChanges.ts`, in memory, for 30 s from Discord's
+  answer; kept through a timeout or 5xx, which may still have changed
+  the role, and the audit log reason cut to Discord's 512 URL-encoded
+  characters), so the member update
   that follows starts only the automations whose "this bot's own
   changes" box is ticked, one deeper than the run that made it; past 3
   it's dropped and logged (runs' `depth`, migration 12). Other bots'

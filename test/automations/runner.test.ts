@@ -2,7 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { RESTJSONErrorCodes, type MessageCreateOptions } from 'discord.js';
 import { startScheduler, stopScheduler } from '../../src/core/scheduler.ts';
 import { __resetForTests, db } from '../../src/core/database.ts';
-import { RETRY_AFTER_MS, automationRunCheck, fillMessage, type RunnerGuild } from '../../src/automations/runner.ts';
+import {
+	RETRY_AFTER_MS,
+	auditLogReason,
+	automationRunCheck,
+	fillMessage,
+	type RunnerGuild,
+} from '../../src/automations/runner.ts';
 import type { AutomationMember } from '../../src/automations/discordMembers.ts';
 import type { AutomationSpec, Step } from '../../src/automations/spec.ts';
 import {
@@ -15,7 +21,7 @@ import {
 	updateAutomation,
 } from '../../src/automations/storage.ts';
 import { discordError } from '../mocks.ts';
-import { __resetBotChangesForTests, takeBotChange } from '../../src/automations/botChanges.ts';
+import { BOT_CHANGE_TTL_MS, __resetBotChangesForTests, takeBotChange } from '../../src/automations/botChanges.ts';
 
 const POLL_MS = 60_000;
 const DAY_MS = 24 * 60 * 60_000;
@@ -323,6 +329,15 @@ describe('the automation runner', () => {
 	});
 });
 
+describe('auditLogReason', () => {
+	it('names the automation, cut to 512 characters URL-encoded, never mid-character', () => {
+		expect(auditLogReason('Join role')).toBe('Automation: Join role');
+		const japanese = auditLogReason('役'.repeat(100));
+		expect(encodeURIComponent(japanese).length).toBeLessThanOrEqual(512);
+		expect(japanese).toBe(`Automation: ${'役'.repeat(55)}`);
+	});
+});
+
 describe('fillMessage', () => {
 	it('fills every placeholder, each as often as it appears', () => {
 		expect(
@@ -557,5 +572,23 @@ describe('role steps', () => {
 
 		expect(getAutomation('g1', id)?.pausedReason).toBeNull();
 		expect(runOf('u1')).toMatchObject({ step: 0, due_at: Date.now() + RETRY_AFTER_MS });
+		// Discord may have given it anyway: its update still counts as the bot's.
+		expect(takeBotChange('g1', 'u1', GUEST, true, Date.now())).toBe(0);
+	});
+
+	it("counts the note's 30 s from Discord's answer, however long it took", async () => {
+		const id = created(joinRole);
+		startRun(id, 'g1', 'u1', Date.now());
+		const guild = fakeGuild({});
+		// discord.js waiting out a rate limit before Discord answers.
+		guild.members.addRole.mockImplementationOnce(
+			() => new Promise((resolve) => setTimeout(() => resolve({}), BOT_CHANGE_TTL_MS + 5_000)),
+		);
+
+		startScheduler([automationRunCheck(clientWith(guild))]);
+		await vi.advanceTimersByTimeAsync(POLL_MS + BOT_CHANGE_TTL_MS + 5_000);
+		await stopScheduler();
+
+		expect(takeBotChange('g1', 'u1', GUEST, true, Date.now() + BOT_CHANGE_TTL_MS - 1)).toBe(0);
 	});
 });

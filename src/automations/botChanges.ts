@@ -38,6 +38,15 @@ export function noteBotChange(
 	noted.set(keyOf(guildId, userId, roleId, added), { depth, expiresAt: now + BOT_CHANGE_TTL_MS });
 }
 
+/**
+ * Counts a noted change's 30 s again from now, once Discord has answered: its
+ * update follows the answer, which may come long after the note.
+ */
+export function renewBotChange(guildId: string, userId: string, roleId: string, added: boolean, now: number): void {
+	const change = noted.get(keyOf(guildId, userId, roleId, added));
+	if (change) change.expiresAt = now + BOT_CHANGE_TTL_MS;
+}
+
 /** Forgets a change Discord refused, which no update will follow. */
 export function dropBotChange(guildId: string, userId: string, roleId: string, added: boolean): void {
 	noted.delete(keyOf(guildId, userId, roleId, added));
