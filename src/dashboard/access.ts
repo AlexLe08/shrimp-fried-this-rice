@@ -2,7 +2,7 @@ import { PermissionFlagsBits } from 'discord.js';
 import { isNoLongerMember } from '../core/discord.ts';
 import type { UsersClient } from '../core/usernames.ts';
 import { tiersOf } from '../settings/tiers.ts';
-import type { NoticesChannelCandidate } from '../settings/noticesChannel.ts';
+import type { PostChannelCandidate } from '../core/postChannels.ts';
 import { getUsernameSettings, type UsernameSettings } from '../collections/storage.ts';
 
 /** What the dashboard uses of a member; discord.js's GuildMember fits it. */
@@ -52,8 +52,8 @@ export interface DashboardGuild {
 	/** Kept current by the Guilds intent, so reading a channel's name, or the bot's permissions there, asks Discord nothing. */
 	channels: {
 		cache: {
-			get(id: string): NoticesChannelCandidate | undefined;
-			values(): Iterable<NoticesChannelCandidate>;
+			get(id: string): PostChannelCandidate | undefined;
+			values(): Iterable<PostChannelCandidate>;
 		};
 	};
 	/** Kept current by the Guilds intent too. */

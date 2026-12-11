@@ -114,14 +114,8 @@ import {
 } from '../collections/storage.ts';
 import { MAX_ROLES_PER_TIER, getServerSettings, saveRoleSettings, setNoticesChannel } from '../settings/storage.ts';
 import { readNoticesChannel, readRoleSettings } from './settingsApi.ts';
-import {
-	adminMayChoose,
-	memberCanView,
-	noticesChannelChoices,
-	noticesChannelState,
-	noticesChannelToPost,
-	type PostableChannel,
-} from '../settings/noticesChannel.ts';
+import { noticesChannelState, noticesChannelToPost } from '../settings/noticesChannel.ts';
+import { adminMayChoose, channelChoices, memberCanView, type PostableChannel } from '../core/postChannels.ts';
 import { dashboardEntriesNotice, memberRemovedNotice } from '../collections/messages.ts';
 import { MAX_IMPORT_BYTES, importCatalog } from '../collections/catalog.ts';
 import { exportCsv, exportFileName, readExport } from '../collections/exportCsv.ts';
@@ -1271,7 +1265,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	};
 	const noticesChannelOf = (guild: DashboardGuild, admin: object, channelId: string | null) => ({
 		current: noticesChannelState(guild, admin, channelId),
-		choices: noticesChannelChoices(guild, admin),
+		choices: channelChoices(guild, admin),
 	});
 
 	app.get('/api/servers/:guildId/settings/notices-channel', requires('admin'), async (c) => {
