@@ -11,7 +11,7 @@ import {
 	type AutomationSpec,
 } from '../automations/spec.ts';
 import { MAX_AUTOMATIONS_PER_GUILD, MAX_AUTOMATION_NAME_LENGTH, type Automation } from '../automations/storage.ts';
-import { adminMayChoose, noticesChannelChoices, type NoticesGuild } from '../settings/noticesChannel.ts';
+import { adminMayChoose, channelChoices, type PostChannelsGuild } from '../core/postChannels.ts';
 import type { DashboardGuild, DashboardMember, DashboardRole } from './access.ts';
 import { fieldsOf } from './requestBody.ts';
 
@@ -36,7 +36,7 @@ export function readEnabled(body: unknown): boolean | null {
 }
 
 /** The server as the checks read it; discord.js's Guild fits it. */
-export interface AutomationsGuild extends NoticesGuild {
+export interface AutomationsGuild extends PostChannelsGuild {
 	id: string;
 	ownerId: string;
 	roles: { cache: { get(id: string): DashboardRole | undefined; values(): Iterable<DashboardRole> } };
@@ -165,7 +165,7 @@ export function automationsPage(
 				botCanGive: botCanGive(guild, role),
 			})),
 		botManagesRoles: botManagesRoles(guild),
-		channels: noticesChannelChoices(guild, admin),
+		channels: channelChoices(guild, admin),
 		limits: {
 			automations: MAX_AUTOMATIONS_PER_GUILD,
 			nameLength: MAX_AUTOMATION_NAME_LENGTH,
