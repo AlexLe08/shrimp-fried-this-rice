@@ -331,6 +331,7 @@ src/
     app.ts                # the Hono app and its routes: /health, the home page, Discord login and log-out, the server list, a server's reminders page, and its Minecraft page, the form adding one and each one's settings, regenerate and remove pages, and a member's own My Minecraft accounts page with its picture choices, and the bundled pictures for its previews; /app's collections data under /api/; who may reach each (ROUTE_ACCESS), the session and server guards (in JSON under /api/), each server route's own right check (`requires`), the server settings' command access (read of Discord, judged by settings/commandAccess.ts), CSRF, the Origin check on /api/'s writes, and security headers
     requestBody.ts        # reading /api's JSON bodies: JSON only (415 otherwise), and a body's fields, none if it isn't an object
     settingsApi.ts        # reading the server settings page's roles and notices channel (decision 0025)
+    automationsRoutes.ts  # the Automations routes (registered by app.ts with its guards and lookups): the page, its live updates, saving, the switch and delete
     automationsApi.ts     # the Automations routes' checks: the body read, each role the server's (not @everyone), each given or taken one the admin could manage, each channel one they could post in; whether the bot can give each role; the page they answer with (decision 0028)
     collectionsApi.ts     # /app's collections data: a server's collections, a collection's page (members by place, no IDs, usernames for those who may see them, ticks as bitsets; read from the database first, then named, then each viewer's place), and reading a batch of ticks and who sees usernames
     liveStreams.ts        # the pages' server-sent event streams (decision 0020): data on open and after each change, comments every 25 s, a re-check a minute, caps, `restarting` at shutdown
@@ -343,7 +344,7 @@ src/
     rateLimit.ts          # per-visitor and per-account rate limits, Retry-After, and the visitor's key from CF-Connecting-IP
     server.ts             # serves it on 127.0.0.1 at DASHBOARD_PORT, and stops it on shutdown; the running hub and link codes, for the relay and /minecraft
     storage.ts            # login sessions' queries, row type and limits (7 days from login, 10 per user)
-    sessions.ts           # session tokens: 32 random bytes in the cookie, only their SHA-256 in bot.db
+    sessions.ts           # the session cookie's name, and session tokens: 32 random bytes in the cookie, only their SHA-256 in bot.db
   minecraft/
     commands/
       minecraft.ts        # /minecraft: link and avatar, the dashboard's linking for when it can't be reached; server and name autocomplete
