@@ -62,14 +62,23 @@ export type FollowUpRefusal = 'unusable-channel' | 'unknown-role' | 'role-not-pi
 
 /**
  * Why the admin can't save the change, or null. The role is checked against
- * the channel sent, where its pings go, as the command checks it.
+ * the channel sent, where its pings go, as the command checks it: only when
+ * either changes, as the page sends the setting whole and the command checks
+ * only a role it's given, so an admin without Mention Everyone can still
+ * change the days under a role someone with it chose.
  */
-export function followUpRefusal(guild: FollowUpsGuild, admin: object, change: FollowUpChange): FollowUpRefusal | null {
+export function followUpRefusal(
+	guild: FollowUpsGuild,
+	admin: object,
+	change: FollowUpChange,
+	saved: RecruitSettings | undefined,
+): FollowUpRefusal | null {
 	const channel = isFollowUpChannel(guild, change.channelId);
 	if (!channel || !canPost(channel.permissionsFor?.(admin))) return 'unusable-channel';
 	if (change.pingRoleId === null) return null;
 	const role = guild.roles.cache.get(change.pingRoleId);
 	if (!role || role.id === guild.id) return 'unknown-role';
+	if (saved?.ping_role_id === change.pingRoleId && saved.channel_id === change.channelId) return null;
 	return canPing(role, channel, admin) ? null : 'role-not-pingable';
 }
 
@@ -98,8 +107,12 @@ export function followUpsPage(guild: FollowUpsGuild, admin: object, settings: Re
 		pingRoleId: settings?.ping_role_id ?? null,
 		/** False for a role deleted since, which the bot can't ping either. */
 		pingRoleExists: !!role,
-		/** Whether the bot's pings reach the role in the channel set (as the command warns). */
-		botCanPing: !!role && canPing(role, channel, guild.members.me),
+		/**
+		 * Whether the bot's pings reach the role in the channel set (as the
+		 * command warns); true while discord.js hasn't the bot's member, as the
+		 * command says nothing when it can't tell.
+		 */
+		botCanPing: !!role && (!guild.members.me || canPing(role, channel, guild.members.me)),
 		followUpDays: settings?.follow_up_days ?? DEFAULT_FOLLOW_UP_DAYS,
 		/** A refused post paused them; saving with a channel resumes them. */
 		paused: settings?.enabled === 0,

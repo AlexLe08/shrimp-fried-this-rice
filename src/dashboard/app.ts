@@ -1320,11 +1320,14 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (body === undefined) return notJson(c);
 		const change = readFollowUpChange(fieldsOf(body));
 		if (!change) return c.json({ error: 'invalid' }, 400);
+		// Read before Discord is asked, which may answer after shutdown has
+		// closed the database.
+		const before = getRecruitSettings(server.id);
 		const fresh = await freshRights(c);
 		const guild = guildIn(server.id);
 		const admin = fresh?.admin && guild ? await freshMember(guild, c.get('session').user_id) : null;
 		if (!guild || !admin) return notFound(c);
-		const refusal = followUpRefusal(guild, admin, change);
+		const refusal = followUpRefusal(guild, admin, change, before);
 		if (refusal) return c.json({ error: refusal }, 400);
 		const saved = setRecruitSettings(server.id, change);
 		return c.json(followUpsPage(guild, admin, saved));

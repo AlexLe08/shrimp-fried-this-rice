@@ -56,9 +56,11 @@ now, and write the same settings.
   settings page, which the owner always reaches as an admin, is where it is.
 - The follow-ups section is the admins', as the page is: moderators, who
   may run `/recruit`, keep `/recruit config` for it. Its checks are the
-  command's (a role the admin could ping themselves, never `@everyone`; a
-  channel they can post in; 1 to 365 days), and choosing the channel there
-  resumes paused follow-ups as the command does.
+  command's (a text channel; a role the admin could ping themselves there,
+  checked when the role or channel changes, never `@everyone`; 1 to 365
+  days), with one more, as for the notices channel: a channel the admin can
+  post in. Choosing the channel there resumes paused follow-ups as the
+  command does.
 - The reminders' switch refreshes the status embed as the command does.
 - Keeping both commands leaves two ways to change one setting. Whether
   `/recruit config` and `/reminder master` go, once the page has been used,

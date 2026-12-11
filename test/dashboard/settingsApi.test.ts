@@ -1074,6 +1074,30 @@ describe('trial member follow-ups, /api/servers/:guildId/settings/follow-ups (de
 		expect(getRecruitSettings('g1')?.ping_role_id).toBeNull();
 	});
 
+	it('lets an admin without Mention Everyone change the days under a role someone with it chose, not move it', async () => {
+		setRecruitSettings('g1', { channelId: RECRUITS, pingRoleId: QUIET });
+		const app = followUpsApp();
+
+		const days = await app.request(followUpsPath, post('u-admin', change(RECRUITS, QUIET, 14)));
+		expect(days.status).toBe(200);
+		expect(getRecruitSettings('g1')).toMatchObject({ ping_role_id: QUIET, follow_up_days: 14 });
+
+		// #recruits is the only channel the bot may post in, so moving there from #staff
+		// is checked again; the admin can't ping Quiet there.
+		setRecruitSettings('g1', { channelId: STAFF });
+		const moved = await app.request(followUpsPath, post('u-admin', change(RECRUITS, QUIET, 14)));
+		expect(moved.status).toBe(400);
+		expect(await moved.json()).toEqual({ error: 'role-not-pingable' });
+	});
+
+	it("says the bot's pings may not reach a role no one may mention, as it lacks Mention Everyone", async () => {
+		setRecruitSettings('g1', { channelId: RECRUITS, pingRoleId: QUIET });
+
+		const response = await followUpsApp().request(followUpsPath, { headers: signedIn('u-admin') });
+
+		expect(await response.json()).toMatchObject({ pingRoleId: QUIET, pingRoleExists: true, botCanPing: false });
+	});
+
 	it.each([
 		["a channel they can't send in", change(MOD_ONLY), 'unusable-channel'],
 		["an announcement channel, which the command doesn't take", change(NEWS), 'unusable-channel'],
