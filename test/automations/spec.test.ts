@@ -4,6 +4,7 @@ import {
 	MAX_ROLES_PER_LIST,
 	MAX_STEPS,
 	MAX_WAIT_MINUTES,
+	minutesWaitedBefore,
 	parseSpec,
 	rolesChangedBy,
 	rolesNamedBy,
@@ -299,5 +300,22 @@ describe('rolesChangedBy', () => {
 		};
 		expect(rolesChangedBy(spec)).toEqual([GUEST, MEMBER]);
 		expect(rolesChangedBy(checkIn())).toEqual([]);
+	});
+});
+
+describe('minutesWaitedBefore', () => {
+	it("adds up the waits before a step, and all of them at the steps' length", () => {
+		const spec = {
+			steps: [
+				{ kind: 'wait', minutes: 10 },
+				{ kind: 'add_roles', roleIds: [MEMBER] },
+				{ kind: 'wait', minutes: 5 },
+				{ kind: 'post', channelId: CHANNEL, message: 'hi' },
+			],
+		} satisfies Pick<AutomationSpec, 'steps'>;
+		expect(minutesWaitedBefore(spec, 0)).toBe(0);
+		expect(minutesWaitedBefore(spec, 1)).toBe(10);
+		expect(minutesWaitedBefore(spec, 3)).toBe(15);
+		expect(minutesWaitedBefore(spec, spec.steps.length)).toBe(15);
 	});
 });

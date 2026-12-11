@@ -10,7 +10,7 @@ import type { ScheduledCheck } from '../core/scheduler.ts';
 import { dropBotChange, noteBotChange, renewBotChange } from './botChanges.ts';
 import { conditionHolds } from './conditions.ts';
 import { memberState, type AutomationMember } from './discordMembers.ts';
-import type { AutomationSpec, Step } from './spec.ts';
+import { minutesWaitedBefore, type AutomationSpec, type Step } from './spec.ts';
 import {
 	advanceRun,
 	endRun,
@@ -239,11 +239,6 @@ async function check(
 	}
 }
 
-/** Minutes the run has waited before this step: what `{days}` says. */
-function waitedBefore(spec: AutomationSpec, index: number): number {
-	return spec.steps.slice(0, index).reduce((total, s) => total + (s.kind === 'wait' ? s.minutes : 0), 0);
-}
-
 /**
  * The message with its placeholders filled, in one pass so a value holding a
  * placeholder (or `$&`, which a string replacement would read) stays as it
@@ -291,7 +286,8 @@ async function post(
 		userId,
 		serverName: guild.name,
 		roleId: spec.trigger.kind === 'member_joined' ? null : spec.trigger.roleId,
-		minutesWaited: waitedBefore(spec, index),
+		// What `{days}` says.
+		minutesWaited: minutesWaitedBefore(spec, index),
 	});
 	try {
 		await channel.send({ content, allowedMentions: { parse: [], users: [userId] } });

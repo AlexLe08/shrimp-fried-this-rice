@@ -1,7 +1,7 @@
 import { PermissionFlagsBits } from 'discord.js';
+import { DISCORD_MESSAGE_LIMIT, highestFirst, isAbove } from '../core/discord.ts';
 import {
 	MAX_CONDITIONS,
-	MAX_MESSAGE_LENGTH,
 	MAX_POSTS,
 	MAX_ROLES_PER_LIST,
 	MAX_STEPS,
@@ -42,16 +42,6 @@ export interface AutomationsGuild extends NoticesGuild {
 	ownerId: string;
 	roles: { cache: { get(id: string): DashboardRole | undefined; values(): Iterable<DashboardRole> } };
 	members: { me?: Exclude<DashboardGuild['members']['me'], undefined> };
-}
-
-/**
- * Whether role `a` sits above role `b` in Discord's hierarchy: by position,
- * and between equal positions the older (lower ID) above, as discord.js's
- * comparePositions has it.
- */
-export function isAbove(a: { id: string; position: number }, b: { id: string; position: number }): boolean {
-	if (a.position !== b.position) return a.position > b.position;
-	return /^\d+$/.test(a.id) && /^\d+$/.test(b.id) && BigInt(a.id) < BigInt(b.id);
 }
 
 /**
@@ -168,7 +158,7 @@ export function automationsPage(
 		// integration holds can still be watched (gaining Server Booster), not given.
 		roles: [...guild.roles.cache.values()]
 			.filter((role) => role.id !== guild.id)
-			.sort((a, b) => (isAbove(a, b) ? -1 : isAbove(b, a) ? 1 : 0))
+			.sort(highestFirst)
 			.map((role) => ({
 				id: role.id,
 				name: role.name,
@@ -184,7 +174,7 @@ export function automationsPage(
 			steps: MAX_STEPS,
 			posts: MAX_POSTS,
 			rolesPerList: MAX_ROLES_PER_LIST,
-			messageLength: MAX_MESSAGE_LENGTH,
+			messageLength: DISCORD_MESSAGE_LIMIT,
 			waitMinutes: MAX_WAIT_MINUTES,
 		},
 	};

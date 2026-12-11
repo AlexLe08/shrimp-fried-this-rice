@@ -125,7 +125,7 @@ import {
 import { dashboardEntriesNotice, memberRemovedNotice } from '../collections/messages.ts';
 import { MAX_IMPORT_BYTES, importCatalog } from '../collections/catalog.ts';
 import { exportCsv, exportFileName, readExport } from '../collections/exportCsv.ts';
-import { isNoLongerMember } from '../core/discord.ts';
+import { highestFirst, isNoLongerMember } from '../core/discord.ts';
 import { tiersOf } from '../settings/tiers.ts';
 import { commandAccessIn, type AccessRole, type CommandOverridesReader } from '../settings/commandAccess.ts';
 import { reminderState } from '../reminders/reminderState.ts';
@@ -1145,7 +1145,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (!roles) return [];
 		return [...roles.values()]
 			.filter((role) => role.id !== guildId && !role.managed)
-			.sort((a, b) => b.position - a.position)
+			.sort(highestFirst)
 			.map(({ id, name }) => ({ id, name }));
 	};
 	// Who sees members' usernames on the collections page (decision 0021), for

@@ -1872,6 +1872,17 @@ Later item), not a follow-up.
   pausing, and whether Discord sends a member update for a role the
   member already had (if it does nothing, the bot's note lapses after
   30 s).
+- **Refactor after automations** (2026-12-11, the owner's ask: the code
+  added since #167, and values features could share). No behaviour
+  change but where noted. First, shared Discord values in
+  `core/discord.ts`: `isSnowflake` (the automation spec's and the
+  notices channel reader's two copies), `isAbove` and `highestFirst`
+  (the settings and usernames role pickers sorted by position alone; a
+  tie between two roles at one position now lists the older first, as
+  the Automations page and Discord do), and the spec's message limit as
+  `DISCORD_MESSAGE_LIMIT`; the spec's waits added up once
+  (`minutesWaitedBefore`, for `parseSpec`'s year and the runner's
+  `{days}`).
 
 ## Next up
 

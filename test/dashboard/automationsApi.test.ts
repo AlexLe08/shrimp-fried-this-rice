@@ -2,7 +2,7 @@ import { PermissionFlagsBits } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/dashboard/app.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
-import { isAbove, readAutomationInput, readEnabled } from '../../src/dashboard/automationsApi.ts';
+import { readAutomationInput, readEnabled } from '../../src/dashboard/automationsApi.ts';
 import { endSession, startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import { saveRoleSettings } from '../../src/settings/storage.ts';
@@ -150,15 +150,6 @@ describe('reading what the page sends', () => {
 		expect(readAutomationInput([])).toBeNull();
 		expect(readEnabled({ enabled: false })).toBe(false);
 		expect(readEnabled({ enabled: 'no' })).toBeNull();
-	});
-});
-
-describe('isAbove', () => {
-	it('goes by position, and between equal positions the older (lower ID) role is above', () => {
-		expect(isAbove({ id: '20', position: 5 }, { id: '10', position: 4 })).toBe(true);
-		expect(isAbove({ id: '10', position: 5 }, { id: '20', position: 5 })).toBe(true);
-		expect(isAbove({ id: '20', position: 5 }, { id: '10', position: 5 })).toBe(false);
-		expect(isAbove({ id: '10', position: 5 }, { id: '10', position: 5 })).toBe(false);
 	});
 });
 
