@@ -24,6 +24,12 @@ example), with MEE6's Automations as the reference.
 - Specs stored as **JSON** (after weighing the alternatives below), the
   checkbox covering **the bot's own changes** for now, and **command
   triggers after R6** (the owner, 2026-12-10, second round).
+- **No command triggers** (the owner, 2026-12-11, replacing the line
+  above): automations are set and edited only on the dashboard, with no
+  slash commands tied to them. A slash command builder could extend
+  automations later, as a feature of its own with its own plan; it's
+  past this one's scope. The record drafted for them (0029, PR #178)
+  was withdrawn.
 
 ## What the reference does
 
@@ -140,7 +146,7 @@ type Trigger =
 	| { kind: 'member_joined' }                  // after screening (C)
 	| { kind: 'role_gained'; roleId: string }    // (C)
 	| { kind: 'role_lost'; roleId: string }      // (C)
-	| { kind: 'command_used'; name: string; description: string; access: 'everyone' | 'administrators' } // R7, decision 0029
+	| { kind: 'command_used'; commandId: string } // not in this feature: see Slash commands as a trigger
 	| { kind: 'message_sent'; channelIds: string[]; contains?: string[] } // later, needs a decision
 	| { kind: 'button_clicked'; panelId: string; buttonId: string };      // later
 
@@ -289,12 +295,12 @@ Guest → check-in in 30 days"), so loops are guarded twice:
 
 ### Slash commands as a trigger
 
-Explored on 2026-12-10 (below); designed for R7 in
-[decision 0029](../decisions/0029-commands-defined-per-server.md)
-(Proposed, 2026-12-11), which settles what this sketch left open: the
-command is defined in the trigger (no table of commands), a bulk
-overwrite per server when its set changes, routing by
-`commandGuildId` rather than by name, and every use answered.
+Explored on 2026-12-10 (below), then left out of this feature by the
+owner on 2026-12-11: automations stay dashboard-only. Kept as notes for
+a slash command builder, should one extend automations later. The
+withdrawn record in PR #178 went further (the command defined in the
+trigger, a bulk overwrite per server when its set changes, routing by
+`commandGuildId`, every use answered) and is a starting point for it.
 
 The owner's idea: an admin defines a command on the dashboard, and
 using it runs an automation. MEE6 has the same idea as custom commands.
@@ -510,31 +516,12 @@ Each passes `scripts/check.sh` on its own.
    review), the Manage Roles warnings, the join role
    template (the join trigger itself comes in R3a). **Join roles are
    usable here.**
-8. **R7, command triggers** (the owner's call: after R6), with
-   `reply`, in four PRs:
-   - **R7a, the record** (docs only):
-     [decision 0029](../decisions/0029-commands-defined-per-server.md),
-     its Why left as `TODO(Alex)`.
-   - **R7b, the spec and the sync**: `command_used` and `reply` in
-     `spec.ts` (a name not the bot's own, `reply` only before the first
-     `wait`), the migration (a generated, uniquely indexed command name
-     and a sync record per server), the bulk overwrite on change with
-     its skip and retry, AGENTS.md's Commands rule. Tried on the dev
-     application: whether a guild overwrite counts unchanged commands
-     as creates (Discord's docs don't say), and how a guild command
-     with a global one's name shows. Restarts the bot.
-   - **R7c, the use**: `interactionCreate` routing by
-     `commandGuildId`, the deferral, the `reply` step, the fixed line
-     when nothing replied, the cooldown and rate cap. Tried live on the
-     dev application. Restarts the bot.
-   - **R7d, the page**: the command trigger and `reply` step in the
-     editor, the sync state, a `/rules` template; README's Features.
-     Publishes the site. **Command triggers are usable here.**
-9. **Later, each with its own plan section or record first**: button
+8. **Later, each with its own plan section or record first**: button
    panels (and with them E3's check-in buttons); the `repeat` step
    (Track E's E-later); the audit log for any bot's changes; message
    triggers (a record superseding part of 0006); run history; the
-   triggers in Other features.
+   triggers in Other features. A slash command builder is past this
+   feature (the owner, 2026-12-11): its own plan, if it comes.
 
 ## Inputs still needed from the owner
 
