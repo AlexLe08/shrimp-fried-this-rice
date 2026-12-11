@@ -561,7 +561,7 @@ describe('GET /api/servers/:guildId', () => {
 				minecraft: true,
 				minecraftAccounts: true,
 				collections: true,
-				collectionSettings: true,
+				collectionSettings: false,
 			},
 		});
 	});

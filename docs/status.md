@@ -7,13 +7,12 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-11 by claude
 - Issue: none
-- Branch: `claude/refactor-automations-routes`, PR 5 and last of the
-  refactor after automations (the owner, 2026-12-11), stacked on PR 3
-  (`claude/refactor-channel-choices`, #182, on #181, on #180, on #179):
-  the Automations routes in `dashboard/automationsRoutes.ts`. Finished;
-  the PR waits on review.
-- Done: #178, the last change on `main`.
-- Next: three settings moved onto the server settings page (the owner,
-  2026-12-11), each a feature PR: who sees usernames on the collections
-  page, `/recruit config`'s channel and role, and `/reminder master`.
-- Open questions: none.
+- Branch: `claude/feat-usernames-by-tiers`: who sees usernames on the
+  collections page follows the admin and moderator tiers, the owner's
+  setting, page, routes and tables gone (decision 0029, proposed; its
+  Why is the owner's). Finished; the PR waits on review.
+- Done: #184, the refactor series' last, the last change on `main`.
+- Next: Lodestone news (Track C) on an FFXIV page in `/app`, using the
+  automations' code where that's simple; the paths go to the owner
+  first (roadmap's Next up, item 4).
+- Open questions: decision 0029's Why.

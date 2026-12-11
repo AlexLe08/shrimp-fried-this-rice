@@ -59,20 +59,16 @@ export type ServerListItem = ServerRights & { hasBridges: boolean; hasCollection
 
 // The server's name links its first page the user may open, as the others
 // would answer 404: an admin's reminders (Minecraft servers beside them),
-// then their own accounts, then collections. Collections and their settings are `/app`'s
+// then their own accounts, then collections. Collections and the settings are `/app`'s
 // pages, served by Cloudflare on this hostname (decision 0019).
 function serverItem(server: ServerListItem): Page {
 	const minecraft = `/servers/${server.id}/minecraft`;
 	const accounts = server.hasBridges ? `${minecraft}/accounts` : null;
 	const collections = `/app/servers/${server.id}/collections`;
 	const accountsLink = accounts ? html` · <a href="${accounts}">My Minecraft accounts</a>` : '';
-	const settingsLink = server.owner
-		? html` · <a href="/app/servers/${server.id}/collection-settings">Who sees usernames</a>`
-		: '';
-	const collectionsLinks = html`${
+	const collectionsLinks =
 		// An admin's way to create the first (B8e).
-		server.hasCollections || server.admin ? html` · <a href="${collections}">Collections</a>` : ''
-	}${settingsLink}`;
+		server.hasCollections || server.admin ? html` · <a href="${collections}">Collections</a>` : '';
 	if (server.admin) {
 		return html`<li>
 			<a href="/servers/${server.id}">${server.name}</a> · <a href="${minecraft}">Minecraft servers</a> ·
@@ -82,7 +78,7 @@ function serverItem(server: ServerListItem): Page {
 	if (accounts) {
 		return html`<li><a href="${accounts}">${server.name}</a> (My Minecraft accounts)${collectionsLinks}</li>`;
 	}
-	return html`<li><a href="${collections}">${server.name}</a> (Collections)${settingsLink}</li>`;
+	return html`<li><a href="${collections}">${server.name}</a> (Collections)</li>`;
 }
 
 export function serversPage(servers: ServerListItem[]): Page {

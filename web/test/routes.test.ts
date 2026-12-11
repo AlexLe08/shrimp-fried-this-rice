@@ -7,8 +7,8 @@ describe('routeOf', () => {
 		expect(routeOf('/app/')).toEqual({ page: 'home' });
 	});
 
-	it("is a server's collection settings by its ID", () => {
-		const route = { page: 'collection-settings', guildId: '123456789012345678' };
+	it("is a server's collections at the path who sees usernames had before decision 0029", () => {
+		const route = { page: 'collections', guildId: '123456789012345678' };
 		expect(routeOf('/app/servers/123456789012345678/collection-settings')).toEqual(route);
 		expect(routeOf('/app/servers/123456789012345678/collection-settings/')).toEqual(route);
 	});

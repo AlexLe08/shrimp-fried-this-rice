@@ -22,7 +22,6 @@ describe('findAreaModules', () => {
 			'automations/events/ready.ts',
 			'automations/events/roleDelete.ts',
 			'collections/events/guildDelete.ts',
-			'collections/events/roleDelete.ts',
 			'core/events/interactionCreate.ts',
 			'core/events/ready.ts',
 			'minecraft/events/guildDelete.ts',

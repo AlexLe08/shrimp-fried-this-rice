@@ -416,18 +416,30 @@ describe('a moderator saving a member’s entries', () => {
 });
 
 describe("a moderator's view of the page", () => {
-	it('tells a moderator they may edit, with when each member joined; a plain member neither', async () => {
+	it('tells a moderator they may edit, with when each member joined and usernames; a plain member none of it', async () => {
 		const { app, c } = setUp();
 
 		const moderator = (await (
 			await app.request(`/api/servers/g1/collections/${c.id}`, { headers: signedIn('id-mod-1111') })
-		).json()) as { page: unknown };
+		).json()) as { page: { members: { username?: string }[] } };
 		const plain = await (
 			await app.request(`/api/servers/g1/collections/${c.id}`, { headers: signedIn('id-plain-4444') })
 		).json();
 
 		// A moderator by role isn't an admin, who edits the catalog (B8e).
 		expect(moderator).toMatchObject({ you: null, canModerate: true, joinedAt: [10, 20], canAdmin: false });
-		expect(plain).toEqual({ you: null, canModerate: false, canAdmin: false, page: moderator.page });
+		// Usernames follow the tiers since decision 0029, so the moderator's page has them.
+		expect(moderator.page.members.every((member) => typeof member.username === 'string')).toBe(true);
+		const withoutUsernames = moderator.page.members.map((member) => {
+			const copy = { ...member };
+			delete copy.username;
+			return copy;
+		});
+		expect(plain).toEqual({
+			you: null,
+			canModerate: false,
+			canAdmin: false,
+			page: { ...moderator.page, members: withoutUsernames },
+		});
 	});
 });
