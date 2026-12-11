@@ -24,6 +24,12 @@ example), with MEE6's Automations as the reference.
 - Specs stored as **JSON** (after weighing the alternatives below), the
   checkbox covering **the bot's own changes** for now, and **command
   triggers after R6** (the owner, 2026-12-10, second round).
+- **No command triggers** (the owner, 2026-12-11, replacing the line
+  above): automations are set and edited only on the dashboard, with no
+  slash commands tied to them. A slash command builder could extend
+  automations later, as a feature of its own with its own plan; it's
+  past this one's scope. The record drafted for them (0029, PR #178)
+  was withdrawn.
 
 ## What the reference does
 
@@ -140,7 +146,7 @@ type Trigger =
 	| { kind: 'member_joined' }                  // after screening (C)
 	| { kind: 'role_gained'; roleId: string }    // (C)
 	| { kind: 'role_lost'; roleId: string }      // (C)
-	| { kind: 'command_used'; commandId: string } // later, see below
+	| { kind: 'command_used'; commandId: string } // not in this feature: see Slash commands as a trigger
 	| { kind: 'message_sent'; channelIds: string[]; contains?: string[] } // later, needs a decision
 	| { kind: 'button_clicked'; panelId: string; buttonId: string };      // later
 
@@ -287,7 +293,14 @@ Guest → check-in in 30 days"), so loops are guarded twice:
 - **At run time**, an event carries how many automations led to it; past
   3 it's dropped and logged.
 
-### Slash commands as a trigger (explored, for later)
+### Slash commands as a trigger
+
+Explored on 2026-12-10 (below), then left out of this feature by the
+owner on 2026-12-11: automations stay dashboard-only. Kept as notes for
+a slash command builder, should one extend automations later. The
+withdrawn record in PR #178 went further (the command defined in the
+trigger, a bulk overwrite per server when its set changes, routing by
+`commandGuildId`, every use answered) and is a starting point for it.
 
 The owner's idea: an admin defines a command on the dashboard, and
 using it runs an automation. MEE6 has the same idea as custom commands.
@@ -503,13 +516,12 @@ Each passes `scripts/check.sh` on its own.
    review), the Manage Roles warnings, the join role
    template (the join trigger itself comes in R3a). **Join roles are
    usable here.**
-8. **R7, command triggers** (the owner's call: after R6), with
-   `reply`, after a decision record for commands defined per server.
-9. **Later, each with its own plan section or record first**: button
+8. **Later, each with its own plan section or record first**: button
    panels (and with them E3's check-in buttons); the `repeat` step
    (Track E's E-later); the audit log for any bot's changes; message
    triggers (a record superseding part of 0006); run history; the
-   triggers in Other features.
+   triggers in Other features. A slash command builder is past this
+   feature (the owner, 2026-12-11): its own plan, if it comes.
 
 ## Inputs still needed from the owner
 

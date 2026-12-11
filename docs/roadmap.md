@@ -1981,8 +1981,12 @@ them ahead of items 5 and 6.
    and storage, R3a, member events, R3b, the runner, and R4, the API
    (Done above), are done, with R5a and R5b, the page: the role check-in is usable as
    a template, and R6, role steps: join roles are usable (Done above).
-   Next is R7, command triggers, after a decision record for commands
-   defined per server.
+   Command triggers were dropped from it (the owner, 2026-12-11):
+   automations are set and edited only on the dashboard, and a slash
+   command builder that could extend them later is a feature of its
+   own, past this one's scope. Left: trying R6 live (a join role after
+   screening, a chain with the bot-caused box on and off, a role above
+   the bot pausing).
    Then **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)).
 5. **File or audio attachments on reminders** (bundled sounds or user
