@@ -15,7 +15,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Done: #178, the last change on `main`.
 - Next: the rest of the series the owner approved, each its own PR:
   3, channel choices for any feature out of
-  `settings/noticesChannel.ts` into `core/` (stacked on this one); 5, the automations routes out of
+  `settings/noticesChannel.ts` into `core/` (stacked on this one);
+  5, the automations routes out of
   `dashboard/app.ts`. Then three settings moved onto the server
   settings page (the owner, 2026-12-11): who sees usernames on the
   collections page, `/recruit config`'s channel and role, and

@@ -396,6 +396,8 @@ web/                      # the dashboard's /app site (decision 0019): its own p
     main.tsx              # mounts the app
     App.tsx               # the page for the path, under whether the bot is reachable and a reload once it was redeployed
     routes.ts             # which page a path is, matched by hand (no router library): /app, a server's settings, its automations, its collection settings, its collections, one collection, its catalog, else not found
+    api.ts                # asking the bot's /api: askBot (unreachable, 401, 404, 429, then each module's own refusals), namedErrors, postJson, isRecord
+    choices.ts            # the role and channel choices' types the settings and automations pages share
     collectionSettings.ts # the collection-settings routes' client: loads and saves who sees usernames, each refusal named
     CollectionSettingsPage.tsx # the owner's page choosing who sees usernames on the collections page (decision 0021)
     serverNav.ts          # a server's name and which of its pages the viewer may open, for the navigation; null on any failure

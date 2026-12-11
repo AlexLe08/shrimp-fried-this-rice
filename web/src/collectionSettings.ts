@@ -56,19 +56,18 @@ async function ask(fetchFn: typeof fetch, url: string, init: RequestInit): Promi
 
 function isSettings(body: unknown): body is UsernameSettings {
 	if (!isRecord(body)) return false;
-	const value = body;
 	return (
-		typeof value['manageServer'] === 'boolean' &&
-		Array.isArray(value['roleIds']) &&
-		value['roleIds'].every((id) => typeof id === 'string') &&
-		Array.isArray(value['choices']) &&
-		value['choices'].every(
+		typeof body['manageServer'] === 'boolean' &&
+		Array.isArray(body['roleIds']) &&
+		body['roleIds'].every((id) => typeof id === 'string') &&
+		Array.isArray(body['choices']) &&
+		body['choices'].every(
 			(choice: unknown) =>
 				typeof choice === 'object' &&
 				choice !== null &&
 				typeof (choice as Record<string, unknown>)['id'] === 'string' &&
 				typeof (choice as Record<string, unknown>)['name'] === 'string',
 		) &&
-		typeof value['maxRoles'] === 'number'
+		typeof body['maxRoles'] === 'number'
 	);
 }
