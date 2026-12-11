@@ -13,7 +13,10 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   the Automations routes in `dashboard/automationsRoutes.ts`. Finished;
   the PR waits on review.
 - Done: #178, the last change on `main`.
-- Next: three settings moved onto the server settings page (the owner,
-  2026-12-11), each a feature PR: who sees usernames on the collections
-  page, `/recruit config`'s channel and role, and `/reminder master`.
+- Next: the three settings moves (#185 to #187) were cancelled by the
+  owner on 2026-12-11: a setting used by one feature stays with it, and
+  decision 0030 is withdrawn. Proposed instead, waiting on the owner's
+  go-ahead: who sees usernames on the collections page follows the
+  admin and moderator tiers (decision 0025), and its own setting goes
+  (a record superseding 0021, and a schema change to agree first).
 - Open questions: none.
