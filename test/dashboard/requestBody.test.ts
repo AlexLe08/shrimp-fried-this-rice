@@ -13,6 +13,10 @@ describe('fieldsOf', () => {
 	it.each(notObjects.filter((value) => !Array.isArray(value)))('gives no fields for %s', (value) => {
 		expect(fieldsOf(value)).toEqual({});
 	});
+
+	it("gives an array, which has none of a reader's fields", () => {
+		expect(fieldsOf([])['name']).toBeUndefined();
+	});
 });
 
 describe("the automations and settings readers, given a body that isn't an object", () => {
