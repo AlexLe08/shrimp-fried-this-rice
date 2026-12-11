@@ -1885,7 +1885,10 @@ Later item), not a follow-up.
   `{days}`). Then one reader of `/api`'s JSON bodies,
   `dashboard/requestBody.ts` (`jsonBody`, `notJson`, and `fieldsOf`, now
   also behind the automations and settings readers, which each checked
-  for an object their own way).
+  for an object their own way). In `/app`, one way of asking the bot,
+  `web/src/api.ts` (`askBot`, `namedErrors`, `postJson`, `isRecord`), in
+  place of seven modules' copies, each module keeping its own answers;
+  and the role and channel choices' types in `web/src/choices.ts`.
 
 ## Next up
 
