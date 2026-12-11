@@ -1,6 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { SESSION_LIFETIME_MS, createSession, deleteSession, getSession, type DashboardSession } from './storage.ts';
 
+/** The session cookie's name, sent as `__Host-session`. */
+export const SESSION_COOKIE = 'session';
+
 // 32 random bytes, as base64url: 43 characters.
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
