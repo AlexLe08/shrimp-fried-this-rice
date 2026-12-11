@@ -16,7 +16,9 @@ export type ConditionDraft =
 export type StepDraft =
 	| { kind: 'wait'; amount: string; unit: WaitUnit }
 	| { kind: 'check'; condition: ConditionDraft }
-	| { kind: 'post'; channelId: string; message: string };
+	| { kind: 'post'; channelId: string; message: string }
+	| { kind: 'add_roles'; roleIds: string[] }
+	| { kind: 'remove_roles'; roleIds: string[] };
 
 export type TriggerKind = 'member_joined' | 'role_gained' | 'role_lost';
 
@@ -49,18 +51,18 @@ function conditionDraft(condition: Condition): ConditionDraft {
 }
 
 /**
- * The form for an automation saved before. Its role steps (R6 builds them)
- * and hidden posts can't be shown in it, so it's null for one with either:
- * the page doesn't offer to edit those here.
+ * The form for an automation saved before. A hidden post can't be shown in
+ * it, so it's null for one with any: the page doesn't offer to edit those.
  */
 export function draftOf(name: string, spec: AutomationSpec): Draft | null {
 	const steps: StepDraft[] = [];
 	for (const step of spec.steps) {
 		if (step.kind === 'wait') steps.push({ kind: 'wait', ...waitParts(step.minutes) });
 		else if (step.kind === 'check') steps.push({ kind: 'check', condition: conditionDraft(step.condition) });
-		else if (step.kind === 'post' && !('hidden' in step)) {
-			steps.push({ kind: 'post', channelId: step.channelId, message: step.message });
-		} else return null;
+		else if (step.kind === 'add_roles' || step.kind === 'remove_roles') {
+			steps.push({ kind: step.kind, roleIds: [...step.roleIds] });
+		} else if ('hidden' in step) return null;
+		else steps.push({ kind: 'post', channelId: step.channelId, message: step.message });
 	}
 	return {
 		name,
@@ -147,6 +149,10 @@ export function toSpec(
 			const condition = conditionSpec(step.condition);
 			if (!condition) return gap(field, `${place}: choose at least one role.`);
 			steps.push({ kind: 'check', condition });
+		} else if (step.kind === 'add_roles' || step.kind === 'remove_roles') {
+			if (step.roleIds.length === 0) return gap(field, `${place}: choose at least one role.`);
+			if (step.roleIds.length > maxRoles) return gap(field, `${place}: choose at most ${maxRoles} roles.`);
+			steps.push({ kind: step.kind, roleIds: step.roleIds });
 		} else {
 			if (step.channelId === '') return gap(field, `${place}: choose the channel.`);
 			if (step.message.trim() === '') return gap(field, `${place}: write the message.`);
@@ -154,11 +160,14 @@ export function toSpec(
 		}
 	}
 	if (steps.length === 0) return gap('steps', 'Add a step.');
-	if (!steps.some((step) => step.kind === 'post'))
-		return gap('steps', 'Add a post: waits and checks alone do nothing.');
+	const doesSomething = (step: Step) => step.kind !== 'wait' && step.kind !== 'check';
+	if (!steps.some(doesSomething)) return gap('steps', 'Add a post or a role step: waits and checks alone do nothing.');
 	const last = steps.length - 1;
-	if (steps[last]!.kind !== 'post') {
-		return gap(`steps[${last}]`, `Step ${last + 1}: the last step must do something. End with a post.`);
+	if (!doesSomething(steps[last]!)) {
+		return gap(
+			`steps[${last}]`,
+			`Step ${last + 1}: the last step must do something. End with a post, or giving or taking roles.`,
+		);
 	}
 	if (waited > maxWait) return gap('steps', 'The waits add up to more than a year.');
 	const trigger: AutomationSpec['trigger'] =
@@ -193,6 +202,7 @@ export function withoutMissing(
 	if (roleId !== draft.roleId) dropped = true;
 	const steps = draft.steps.map((step): StepDraft => {
 		if (step.kind === 'check') return { ...step, condition: condition(step.condition) };
+		if (step.kind === 'add_roles' || step.kind === 'remove_roles') return { ...step, roleIds: keepRoles(step.roleIds) };
 		if (step.kind === 'post' && step.channelId !== '' && !channelIds.has(step.channelId)) {
 			dropped = true;
 			return { ...step, channelId: '' };
@@ -216,7 +226,7 @@ export function endsRuns(before: AutomationSpec, next: AutomationSpec): boolean 
 export const CHECK_IN_MESSAGE =
 	"{user}, it's been {days} days since you got {role}. Is that still right? If not, update your roles in <id:customize>.";
 
-export type TemplateName = 'blank' | 'check-in' | 'welcome';
+export type TemplateName = 'blank' | 'check-in' | 'welcome' | 'join-role';
 
 /** What New automation starts from. */
 export function template(name: TemplateName): Draft {
@@ -235,9 +245,8 @@ export function template(name: TemplateName): Draft {
 					{ kind: 'check', condition: { kind: 'has_any', roleIds: [] } },
 					{ kind: 'post', channelId: '', message: CHECK_IN_MESSAGE },
 				],
-				// Not shown until R6 brings steps that give roles: then a role a
-				// join automation gave (Guest) starts the check-in too, as the plan's
-				// chain has it, and the form shows the box ticked.
+				// A role a join role automation gave (Guest) starts the check-in
+				// too, as the plan's chain has it.
 				botChangesTrigger: true,
 			};
 		case 'welcome':
@@ -247,6 +256,17 @@ export function template(name: TemplateName): Draft {
 				roleId: '',
 				conditions: [{ kind: 'not_bot' }],
 				steps: [{ kind: 'post', channelId: '', message: 'Welcome to {server}, {user}!' }],
+				botChangesTrigger: false,
+			};
+		// Given once they're past the rules screening (a role given before
+		// would let them skip it), to people and not bots, as most servers want.
+		case 'join-role':
+			return {
+				name: 'Join role',
+				trigger: 'member_joined',
+				roleId: '',
+				conditions: [{ kind: 'not_bot' }],
+				steps: [{ kind: 'add_roles', roleIds: [] }],
 				botChangesTrigger: false,
 			};
 	}

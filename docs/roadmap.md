@@ -1841,6 +1841,38 @@ Later item), not a follow-up.
   the bot (its local login isn't set up; the web tests cover it), and
   `<id:customize>`'s look.
 
+- **Automations: role steps, and with them join roles** (2026-12-10, R6
+  of [`plans/role-automations.md`](plans/role-automations.md), decision
+  0028; one PR, the owner's call). Steps give and take roles (Discord's
+  add and remove, one request a role, the automation's name as the audit
+  log reason); a member gone ends the run, a refusal (Missing
+  Permissions: no Manage Roles, or the role at or above the bot's; a
+  role deleted) pauses the automation, a network failure is tried a
+  minute later. Each change is noted first as the bot's
+  (`automations/botChanges.ts`, in memory, for 30 s from Discord's
+  answer; kept through a timeout or 5xx, which may still have changed
+  the role, and the audit log reason cut to Discord's 512 URL-encoded
+  characters), so the member update
+  that follows starts only the automations whose "this bot's own
+  changes" box is ticked, one deeper than the run that made it; past 3
+  it's dropped and logged (runs' `depth`, migration 12). Other bots'
+  changes count as a person's, and so does one the startup catch-up
+  finds. A save that would let automations give and take roles in a
+  circle, with the server's others (switched off ones too, so switching
+  one on can't close a loop: the owner's call), is refused, naming them
+  (`automations/loops.ts`; conditions aren't read, so it may refuse a
+  pair that never loops; never an automation with itself). The page
+  says which roles the bot can give (`botCanGive`, `botManagesRoles`)
+  and warns, on each automation and beside a step, when it can't; the
+  editor gives and takes roles (only those the admin could give), shows
+  the box for role triggers, and starts from a **join role** template
+  (joins, not bots, one role to choose). Automations with role steps are
+  now editable on the page. Not tried live yet: a join role given after
+  screening, a chain with the box on and off, a role above the bot
+  pausing, and whether Discord sends a member update for a role the
+  member already had (if it does nothing, the bot's note lapses after
+  30 s).
+
 ## Next up
 
 Feature work, in this order unless the owner says otherwise. Schema
@@ -1948,8 +1980,9 @@ them ahead of items 5 and 6.
    R0 (decisions 0027 and 0028, #169), R1, the intent, R2, the spec
    and storage, R3a, member events, R3b, the runner, and R4, the API
    (Done above), are done, with R5a and R5b, the page: the role check-in is usable as
-   a template (Done above). Next is R6, role steps (join roles), then
-   R7, command triggers.
+   a template, and R6, role steps: join roles are usable (Done above).
+   Next is R7, command triggers, after a decision record for commands
+   defined per server.
    Then **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)).
 5. **File or audio attachments on reminders** (bundled sounds or user

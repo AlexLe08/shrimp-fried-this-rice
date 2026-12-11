@@ -122,7 +122,7 @@ describe('draftOf', () => {
 		expect(waitParts(120)).toEqual({ amount: '2', unit: 'hours' });
 	});
 
-	it("is null for one the form can't show: a hidden post, or a role step", () => {
+	it("is null for one the form can't show: a hidden post", () => {
 		const base: AutomationSpec = {
 			version: 1,
 			trigger: { kind: 'member_joined' },
@@ -132,7 +132,27 @@ describe('draftOf', () => {
 		};
 
 		expect(draftOf('x', base)).toBeNull();
-		expect(draftOf('x', { ...base, steps: [{ kind: 'add_roles', roleIds: [GUEST] }] })).toBeNull();
+	});
+
+	it('shows role steps, and gives the same spec back', () => {
+		const spec: AutomationSpec = {
+			version: 1,
+			trigger: { kind: 'role_lost', roleId: FC },
+			conditions: [],
+			steps: [
+				{ kind: 'add_roles', roleIds: [GUEST] },
+				{ kind: 'remove_roles', roleIds: [FC, GUEST] },
+			],
+			botChangesTrigger: true,
+		};
+
+		const draft = draftOf('Swap', spec);
+
+		expect(draft?.steps).toEqual([
+			{ kind: 'add_roles', roleIds: [GUEST] },
+			{ kind: 'remove_roles', roleIds: [FC, GUEST] },
+		]);
+		expect(toSpec(draft!)).toEqual({ ok: true, spec });
 	});
 });
 
@@ -161,12 +181,25 @@ describe("toSpec against what the bot refuses of a spec's shape", () => {
 		[
 			'a last step that does nothing',
 			{ steps: [post, wait('1')] },
-			{ field: 'steps[1]', text: 'Step 2: the last step must do something. End with a post.' },
+			{
+				field: 'steps[1]',
+				text: 'Step 2: the last step must do something. End with a post, or giving or taking roles.',
+			},
 		],
 		[
 			'waits and checks alone',
 			{ steps: [wait('1')] },
-			{ field: 'steps', text: 'Add a post: waits and checks alone do nothing.' },
+			{ field: 'steps', text: 'Add a post or a role step: waits and checks alone do nothing.' },
+		],
+		[
+			'a role step with no role',
+			{ steps: [wait('1'), { kind: 'add_roles' as const, roleIds: [] }] },
+			{ field: 'steps[1]', text: 'Step 2: choose at least one role.' },
+		],
+		[
+			'a role step naming more roles than the bot takes',
+			{ steps: [{ kind: 'remove_roles' as const, roleIds: [GUEST, FC, '444444444444444444'] }] },
+			{ field: 'steps[0]', text: 'Step 1: choose at most 2 roles.' },
 		],
 		[
 			'one wait over a year',
@@ -190,6 +223,40 @@ describe("toSpec against what the bot refuses of a spec's shape", () => {
 		],
 	])("finds %s, in the form's numbering", (_case, change, problem) => {
 		expect(toSpec({ ...filledCheckIn(), ...change }, limits)).toEqual({ ok: false, problem });
+	});
+
+	it('takes a role step as the one that does something, and as the last', () => {
+		const result = toSpec({ ...filledCheckIn(), steps: [wait('1'), { kind: 'add_roles', roleIds: [FC] }] }, limits);
+
+		expect(result.ok && result.spec.steps).toEqual([
+			{ kind: 'wait', minutes: 24 * 60 },
+			{ kind: 'add_roles', roleIds: [FC] },
+		]);
+	});
+});
+
+describe('the join role template', () => {
+	it('gives a role to people who join, not bots, with a role still to choose', () => {
+		const draft = template('join-role');
+
+		expect(draft).toMatchObject({
+			trigger: 'member_joined',
+			conditions: [{ kind: 'not_bot' }],
+			steps: [{ kind: 'add_roles', roleIds: [] }],
+			botChangesTrigger: false,
+		});
+		expect(toSpec(draft)).toEqual({
+			ok: false,
+			problem: { field: 'steps[0]', text: 'Step 1: choose at least one role.' },
+		});
+		const chosen = toSpec({ ...draft, steps: [{ kind: 'add_roles', roleIds: [GUEST] }] });
+		expect(chosen.ok && chosen.spec).toEqual({
+			version: 1,
+			trigger: { kind: 'member_joined' },
+			conditions: [{ kind: 'is_bot', value: false }],
+			steps: [{ kind: 'add_roles', roleIds: [GUEST] }],
+			botChangesTrigger: false,
+		});
 	});
 });
 

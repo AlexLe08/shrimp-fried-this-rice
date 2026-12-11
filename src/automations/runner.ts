@@ -7,6 +7,7 @@ import {
 	isRefusedByDiscord,
 } from '../core/discord.ts';
 import type { ScheduledCheck } from '../core/scheduler.ts';
+import { dropBotChange, noteBotChange, renewBotChange } from './botChanges.ts';
 import { conditionHolds } from './conditions.ts';
 import { memberState, type AutomationMember } from './discordMembers.ts';
 import type { AutomationSpec, Step } from './spec.ts';
@@ -50,7 +51,11 @@ export interface RunnerGuild {
 	name: string;
 	/** False in an outage: discord.js keeps the server, without its channels. */
 	available: boolean;
-	members: { fetch(options: { user: string; force: true; cache: false }): Promise<AutomationMember> };
+	members: {
+		fetch(options: { user: string; force: true; cache: false }): Promise<AutomationMember>;
+		addRole(options: { user: string; role: string; reason: string }): Promise<unknown>;
+		removeRole(options: { user: string; role: string; reason: string }): Promise<unknown>;
+	};
 	channels: { cache: { get(id: string): RunnerChannel | undefined } };
 }
 
@@ -109,7 +114,7 @@ async function carryOn(client: RunnerClient, run: RunRow, signal: AbortSignal, n
 		// Steps edited away end the run (an edit between polls ends it anyway).
 		const step = automation.spec.steps[index];
 		if (!step) return endRun(run.id);
-		const outcome = await take(step, guild, automation, run, index, now());
+		const outcome = await take(step, guild, automation, run, index, now);
 		if (outcome === 'next') {
 			// An edit to its trigger or steps while this step waited on Discord
 			// ended the run (storage's updateAutomation): the rest of the old
@@ -140,19 +145,80 @@ async function take(
 	automation: Automation,
 	run: RunRow,
 	index: number,
-	now: number,
+	now: () => number,
 ): Promise<Outcome> {
 	switch (step.kind) {
 		case 'wait':
-			return { waitUntil: now + step.minutes * 60_000 };
+			return { waitUntil: now() + step.minutes * 60_000 };
 		case 'check':
 			return check(step.condition, guild, run.user_id);
 		case 'post':
 			return post(step.channelId, step.message, guild, automation.spec, run.user_id, index);
-		default:
-			// The spec allows them, but nothing gives or takes roles before R6.
-			return { pause: 'giving and taking roles comes in a later update' };
+		case 'add_roles':
+		case 'remove_roles':
+			return changeRoles(step.roleIds, step.kind === 'add_roles', guild, automation, run, now);
 	}
+}
+
+/** Discord's limit for an audit log reason, counted URL-encoded (its Audit Logs page, checked 2026-12-10). */
+const AUDIT_LOG_REASON_LIMIT = 512;
+
+/**
+ * The automation named as the reason in the server's audit log. A name of 100
+ * characters outside ASCII (Japanese, say) can pass 512 once URL-encoded,
+ * which Discord would refuse, pausing the automation: it's cut until it fits.
+ */
+export function auditLogReason(name: string): string {
+	const chars = [...`Automation: ${name}`];
+	while (encodeURIComponent(chars.join('')).length > AUDIT_LOG_REASON_LIMIT) chars.pop();
+	return chars.join('');
+}
+
+/**
+ * Gives or takes the member each role, one request a role (Discord's own
+ * add and remove: no fetch, and giving a role they have changes nothing, so
+ * a step tried again after a failure part way is safe). Each change is noted
+ * first as the bot's (botChanges.ts), as its member update can come before
+ * Discord's answer, and its 30 s counted again from that answer, as
+ * discord.js may have waited out rate limits and retries first. A failure
+ * Discord didn't refuse (a timeout, a 5xx) may still have changed the role,
+ * so its note is left to lapse rather than dropped: otherwise that update
+ * would count as a person's, starting unticked automations and losing the
+ * chain's depth. The reason shows in the server's audit log.
+ */
+async function changeRoles(
+	roleIds: readonly string[],
+	add: boolean,
+	guild: RunnerGuild,
+	automation: Automation,
+	run: RunRow,
+	now: () => number,
+): Promise<Outcome> {
+	const reason = auditLogReason(automation.name);
+	for (const roleId of roleIds) {
+		noteBotChange(guild.id, run.user_id, roleId, add, run.depth, now());
+		try {
+			const options = { user: run.user_id, role: roleId, reason };
+			await (add ? guild.members.addRole(options) : guild.members.removeRole(options));
+			renewBotChange(guild.id, run.user_id, roleId, add, now());
+		} catch (error) {
+			if (isNoLongerMember(error) || isRefusedByDiscord(error)) dropBotChange(guild.id, run.user_id, roleId, add);
+			else renewBotChange(guild.id, run.user_id, roleId, add, now());
+			if (isNoLongerMember(error)) return 'end';
+			const doing = add ? 'give' : 'take';
+			console.error(
+				`An automation couldn't ${doing} role ${roleId} for member ${run.user_id}: ${describeDiscordFailure(error)}`,
+			);
+			// Missing Permissions (no Manage Roles, or the role at or above the
+			// bot's highest) and a deleted role hold for every member until an
+			// admin acts, so the automation pauses; the rest are tried again.
+			if (!isRefusedByDiscord(error)) return 'retry';
+			return error.code === RESTJSONErrorCodes.UnknownRole
+				? { pause: `role ${roleId} was deleted` }
+				: { pause: `Discord refused to ${doing} role ${roleId} (${error.code})` };
+		}
+	}
+	return 'next';
 }
 
 async function check(

@@ -66,7 +66,10 @@ function post(userId: string, body: unknown): RequestInit {
 // Administrator whose highest role sits at 4, so they may give Guest but not
 // Above; u-admin is an admin by role with no Manage Roles. Both admins can
 // post in #general; #mod-only is the owner's alone.
-function automationsApp(seedAutomations = vi.fn<(guildId: string) => Promise<void>>(() => Promise.resolve())) {
+function automationsApp(
+	seedAutomations = vi.fn<(guildId: string) => Promise<void>>(() => Promise.resolve()),
+	bot?: { highest: number; permissions: bigint[] },
+) {
 	const roles: Record<string, string[]> = { 'u-admin': [ADMINS] };
 	const members: Record<string, boolean | Error> = {
 		'u-owner': false,
@@ -93,6 +96,7 @@ function automationsApp(seedAutomations = vi.fn<(guildId: string) => Promise<voi
 			highest: { 'u-administrator': 4, 'u-admin': 6 },
 			botCan: { [GENERAL]: [view, send] },
 			memberCan: { 'u-admin': { [GENERAL]: [view, send] }, 'u-administrator': {} },
+			...(bot && { bot }),
 		},
 	);
 	saveRoleSettings(GUILD, { manageServerIsAdmin: false, adminRoleIds: [ADMINS], moderatorRoleIds: [] });
@@ -124,7 +128,8 @@ type Page = {
 		editable: boolean;
 		spec: AutomationSpec;
 	}[];
-	roles: { id: string; name: string; canGive: boolean }[];
+	roles: { id: string; name: string; canGive: boolean; botCanGive: boolean }[];
+	botManagesRoles: boolean;
 	channels: { id: string; name: string; botCanPost: boolean }[];
 	limits: Record<string, number>;
 	deleted?: boolean;
@@ -167,12 +172,13 @@ describe('the Automations page, /api/servers/:guildId/automations (decision 0028
 		const page = (await response.json()) as Page;
 		expect(page.automations).toEqual([]);
 		expect(page.roles).toEqual([
-			{ id: ADMINS, name: 'Admins', canGive: false },
-			{ id: '910000000000000009', name: 'Spare', canGive: false },
-			{ id: ABOVE, name: 'Above', canGive: false },
-			{ id: GUEST, name: 'Guest', canGive: true },
-			{ id: BOOSTER, name: 'Shrimp Booster', canGive: false },
+			{ id: ADMINS, name: 'Admins', canGive: false, botCanGive: false },
+			{ id: '910000000000000009', name: 'Spare', canGive: false, botCanGive: false },
+			{ id: ABOVE, name: 'Above', canGive: false, botCanGive: false },
+			{ id: GUEST, name: 'Guest', canGive: true, botCanGive: false },
+			{ id: BOOSTER, name: 'Shrimp Booster', canGive: false, botCanGive: false },
 		]);
+		expect(page.botManagesRoles).toBe(false);
 		expect(page.channels).toEqual([
 			{ id: GENERAL, name: 'general', botCanPost: true },
 			{ id: MOD_ONLY, name: 'mod-only', botCanPost: false },
@@ -251,6 +257,47 @@ describe('the Automations page, /api/servers/:guildId/automations (decision 0028
 			error: 'role-not-yours',
 			roleId: BOOSTER,
 		});
+	});
+
+	it("says which roles the bot can give: with Manage Roles, below its highest, never an integration's", async () => {
+		const { app } = automationsApp(undefined, { highest: 4, permissions: [PermissionFlagsBits.ManageRoles] });
+
+		const page = (await (await app.request(base, { headers: signedIn('u-administrator') })).json()) as Page;
+
+		expect(page.botManagesRoles).toBe(true);
+		expect(page.roles.filter((role) => role.botCanGive).map((role) => role.id)).toEqual([GUEST]);
+	});
+
+	it('says the bot can give none without Manage Roles, and still saves a step giving one', async () => {
+		const { app } = automationsApp(undefined, { highest: 6, permissions: [] });
+
+		const response = await app.request(
+			base,
+			post('u-administrator', { name: 'Join role', spec: spec([{ kind: 'add_roles', roleIds: [GUEST] }]) }),
+		);
+
+		expect(response.status).toBe(200);
+		const page = (await response.json()) as Page;
+		expect(page.botManagesRoles).toBe(false);
+		expect(page.roles.some((role) => role.botCanGive)).toBe(false);
+		expect(page.automations.map((a) => a.name)).toEqual(['Join role']);
+	});
+
+	it("refuses a save that would close a loop with the server's others, switched off too, naming them", async () => {
+		const { app } = automationsApp();
+		const ticked = (s: AutomationSpec): AutomationSpec => ({ ...s, botChangesTrigger: true });
+		const takeIt = ticked(spec([{ kind: 'remove_roles', roleIds: [GUEST] }], { kind: 'role_gained', roleId: GUEST }));
+		const giveIt = ticked(spec([{ kind: 'add_roles', roleIds: [GUEST] }], { kind: 'role_lost', roleId: GUEST }));
+		const id = await created(app, 'Take it', takeIt, 'u-administrator');
+		await app.request(`${base}/${id}/enabled`, post('u-administrator', { enabled: false }));
+
+		const response = await app.request(base, post('u-administrator', { name: ' Give it back ', spec: giveIt }));
+
+		expect(response.status).toBe(400);
+		expect(await response.json()).toEqual({ error: 'loop', names: ['Take it', 'Give it back'] });
+		// Editing one into the loop's other half isn't refused for being in it itself.
+		const edited = await app.request(`${base}/${id}`, post('u-administrator', { name: 'Take it', spec: giveIt }));
+		expect(edited.status).toBe(200);
 	});
 
 	it("lets the owner give any role but an integration's, and anyone watch one", async () => {

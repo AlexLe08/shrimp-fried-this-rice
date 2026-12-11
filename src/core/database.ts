@@ -346,6 +346,11 @@ const MIGRATIONS = [
 	);
 	CREATE INDEX automation_runs_due ON automation_runs (due_at);
 	CREATE INDEX automation_runs_member ON automation_runs (guild_id, user_id);`,
+	// How many automations led to a run (decision 0028): one started by a
+	// role this bot gave is one deeper than the run that gave it, and past 3
+	// it isn't started, so automations giving and taking roles can't loop.
+	// Runs already waiting were started by people: 0.
+	`ALTER TABLE automation_runs ADD COLUMN depth INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 const schemaVersion = db.pragma('user_version', { simple: true }) as number;

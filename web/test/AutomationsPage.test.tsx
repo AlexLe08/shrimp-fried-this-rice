@@ -35,7 +35,8 @@ function automation(changes: Partial<AutomationSummary> = {}): AutomationSummary
 function page(automations: AutomationSummary[] = [automation()]): PageData {
 	return {
 		automations,
-		roles: [{ id: GUEST, name: 'Guest', canGive: true }],
+		roles: [{ id: GUEST, name: 'Guest', canGive: true, botCanGive: true }],
+		botManagesRoles: true,
 		channels: [{ id: GENERAL, name: 'general', botCanPost: true }],
 		limits: {},
 	};
@@ -426,5 +427,97 @@ describe('the editor, from the review', () => {
 
 		expect(screen.getByText(/A role or channel it named is gone/)).toBeTruthy();
 		expect((screen.getByLabelText('Role') as HTMLSelectElement).value).toBe('');
+	});
+});
+
+describe('the editor, role steps', () => {
+	const ABOVE = '444444444444444444';
+	const withRoles = (changes: Partial<PageData> = {}): PageData => ({
+		...page([]),
+		roles: [
+			{ id: ABOVE, name: 'Above', canGive: false, botCanGive: false },
+			{ id: GUEST, name: 'Guest', canGive: true, botCanGive: true },
+		],
+		...changes,
+	});
+
+	it('creates a join role from its template, offering only roles the admin can give', async () => {
+		const { fetchFn } = renderPage({ status: 200, body: withRoles() });
+		send(withRoles());
+
+		fireEvent.change(screen.getByLabelText('Start from'), { target: { value: 'join-role' } });
+		fireEvent.click(screen.getByRole('button', { name: 'New automation' }));
+		const step = screen.getByRole('group', { name: 'Step 1: give these roles' });
+		expect((within(step).getByLabelText(/Above/) as HTMLInputElement).disabled).toBe(true);
+		expect(within(step).getByText(/you can't give this one in Discord/)).toBeTruthy();
+		// A join has no role of its own for the bot's changes to start it with.
+		expect(screen.queryByLabelText("This bot's own changes can start it")).toBeNull();
+		fireEvent.click(within(step).getByLabelText('Guest'));
+		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create' })));
+
+		const sent = JSON.parse(fetchFn.mock.calls[0]![1]!.body as string) as { name: string; spec: unknown };
+		expect(sent).toEqual({
+			name: 'Join role',
+			spec: {
+				version: 1,
+				trigger: { kind: 'member_joined' },
+				conditions: [{ kind: 'is_bot', value: false }],
+				steps: [{ kind: 'add_roles', roleIds: [GUEST] }],
+				botChangesTrigger: false,
+			},
+		});
+	});
+
+	it("warns beside a role step when the bot lacks Manage Roles, and sends the bot's-changes box", async () => {
+		const { fetchFn } = renderPage({ status: 200, body: withRoles() });
+		send(withRoles({ botManagesRoles: false }));
+
+		fireEvent.change(screen.getByLabelText('Start from'), { target: { value: 'blank' } });
+		fireEvent.click(screen.getByRole('button', { name: 'New automation' }));
+		fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Swap' } });
+		fireEvent.change(screen.getByLabelText('What happens'), { target: { value: 'role_lost' } });
+		fireEvent.change(screen.getByLabelText('Role'), { target: { value: GUEST } });
+		fireEvent.click(screen.getByLabelText("This bot's own changes can start it"));
+		fireEvent.click(screen.getByRole('button', { name: 'Add roles to take' }));
+		fireEvent.click(within(screen.getByRole('group', { name: 'Step 1: take these roles' })).getByLabelText('Guest'));
+
+		expect(screen.getByText(/The bot needs the Manage Roles permission to give or take roles\./)).toBeTruthy();
+		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create' })));
+
+		const sent = JSON.parse(fetchFn.mock.calls[0]![1]!.body as string) as { spec: Record<string, unknown> };
+		expect(sent.spec['botChangesTrigger']).toBe(true);
+		expect(sent.spec['steps']).toEqual([{ kind: 'remove_roles', roleIds: [GUEST] }]);
+	});
+
+	it('says a loop in words, naming the automations in it', async () => {
+		renderPage({ status: 400, body: { error: 'loop', names: ['Take it', 'Join role'] } });
+		send(withRoles());
+
+		fireEvent.change(screen.getByLabelText('Start from'), { target: { value: 'join-role' } });
+		fireEvent.click(screen.getByRole('button', { name: 'New automation' }));
+		fireEvent.click(within(screen.getByRole('group', { name: 'Step 1: give these roles' })).getByLabelText('Guest'));
+		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create' })));
+
+		expect(
+			screen.getByText(/Its roles could start “Take it”, then “Join role”, and back again, forever\./),
+		).toBeTruthy();
+	});
+
+	it("shows, on a saved one, whether the bot's changes start it and why the bot can't give its roles", () => {
+		renderPage();
+		const spec: AutomationSummary['spec'] = {
+			version: 1,
+			trigger: { kind: 'role_gained', roleId: GUEST },
+			conditions: [],
+			steps: [{ kind: 'add_roles', roleIds: [ABOVE] }],
+			botChangesTrigger: true,
+		};
+		send(withRoles({ automations: [automation({ spec })] }));
+
+		expect(screen.getByText('Roles this bot gives or takes start it too.')).toBeTruthy();
+		expect(
+			screen.getByText("The bot can't give or take @Above: in Server Settings → Roles, drag the bot's role above it."),
+		).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
 	});
 });

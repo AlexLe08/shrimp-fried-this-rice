@@ -16,6 +16,8 @@ export interface FakeGuildPeople {
 	botCan?: Record<string, bigint[]>;
 	/** Members' permissions in cached channels, by user id then channel id; the owner and Administrators have every one, as in discord.js. */
 	memberCan?: Record<string, Record<string, bigint[]>>;
+	/** The bot's highest role's position and its server-wide permissions, for which roles it can give; without it, none. */
+	bot?: { highest: number; permissions: bigint[] };
 	/** Members' highest role's position, by user id, for which roles they may give; 0 if not given. */
 	highest?: Record<string, number>;
 	/** Cached channels' types where not a text channel, by channel id. */
@@ -77,7 +79,13 @@ export function fakeGuild(
 			? Promise.resolve(fetchMany(options.user))
 			: fetchOne({ user: options.user, force: options.force ?? false, cache: options.cache ?? true }),
 	) as ReturnType<typeof vi.fn> & DashboardGuild['members']['fetch'];
-	const me = { id: 'bot' };
+	const me = {
+		id: 'bot',
+		...(people.bot && {
+			roles: { highest: { id: 'bot-role', position: people.bot.highest } },
+			permissions: { has: (bit: bigint) => people.bot!.permissions.includes(bit) },
+		}),
+	};
 	const channelCache = new Map(
 		Object.entries(channels).map(([channelId, channelName]) => {
 			const botAllowed = people.botCan?.[channelId] ?? [];
@@ -131,7 +139,7 @@ export function fakeGuild(
 		id,
 		name,
 		ownerId: people.ownerId ?? 'owner-elsewhere',
-		members: { fetch, cache: memberCache, ...(people.botCan && { me }) },
+		members: { fetch, cache: memberCache, ...((people.botCan || people.bot) && { me }) },
 		channels: { cache: channelCache },
 		roles: { cache: roleCache },
 	} satisfies DashboardGuild;

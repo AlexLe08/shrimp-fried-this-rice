@@ -1,3 +1,4 @@
+import { takeBotChange } from './botChanges.ts';
 import { conditionsHold, type MemberState } from './conditions.ts';
 import type { TriggerKind } from './spec.ts';
 import {
@@ -31,6 +32,18 @@ import {
  */
 export const MAX_RUNS_PER_MINUTE = 30;
 
+/**
+ * Automations that may lead one to another through the roles they give and
+ * take: a run started by a role a run at this depth gave isn't started, and
+ * is logged. Saving refuses loops it can see (loops.ts); this stops the rest.
+ */
+export const MAX_CHAIN_DEPTH = 3;
+
+/** What led to a role event: a person (or another bot), or one of this bot's runs at that depth. */
+type Cause = { byBot: false } | { byBot: true; depth: number };
+
+const BY_A_PERSON: Cause = { byBot: false };
+
 const windows = new Map<number, { windowStart: number; count: number; dropped: number }>();
 
 function windowOf(automationId: number, now: number) {
@@ -50,10 +63,12 @@ export function __resetRateCapForTests(): void {
 	windows.clear();
 }
 
-function fire(kind: TriggerKind, member: MemberState, now: number, roleId?: string): void {
+function fire(kind: TriggerKind, member: MemberState, now: number, cause: Cause, roleId?: string): void {
 	for (const automation of getAutomationsTriggeredBy(member.guildId, kind)) {
-		const { trigger, conditions } = automation.spec;
+		const { trigger, conditions, botChangesTrigger } = automation.spec;
 		if (trigger.kind !== 'member_joined' && trigger.roleId !== roleId) continue;
+		// The admin's checkbox: unticked, the bot's own role changes don't start it.
+		if (cause.byBot && !botChangesTrigger) continue;
 		if (!conditionsHold(conditions, member)) continue;
 		// A trigger while the member's run waits is ignored without using a slot.
 		if (runUnderWay(automation.id, member.userId)) continue;
@@ -66,7 +81,14 @@ function fire(kind: TriggerKind, member: MemberState, now: number, roleId?: stri
 			}
 			continue;
 		}
-		if (startRun(automation.id, member.guildId, member.userId, now)) window.count++;
+		const depth = cause.byBot ? cause.depth + 1 : 0;
+		if (depth > MAX_CHAIN_DEPTH) {
+			console.warn(
+				`Automation ${automation.id} wasn't started for member ${member.userId}: ${depth} automations would have led to it, past ${MAX_CHAIN_DEPTH}.`,
+			);
+			continue;
+		}
+		if (startRun(automation.id, member.guildId, member.userId, now, depth)) window.count++;
 	}
 }
 
@@ -75,7 +97,9 @@ function compareRoles(member: MemberState, now: number): void {
 	for (const roleId of getSeededRoles(member.guildId)) {
 		const holds = member.roleIds.has(roleId);
 		if (recordHolding(member.guildId, roleId, member.userId, holds)) {
-			fire(holds ? 'role_gained' : 'role_lost', member, now, roleId);
+			const depth = takeBotChange(member.guildId, member.userId, roleId, holds, now);
+			const cause: Cause = depth === null ? BY_A_PERSON : { byBot: true, depth };
+			fire(holds ? 'role_gained' : 'role_lost', member, now, cause, roleId);
 		}
 	}
 }
@@ -90,14 +114,14 @@ export function memberJoined(member: MemberState, now: number): void {
 	if (member.pending) {
 		addPendingMember(member.guildId, member.userId, now);
 	} else {
-		fire('member_joined', member, now);
+		fire('member_joined', member, now, BY_A_PERSON);
 	}
 	compareRoles(member, now);
 }
 
 export function memberUpdated(member: MemberState, now: number): void {
 	if (!member.pending && takePendingMember(member.guildId, member.userId)) {
-		fire('member_joined', member, now);
+		fire('member_joined', member, now, BY_A_PERSON);
 	}
 	compareRoles(member, now);
 }

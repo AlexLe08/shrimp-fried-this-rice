@@ -7,19 +7,17 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-10 by claude
 - Issue: none
-- Branch: `claude/feat-automations-editor`: R5b of
-  `docs/plans/role-automations.md`: the editor and templates
-  (`web/src/AutomationEditor.tsx`, `automationDraft.ts`), saving
-  (`automations.ts`), the page's New automation and Edit, and the
-  navigation's link (`automations` in the server summary). README's
-  Features. Finished; the PR waits on review.
-- Done: #175, the page to read and switch automations, the last change
-  on `main`.
-- Next: try the check-in on the dev application (a short wait in
-  minutes); then R6, role steps: `add_roles` and `remove_roles` in the
-  runner (Manage Roles, the bot's place in the hierarchy), the
-  bot-caused marker and depth guard, the loop check on save, the
-  page's `botCanGive` and its "this bot's own changes" checkbox (the
-  check-in template saved it ticked, unseen until then: existing
-  check-ins show it so), the join role template.
+- Branch: `claude/feat-automations-role-steps`: R6 of
+  `docs/plans/role-automations.md`, one PR (the owner's call): role
+  steps in the runner, the bot-caused marker and depth guard (migration
+  12), the loop check on save (every automation, switched off too: the
+  owner's call), `botCanGive`, and on the page the role steps, the
+  "this bot's own changes" checkbox, the warnings and the join role
+  template; README, the roadmap's Done entry and the plan updated.
+  Finished; the PR waits on review.
+- Done: #176, the editor and templates, the last change on `main`.
+- Next: R7, command triggers, after a decision record for commands
+  defined per server (the plan's "Slash commands as a trigger").
+  Not tried live from R6: a join role after screening, a chain with the
+  box on and off, a role above the bot pausing.
 - Open questions: none.

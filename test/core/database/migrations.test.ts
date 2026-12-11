@@ -14,8 +14,9 @@ let dbPath: string;
 // 5 minecraft_bridges.hidden_posts, 6 the bridges' down-mark settings, 7 the
 // collection tables, 8 who sees usernames on the collections page, 9 the
 // server's settings and roles (the bridges' allowed role becoming an admin
-// role), 10 automations, 11 what the automations keep of members.
-const LATEST_VERSION = 12;
+// role), 10 automations, 11 what the automations keep of members, 12 runs'
+// depth.
+const LATEST_VERSION = 13;
 
 // Takes a database built at the latest back to before version 11.
 const BEFORE_AUTOMATION_MEMBERS = `
@@ -525,6 +526,41 @@ describe('schema migrations', () => {
 		expect(after.startRun(created.ok ? created.value.id : 0, 'g1', 'u2', 5)).toBe(true);
 		after.seedRole('g1', '111111111111111111', ['u2'], 5);
 		expect(after.getRoleHolders('g1', '111111111111111111')).toEqual(new Set(['u2']));
+		storage.closeDatabase();
+		expect(inspect().version).toBe(LATEST_VERSION);
+	});
+
+	it('takes a database at version 12 to the latest, a run already waiting kept at depth 0', async () => {
+		const fresh = await openStorage();
+		const automations = await import('../../../src/automations/storage.ts');
+		const created = automations.createAutomation(
+			'g1',
+			{
+				name: 'Welcome',
+				spec: {
+					version: 1,
+					trigger: { kind: 'member_joined' },
+					conditions: [],
+					steps: [{ kind: 'post', channelId: '333333333333333333', message: 'Welcome!' }],
+					botChangesTrigger: false,
+				},
+			},
+			'u1',
+			1,
+		);
+		if (!created.ok) throw new Error('not created');
+		fresh.closeDatabase();
+		const db = new Database(dbPath);
+		db.exec('ALTER TABLE automation_runs DROP COLUMN depth;');
+		db.prepare(
+			'INSERT INTO automation_runs (automation_id, guild_id, user_id, step, due_at, started_at) VALUES (?, ?, ?, 0, 5, 5)',
+		).run(created.value.id, 'g1', 'u2');
+		db.pragma('user_version = 12');
+		db.close();
+
+		const storage = await openStorage();
+		const after = await import('../../../src/automations/storage.ts');
+		expect(after.getMemberRuns('g1', 'u2').map((run) => run.depth)).toEqual([0]);
 		storage.closeDatabase();
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});

@@ -15,6 +15,7 @@ import {
 } from './access.ts';
 import { automationsPage, problemWithServer, readAutomationInput, readEnabled } from './automationsApi.ts';
 import { parseSpec } from '../automations/spec.ts';
+import { findLoop } from '../automations/loops.ts';
 import {
 	automationsTopic,
 	countRuns,
@@ -1365,6 +1366,11 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const { guild, admin } = found;
 		const problem = problemWithServer(parsed.spec, guild, admin);
 		if (problem) return c.json(problem, 400);
+		// With the server's others, switched off too, so switching one on can't
+		// close a loop (loops.ts); the depth guard stops what this can't see.
+		const others = getAutomations(server.id).filter((automation) => automation.id !== id);
+		const loop = findLoop([...others, { name: input.name.trim(), spec: parsed.spec }]);
+		if (loop) return c.json({ error: 'loop', names: loop }, 400);
 		const userId = c.get('session').user_id;
 		const saving = { name: input.name, spec: parsed.spec };
 		const saved =

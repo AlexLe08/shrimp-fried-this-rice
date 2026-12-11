@@ -385,6 +385,8 @@ export interface RunRow {
 	step: number;
 	due_at: number;
 	started_at: number;
+	/** How many automations led to it: 0 for a person's change or a join, one more than the run whose role change started it. */
+	depth: number;
 }
 
 /**
@@ -392,13 +394,13 @@ export interface RunRow {
  * when one is already under way for them, which carries on alone (a second
  * trigger while a run waits is ignored, the plan's Runs).
  */
-export function startRun(automationId: number, guildId: string, userId: string, now: number): boolean {
+export function startRun(automationId: number, guildId: string, userId: string, now: number, depth = 0): boolean {
 	const { changes } = db
 		.prepare(
-			`INSERT OR IGNORE INTO automation_runs (automation_id, guild_id, user_id, step, due_at, started_at)
-			 VALUES (?, ?, ?, 0, ?, ?)`,
+			`INSERT OR IGNORE INTO automation_runs (automation_id, guild_id, user_id, step, due_at, started_at, depth)
+			 VALUES (?, ?, ?, 0, ?, ?, ?)`,
 		)
-		.run(automationId, guildId, userId, now, now);
+		.run(automationId, guildId, userId, now, now, depth);
 	return changes > 0;
 }
 
