@@ -34,11 +34,12 @@ const both = (adminCan: bigint[], botCan: bigint[]) =>
 const general = channel('1', 'general', ChannelType.GuildText, both([VIEW, SEND], [VIEW, SEND]));
 const news = channel('2', 'announcements', ChannelType.GuildAnnouncement, both([VIEW, SEND], [VIEW]));
 const readOnly = channel('3', 'rules', ChannelType.GuildText, both([VIEW], [VIEW, SEND]));
+const unseen = channel('5', 'hidden', ChannelType.GuildText, both([SEND], [VIEW, SEND]));
 const voice = channel('4', 'lounge', ChannelType.GuildVoice, both([VIEW, SEND], [VIEW, SEND]));
 
 describe('channelChoices', () => {
 	it("lists the text and announcement channels the admin can view and send in, by name, with the bot's own", () => {
-		expect(channelChoices(guild([general, news, readOnly, voice]), admin)).toEqual([
+		expect(channelChoices(guild([general, news, readOnly, unseen, voice]), admin)).toEqual([
 			{ id: '2', name: 'announcements', botCanPost: false },
 			{ id: '1', name: 'general', botCanPost: true },
 		]);
@@ -47,13 +48,14 @@ describe('channelChoices', () => {
 
 describe('adminMayChoose', () => {
 	it('takes only one of the choices', () => {
-		const server = guild([general, news, readOnly, voice]);
+		const server = guild([general, news, readOnly, unseen, voice]);
 
 		expect(adminMayChoose(server, admin, '1')).toBe(true);
 		expect(adminMayChoose(server, admin, '2')).toBe(true);
 		expect(adminMayChoose(server, admin, '3')).toBe(false);
 		expect(adminMayChoose(server, admin, '4')).toBe(false);
 		expect(adminMayChoose(server, admin, '5')).toBe(false);
+		expect(adminMayChoose(server, admin, '6')).toBe(false);
 	});
 });
 
