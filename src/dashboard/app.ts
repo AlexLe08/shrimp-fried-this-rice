@@ -568,6 +568,10 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 				minecraftAccounts: hasBridges,
 				// An admin's way to create the first (B8e).
 				collections: server.admin || getCollections(server.id).length > 0,
+				// Its page is gone (decision 0030), but a site built before then
+				// drops the whole navigation without the key: the deploy restarts
+				// the bot before it publishes the site. Remove once that site is gone.
+				collectionSettings: false,
 			},
 		});
 	});
