@@ -12,6 +12,7 @@ import {
 	type WaitUnit,
 } from './automationDraft.ts';
 import {
+	botRoleWarning,
 	saveAutomation,
 	saveProblemText,
 	type AutomationSpec,
@@ -48,12 +49,15 @@ function RoleChecklist({
 	max,
 	onChange,
 	legend,
+	giving = false,
 }: {
 	roles: readonly RoleChoice[];
 	selected: readonly string[];
 	max: number;
 	onChange: (ids: string[]) => void;
 	legend: string;
+	/** For a step giving or taking them: a role the admin can't give can't be ticked (the bot would refuse the save). */
+	giving?: boolean;
 }) {
 	const full = selected.length >= max;
 	return (
@@ -62,19 +66,22 @@ function RoleChecklist({
 			<ul className="choices">
 				{roles.map((role) => {
 					const checked = selected.includes(role.id);
+					const notYours = giving && !role.canGive;
 					return (
 						<li key={role.id}>
 							<label>
 								<input
 									type="checkbox"
 									checked={checked}
-									// At the most a list may name, only ticked ones can change.
-									disabled={full && !checked}
+									// At the most a list may name, only ticked ones can change; one
+									// ticked that they can't give can still be unticked.
+									disabled={!checked && (full || notYours)}
 									onChange={(event) =>
 										onChange(event.target.checked ? [...selected, role.id] : selected.filter((id) => id !== role.id))
 									}
 								/>{' '}
 								{role.name}
+								{notYours && " (you can't give this one in Discord)"}
 							</label>
 						</li>
 					);
@@ -137,6 +144,7 @@ function StepFields({
 	channels,
 	messageLength,
 	maxRoles,
+	botManagesRoles,
 	onChange,
 }: {
 	step: StepDraft;
@@ -146,6 +154,7 @@ function StepFields({
 	channels: readonly ChannelChoice[];
 	messageLength: number;
 	maxRoles: number;
+	botManagesRoles: boolean;
 	onChange: (next: StepDraft) => void;
 }) {
 	const place = `Step ${index + 1}`;
@@ -223,6 +232,23 @@ function StepFields({
 					</p>
 				</>
 			);
+		case 'add_roles':
+		case 'remove_roles': {
+			const warning = botRoleWarning(step.roleIds, { roles: [...roles], botManagesRoles });
+			return (
+				<>
+					<RoleChecklist
+						legend={`${place}: ${step.kind === 'add_roles' ? 'give' : 'take'} these roles`}
+						roles={roles}
+						max={maxRoles}
+						selected={step.roleIds}
+						giving
+						onChange={(roleIds) => onChange({ kind: step.kind, roleIds })}
+					/>
+					{warning && <p className="hint">{warning} Until then, a run reaching this step pauses the automation.</p>}
+				</>
+			);
+		}
 	}
 }
 
@@ -255,7 +281,11 @@ function fieldOf(problem: SaveProblem, draft: Draft): string | null {
 			const has = (c: ConditionDraft) => 'roleIds' in c && c.roleIds.includes(problem.roleId);
 			const condition = draft.conditions.findIndex(has);
 			if (condition >= 0) return `conditions[${condition}]`;
-			const step = draft.steps.findIndex((s) => s.kind === 'check' && has(s.condition));
+			const step = draft.steps.findIndex(
+				(s) =>
+					(s.kind === 'check' && has(s.condition)) ||
+					((s.kind === 'add_roles' || s.kind === 'remove_roles') && s.roleIds.includes(problem.roleId)),
+			);
 			return step >= 0 ? `steps[${step}]` : null;
 		}
 		case 'unusable-channel': {
@@ -440,6 +470,24 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 						</label>
 					</p>
 				)}
+				{draft.trigger !== 'member_joined' && (
+					<>
+						<p>
+							<label>
+								<input
+									type="checkbox"
+									checked={draft.botChangesTrigger}
+									onChange={(event) => update({ botChangesTrigger: event.target.checked })}
+								/>{' '}
+								This bot's own changes can start it
+							</label>
+						</p>
+						<p className="hint">
+							Ticked, a role another of this server's automations gives or takes starts it too (a join role, then a
+							check-in on that role). Roles other bots give count as a person's either way.
+						</p>
+					</>
+				)}
 			</fieldset>
 			<fieldset>
 				<legend>Only if (all must hold when it starts)</legend>
@@ -484,6 +532,7 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 								channels={page.channels}
 								messageLength={limits['messageLength'] ?? 2000}
 								maxRoles={maxRoles}
+								botManagesRoles={page.botManagesRoles}
 								onChange={(next) => setStep(index, next)}
 							/>
 							<p>
@@ -546,12 +595,26 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 						onClick={() => update({ steps: [...draft.steps, { kind: 'post', channelId: '', message: '' }] })}
 					>
 						Add a post
+					</button>{' '}
+					<button
+						type="button"
+						disabled={atStepLimit}
+						onClick={() => update({ steps: [...draft.steps, { kind: 'add_roles', roleIds: [] }] })}
+					>
+						Add roles to give
+					</button>{' '}
+					<button
+						type="button"
+						disabled={atStepLimit}
+						onClick={() => update({ steps: [...draft.steps, { kind: 'remove_roles', roleIds: [] }] })}
+					>
+						Add roles to take
 					</button>
 				</p>
 				<p className="hint">
 					A wait counts from when the step before it ran; the longest in all is a year ({UNIT_MINUTES.days * 365}{' '}
-					minutes). A check ends the run quietly when it doesn't hold. The last step must be a post. At most{' '}
-					{limits['posts'] ?? 3} posts.
+					minutes). A check ends the run quietly when it doesn't hold. The last step must post, or give or take roles.
+					At most {limits['posts'] ?? 3} posts.
 				</p>
 			</fieldset>
 			{ending > 0 && (

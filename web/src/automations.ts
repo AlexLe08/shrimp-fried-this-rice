@@ -47,6 +47,8 @@ export interface RoleChoice {
 	name: string;
 	/** Whether this admin could give or take it in Discord themselves. */
 	canGive: boolean;
+	/** Whether the bot can give or take it now: Manage Roles, and the role below the bot's highest. */
+	botCanGive: boolean;
 }
 
 export interface ChannelChoice {
@@ -59,6 +61,8 @@ export interface ChannelChoice {
 export interface AutomationsPage {
 	automations: AutomationSummary[];
 	roles: RoleChoice[];
+	/** Whether the bot has Manage Roles, which every role step needs. */
+	botManagesRoles: boolean;
 	channels: ChannelChoice[];
 	limits: Record<string, number>;
 }
@@ -186,6 +190,30 @@ function roleList(names: Names, ids: readonly string[], joiner: 'or' | 'and'): s
 	return `${shown.slice(0, -1).join(', ')} ${joiner} ${shown.at(-1)}`;
 }
 
+/** The roles a spec's steps give or take, once each. */
+export function rolesChangedBy(spec: AutomationSpec): string[] {
+	return [
+		...new Set(spec.steps.flatMap((s) => (s.kind === 'add_roles' || s.kind === 'remove_roles' ? s.roleIds : []))),
+	];
+}
+
+/**
+ * Why the bot can't give these roles now, in words, or null if it can: what
+ * an admin fixes in Discord's Server Settings. A saved automation still runs
+ * until Discord refuses, which pauses it.
+ */
+export function botRoleWarning(
+	roleIds: readonly string[],
+	page: Pick<AutomationsPage, 'roles' | 'botManagesRoles'>,
+): string | null {
+	if (roleIds.length === 0) return null;
+	if (!page.botManagesRoles) return 'The bot needs the Manage Roles permission to give or take roles.';
+	const above = roleIds.filter((id) => page.roles.find((role) => role.id === id)?.botCanGive === false);
+	if (above.length === 0) return null;
+	const list = roleList({ roles: page.roles, channels: [] }, above, 'and');
+	return `The bot can't give or take ${list}: in Server Settings → Roles, drag the bot's role above ${above.length === 1 ? 'it' : 'them'}.`;
+}
+
 export function describeTrigger(trigger: Trigger, names: Names): string {
 	switch (trigger.kind) {
 		case 'member_joined':
@@ -238,6 +266,8 @@ export type SaveProblem =
 	| { kind: 'unusable-channel'; channelId: string }
 	| { kind: 'duplicate' }
 	| { kind: 'invalid-name' }
+	/** With the server's others (switched off too), its role steps could start one another forever. */
+	| { kind: 'loop'; names: string[] }
 	| { kind: 'limit' }
 	| { kind: Exclude<AutomationsProblem, 'role-not-yours'> };
 
@@ -288,6 +318,11 @@ export async function saveAutomation(
 			return { ok: false, problem: { kind: 'invalid-name' } };
 		case 'limit':
 			return { ok: false, problem: { kind: 'limit' } };
+		case 'loop': {
+			const names = body['names'];
+			const list = Array.isArray(names) ? names.filter((name): name is string => typeof name === 'string') : [];
+			return { ok: false, problem: { kind: 'loop', names: list } };
+		}
 		default:
 			return { ok: false, problem: { kind: 'failed' } };
 	}
@@ -319,6 +354,8 @@ export function saveProblemText(problem: SaveProblem, names: Names, limit: numbe
 			return 'Give it a name of at most 100 characters.';
 		case 'limit':
 			return `This server has ${limit ?? 'the most'} automations already. Delete one first.`;
+		case 'loop':
+			return `Its roles could start ${problem.names.map((name) => `“${name}”`).join(', then ')}, and back again, forever. Untick “This bot's own changes can start it” on one of them, or change their roles.`;
 		default:
 			return automationsProblemText(problem.kind);
 	}

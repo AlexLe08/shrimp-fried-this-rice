@@ -8,6 +8,7 @@ import {
 	isPage,
 	saveAutomation,
 	saveProblemText,
+	botRoleWarning,
 	setEnabled,
 	type AutomationsPage,
 	type Names,
@@ -26,7 +27,7 @@ const names: Names = {
 	channels: [{ id: GENERAL, name: 'general' }],
 };
 
-const PAGE: AutomationsPage = { automations: [], roles: [], channels: [], limits: {} };
+const PAGE: AutomationsPage = { automations: [], roles: [], botManagesRoles: true, channels: [], limits: {} };
 
 const answering = (status: number, body: unknown) =>
 	vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status })));
@@ -179,10 +180,36 @@ describe('saving', () => {
 		],
 		[409, { error: 'duplicate' }, 'Another automation has that name. Choose another.'],
 		[409, { error: 'limit' }, 'This server has 25 automations already. Delete one first.'],
+		[
+			400,
+			{ error: 'loop', names: ['Take it', 'Give it back'] },
+			"Its roles could start “Take it”, then “Give it back”, and back again, forever. Untick “This bot's own changes can start it” on one of them, or change their roles.",
+		],
 	])('says a %i %j in words', async (status, body, words) => {
 		const answer = await saveAutomation(GUILD, null, 'x', spec, answering(status, body) as unknown as typeof fetch);
 
 		expect(answer.ok).toBe(false);
 		expect(!answer.ok && saveProblemText(answer.problem, names, 25)).toBe(words);
+	});
+});
+
+describe('botRoleWarning', () => {
+	const roles = [
+		{ id: GUEST, name: 'Guest', canGive: true, botCanGive: true },
+		{ id: FC, name: 'Free Company', canGive: true, botCanGive: false },
+	];
+
+	it('is null when the bot can give every role, or there are none', () => {
+		expect(botRoleWarning([GUEST], { roles, botManagesRoles: true })).toBeNull();
+		expect(botRoleWarning([], { roles, botManagesRoles: false })).toBeNull();
+	});
+
+	it('asks for Manage Roles first, then names the roles above the bot', () => {
+		expect(botRoleWarning([GUEST], { roles, botManagesRoles: false })).toBe(
+			'The bot needs the Manage Roles permission to give or take roles.',
+		);
+		expect(botRoleWarning([GUEST, FC], { roles, botManagesRoles: true })).toBe(
+			"The bot can't give or take @Free Company: in Server Settings → Roles, drag the bot's role above it.",
+		);
 	});
 });

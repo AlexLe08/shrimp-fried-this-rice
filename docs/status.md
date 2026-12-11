@@ -8,19 +8,16 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Updated: 2026-12-10 by claude
 - Issue: none
 - Branch: `claude/feat-automations-role-steps`: R6 of
-  `docs/plans/role-automations.md`, one PR (the owner's call). Done so
-  far, the bot's side: migration 12 (runs' `depth`), the runner's
-  `add_roles`/`remove_roles` (`guild.members.addRole`/`removeRole`, the
-  automation's name as the audit log reason), the bot-caused marker
-  (`src/automations/botChanges.ts`) read by member events for the
-  checkbox and depth (past 3 dropped, logged), the loop check on save
-  (`src/automations/loops.ts`, every automation of the server, switched
-  off too: the owner's call), and `botCanGive`/`botManagesRoles` on the
-  API's page.
+  `docs/plans/role-automations.md`, one PR (the owner's call): role
+  steps in the runner, the bot-caused marker and depth guard (migration
+  12), the loop check on save (every automation, switched off too: the
+  owner's call), `botCanGive`, and on the page the role steps, the
+  "this bot's own changes" checkbox, the warnings and the join role
+  template; README, the roadmap's Done entry and the plan updated.
+  Finished; the PR waits on review.
 - Done: #176, the editor and templates, the last change on `main`.
-- Next: the page: role steps in the editor (`web/src/automationDraft.ts`,
-  `AutomationEditor.tsx`), the "this bot's changes" checkbox shown, the
-  warnings where the bot can't give a role, the `loop` error, the join
-  role template; then README, the roadmap's Done entry, the plan's step
-  7 marked built; reviewer; PR.
+- Next: R7, command triggers, after a decision record for commands
+  defined per server (the plan's "Slash commands as a trigger").
+  Not tried live from R6: a join role after screening, a chain with the
+  box on and off, a role above the bot pausing.
 - Open questions: none.

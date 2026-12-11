@@ -495,7 +495,9 @@ Each passes `scripts/check.sh` on its own.
 6. **R5, the page** (built), in two PRs: R5a, the list (read, switch, delete, live), reached by its address; R5b, the editor and templates, with the navigation's link: Automations in `/app`, with the check-in template.
    Publishes the site. **E2 is usable here**; README's Features and the
    roadmap's Done entry.
-7. **R6, role steps**: `add_roles` and `remove_roles`, the bot-caused
+7. **R6, role steps** (built, one PR, the owner's call of 2026-12-10;
+   the loop check counts every automation of the server, switched off
+   too, so switching one on can't close a loop): `add_roles` and `remove_roles`, the bot-caused
    marker and depth guard, the loop check on save (from R4), the page
    saying whether the bot can give each role (`botCanGive`, from R4's
    review), the Manage Roles warnings, the join role

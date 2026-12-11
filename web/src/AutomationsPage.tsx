@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import {
 	automationsProblemText,
 	automationsUrl,
+	botRoleWarning,
 	deleteAutomation,
 	describeCondition,
 	describeStep,
 	describeTrigger,
+	rolesChangedBy,
 	setEnabled,
 	type AutomationSummary,
 	type AutomationsPage as PageData,
@@ -19,6 +21,7 @@ import { draftOf, template, type Draft, type TemplateName } from './automationDr
 const TEMPLATES: { name: TemplateName; label: string }[] = [
 	{ name: 'check-in', label: 'Role check-in: asks members who took a role a while ago to update it' },
 	{ name: 'welcome', label: 'Welcome: greets each member who joins' },
+	{ name: 'join-role', label: 'Join role: gives each member who joins a role' },
 	{ name: 'blank', label: 'Blank' },
 ];
 
@@ -43,6 +46,7 @@ type Problem = { id: number; problem: AutomationsProblem } | null;
 function Automation({
 	automation,
 	names,
+	botWarning,
 	busy,
 	problem,
 	confirming,
@@ -56,6 +60,8 @@ function Automation({
 }: {
 	automation: AutomationSummary;
 	names: Names;
+	/** Why the bot can't give or take its roles now, if it can't. */
+	botWarning: string | null;
 	busy: boolean;
 	problem: AutomationsProblem | null;
 	confirming: boolean;
@@ -111,6 +117,18 @@ function Automation({
 					<li key={index}>{describeStep(step, names)}</li>
 				))}
 			</ol>
+			{spec.trigger.kind !== 'member_joined' && (
+				<p>
+					{spec.botChangesTrigger
+						? 'Roles this bot gives or takes start it too.'
+						: "Roles this bot gives or takes don't start it."}
+				</p>
+			)}
+			{botWarning && (
+				<section className="notice">
+					<p>{botWarning}</p>
+				</section>
+			)}
 			{runsUnderWay > 0 && <p>{plural(runsUnderWay, 'member')} part way through it now.</p>}
 			{!automation.editable && (
 				<p>It posts in a channel you can't see, so only an admin who can see it may change it.</p>
@@ -340,6 +358,7 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 								key={automation.id}
 								automation={automation}
 								names={names}
+								botWarning={botRoleWarning(rolesChangedBy(automation.spec), data)}
 								busy={busy?.id === automation.id}
 								problem={problem?.id === automation.id ? problem.problem : null}
 								confirming={confirming === automation.id}
