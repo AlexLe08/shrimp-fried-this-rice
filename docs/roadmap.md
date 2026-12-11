@@ -1981,8 +1981,10 @@ them ahead of items 5 and 6.
    and storage, R3a, member events, R3b, the runner, and R4, the API
    (Done above), are done, with R5a and R5b, the page: the role check-in is usable as
    a template, and R6, role steps: join roles are usable (Done above).
-   Next is R7, command triggers, after a decision record for commands
-   defined per server.
+   Next is R7, command triggers, in four PRs (the plan's order): R7a,
+   [decision 0029](decisions/0029-commands-defined-per-server.md) for
+   commands defined per server, proposed and waiting on the owner's
+   Why; then the spec and sync, the use, and the page.
    Then **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)).
 5. **File or audio attachments on reminders** (bundled sounds or user

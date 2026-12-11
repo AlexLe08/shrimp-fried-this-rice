@@ -287,7 +287,14 @@ Guest → check-in in 30 days"), so loops are guarded twice:
 - **At run time**, an event carries how many automations led to it; past
   3 it's dropped and logged.
 
-### Slash commands as a trigger (explored, for later)
+### Slash commands as a trigger
+
+Explored on 2026-12-10 (below); designed for R7 in
+[decision 0029](../decisions/0029-commands-defined-per-server.md)
+(Proposed, 2026-12-11), which settles what this sketch left open: the
+command is defined in the trigger (no table of commands), a bulk
+overwrite per server when its set changes, routing by
+`commandGuildId` rather than by name, and every use answered.
 
 The owner's idea: an admin defines a command on the dashboard, and
 using it runs an automation. MEE6 has the same idea as custom commands.
@@ -504,7 +511,22 @@ Each passes `scripts/check.sh` on its own.
    template (the join trigger itself comes in R3a). **Join roles are
    usable here.**
 8. **R7, command triggers** (the owner's call: after R6), with
-   `reply`, after a decision record for commands defined per server.
+   `reply`, in four PRs:
+   - **R7a, the record** (docs only):
+     [decision 0029](../decisions/0029-commands-defined-per-server.md),
+     its Why left as `TODO(Alex)`.
+   - **R7b, the spec and the sync**: `command_used` and `reply` in
+     `spec.ts` (a name not the bot's own, `reply` only before the first
+     `wait`), the migration (a generated, uniquely indexed command name
+     and a sync record per server), the bulk overwrite on change with
+     its skip and retry, AGENTS.md's Commands rule. Restarts the bot.
+   - **R7c, the use**: `interactionCreate` routing by
+     `commandGuildId`, the deferral, the `reply` step, the fixed line
+     when nothing replied, the cooldown and rate cap. Tried live on the
+     dev application. Restarts the bot.
+   - **R7d, the page**: the command trigger and `reply` step in the
+     editor, the sync state, a `/rules` template; README's Features.
+     Publishes the site. **Command triggers are usable here.**
 9. **Later, each with its own plan section or record first**: button
    panels (and with them E3's check-in buttons); the `repeat` step
    (Track E's E-later); the audit log for any bot's changes; message
