@@ -562,6 +562,7 @@ describe('GET /api/servers/:guildId', () => {
 				minecraft: true,
 				minecraftAccounts: true,
 				collections: true,
+				collectionSettings: false,
 			},
 		});
 	});
@@ -575,6 +576,7 @@ describe('GET /api/servers/:guildId', () => {
 			minecraftAccounts: false,
 			// With none yet, to create the first (B8e).
 			collections: true,
+			collectionSettings: false,
 		});
 	});
 
@@ -587,6 +589,7 @@ describe('GET /api/servers/:guildId', () => {
 			minecraft: false,
 			minecraftAccounts: true,
 			collections: false,
+			collectionSettings: false,
 		};
 
 		expect((await pagesFor('u-mod')).pages).toEqual(none);
