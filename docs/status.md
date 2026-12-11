@@ -7,16 +7,14 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-11 by claude
 - Issue: none
-- Branch: `claude/feat-usernames-on-settings-page`, the first of the
-  three settings moved onto the server settings page (the owner,
-  2026-12-11), stacked on the refactor's PR 5
-  (`claude/refactor-automations-routes`, #184): who sees usernames as
-  the owner's section, with decision 0030 (proposed; its Why is the
-  owner's) covering all three. Finished; the PR waits on review.
+- Branch: `claude/feat-reminders-switch-on-settings-page`, the second
+  setting of decision 0030 (the owner, 2026-12-11), stacked on the first
+  (`claude/feat-usernames-on-settings-page`, #185): the reminders'
+  switch as a section of the settings page, `/reminder master` kept.
+  Finished; the PR waits on review.
 - Done: #178, the last change on `main`.
-- Next: the other two settings of decision 0030, each its own PR
-  stacked on this one: trial member follow-ups (`/recruit config`'s
-  channel, role and days) and the reminders' switch (`/reminder
-  master`), as sections for admins, the commands kept.
+- Next: the last setting of decision 0030, trial member follow-ups
+  (`/recruit config`'s channel, role and days) as a section for admins,
+  the command kept, stacked on this one.
 - Open questions: decision 0030's Why, and whether `/recruit config`
   and `/reminder master` go once the page has them (the owner's).

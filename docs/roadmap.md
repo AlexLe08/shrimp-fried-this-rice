@@ -1908,6 +1908,16 @@ Later item), not a follow-up.
   of `GET /api/servers/<id>`'s pages) and `/servers` lose its link. A
   settings answer from a bot without `isOwner` counts as not the owner.
   Not tried live.
+- **The reminders' switch on the settings page** (2026-12-11, the
+  second setting of decision 0030). A **Reminders** section of the
+  server settings page (`web/src/RemindersSection.tsx`) turns all of
+  the server's reminders off or back on, as `/reminder master` does,
+  which stays: `GET`/`POST /api/servers/<id>/settings/reminders`
+  (`{ enabled }`, an admin's, asking Discord afresh), then the
+  `/reminder status` message rebuilt without waiting
+  (`refreshReminderStatus`, from `index.ts`). `readEnabled` moved to
+  `dashboard/requestBody.ts`, shared with the automations' switch. Not
+  tried live.
 
 ## Next up
 

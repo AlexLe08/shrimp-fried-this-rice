@@ -38,6 +38,9 @@ function bot(gets: Answer[], posts: Answer[] = [], access: Answer = { status: 50
 				new Response(JSON.stringify({ manageServer: false, roleIds: [], choices: [], maxRoles: 10 })),
 			);
 		}
+		if (url.endsWith('/settings/reminders')) {
+			return Promise.resolve(new Response(JSON.stringify({ enabled: true })));
+		}
 		if (url.endsWith('/notices-channel')) {
 			return Promise.resolve(new Response(JSON.stringify({ current: { state: 'unset' }, choices: [] })));
 		}
@@ -82,6 +85,13 @@ describe('the server settings page (decision 0025)', () => {
 
 		expect(await screen.findByRole('heading', { name: 'Who sees usernames on the collections page' })).toBeTruthy();
 		expect(fetchFn).toHaveBeenCalledWith(`/api/servers/${GUILD}/collection-settings`, { cache: 'no-store' });
+	});
+
+	it("gives every admin the reminders' switch as a section (decision 0030)", async () => {
+		await renderPage(bot([ok(SETTINGS)]));
+
+		expect(screen.getByRole('heading', { name: 'Reminders' })).toBeTruthy();
+		expect(await screen.findByRole('button', { name: 'Turn all reminders off' })).toBeTruthy();
 	});
 
 	it("leaves who sees usernames out for an admin who isn't the owner, and doesn't ask for it", async () => {
