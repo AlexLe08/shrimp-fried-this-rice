@@ -18,5 +18,6 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   box on and off, a role above the bot pausing.
 - Open questions: for the owner, in 0029: one command per automation
   (in the trigger) rather than a table of commands; access as everyone
-  or admins only, finer rules through conditions; a switched-off
+  or Discord's Administrators only (not 0025's admins), finer rules
+  through conditions; a switched-off
   automation's command removed from the server.

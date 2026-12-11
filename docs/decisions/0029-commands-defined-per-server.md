@@ -77,12 +77,21 @@ in its server and refused when it is one of the bot's own commands. The
 bot registers a server's switched-on command automations as its guild
 commands by one bulk overwrite whenever that set changes (create, edit
 of the trigger, switch, delete), skipping a sync when what Discord was
-last sent is unchanged, and retrying a failed one at a later poll.
+last sent is unchanged. A sync that failed on a network error or a
+5xx is tried again at the next poll; one Discord refused (a 429 waits
+its `retry_after`, the daily limit, 30034, a day) waits that long, so a
+server past its limit isn't asked again every minute.
 `interactionCreate` sends a guild command to the automations and a
-global one to `src/`. The run answers the interaction: it is deferred
-at once, `reply` steps may come only before the first `wait`, and a run
-that ends without replying (a condition or `check` failed) answers with
-a fixed line.
+global one to `src/`. Every use is answered: one that starts no run (a
+condition fails, the member's run is under way, the automation is
+paused or over its rate cap) gets a fixed ephemeral line at once;
+otherwise the interaction is deferred, ephemeral or not as the
+automation's first `reply` step says (ephemeral when it has none), the
+steps before the first `wait` run then and there in the handler, and a
+run that ends without replying (a `check` failed, or no `reply` step)
+edits the deferral to a fixed line. `reply` steps may come only before
+the first `wait`; what follows a wait is stored and resumed by the
+scheduler like any run.
 
 **Why:** TODO(Alex)
 
@@ -100,18 +109,29 @@ a fixed line.
 - A switched-off automation's command is removed from the server, so
   members don't see a command that does nothing; switching it on
   registers it again (a create, against the 200).
-- Who may use one: `access` is everyone or admins only
-  (`default_member_permissions` `"0"`); finer rules are the
-  automation's conditions (`has_roles`), and Discord's per-command
-  overrides in Integrations. A member who fails a condition gets the
-  fixed line, ephemeral, and nothing runs.
+- Who may use one: `access` is everyone, or Administrators only
+  (`default_member_permissions` `"0"`, which hides it from the rest).
+  That is Discord's Administrator permission, not the bot's admins of
+  [decision 0025](0025-server-settings-admin-and-moderator-roles.md):
+  a member with an admin role but not Administrator doesn't see it.
+  0025's admin roles, and finer rules, are the automation's conditions
+  (`has_roles`) or Discord's per-command overrides in Integrations. A
+  member who fails a condition gets the fixed line and nothing runs.
 - Every use is answered, so members never see "The application did not
-  respond": deferring first gives 15 minutes, far more than steps
-  before a wait take. A `reply` after a `wait` is refused on save (the
-  token would be gone); a `post` does that job.
+  respond": deferring gives 15 minutes, far more than the steps before
+  a wait take. The token is only ever in memory, in the handler: a
+  `reply` after a `wait` is refused on save (the token would be gone
+  or lost to a restart); a `post` does that job. A restart in the
+  seconds between the deferral and the reply (a deploy's SIGTERM) leaves
+  that one use showing Discord's failure; its run, stored before the
+  steps start, carries on from the poll.
+- The deferral's visibility is fixed when it's sent, so the first
+  `reply` step decides it; later `reply` steps are follow-ups with
+  their own `ephemeral`.
 - Uses count against the automation's rate cap (decision 0028) and the
-  bot's per-user cooldown, so a command can't be used to flood a
-  channel.
+  bot's per-user cooldown, keyed by server and name for a server's
+  command so it never shares a bucket with a global command of the same
+  name; a command can't be used to flood a channel.
 - Syncing needs no new permission or scope (the `bot` scope includes
   it). It fails where Discord refuses (the daily limit, an outage): the
   page shows the server's commands as not yet updated, and the

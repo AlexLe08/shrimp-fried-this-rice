@@ -140,7 +140,7 @@ type Trigger =
 	| { kind: 'member_joined' }                  // after screening (C)
 	| { kind: 'role_gained'; roleId: string }    // (C)
 	| { kind: 'role_lost'; roleId: string }      // (C)
-	| { kind: 'command_used'; commandId: string } // later, see below
+	| { kind: 'command_used'; name: string; description: string; access: 'everyone' | 'administrators' } // R7, decision 0029
 	| { kind: 'message_sent'; channelIds: string[]; contains?: string[] } // later, needs a decision
 	| { kind: 'button_clicked'; panelId: string; buttonId: string };      // later
 
@@ -519,7 +519,10 @@ Each passes `scripts/check.sh` on its own.
      `spec.ts` (a name not the bot's own, `reply` only before the first
      `wait`), the migration (a generated, uniquely indexed command name
      and a sync record per server), the bulk overwrite on change with
-     its skip and retry, AGENTS.md's Commands rule. Restarts the bot.
+     its skip and retry, AGENTS.md's Commands rule. Tried on the dev
+     application: whether a guild overwrite counts unchanged commands
+     as creates (Discord's docs don't say), and how a guild command
+     with a global one's name shows. Restarts the bot.
    - **R7c, the use**: `interactionCreate` routing by
      `commandGuildId`, the deferral, the `reply` step, the fixed line
      when nothing replied, the cooldown and rate cap. Tried live on the
