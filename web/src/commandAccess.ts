@@ -1,3 +1,5 @@
+import { askBot, isRecord } from './api.ts';
+
 /**
  * Which admin and moderator roles can't use the bot's admin commands in
  * Discord yet (decision 0025): `GET /api/servers/<id>/settings/command-access`,
@@ -43,23 +45,12 @@ export function commandAccessUrl(guildId: string): string {
 }
 
 export async function loadCommandAccess(guildId: string, fetchFn: typeof fetch = fetch): Promise<CommandAccessAnswer> {
-	let response: Response;
-	let body: unknown;
-	try {
-		response = await fetchFn(commandAccessUrl(guildId), { cache: 'no-store' });
-		body = await response.json();
-	} catch {
-		return { ok: false, problem: 'unreachable' };
-	}
-	if (response.ok) return isReport(body) ? { ok: true, report: body } : { ok: false, problem: 'failed' };
-	if (response.status === 401) return { ok: false, problem: 'signed-out' };
-	if (response.status === 404) return { ok: false, problem: 'not-found' };
-	if (response.status === 429) return { ok: false, problem: 'too-many-requests' };
-	const error = typeof body === 'object' && body !== null && 'error' in body ? body.error : undefined;
-	return { ok: false, problem: response.status === 503 && error === 'unavailable' ? 'unavailable' : 'failed' };
+	// 503 when the bot couldn't read the command permissions from Discord.
+	const answer = await askBot(fetchFn, commandAccessUrl(guildId), { cache: 'no-store' }, isReport, (status, body) =>
+		status === 503 && body['error'] === 'unavailable' ? 'unavailable' : undefined,
+	);
+	return answer.ok ? { ok: true, report: answer.value } : answer;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 function isCommand(value: unknown): value is CommandAccess {
 	return (

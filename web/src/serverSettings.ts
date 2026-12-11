@@ -1,4 +1,5 @@
-import type { RoleChoice } from './collectionSettings.ts';
+import { askBot, isRecord, namedErrors, postJson } from './api.ts';
+import type { RoleChoice } from './choices.ts';
 
 /**
  * A server's settings every feature reads (decision 0025):
@@ -62,54 +63,34 @@ export function saveServerSettings(
 	change: ServerSettingsChange,
 	fetchFn: typeof fetch = fetch,
 ): Promise<ServerSettingsAnswer> {
-	return ask(fetchFn, serverSettingsUrl(guildId), {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({
+	return ask(
+		fetchFn,
+		serverSettingsUrl(guildId),
+		postJson({
 			manageServerIsAdmin: change.manageServerIsAdmin,
 			adminRoleIds: change.adminRoleIds,
 			moderatorRoleIds: change.moderatorRoleIds,
 		}),
-	});
+	);
 }
 
 async function ask(fetchFn: typeof fetch, url: string, init: RequestInit): Promise<ServerSettingsAnswer> {
-	let response: Response;
-	let body: unknown;
-	try {
-		response = await fetchFn(url, init);
-		body = await response.json();
-	} catch {
-		// Not the bot's JSON: Cloudflare's page while the bot restarts, or no answer at all.
-		return { ok: false, problem: 'unreachable' };
-	}
-	if (response.ok) {
-		return isServerSettings(body) ? { ok: true, settings: body } : { ok: false, problem: 'failed' };
-	}
-	return { ok: false, problem: problemOf(response.status, body) };
-}
-
-const ANSWERED_ERRORS = new Set<ServerSettingsProblem>([
-	'unknown-role',
-	'too-many-roles',
-	'role-in-both',
-	'admins-not-yours',
-]);
-
-function problemOf(status: number, body: unknown): ServerSettingsProblem {
-	if (status === 401) return 'signed-out';
-	if (status === 404) return 'not-found';
-	if (status === 429) return 'too-many-requests';
-	const error = typeof body === 'object' && body !== null && 'error' in body ? body.error : undefined;
-	return ANSWERED_ERRORS.has(error as ServerSettingsProblem) ? (error as ServerSettingsProblem) : 'failed';
+	const answer = await askBot(
+		fetchFn,
+		url,
+		init,
+		isServerSettings,
+		namedErrors(['unknown-role', 'too-many-roles', 'role-in-both', 'admins-not-yours']),
+	);
+	return answer.ok ? { ok: true, settings: answer.value } : answer;
 }
 
 const isStringList = (value: unknown): value is string[] =>
 	Array.isArray(value) && value.every((item) => typeof item === 'string');
 
 function isServerSettings(body: unknown): body is ServerSettings {
-	if (typeof body !== 'object' || body === null) return false;
-	const value = body as Record<string, unknown>;
+	if (!isRecord(body)) return false;
+	const value = body;
 	return (
 		typeof value['manageServerIsAdmin'] === 'boolean' &&
 		isStringList(value['adminRoleIds']) &&

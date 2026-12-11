@@ -1,3 +1,4 @@
+import { askBot, isRecord, namedErrors } from './api.ts';
 import { collectionsUrl, collectionUrl, type CollectionItem } from './collections.ts';
 
 // The catalog's actions for a server's admins (B8e, decision 0025), as
@@ -50,19 +51,9 @@ export type CatalogProblem =
 	| 'unreachable'
 	| 'failed';
 
-const NAMED_ERRORS = new Set<string>([
-	'timed-out',
-	'not-admin',
-	'invalid',
-	'duplicate',
-	'limit',
-	'too-large',
-	'not-utf8',
-]);
+const NAMED_ERRORS = ['timed-out', 'not-admin', 'invalid', 'duplicate', 'limit', 'too-large', 'not-utf8'] as const;
 
 export type CatalogAnswer<T> = { ok: true; value: T } | { ok: false; problem: CatalogProblem };
-
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 async function ask<T>(
 	fetchFn: typeof fetch,
@@ -70,24 +61,7 @@ async function ask<T>(
 	init: RequestInit,
 	isResult: (body: unknown) => body is T,
 ): Promise<CatalogAnswer<T>> {
-	let response: Response;
-	let answer: unknown;
-	try {
-		response = await fetchFn(url, init);
-		answer = await response.json();
-	} catch {
-		// Not the bot's JSON: Cloudflare's page while the bot restarts, or no answer at all.
-		return { ok: false, problem: 'unreachable' };
-	}
-	if (response.ok) return isResult(answer) ? { ok: true, value: answer } : { ok: false, problem: 'failed' };
-	if (response.status === 401) return { ok: false, problem: 'signed-out' };
-	if (response.status === 404) return { ok: false, problem: 'not-found' };
-	if (response.status === 429) return { ok: false, problem: 'too-many-requests' };
-	const error = isObject(answer) ? answer['error'] : undefined;
-	return {
-		ok: false,
-		problem: typeof error === 'string' && NAMED_ERRORS.has(error) ? (error as CatalogProblem) : 'failed',
-	};
+	return askBot(fetchFn, url, init, isResult, namedErrors(NAMED_ERRORS));
 }
 
 const post = (body?: object): RequestInit => ({
@@ -96,7 +70,7 @@ const post = (body?: object): RequestInit => ({
 });
 
 function isCatalog(body: unknown): body is Catalog {
-	if (!isObject(body) || !isObject(body['collection'])) return false;
+	if (!isRecord(body) || !isRecord(body['collection'])) return false;
 	const { collection, categories, items, members } = body;
 	return (
 		typeof collection['id'] === 'number' &&
@@ -106,7 +80,7 @@ function isCatalog(body: unknown): body is Catalog {
 		Array.isArray(items) &&
 		items.every(
 			(item: unknown) =>
-				isObject(item) &&
+				isRecord(item) &&
 				typeof item['id'] === 'number' &&
 				typeof item['name'] === 'string' &&
 				typeof item['category'] === 'string' &&
@@ -125,7 +99,7 @@ export function loadCatalog(
 }
 
 function isCreated(body: unknown): body is { id: number; name: string } {
-	return isObject(body) && typeof body['id'] === 'number' && typeof body['name'] === 'string';
+	return isRecord(body) && typeof body['id'] === 'number' && typeof body['name'] === 'string';
 }
 
 export function createCollection(
@@ -137,7 +111,7 @@ export function createCollection(
 }
 
 function isRenamed(body: unknown): body is { name: string } {
-	return isObject(body) && typeof body['name'] === 'string';
+	return isRecord(body) && typeof body['name'] === 'string';
 }
 
 export function renameCollection(
@@ -150,7 +124,7 @@ export function renameCollection(
 }
 
 function isDeleted(body: unknown): body is { deleted: boolean } {
-	return isObject(body) && typeof body['deleted'] === 'boolean';
+	return isRecord(body) && typeof body['deleted'] === 'boolean';
 }
 
 /** `deleted` is false if it had gone already: another admin may have deleted it meanwhile. */
@@ -164,7 +138,7 @@ export function deleteCollection(
 
 function isItem(body: unknown): body is CollectionItem {
 	return (
-		isObject(body) &&
+		isRecord(body) &&
 		typeof body['id'] === 'number' &&
 		typeof body['name'] === 'string' &&
 		typeof body['category'] === 'string'
@@ -192,7 +166,7 @@ export function editItem(
 }
 
 function isRemoved(body: unknown): body is { removed: number } {
-	return isObject(body) && typeof body['removed'] === 'number';
+	return isRecord(body) && typeof body['removed'] === 'number';
 }
 
 /** Removes several items with everyone's entries; `removed` leaves out those gone meanwhile. */
@@ -239,7 +213,7 @@ export interface ImportResult {
 
 function isImportResult(body: unknown): body is ImportResult {
 	return (
-		isObject(body) &&
+		isRecord(body) &&
 		['added', 'duplicates', 'overLimit', 'invalid'].every((key) => typeof body[key] === 'number') &&
 		Array.isArray(body['invalidLines']) &&
 		body['invalidLines'].every((line) => typeof line === 'number')
