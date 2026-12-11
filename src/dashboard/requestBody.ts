@@ -26,3 +26,9 @@ export function notJson(c: Context) {
 export function fieldsOf(body: unknown): Record<string, unknown> {
 	return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
 }
+
+/** A switch as a page sends it, `{ enabled }` (an automation's, the server's reminders'), or null. */
+export function readEnabled(body: unknown): boolean | null {
+	const { enabled } = fieldsOf(body);
+	return typeof enabled === 'boolean' ? enabled : null;
+}

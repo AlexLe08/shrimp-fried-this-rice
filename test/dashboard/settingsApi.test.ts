@@ -13,6 +13,7 @@ import {
 } from '../../src/settings/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 import { createCollection } from '../../src/collections/storage.ts';
+import { isGuildMasterEnabled } from '../../src/reminders/storage.ts';
 import { testBridge } from '../minecraft/testBridge.ts';
 import type { CommandOverrides, CommandOverridesReader } from '../../src/settings/commandAccess.ts';
 
@@ -843,6 +844,101 @@ describe('the notices channel, /api/servers/:guildId/settings/notices-channel (d
 			expect(response.status).toBe(404);
 			expect(getServerSettings('g1').noticesChannelId).toBeNull();
 		});
+	});
+});
+
+describe("the reminders' switch, /api/servers/:guildId/settings/reminders (decision 0030)", () => {
+	const remindersPath = '/api/servers/g1/settings/reminders';
+
+	beforeEach(() => saveRoles(['r-admin'], ['r-mod']));
+
+	function remindersApp(roles: Record<string, string[]> = { 'u-admin': ['r-admin'], 'u-mod': ['r-mod'] }) {
+		const refreshReminderStatus = vi.fn((_guildId: string) => Promise.resolve());
+		const guild = fakeGuild(
+			'g1',
+			'Shrimp Hall',
+			{ 'u-owner': false, 'u-admin': false, 'u-mod': false },
+			{},
+			{ ownerId: 'u-owner', roles, serverRoles },
+		);
+		const app = createApp({ auth, client: fakeClient([guild]), now: () => NOW, refreshReminderStatus });
+		return { app, refreshReminderStatus };
+	}
+
+	it('gives an admin whether the reminders are on, which they are until switched off', async () => {
+		const { app } = remindersApp();
+
+		const response = await app.request(remindersPath, { headers: signedIn('u-admin') });
+
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ enabled: true });
+	});
+
+	it('answers 404 to a moderator, who is no admin, on either route', async () => {
+		const { app } = remindersApp();
+
+		expect((await app.request(remindersPath, { headers: signedIn('u-mod') })).status).toBe(404);
+		expect((await app.request(remindersPath, post('u-mod', { enabled: false }))).status).toBe(404);
+		expect(isGuildMasterEnabled('g1')).toBe(true);
+	});
+
+	it("switches them, as /reminder master does, and rebuilds the server's status embed", async () => {
+		const { app, refreshReminderStatus } = remindersApp();
+
+		const off = await app.request(remindersPath, post('u-admin', { enabled: false }));
+
+		expect(off.status).toBe(200);
+		expect(await off.json()).toEqual({ enabled: false });
+		expect(isGuildMasterEnabled('g1')).toBe(false);
+		expect(refreshReminderStatus).toHaveBeenCalledWith('g1');
+		expect(await (await app.request(remindersPath, { headers: signedIn('u-admin') })).json()).toEqual({
+			enabled: false,
+		});
+
+		await app.request(remindersPath, post('u-admin', { enabled: true }));
+		expect(isGuildMasterEnabled('g1')).toBe(true);
+	});
+
+	it('logs a refresh that failed, the switch saved', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { app, refreshReminderStatus } = remindersApp();
+		refreshReminderStatus.mockRejectedValueOnce(new Error('Discord down'));
+
+		const response = await app.request(remindersPath, post('u-admin', { enabled: false }));
+		await Promise.resolve();
+
+		expect(response.status).toBe(200);
+		expect(isGuildMasterEnabled('g1')).toBe(false);
+		expect(error).toHaveBeenCalledWith("Couldn't refresh the reminder status of server g1:", expect.any(Error));
+	});
+
+	it('refuses a body that is not the switch, and one that is not JSON', async () => {
+		const { app } = remindersApp();
+
+		for (const body of [{}, { enabled: 'off' }, 'not json']) {
+			const response = await app.request(remindersPath, post('u-admin', body));
+			expect(response.status).toBe(400);
+			expect(await response.json()).toEqual({ error: 'invalid' });
+		}
+		const form = await app.request(
+			remindersPath,
+			post('u-admin', 'enabled=false', { 'content-type': 'application/x-www-form-urlencoded' }),
+		);
+		expect(form.status).toBe(415);
+		expect(isGuildMasterEnabled('g1')).toBe(true);
+	});
+
+	it('asks Discord afresh before saving, so an admin who lost the role within the 30 s answer is refused', async () => {
+		const roles: Record<string, string[]> = { 'u-admin': ['r-admin'] };
+		const { app, refreshReminderStatus } = remindersApp(roles);
+		expect((await app.request(remindersPath, { headers: signedIn('u-admin') })).status).toBe(200);
+
+		roles['u-admin'] = [];
+		const response = await app.request(remindersPath, post('u-admin', { enabled: false }));
+
+		expect(response.status).toBe(404);
+		expect(isGuildMasterEnabled('g1')).toBe(true);
+		expect(refreshReminderStatus).not.toHaveBeenCalled();
 	});
 });
 

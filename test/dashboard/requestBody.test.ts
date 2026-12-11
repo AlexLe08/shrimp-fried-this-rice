@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readAutomationInput, readEnabled } from '../../src/dashboard/automationsApi.ts';
-import { fieldsOf } from '../../src/dashboard/requestBody.ts';
+import { readAutomationInput } from '../../src/dashboard/automationsApi.ts';
+import { fieldsOf, readEnabled } from '../../src/dashboard/requestBody.ts';
 import { readNoticesChannel, readRoleSettings } from '../../src/dashboard/settingsApi.ts';
 
 const notObjects = [null, undefined, 'text', 42, true, []];

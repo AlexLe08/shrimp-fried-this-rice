@@ -14,6 +14,7 @@ import { bridgePairing } from './minecraft/dashboardPairing.ts';
 import { readBotVersion } from './core/version.ts';
 import { commandOverridesReader } from './settings/commandAccess.ts';
 import { seedAutomationsOf } from './automations/discordMembers.ts';
+import { refreshGuildStatusMessage } from './reminders/statusEmbed.ts';
 
 const client = new Client(clientOptions);
 
@@ -60,6 +61,7 @@ if (dashboardPort !== null)
 		version: readBotVersion(),
 		commandOverrides: commandOverridesReader(client),
 		seedAutomations: (guildId) => seedAutomationsOf(client, guildId),
+		refreshReminderStatus: (guildId) => refreshGuildStatusMessage(client, guildId),
 	});
 
 // A failed login (bad token, Discord down) exits nonzero for systemd to

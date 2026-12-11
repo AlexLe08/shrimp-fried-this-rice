@@ -1979,7 +1979,9 @@ describe('route access', () => {
 									? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
 									: path.endsWith('/notices-channel')
 										? JSON.stringify({ channelId: null })
-										: JSON.stringify({ obtained: [itemId], missing: [] });
+										: path.endsWith('/settings/reminders')
+											? JSON.stringify({ enabled: false })
+											: JSON.stringify({ obtained: [itemId], missing: [] });
 	const json = (method: string, headers: Record<string, string> = {}, body = '{"obtained":[1],"missing":[]}') =>
 		method === 'GET'
 			? { method, headers }

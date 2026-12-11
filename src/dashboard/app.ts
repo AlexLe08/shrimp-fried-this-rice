@@ -71,7 +71,12 @@ import { createUsernames, type Usernames } from '../core/usernames.ts';
 import { LiveStreams } from './liveStreams.ts';
 import { SESSION_COOKIE, endSession, sessionFromToken, startSession } from './sessions.ts';
 import { SESSION_LIFETIME_MS, type DashboardSession } from './storage.ts';
-import { MAX_REMINDERS_PER_GUILD, getGuildReminders, isGuildMasterEnabled } from '../reminders/storage.ts';
+import {
+	MAX_REMINDERS_PER_GUILD,
+	getGuildReminders,
+	isGuildMasterEnabled,
+	setGuildMasterEnabled,
+} from '../reminders/storage.ts';
 import {
 	MAX_USERNAME_ROLES,
 	applyEntryChanges,
@@ -100,7 +105,7 @@ import { dashboardEntriesNotice, memberRemovedNotice } from '../collections/mess
 import { MAX_IMPORT_BYTES, importCatalog } from '../collections/catalog.ts';
 import { exportCsv, exportFileName, readExport } from '../collections/exportCsv.ts';
 import { highestFirst, isNoLongerMember } from '../core/discord.ts';
-import { jsonBody, notJson } from './requestBody.ts';
+import { jsonBody, notJson, readEnabled } from './requestBody.ts';
 import { commandAccessIn, type AccessRole, type CommandOverridesReader } from '../settings/commandAccess.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
@@ -169,6 +174,11 @@ export interface AppOptions {
 	 * counts from the next restart (decision 0028).
 	 */
 	seedAutomations?: (guildId: string) => Promise<void>;
+	/**
+	 * Rebuilds the server's `/reminder status` embed, after the settings page
+	 * switches its reminders on or off (reminders/statusEmbed.ts).
+	 */
+	refreshReminderStatus?: (guildId: string) => Promise<void>;
 }
 
 export type Env = {
@@ -245,6 +255,8 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/settings/command-access': 'admin',
 	'GET /api/servers/:guildId/settings/notices-channel': 'admin',
 	'POST /api/servers/:guildId/settings/notices-channel': 'admin',
+	'GET /api/servers/:guildId/settings/reminders': 'admin',
+	'POST /api/servers/:guildId/settings/reminders': 'admin',
 	'GET /api/servers/:guildId/automations': 'admin',
 	'GET /api/servers/:guildId/automations/events': 'admin',
 	'POST /api/servers/:guildId/automations': 'admin',
@@ -1277,6 +1289,28 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		}
 		setNoticesChannel(server.id, sent.channelId);
 		return c.json(noticesChannelOf(guild, admin, sent.channelId));
+	});
+
+	// All of the server's reminders on or off, as /reminder master does
+	// (decision 0030). The status embed is rebuilt after answering, as the
+	// command does after its reply: it asks Discord, and logs its own failures.
+	app.get('/api/servers/:guildId/settings/reminders', requires('admin'), (c) =>
+		c.json({ enabled: isGuildMasterEnabled(c.get('server').id) }),
+	);
+
+	app.post('/api/servers/:guildId/settings/reminders', requires('admin'), settingsLimit, async (c) => {
+		const server = c.get('server');
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const enabled = readEnabled(body);
+		if (enabled === null) return c.json({ error: 'invalid' }, 400);
+		const fresh = await freshRights(c);
+		if (!fresh?.admin) return notFound(c);
+		setGuildMasterEnabled(server.id, enabled);
+		options
+			.refreshReminderStatus?.(server.id)
+			.catch((error: unknown) => console.error(`Couldn't refresh the reminder status of server ${server.id}:`, error));
+		return c.json({ enabled });
 	});
 
 	registerAutomationRoutes(app, {

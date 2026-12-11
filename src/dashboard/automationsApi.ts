@@ -29,12 +29,6 @@ export function readAutomationInput(body: unknown): { name: string; spec: unknow
 	return { name, spec };
 }
 
-/** The switch as the page sends it, `{ enabled }`, or null. */
-export function readEnabled(body: unknown): boolean | null {
-	const { enabled } = fieldsOf(body);
-	return typeof enabled === 'boolean' ? enabled : null;
-}
-
 /** The server as the checks read it; discord.js's Guild fits it. */
 export interface AutomationsGuild extends PostChannelsGuild {
 	id: string;

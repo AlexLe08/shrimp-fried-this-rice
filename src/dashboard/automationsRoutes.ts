@@ -19,9 +19,9 @@ import { isNoLongerMember } from '../core/discord.ts';
 import { tiersOf } from '../settings/tiers.ts';
 import type { DashboardGuild, DashboardMember, ServerRights } from './access.ts';
 import type { Env } from './app.ts';
-import { automationsPage, problemWithServer, readAutomationInput, readEnabled } from './automationsApi.ts';
+import { automationsPage, problemWithServer, readAutomationInput } from './automationsApi.ts';
 import type { LiveStreams } from './liveStreams.ts';
-import { jsonBody, notJson } from './requestBody.ts';
+import { jsonBody, notJson, readEnabled } from './requestBody.ts';
 import { SESSION_COOKIE, sessionFromToken } from './sessions.ts';
 
 // Automations (decision 0028), the admins' to see and change (decision
