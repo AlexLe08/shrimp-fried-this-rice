@@ -11,8 +11,8 @@ import {
 	isAbove,
 	isNoLongerMember,
 	isRefusedByDiscord,
-	rankChoices,
 	isSnowflake,
+	rankChoices,
 	replyEphemeral,
 	DISCORD_MESSAGE_LIMIT,
 } from '../../src/core/discord.ts';

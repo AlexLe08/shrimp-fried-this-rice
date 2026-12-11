@@ -286,7 +286,6 @@ async function post(
 		userId,
 		serverName: guild.name,
 		roleId: spec.trigger.kind === 'member_joined' ? null : spec.trigger.roleId,
-		// What `{days}` says.
 		minutesWaited: minutesWaitedBefore(spec, index),
 	});
 	try {
