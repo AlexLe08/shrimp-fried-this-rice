@@ -1,7 +1,7 @@
 import { ChannelType, PermissionFlagsBits, type GuildBasedChannel, type Role } from 'discord.js';
 import { getRecruitSettings, setRecruitSettings, type RecruitSettings } from '../storage.ts';
 import { replyEphemeral } from '../../../core/discord.ts';
-import { daysOption, followUpsBlockedNotice, type RecruitSubcommand } from './helpers.ts';
+import { daysOption, ffxivPage, followUpsBlockedNotice, type RecruitSubcommand } from './helpers.ts';
 import type { GuildCommandInteraction } from '../../../core/types/command.ts';
 
 function describeSettings(settings: RecruitSettings): string {
@@ -88,7 +88,10 @@ export default {
 		if (!channel && !role && !noPing && days === undefined) {
 			const settings = getRecruitSettings(guildId);
 			if (!settings) {
-				await replyEphemeral(interaction, 'Not set up yet: `/recruit config channel:` picks where follow-ups go.');
+				await replyEphemeral(
+					interaction,
+					`Not set up yet: \`/recruit config channel:\`, or ${ffxivPage(guildId)}, picks where follow-ups go.`,
+				);
 				return;
 			}
 			const blocked = followUpsBlockedNotice(interaction.guildId, settings);

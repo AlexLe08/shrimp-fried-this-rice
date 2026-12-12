@@ -256,6 +256,20 @@ describe('/recruit hints naming the FFXIV page', () => {
 		);
 	});
 
+	it('links it in the paused hint and when /recruit config has nothing set', async () => {
+		vi.stubEnv('DASHBOARD_URL', 'https://dash.example');
+		const link = '[FFXIV page](<https://dash.example/app/servers/g1/ffxiv>)';
+
+		expect(await run('config')).toContain(`or the dashboard's ${link}, picks where follow-ups go.`);
+
+		setRecruitSettings('g1', { channelId: 'c1' });
+		pauseRecruitFollowUps('g1', 'c1');
+		addOpen('Alex Le');
+		expect(await run('snooze', { strings: { name: 'Alex Le' }, integers: { days: 2 } })).toContain(
+			`then save it on the dashboard's ${link} or run \`/recruit config channel:\` to resume.`,
+		);
+	});
+
 	it('names the page without a link where it has none, and in the paused hint', async () => {
 		vi.stubEnv('DASHBOARD_URL', '');
 		setRecruitSettings('g1', { channelId: 'c1' });

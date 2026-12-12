@@ -67,7 +67,7 @@ export async function findRecruit(interaction: GuildCommandInteraction): Promise
 
 // Where follow-ups are set up besides /recruit config, which goes once the
 // page has been tried live (decision 0030).
-function ffxivPage(guildId: string): string {
+export function ffxivPage(guildId: string): string {
 	return `the dashboard's ${dashboardLink('FFXIV page', `/app/servers/${guildId}/ffxiv`)}`;
 }
 
