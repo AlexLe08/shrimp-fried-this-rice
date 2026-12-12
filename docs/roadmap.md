@@ -2037,7 +2037,9 @@ them ahead of items 5 and 6.
    listen to later (path 3: the automations are built around members, so
    routing news through them now would mean reworking their runs). `/recruit` stays its own
    feature, not an automation template: trial members may not be in the
-   Discord server (Discord is optional, the owner's rule).
+   Discord server (Discord is optional, the owner's rule). F0, its
+   decision record (0030), is proposed, waiting on the owner's Why; next
+   is F1, the page and the follow-ups section.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),

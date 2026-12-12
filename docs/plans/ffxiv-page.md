@@ -128,7 +128,9 @@ branch**:
   - the settings page edits;
   - its README, roadmap and status text.
 - **Rewrite:**
-  - its comments citing "decision 0030", to P0's number;
+  - its comments citing "decision 0030": P0 took that number, so check
+    each still says what [0030](../decisions/0030-an-ffxiv-page-with-lodestone-on-the-dashboard.md)
+    decided;
   - its routes, re-placed after #184's route split and #188, under
     `/ffxiv/` with the `moderator` right (it had `admin`, for the
     settings page).
@@ -175,7 +177,7 @@ now. The rest of `/recruit` stays: `add`, `list`, `edit`, `resolve`,
   dashboard's FFXIV page" without a link.
 - **A bot without a dashboard** (local development, a self-host) can't
   set up or resume follow-ups after F2. That's the cost of the
-  dashboard-only direction, for P0's Consequences and the owner to
+  dashboard-only direction, for 0030's Consequences and the owner to
   accept.
 - **Tests F2 changes:**
   - the expected strings in `test/ffxiv/commands/recruit.test.ts`;
@@ -236,7 +238,8 @@ These are actions on a post where it is, not settings.
 ## Decision records
 
 - **P0, a record for the page and Lodestone** (proposed, the Why the
-  owner's), in F0:
+  owner's), in F0: [0030](../decisions/0030-an-ffxiv-page-with-lodestone-on-the-dashboard.md).
+  It says:
   - an FFXIV page in `/app` for a server's FFXIV features, each a
     section with its own right;
   - Lodestone set up on the dashboard only;
@@ -255,7 +258,7 @@ These are actions on a post where it is, not settings.
 Each passes `scripts/check.sh` on its own, updates the README, roadmap
 and `docs/status.md`, and has a Deploys line.
 
-1. **F0, docs:** the P0 record. Track C's Commands, Layout and Steps
+1. **F0, docs:** the P0 record (0030). Track C's Commands, Layout and Steps
    already point to this plan. Deploys: Markdown only.
 2. **F1, the page and follow-ups:**
    - the FFXIV page shell (route, navigation, `pages.ffxiv`);
