@@ -751,7 +751,7 @@ src/ffxiv/commands/lodestone.ts
 
 - A check in `src/core/scheduler.ts`'s list (passed from `src/core/events/ready.ts`), which gives it one run at a time (a poll that finds the last one running skips it), logging of a run that throws, and an `AbortSignal` that `stopScheduler` aborts. The scheduler polls every 60 s, so the check fetches only when its own period has passed since the last fetch; if that proves awkward, give the scheduler a per-check interval then (the refactor left a general poller until C2 needs one).
 - **Shutdown:** `stopScheduler` already **waits for a fetch or post under way** before `src/core/shutdown.ts` destroys the client and closes the database; the check stops its batch when its signal is aborted. Nothing may touch the database after it closes.
-- Poll every 5 to 10 minutes. Fetch **once per locale in use**, then fan out to every subscribed server. Never fetch per server.
+- Poll every 10 minutes, a few minutes after the service's refresh (:05, :15, …), with one `/news/all` request **per locale in use**, then fan out to every subscribed server. Never fetch per server (the owner, 2026-12-12; [`ffxiv-page.md`](ffxiv-page.md)'s calls on C0).
 - Set a request timeout (`AbortSignal.timeout`) and a generic `User-Agent`. A failed fetch logs and waits for the next tick.
 - A send Discord refuses for good (the channel is gone, missing permissions) follows the scheduler's rule: it must not be retried every tick. A deleted channel removes or disables that subscription and shows it in `/lodestone list`.
 - **No backlog flood**: when a server subscribes, it receives only posts that appear after that moment. When the bot first sees a category, it records the current items as seen without posting them.

@@ -299,7 +299,7 @@ and `docs/status.md`, and has a Deploys line.
 
    Real responses saved as fixtures. Deploys: no runtime change.
    **Done 2026-12-12**: Track C's Data source has the findings, and
-   Open questions below what they leave for the owner.
+   "The owner's calls on C0" below what was decided from them.
 6. **C1, the source client** with a stubbed `fetch` and the fixtures.
    Deploys: restarts the bot; nothing calls it yet.
 7. **C2, storage, poller and posts:**
@@ -325,40 +325,25 @@ and `docs/status.md`, and has a Deploys line.
    modes, with the buttons in Discord and the modes on the page.
    Deploys: both.
 
-## Open questions from C0 (2026-12-12)
+## The owner's calls on C0 (2026-12-12)
 
-C0's findings are in Track C's Data source. Three change what the
-Lodestone section can offer, for the owner before C1:
+C0's findings are in Track C's Data source. The owner took each
+recommendation:
 
-- **Which locales get automatic maintenance events (C3).** The news
-  API's maintenance times, by locale:
-  - `na` and `eu`: times on 20 of 20; follow-ups match their base post
-    by title (`na` once only with spaces collapsed); one `na` window
-    only touches its base's.
-  - `de`: times on 19 of 20, one window ending before it starts, and 4
-    of 7 follow-ups whose titles don't match their base post's, so a
-    follow-up would create a second event instead of editing the first.
-  - `fr` and `jp`: no times at all (0 of 20).
-
-  Options:
-  - **`na` and `eu` only** for C3, the section saying events aren't
-    offered in the other languages, whose maintenance posts are still
-    posted (recommended: the data holds up there, and no parser per
-    language to maintain);
-  - also `de`, matching follow-ups by window and kind rather than title,
-    and dropping a window that ends before it starts;
-  - reading times from the post's body (Atom) for `fr` and `jp`, in
-    Paris and Japan time and each language's wording: a parser per
-    language, later if ever.
-- **The API can miss a post** the official feed has (one notice of 20
-  in `na` and `jp`). Recommended: accept it for now, as the feed has no
-  maintenance times; C2 could add the feed as a second source for news
+- **Automatic maintenance events (C3) for `na` and `eu` only.** Their
+  times held up (20 of 20, follow-ups matching by title once spaces are
+  collapsed). `de` (a window ending before it starts, 4 of 7 follow-ups
+  not matching by title) and `fr` and `jp` (no times) get their
+  maintenance posts but no events, and the section says events aren't
+  offered in those languages. C3 still checks that an end is after its
+  start and counts windows that touch as overlapping. Reading times
+  from bodies per language is left out.
+- **A post the API misses is accepted** for now (one notice of 20 in
+  the feed). The Atom feed may become a second source for news
   categories later if misses prove common.
-- **Attribution.** The API is for non-commercial use (the bot is free)
-  and "greatly appreciates" attribution linking to Lodestone News.
-  Recommended: each post's embed footer says "via Lodestone News" and
-  the README credits it.
-- **Polling.** The service refreshes every 10 minutes (:05, :15, …).
-  Recommended: one `/news/all` request per locale in use every 10
-  minutes, a few minutes after its refresh, instead of Track C's "5 to
-  10 minutes".
+- **Attribution:** each post's embed footer says "via Lodestone News",
+  and the README credits it, as the API's terms ask (non-commercial
+  use, attribution appreciated).
+- **Polling:** one `/news/all` request per locale in use every 10
+  minutes, a few minutes after the service's refresh at :05, :15, and
+  so on, replacing Track C's "5 to 10 minutes".

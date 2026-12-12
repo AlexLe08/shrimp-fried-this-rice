@@ -2102,9 +2102,10 @@ them ahead of items 5 and 6.
    owner, 2026-12-12), and F1d, the commands' hints linking the page.
    Next is F2, `/recruit config` removed, once the owner has tried the
    section live. C0, verifying the Lodestone sources, is done (Done
-   above); its open questions (which locales get automatic events, a
-   post the API misses, attribution, the polling period) are the
-   owner's before C1.
+   above), with the owner's calls on it: automatic maintenance events
+   for `na` and `eu` only, a post the API misses accepted, "via
+   Lodestone News" in each embed, one request per locale every 10
+   minutes. Next for Lodestone is C1, the source client.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),
