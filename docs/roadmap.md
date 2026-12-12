@@ -2153,8 +2153,8 @@ runtime dependency is the owner's decision.
   covers it while there are no users or releases.
 - Dependabot version updates (`.github/dependabot.yml`); security updates
   are already on.
-- The rest of the web dashboard (D2 onwards: editing reminders, Lodestone
-  and collections), after the tracks in Next up:
+- The rest of the web dashboard (D2 onwards: editing reminders and
+  collections; Lodestone's page is in Next up, `plans/ffxiv-page.md`), after the tracks in Next up:
   [Track D](plans/minecraft-ff14-features.md#track-d-web-dashboard)
   says why it waits and what it needs (its libraries being the owner's
   decision). Before D2, from reviewing decision 0012's consequences
