@@ -516,7 +516,7 @@ describe('/recruit tiers', () => {
 		addOpen('Alex Le');
 		const interaction = interactionFor(
 			subcommand,
-			{ strings: { name: 'Alex Le', outcome: 'promoted' } },
+			{ strings: { name: 'Alex Le', outcome: 'promoted' }, integers: { days: 10 } },
 			undefined,
 			'manage server',
 		);
