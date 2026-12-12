@@ -20,7 +20,8 @@ Second round, answering the plan's open questions:
   see it.
 - **`/recruit config` goes after the section has been tried live**, in a
   PR of its own (F2), not with the section.
-- **Every Lodestone category** C0 confirms is offered.
+- **Every Lodestone category** C0 confirms is offered: topics, notices,
+  maintenance, updates, status and the developers' blog (C0, 2026-12-12).
 - **The page's name** is **FFXIV** (2026-12-12), in the navigation and
   its heading, from the suggestions FFXIV, Final Fantasy XIV, Eorzea,
   Free Company, and FC & Lodestone.
@@ -297,6 +298,8 @@ and `docs/status.md`, and has a Deploys line.
    - the news API's terms and rate limits.
 
    Real responses saved as fixtures. Deploys: no runtime change.
+   **Done 2026-12-12**: Track C's Data source has the findings, and
+   Open questions below what they leave for the owner.
 6. **C1, the source client** with a stubbed `fetch` and the fixtures.
    Deploys: restarts the bot; nothing calls it yet.
 7. **C2, storage, poller and posts:**
@@ -321,3 +324,26 @@ and `docs/status.md`, and has a Deploys line.
 10. **C4 and C5 as Track C has them:** the manual and auto announcement
    modes, with the buttons in Discord and the modes on the page.
    Deploys: both.
+
+## Open questions from C0 (2026-12-12)
+
+C0's findings are in Track C's Data source. Three change what the
+Lodestone section can offer, for the owner before C1:
+
+- **French and Japanese maintenance posts come without times** from the
+  news API (0 of 20 in each; English and German have them). Automatic
+  maintenance events (C3) can't work there as designed. Options:
+  - **events only where the API gives times** (`na`, `eu`, `de`), the
+    section saying so for `fr` and `jp`, whose maintenance posts are
+    still posted (recommended: no parser per language to maintain);
+  - reading the times from the post's body (Atom), in Paris and Japan
+    time and each language's wording: a parser per language, in C3 or
+    later.
+- **Attribution.** The API is for non-commercial use (the bot is free)
+  and "greatly appreciates" attribution linking to Lodestone News.
+  Recommended: each post's embed footer says "via Lodestone News" and
+  the README credits it.
+- **Polling.** The service refreshes every 10 minutes (:05, :15, …).
+  Recommended: one `/news/all` request per locale in use every 10
+  minutes, a few minutes after its refresh, instead of Track C's "5 to
+  10 minutes".

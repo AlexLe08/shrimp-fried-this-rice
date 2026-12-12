@@ -706,8 +706,8 @@ Decision record (in C2's PR): the bot fetches from an outside service (the Lodes
 
 | Source | What it is | Role |
 |---|---|---|
-| Lodestone News API (`lodestonenews.com`, community-run) | JSON arrays per category. Checked 2026-11-20 with `GET https://lodestonenews.com/news/<category>?locale=na`: every item has `id`, `url`, `title` and `time` (ISO 8601, UTC); `topics` adds `image` and `description`; **`maintenance` adds `start` and `end`** (ISO, UTC). `notices`, `topics` and `maintenance` answered; `feed` returned topics. The other categories (`updates`, `status`, `developers`), the other locales, and terms or rate limits are **unverified**. | Primary. Structured maintenance times are what make automatic events practical. |
-| Official Lodestone Atom feeds (`.../lodestone/news/news.xml`, `topics.xml`) | Square Enix's own feeds. **Unverified.** | Fallback for posting news. No structured maintenance times. |
+| Lodestone News API (`lodestonenews.com`, community-run) | JSON per category, or all six in one answer (`/news/all`). Every item has `id`, `url`, `title` and `time` (ISO 8601, UTC); `topics` adds `image` and `description`; `developers` adds `description`; **`maintenance` adds `start` and `end`** (ISO, UTC), **but only in English and German** (C0, below). | Primary. Structured maintenance times are what make automatic events practical. |
+| Official Lodestone Atom feeds (`https://<locale>.finalfantasyxiv.com/lodestone/news/news.xml`, `topics.xml`) | Square Enix's own feeds, 20 entries each, in every locale. Each entry has the title, the post's URL (the same ID as the API's), published time, category, an image, and **the post's whole body as HTML**. No structured maintenance times. | The source of post bodies (C5), matched to the API's items by URL; fallback for posting news. |
 | Scraping Lodestone HTML | The pages themselves | Last resort; breaks when the layout changes. |
 
 Put the source behind a small interface (`fetchItems(category, locale) -> NewsItem[]`), so the fallback, or a feed for a different game, can be added without touching the poller.
@@ -718,7 +718,17 @@ What the 2026-11-20 sample showed about maintenance posts, which the rules below
 - A change to a window arrives as a **new post with a new ID**: "All Worlds Maintenance (Nov. 9-10): Follow-up" moved the end from 10:00 to 09:15, and "…: Completed Early" did the same for the Lodestone. Different maintenances can share exactly the same window (the All Worlds and Companion app follow-ups did), so matching a follow-up by overlapping window alone would edit the wrong event. Match on the title with the suffix after the last `:` removed, **and** an overlapping window.
 - Emergency maintenance says so in the title ("Companion App Emergency Maintenance").
 
-Where a post's **body** comes from is still open: no item carried one; topics have only a short `description`. Auto mode (C5) needs the body, so C0 decides whether the bot fetches the post's own Lodestone page, and how that fails.
+**Checked 2026-12-12 (C0)**, fixtures in `test/ffxiv/lodestone/fixtures/` (its README says what each shows):
+
+- **Categories:** `topics`, `notices`, `maintenance`, `updates`, `status` and `developers` (the developers' blog) all answer, 20 items each (`limit` 1 to 20). `feed` mixes the first five, with a `category` field. `/news/all` answers all six at once, so the poller makes **one request per locale** a poll.
+- **Locales:** `na`, `eu`, `fr`, `de` and `jp`. An unknown one (`uk`) silently answers NA's items, so the bot checks the locale itself.
+- **IDs are per locale:** the same post has another ID and URL in each. The developers' blog's IDs are tag URIs (`tag:na.finalfantasyxiv.com,2026:/blog//6.3910`), not hashes, so an ID is stored as text of any length.
+- **Maintenance times by locale:** `na` and `eu` had `start` and `end` on 20 of 20, `de` on 19 of 20 (one title's date written "1. Dec." had none: the service reads them from the post, and can miss), **`fr` and `jp` on 0 of 20**. The bodies (Atom) do give the times, in Paris and Japan time, in each language's wording.
+- **Follow-ups by language:** English and German add a suffix after `:` ("…: Follow-up", "…: Folgenews"), French after ` : ` ("… : Suite"). Japanese has no `:`; it words the title differently ("終了時間変更のお知らせ"). The title-stem rule below holds for the locales with times.
+- **`/news/maintenance/current`** groups current maintenance by kind: `companion`, `game`, `lodestone`, `mog`, `psn`. Empty on the day checked, so its items' shape is unknown; a hint for the events filter if it holds up.
+- **`/news/posts/<id>`** answers one item, without a body.
+- **Terms** (its Postman documentation, linked from the site): **non-commercial use only**; open source encouraged, not required; **attribution linking to Lodestone News is "greatly appreciated"**. No rate limit is stated. The data is fetched from the Lodestone **every 10 minutes**, at :05, :15, :25 and so on ("subject to change"), and served through Cloudflare with `Cache-Control: max-age` of about 9 minutes, so polling more often than every 10 minutes gains nothing.
+- **Where a body comes from:** the official Atom feed of the same locale, matched by the post's URL. It covers notices, maintenance, status and updates (`news.xml`) and topics (`topics.xml`); not the developers' blog. A post that has left the feed's 20 entries has no body, and C5 falls back to the button for it. No Lodestone page is scraped.
 
 ### Layout
 

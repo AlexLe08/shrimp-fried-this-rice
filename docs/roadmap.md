@@ -1956,6 +1956,15 @@ Later item), not a follow-up.
   `DASHBOARD_URL` through too) and named alone where it hasn't. `add`'s
   `days` description names the page, so `/recruit` is re-registered.
   Not tried live.
+- **Lodestone sources verified** (2026-12-12, C0 of
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md)). The news API's six
+  categories, five locales and `/news/all` (one request per locale), its
+  terms (non-commercial, attribution appreciated, refreshed every 10
+  minutes, no stated rate limit), and the official Atom feeds, which
+  carry each post's body. Found: French and Japanese maintenance posts
+  come without times, IDs differ per locale, and an unknown locale
+  answers NA's items. Real responses in `test/ffxiv/lodestone/fixtures/`;
+  Track C's Data source corrected.
 
 ## Next up
 
@@ -2090,7 +2099,10 @@ them ahead of items 5 and 6.
    `/servers` listing moderators' servers and linking every page (the
    owner, 2026-12-12), and F1d, the commands' hints linking the page.
    Next is F2, `/recruit config` removed, once the owner has tried the
-   section live.
+   section live. C0, verifying the Lodestone sources, is done (Done
+   above); its open questions (events where French and Japanese posts
+   have no times, attribution, the polling period) are the owner's
+   before C1.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),
