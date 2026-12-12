@@ -14,9 +14,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   PR waits on the owner.
 - Done: #198, `/recruit`'s hints naming the FFXIV page, the last change
   on `main`.
-- Next: C1, the source client (`src/ffxiv/lodestone/`): `/news/all`
-  per locale, the locale checked, items normalised, tested with the
-  fixtures; F2 whenever the owner has tried the follow-ups section
-  live.
+- Next: C1, the source client, in a new session once #199 merges (the
+  owner): follow "C1 brief" at the end of `docs/plans/ffxiv-page.md`,
+  branch `claude/feat-lodestone-source`. F2 whenever the owner has tried
+  the follow-ups section live.
 - Open questions: which `/collectionadmin` subcommands go dashboard-only (the
   roadmap's Later list).
