@@ -14,6 +14,5 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Next: in a new session, the FFXIV page plan's PR order, from F0 (its
   decision record) and F1 (the page and the follow-ups section, from
   #187's closed branch `claude/feat-follow-ups-on-settings-page`).
-- Open questions: decision 0029's Why (#188); the plan's four open
-  questions (Lodestone for moderators, when `/recruit config` goes, the
-  page's name, which categories first).
+- Open questions: decision 0029's Why (#188); the FFXIV page's name,
+  from the plan's suggestions.

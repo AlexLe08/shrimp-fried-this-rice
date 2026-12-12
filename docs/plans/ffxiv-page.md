@@ -13,6 +13,19 @@ otherwise.
 
 ## The owner's calls (2026-12-11)
 
+Second round, answering the plan's open questions:
+
+- **Moderators and Lodestone:** a toggle, the admins', lets the server's
+  moderators see the Lodestone section read-only. Without it they don't
+  see it.
+- **`/recruit config` goes after the section has been tried live**, in a
+  PR of its own (F2), not with the section.
+- **Every Lodestone category** C0 confirms is offered.
+- **The page's name** is the owner's pick from suggestions (open question
+  below).
+
+First round:
+
 - **An FFXIV page** in `/app` holds the server's FFXIV features, each as
   a section of its own. A setting used by one feature stays with that
   feature (why the settings page moves were cancelled, #185 to #187); the
@@ -65,17 +78,19 @@ That is worth doing only once a server needs it.
   the moderators' (`settings/commandAccess.ts`). Each section checks its
   own right:
   - **Trial member follow-ups**: moderators, as `/recruit` is.
-  - **Lodestone news**: admins, as it posts in channels and pings roles
-    for the whole server. Moderators see it read-only, or not at all
-    (open question 1).
+  - **Lodestone news**: admins change it, as it posts in channels and
+    pings roles for the whole server. Moderators see it read-only when
+    the section's toggle (below) allows it, and don't see it otherwise.
 - **Each section loads on its own**, as the settings page's sections do
   (the notices channel's pattern), so one asking Discord for the
   viewer's permissions in each channel doesn't hold up the others.
 - **Routes:**
   - `GET /api/servers/<id>/ffxiv/follow-ups` and `POST …/ffxiv/follow-ups`
     (`moderator` routes);
-  - `GET /api/servers/<id>/ffxiv/lodestone` and the Lodestone section's
-    writes (`admin` routes, open question 1);
+  - `GET /api/servers/<id>/ffxiv/lodestone` (a `moderator` route that
+    answers 404 to a moderator while the toggle is off, and a read-only
+    view while it's on) and the Lodestone section's writes (`admin`
+    routes);
   - each listed in `ROUTE_ACCESS`, and each write asking Discord afresh
     (decision 0012).
 
@@ -100,9 +115,10 @@ page:
   the role, or the role was deleted.
 - **What changes from #187:** the routes move under `/ffxiv/`, and the
   right is `moderator`, not `admin`, as the command's is.
-- **`/recruit config` goes** once the section ships, in the same PR or
-  the next (open question 2). Pre-release, a command's shape is cheapest
-  to change now.
+- **`/recruit config` goes once the section has been tried live** (the
+  owner's call), in F2, a PR of its own after F1. Until then both set
+  the same settings, and the command's hints name both. Pre-release, a
+  command's shape is cheapest to change now.
   - **The rest of `/recruit` stays:** `add`, `list`, `edit`, `resolve`,
     `snooze`, `remove`.
   - **Its hints change:** `followUpsBlockedNotice` (shown by `add` and
@@ -123,12 +139,13 @@ settings, by Track C's schema (`news_subscriptions`,
 
 | Section part | Replaces | Behaviour |
 |---|---|---|
-| **Categories** | `/lodestone subscribe` / `unsubscribe` | Each category (topics, notices, maintenance, and the others C0 confirms) is off, or on with a channel and an optional role to ping. The channel is one the admin can send in (`core/postChannels.ts`, as the notices channel), and the role one they could ping, by `/recruit`'s rule. |
+| **Categories** | `/lodestone subscribe` / `unsubscribe` | Every category C0 confirms (topics, notices, maintenance, updates, status, developers; the owner's call) is offered, each off, or on with a channel and an optional role to ping. The channel is one the admin can send in (`core/postChannels.ts`, as the notices channel), and the role one they could ping, by `/recruit`'s rule. |
 | **Region** | `/lodestone region` | The Lodestone locale (`na`, `eu`, …, as C0 confirms). |
 | **Maintenance events** | `/lodestone events` | Off, `all_worlds` (the recommended default once on), `game` or `everything`, and the server's data center if set. It warns when the bot lacks Create Events. |
 | **Other announcements** | `/lodestone announcements` | `off`, `manual` or `auto` (C4 and C5). |
 | **Send a test post** | `/lodestone latest` | Posts the newest item of a category in its channel now, to check the setup. |
 | **What's happened** | `/lodestone list`'s counts | How many automatic events were later corrected or deleted (C5's evidence for `auto`). |
+| **Moderators can see this section** | (none) | A toggle, the admins', off by default: on, the server's moderators see the section read-only (the settings, not the controls). A column of `news_guild_settings` (`moderators_see INTEGER NOT NULL DEFAULT 0`), in C2's migration. |
 
 - **Still in Discord, for members:**
   - the posts themselves (embeds, the role ping above the embed);
@@ -171,19 +188,22 @@ and `docs/status.md`.
    - the FFXIV page shell (route, navigation, `pages.ffxiv`);
    - the follow-ups section, from #187 with its routes under `/ffxiv/`
      and the `moderator` right;
-   - `/recruit config` removed (or in F2, open question 2), with the
-     hints pointing to the page.
+   - `/recruit config` kept; its hints name the page too.
 
-   Restarts the bot, publishes the site and re-registers `/recruit`.
-3. **C0, verify (docs and fixtures):**
+   Restarts the bot and publishes the site.
+3. **F2, `/recruit config` removed**, once the owner has tried F1's
+   section live: the subcommand, its tests and snapshot, and the hints
+   pointing to the page only. Restarts the bot and re-registers
+   `/recruit`.
+4. **C0, verify (docs and fixtures):**
    - the other categories and locales;
    - where a post body comes from;
    - the Atom fallback;
    - the news API's terms and rate limits.
 
    Real responses saved as fixtures.
-4. **C1, the source client** with a stubbed `fetch` and the fixtures.
-5. **C2, storage, poller and posts:**
+5. **C1, the source client** with a stubbed `fetch` and the fixtures.
+6. **C2, storage, poller and posts:**
    - the migration;
    - the poller as a scheduled check (once per locale, never per server,
      no backlog flood, deliveries recorded);
@@ -191,23 +211,25 @@ and `docs/status.md`.
    - the notifier (`newsEvents.ts`).
 
    Includes Track C's record.
-6. **C2b, the Lodestone section:** categories, region and the test post
+7. **C2b, the Lodestone section:** categories, region, the test post and the moderators' toggle
    on the FFXIV page, with its routes.
-7. **C3, maintenance events:**
+8. **C3, maintenance events:**
    - the classifier;
    - the create, edit, skip and dismiss rules;
    - the section's events setting;
    - Create Events in the README's invite permissions.
-8. **C4 and C5 as Track C has them:** the manual and auto announcement
+9. **C4 and C5 as Track C has them:** the manual and auto announcement
    modes, with the buttons in Discord and the modes on the page.
 
-## Open questions for the owner
+## Open question for the owner
 
-1. **Lodestone's section for moderators:** read-only, or hidden? It's
-   the admins' to change either way.
-2. **`/recruit config`'s removal:** in F1 with the section, or a PR after
-   it, once the section has been tried live?
-3. **The page's name** in the navigation: "FFXIV", "Final Fantasy XIV",
-   or the Free Company's own wording?
-4. **Which Lodestone categories to offer at first:** all that C0 confirms,
-   or topics, notices and maintenance only?
+**The page's name** in the navigation and its heading. Suggestions:
+
+- **FFXIV**: short, and how the community writes it.
+- **Final Fantasy XIV**: spelt out, for members who don't play.
+- **Eorzea**: the game's world, a little more flavour.
+- **Free Company**: about the group rather than the game, if the page
+  grows FC tools beyond Lodestone.
+- **FC & Lodestone**: says what's there, at the cost of a longer label.
+
+The route stays `/app/servers/<id>/ffxiv` whatever the label.
