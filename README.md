@@ -496,12 +496,12 @@ test/
       storage.test.ts               # entries, open-name uniqueness, settings, pausing, and the due query
       followUps.test.ts             # the follow-up check run by the scheduler, using fake timers
       followUpSettings.test.ts      # the follow-ups section's refusal of @everyone
+      subcommands/
+        registered.test.ts          # every file in src/ffxiv/recruit/subcommands/ is registered by /recruit
     lodestone/
       source.test.ts                # the locales and categories the bot accepts
       lodestoneNews.test.ts         # the Lodestone News client against real answers saved in fixtures/: normalised items, the request, refusals, timeouts and malformed items
       fixtures/                     # real Lodestone News and Atom answers saved for these tests, and where each came from
-      subcommands/
-        registered.test.ts          # every file in src/ffxiv/recruit/subcommands/ is registered by /recruit
   collections/
     commands/
       collection.test.ts            # every /collection subcommand, its errors, and the autocomplete per option and subcommand

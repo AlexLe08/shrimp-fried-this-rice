@@ -216,6 +216,7 @@ describe('items one at a time', () => {
 					good,
 					noId,
 					{ ...good, title: '' },
+					{ ...good, url: undefined },
 					{ ...good, time: 'yesterday' },
 					{ ...good, time: null },
 					'not an item',
@@ -227,7 +228,7 @@ describe('items one at a time', () => {
 		const { notices } = await latest('na');
 		expect(notices.map((item) => item.id)).toEqual(['abc', 'def']);
 		expect(warn).toHaveBeenCalledOnce();
-		expect(warn.mock.calls[0]![0]).toMatch(/^Lodestone News \(na\): left out 6 item/);
+		expect(warn.mock.calls[0]![0]).toMatch(/^Lodestone News \(na\): left out 7 item/);
 	});
 
 	it('leaves out an item whose url is not https', async () => {

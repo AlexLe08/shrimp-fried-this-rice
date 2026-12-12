@@ -302,6 +302,7 @@ and `docs/status.md`, and has a Deploys line.
    "The owner's calls on C0" below what was decided from them.
 6. **C1, the source client** with a stubbed `fetch` and the fixtures
    (brief below). Deploys: restarts the bot; nothing calls it yet.
+   **Done 2026-12-12.**
 7. **C2, storage, poller and posts:**
    - the migration, with the two columns above;
    - the poller as a scheduled check (once per locale, never per server,
