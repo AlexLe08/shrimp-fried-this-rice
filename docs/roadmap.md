@@ -1967,6 +1967,17 @@ Later item), not a follow-up.
   post the feed has, IDs differ per locale, and an unknown locale
   answers NA's items. Real responses in `test/ffxiv/lodestone/fixtures/`;
   Track C's Data source corrected.
+- **The Lodestone source client** (2026-12-12, C1 of
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md)). `ffxiv/lodestone/source.ts`
+  holds the locales, categories, `NewsItem` and the `NewsSource`
+  interface the poller (C2) will read through, so the Atom feed could be
+  added later without touching it; `lodestoneNews.ts` reads every
+  category of a locale from Lodestone News in one request, with a 10 s
+  timeout and a `User-Agent` naming the bot. An unknown locale is never
+  fetched; a refused, non-JSON or misshapen answer throws one error
+  naming the locale; a malformed item or one without an `https` URL is
+  left out and counted, the rest kept. Tested against C0's fixtures.
+  Nothing calls it yet.
 
 ## Next up
 
@@ -2105,7 +2116,8 @@ them ahead of items 5 and 6.
    above), with the owner's calls on it: automatic maintenance events
    for `na` and `eu` only, a post the API misses accepted, "via
    Lodestone News" in each embed, one request per locale every 10
-   minutes. Next for Lodestone is C1, the source client.
+   minutes. C1, the source client, is done (Done above). Next for
+   Lodestone is C2, storage, the poller and the posts.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),
