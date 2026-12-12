@@ -1929,6 +1929,18 @@ Later item), not a follow-up.
   admins to the moderators; a save asks Discord afresh and resumes paused
   follow-ups. `GET /api/servers/<id>` gains `pages.ffxiv`. Not tried
   live; no page uses the routes until F1b.
+- **The FFXIV page in `/app`** (2026-12-12, F1b of
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md), decision 0030).
+  `/app/servers/<id>/ffxiv`, **FFXIV** in a server's navigation for its
+  moderators, with the trial member follow-ups section from #187's
+  closed branch (`web/src/FollowUpsSection.tsx`, `followUps.ts`): the
+  channel, ping role and days, what the bot lacks, a pause and resuming
+  it, a channel set the moderator can't see left unnamed. `/recruit
+  config` still works beside it. The server list (`/servers`) doesn't
+  link the page yet, as it doesn't the Automations page, and lists only
+  servers where the viewer is an admin: a moderator reaches it from the
+  Collections page's navigation where the server has a collection, or
+  else by its URL until F1c's hints link it. Not tried live.
 
 ## Next up
 
@@ -2059,8 +2071,9 @@ them ahead of items 5 and 6.
    decision record (0030), is accepted; the page is named FFXIV. F0b,
    `/recruit` by the moderator tier, is done (Done above). F1, the page
    and the follow-ups section, goes in three PRs: F1a, the bot's routes,
-   is done (Done above). Next is F1b, the page in `/app`, then F1c, the
-   commands' hints and link to it.
+   and F1b, the page in `/app`, are done (Done above). Next is F1c, the
+   commands' hints and link to it; then F2, `/recruit config` removed,
+   once the owner has tried the section live.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),

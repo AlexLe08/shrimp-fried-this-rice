@@ -111,6 +111,18 @@ describe('the shell page', () => {
 		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/settings', { cache: 'no-store' });
 	});
 
+	it("shows a server's FFXIV page at its path, with its follow-ups section loaded on its own", async () => {
+		const fetchFn = vi.fn((url: string) =>
+			Promise.resolve(url === '/health' ? new Response('ok') : new Response('{}', { status: 404 })),
+		) as unknown as typeof fetch;
+		render(<App fetchFn={fetchFn} path="/app/servers/123456789012345678/ffxiv" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('FFXIV');
+		expect(screen.getByRole('heading', { name: 'Trial member follow-ups' })).toBeTruthy();
+		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/ffxiv/follow-ups', { cache: 'no-store' });
+	});
+
 	it("puts the server's pages beside one about a server, and none beside the home page", async () => {
 		const pages = {
 			settings: true,
@@ -118,6 +130,7 @@ describe('the shell page', () => {
 			reminders: true,
 			minecraft: true,
 			minecraftAccounts: false,
+			ffxiv: true,
 			collections: true,
 		};
 		const fetchFn = vi.fn((url: string) =>

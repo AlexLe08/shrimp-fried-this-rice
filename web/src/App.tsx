@@ -2,6 +2,7 @@ import { CatalogPage } from './CatalogPage.tsx';
 import { CollectionPage } from './CollectionPage.tsx';
 import { CollectionsListPage } from './CollectionsListPage.tsx';
 import { AutomationsPage } from './AutomationsPage.tsx';
+import { FollowUpsSection } from './FollowUpsSection.tsx';
 import { ServerSettingsPage } from './ServerSettingsPage.tsx';
 import { routeOf, type Route } from './routes.ts';
 import { ServerNav } from './ServerNav.tsx';
@@ -40,6 +41,14 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 					<AutomationsPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
 				</>
 			);
+		case 'ffxiv':
+			return (
+				<>
+					<h1>FFXIV</h1>
+					<p>The server's Final Fantasy XIV features, each in a section of its own.</p>
+					<FollowUpsSection guildId={route.guildId} {...(fetchFn && { fetchFn })} />
+				</>
+			);
 		case 'collections':
 			return (
 				<>
@@ -70,6 +79,8 @@ function serverPageOf(route: Route): { guildId: string; current: keyof ServerPag
 			return { guildId: route.guildId, current: 'settings' };
 		case 'automations':
 			return { guildId: route.guildId, current: 'automations' };
+		case 'ffxiv':
+			return { guildId: route.guildId, current: 'ffxiv' };
 		case 'collections':
 			return { guildId: route.guildId, current: 'collections' };
 		case 'collection':
