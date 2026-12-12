@@ -57,28 +57,44 @@ export function homePage(signedInAs: string | null, loginAvailable: boolean): Pa
 /** A server in the list: the user's rights there, and whether it has a Minecraft server to link or a collection. */
 export type ServerListItem = ServerRights & { hasBridges: boolean; hasCollections: boolean };
 
-// The server's name links its first page the user may open, as the others
-// would answer 404: an admin's reminders (Minecraft servers beside them),
-// then their own accounts, then collections. Collections and the settings are `/app`'s
-// pages, served by Cloudflare on this hostname (decision 0019).
-function serverItem(server: ServerListItem): Page {
-	const minecraft = `/servers/${server.id}/minecraft`;
-	const accounts = server.hasBridges ? `${minecraft}/accounts` : null;
-	const collections = `/app/servers/${server.id}/collections`;
-	const accountsLink = accounts ? html` · <a href="${accounts}">My Minecraft accounts</a>` : '';
-	const collectionsLinks =
+// Every page of the server the user may open, in the order /app's navigation
+// lists them (web/src/ServerNav.tsx), so none answers them 404. Settings,
+// Automations, FFXIV and Collections are `/app`'s pages, served by Cloudflare
+// on this hostname (decision 0019).
+function serverLinks(server: ServerListItem): { label: string; href: string }[] {
+	const links: { label: string; href: string; shown: boolean }[] = [
+		{ label: 'Reminders', href: `/servers/${server.id}`, shown: server.admin },
+		{ label: 'Minecraft servers', href: `/servers/${server.id}/minecraft`, shown: server.admin },
+		{ label: 'Settings', href: `/app/servers/${server.id}/settings`, shown: server.admin },
+		{ label: 'Automations', href: `/app/servers/${server.id}/automations`, shown: server.admin },
+		{
+			label: 'My Minecraft accounts',
+			href: `/servers/${server.id}/minecraft/accounts`,
+			shown: server.hasBridges,
+		},
+		// Its sections are the moderators' (decision 0030).
+		{ label: 'FFXIV', href: `/app/servers/${server.id}/ffxiv`, shown: server.moderator },
 		// An admin's way to create the first (B8e).
-		server.hasCollections || server.admin ? html` · <a href="${collections}">Collections</a>` : '';
-	if (server.admin) {
-		return html`<li>
-			<a href="/servers/${server.id}">${server.name}</a> · <a href="${minecraft}">Minecraft servers</a> ·
-			<a href="/app/servers/${server.id}/settings">Settings</a>${accountsLink}${collectionsLinks}
-		</li>`;
-	}
-	if (accounts) {
-		return html`<li><a href="${accounts}">${server.name}</a> (My Minecraft accounts)${collectionsLinks}</li>`;
-	}
-	return html`<li><a href="${collections}">${server.name}</a> (Collections)</li>`;
+		{
+			label: 'Collections',
+			href: `/app/servers/${server.id}/collections`,
+			shown: server.hasCollections || server.admin,
+		},
+	];
+	return links.filter((link) => link.shown);
+}
+
+// The server's name links its first page; an admin's is its reminders, as
+// before, and anyone else's says which page it is.
+function serverItem(server: ServerListItem): Page {
+	const [first, ...rest] = serverLinks(server);
+	if (!first) return html``;
+	const named = server.admin ? '' : html` (${first.label})`;
+	return html`<li>
+		<a href="${first.href}">${server.name}</a>${named}${rest.map(
+			(link) => html` · <a href="${link.href}">${link.label}</a>`,
+		)}
+	</li>`;
 }
 
 export function serversPage(servers: ServerListItem[]): Page {
@@ -88,9 +104,9 @@ export function serversPage(servers: ServerListItem[]): Page {
 			${
 				servers.length === 0
 					? html`<p>
-							No servers to show. This lists the servers the bot is in where you're an admin (the server's owner,
-							Administrators, and members with an admin role), can link your Minecraft account to a Minecraft server it
-							has, or can open a collection it has.
+							No servers to show. This lists the servers the bot is in where you're an admin or a moderator (the
+							server's owner, Administrators, and members with an admin or moderator role), can link your Minecraft
+							account to a Minecraft server it has, or can open a collection it has.
 						</p>`
 					: html`<ul>
 							${servers.map(serverItem)}

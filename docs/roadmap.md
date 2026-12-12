@@ -1940,7 +1940,13 @@ Later item), not a follow-up.
   link the page yet, as it doesn't the Automations page, and lists only
   servers where the viewer is an admin: a moderator reaches it from the
   Collections page's navigation where the server has a collection, or
-  else by its URL until F1c's hints link it. Not tried live.
+  else by its URL, until F1c (next) lists it. Not tried live.
+- **`/servers` lists moderators' servers and links every page**
+  (2026-12-12, F1c of [`plans/ffxiv-page.md`](plans/ffxiv-page.md), the
+  owner's ask). A server where the user is a moderator, admins included,
+  is listed, linking the FFXIV page; an admin's also link Automations,
+  which the list had left out. The links follow `/app`'s navigation's
+  order, the server's name linking the first. Not tried live.
 
 ## Next up
 
@@ -2071,9 +2077,11 @@ them ahead of items 5 and 6.
    decision record (0030), is accepted; the page is named FFXIV. F0b,
    `/recruit` by the moderator tier, is done (Done above). F1, the page
    and the follow-ups section, goes in three PRs: F1a, the bot's routes,
-   and F1b, the page in `/app`, are done (Done above). Next is F1c, the
-   commands' hints and link to it; then F2, `/recruit config` removed,
-   once the owner has tried the section live.
+   and F1b, the page in `/app`, are done (Done above), and so is F1c,
+   `/servers` listing moderators' servers and linking every page (the
+   owner, 2026-12-12). Next is F1d, the commands' hints and link to the
+   page; then F2, `/recruit config` removed, once the owner has tried the
+   section live.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),

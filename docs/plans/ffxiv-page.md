@@ -283,7 +283,10 @@ and `docs/status.md`, and has a Deploys line.
    F1a, the bot's follow-ups routes and `pages.ffxiv` (restarts the bot;
    a site built before it ignores the new key); F1b, the page and its
    section in `/app` (publishes the site); F1c, the commands' link
-   helper and hints (restarts the bot, re-registers `/recruit`).
+   helper and hints (restarts the bot, re-registers `/recruit`). Then
+   (the owner, 2026-12-12) F1c became `/servers` listing moderators'
+   servers and linking every page, FFXIV and Automations among them
+   (restarts the bot), and the hints moved to F1d.
 4. **F2, `/recruit config` removed**, once the owner has tried F1's
    section live: the subcommand, and the hints, comments and tests above.
    Deploys: restarts the bot and re-registers `/recruit`.

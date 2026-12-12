@@ -126,9 +126,10 @@ export interface ServerAccess {
 	 */
 	rightsIn(guildId: string, userId: string, options?: { fresh?: boolean }): Promise<ServerRights | null>;
 	/**
-	 * Every server the bot is in where the user is an admin, by name,
-	 * and those where they're only a member that `memberPagesIn` picks (one
-	 * with a Minecraft server, for My Minecraft accounts).
+	 * Every server the bot is in where the user is a moderator (admins
+	 * included, for their pages and the FFXIV page), by name, and those where
+	 * they're only a member that `memberPagesIn` picks (one with a Minecraft
+	 * server, for My Minecraft accounts).
 	 */
 	serversWithRights(userId: string, memberPagesIn?: (guildId: string) => boolean): Promise<ServerRights[]>;
 }
@@ -220,7 +221,7 @@ export function serverAccess(client: DashboardClient, now: () => number = Date.n
 		},
 		rightsIn,
 		serversWithRights(userId, memberPagesIn = () => false) {
-			return everyServer(userId, (rights) => rights.admin || memberPagesIn(rights.id));
+			return everyServer(userId, (rights) => rights.moderator || memberPagesIn(rights.id));
 		},
 	};
 }
