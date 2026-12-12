@@ -21,8 +21,13 @@ Second round, answering the plan's open questions:
 - **`/recruit config` goes after the section has been tried live**, in a
   PR of its own (F2), not with the section.
 - **Every Lodestone category** C0 confirms is offered.
-- **The page's name** is the owner's pick from suggestions (open question
-  below).
+- **The page's name** is **FFXIV** (2026-12-12), in the navigation and
+  its heading, from the suggestions FFXIV, Final Fantasy XIV, Eorzea,
+  Free Company, and FC & Lodestone.
+- **`/recruit` follows the moderator tier** (2026-12-12), on the page
+  and in every subcommand: the admins and moderator roles, Manage Server
+  only while the server's switch is on (decision 0030's Consequences).
+  The command's check is a PR of its own before F1 (F0b below).
 
 First round:
 
@@ -69,16 +74,15 @@ The three paths:
      storage);
    - the steps allowed per trigger, checked when an automation is saved;
    - posts with embeds and news placeholders;
-   - a record superseding 0028's "features with their own data stay
-     their own".
+   - a record superseding 0028's "Features with their own data and
+     commands … stay their own".
 3. **Path 1 now, emitting an event** that path 2's trigger can listen to
    later, without touching the poller. **The owner's choice.**
 
 ## The page
 
 - **`/app/servers/<id>/ffxiv`**, in the server's navigation
-  (`web/src/ServerNav.tsx`) under the owner's chosen name (open question
-  below), shown to those who may open one of its sections.
+  (`web/src/ServerNav.tsx`) as **FFXIV**, shown to those who may open one of its sections.
   `GET /api/servers/<id>` gains `pages.ffxiv`.
 - **Who may open it: the moderators, admins included**, as `/recruit` is
   the moderators' (`settings/commandAccess.ts`). Each section checks its
@@ -128,7 +132,9 @@ branch**:
   - the settings page edits;
   - its README, roadmap and status text.
 - **Rewrite:**
-  - its comments citing "decision 0030", to P0's number;
+  - its comments citing "decision 0030": P0 took that number, so check
+    each still says what [0030](../decisions/0030-an-ffxiv-page-with-lodestone-on-the-dashboard.md)
+    decided;
   - its routes, re-placed after #184's route split and #188, under
     `/ffxiv/` with the `moderator` right (it had `admin`, for the
     settings page).
@@ -175,7 +181,7 @@ now. The rest of `/recruit` stays: `add`, `list`, `edit`, `resolve`,
   dashboard's FFXIV page" without a link.
 - **A bot without a dashboard** (local development, a self-host) can't
   set up or resume follow-ups after F2. That's the cost of the
-  dashboard-only direction, for P0's Consequences and the owner to
+  dashboard-only direction, for 0030's Consequences and the owner to
   accept.
 - **Tests F2 changes:**
   - the expected strings in `test/ffxiv/commands/recruit.test.ts`;
@@ -236,7 +242,8 @@ These are actions on a post where it is, not settings.
 ## Decision records
 
 - **P0, a record for the page and Lodestone** (proposed, the Why the
-  owner's), in F0:
+  owner's), in F0: [0030](../decisions/0030-an-ffxiv-page-with-lodestone-on-the-dashboard.md).
+  It says:
   - an FFXIV page in `/app` for a server's FFXIV features, each a
     section with its own right;
   - Lodestone set up on the dashboard only;
@@ -255,9 +262,13 @@ These are actions on a post where it is, not settings.
 Each passes `scripts/check.sh` on its own, updates the README, roadmap
 and `docs/status.md`, and has a Deploys line.
 
-1. **F0, docs:** the P0 record. Track C's Commands, Layout and Steps
+1. **F0, docs:** the P0 record (0030). Track C's Commands, Layout and Steps
    already point to this plan. Deploys: Markdown only.
-2. **F1, the page and follow-ups:**
+2. **F0b, `/recruit` checks the moderator tier:** every subcommand
+   checks `tiersOf` in code, as `/collectionadmin` does, refusing
+   ephemerally otherwise. Deploys: restarts the bot; no command data
+   changes.
+3. **F1, the page and follow-ups:**
    - the FFXIV page shell (route, navigation, `pages.ffxiv`);
    - the follow-ups section, from #187's files (above), under `/ffxiv/`
      with the `moderator` right;
@@ -267,19 +278,19 @@ and `docs/status.md`, and has a Deploys line.
    Deploys: restarts the bot, publishes the site, and re-registers
    `/recruit`, as `add`'s `days` description changes (and the command
    snapshot with it).
-3. **F2, `/recruit config` removed**, once the owner has tried F1's
+4. **F2, `/recruit config` removed**, once the owner has tried F1's
    section live: the subcommand, and the hints, comments and tests above.
    Deploys: restarts the bot and re-registers `/recruit`.
-4. **C0, verify (docs and fixtures):**
+5. **C0, verify (docs and fixtures):**
    - the other categories and locales;
    - where a post body comes from;
    - the Atom fallback;
    - the news API's terms and rate limits.
 
    Real responses saved as fixtures. Deploys: no runtime change.
-5. **C1, the source client** with a stubbed `fetch` and the fixtures.
+6. **C1, the source client** with a stubbed `fetch` and the fixtures.
    Deploys: restarts the bot; nothing calls it yet.
-6. **C2, storage, poller and posts:**
+7. **C2, storage, poller and posts:**
    - the migration, with the two columns above;
    - the poller as a scheduled check (once per locale, never per server,
      no backlog flood, deliveries recorded, posting awaited);
@@ -288,29 +299,16 @@ and `docs/status.md`, and has a Deploys line.
 
    Includes Track C's record. Deploys: restarts the bot; no server
    subscribes until C2b.
-7. **C2b, the Lodestone section:** categories (paused ones included),
+8. **C2b, the Lodestone section:** categories (paused ones included),
    region, the test post and the moderators' toggle on the FFXIV page,
    with its routes. Deploys: restarts the bot and publishes the site.
-8. **C3, maintenance events:**
+9. **C3, maintenance events:**
    - the classifier;
    - the create, edit, skip and dismiss rules;
    - the section's events setting;
    - Create Events in the README's invite permissions.
 
    Deploys: both.
-9. **C4 and C5 as Track C has them:** the manual and auto announcement
+10. **C4 and C5 as Track C has them:** the manual and auto announcement
    modes, with the buttons in Discord and the modes on the page.
    Deploys: both.
-
-## Open question for the owner
-
-**The page's name** in the navigation and its heading. Suggestions:
-
-- **FFXIV**: short, and how the community writes it.
-- **Final Fantasy XIV**: spelt out, for members who don't play.
-- **Eorzea**: the game's world, a little more flavour.
-- **Free Company**: about the group rather than the game, if the page
-  grows FC tools beyond Lodestone.
-- **FC & Lodestone**: says what's there, at the cost of a longer label.
-
-The route stays `/app/servers/<id>/ffxiv` whatever the label.
