@@ -11,6 +11,7 @@ const ALL: ServerPages = {
 	reminders: true,
 	minecraft: true,
 	minecraftAccounts: true,
+	ffxiv: true,
 	collections: true,
 };
 const NONE: ServerPages = {
@@ -19,6 +20,7 @@ const NONE: ServerPages = {
 	reminders: false,
 	minecraft: false,
 	minecraftAccounts: false,
+	ffxiv: false,
 	collections: false,
 };
 
@@ -77,6 +79,7 @@ describe('ServerNav', () => {
 			'Minecraft servers': `/servers/${GUILD}/minecraft`,
 			Automations: `/app/servers/${GUILD}/automations`,
 			'My Minecraft accounts': `/servers/${GUILD}/minecraft/accounts`,
+			FFXIV: `/app/servers/${GUILD}/ffxiv`,
 			Collections: `/app/servers/${GUILD}/collections`,
 			'All your servers': '/servers',
 		});
@@ -89,8 +92,17 @@ describe('ServerNav', () => {
 		expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
 		expect(screen.queryByRole('link', { name: 'Automations' })).toBeNull();
 		expect(screen.queryByRole('link', { name: 'Reminders' })).toBeNull();
+		expect(screen.queryByRole('link', { name: 'FFXIV' })).toBeNull();
 		expect(screen.getByRole('link', { name: 'My Minecraft accounts' })).toBeTruthy();
 		expect(screen.getByText('Collections').getAttribute('aria-current')).toBe('page');
+	});
+
+	it("lists the FFXIV page for a moderator, who has none of the admins' pages (decision 0030)", async () => {
+		renderNav({ ...NONE, ffxiv: true, collections: true });
+
+		await screen.findByRole('navigation', { name: 'Shrimp Hall' });
+		expect(screen.getByRole('link', { name: 'FFXIV' }).getAttribute('href')).toBe(`/app/servers/${GUILD}/ffxiv`);
+		expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
 	});
 
 	it("shows nothing when the bot doesn't answer, leaving the page to say why", async () => {

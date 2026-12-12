@@ -9,6 +9,7 @@ const LINKS: { page: keyof ServerPages; label: string; href: (guildId: string) =
 	{ page: 'settings', label: 'Settings', href: (id) => `/app/servers/${id}/settings` },
 	{ page: 'automations', label: 'Automations', href: (id) => `/app/servers/${id}/automations` },
 	{ page: 'minecraftAccounts', label: 'My Minecraft accounts', href: (id) => `/servers/${id}/minecraft/accounts` },
+	{ page: 'ffxiv', label: 'FFXIV', href: (id) => `/app/servers/${id}/ffxiv` },
 	{ page: 'collections', label: 'Collections', href: (id) => `/app/servers/${id}/collections` },
 ];
 

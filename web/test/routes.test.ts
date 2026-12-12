@@ -21,6 +21,14 @@ describe('routeOf', () => {
 		expect(routeOf('/app/servers/123456789012345678/automations/1')).toEqual({ page: 'not-found' });
 	});
 
+	it("is a server's FFXIV page by its ID", () => {
+		const route = { page: 'ffxiv', guildId: '123456789012345678' };
+		expect(routeOf('/app/servers/123456789012345678/ffxiv')).toEqual(route);
+		expect(routeOf('/app/servers/123456789012345678/ffxiv/')).toEqual(route);
+		expect(routeOf('/app/servers/abc/ffxiv')).toEqual({ page: 'not-found' });
+		expect(routeOf('/app/servers/123456789012345678/ffxiv/lodestone')).toEqual({ page: 'not-found' });
+	});
+
 	it("is a server's settings by its ID", () => {
 		const route = { page: 'settings', guildId: '123456789012345678' };
 		expect(routeOf('/app/servers/123456789012345678/settings')).toEqual(route);

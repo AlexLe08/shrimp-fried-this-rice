@@ -5,6 +5,8 @@ export interface ServerPages {
 	reminders: boolean;
 	minecraft: boolean;
 	minecraftAccounts: boolean;
+	/** The FFXIV page: its sections are the moderators' (decision 0030). */
+	ffxiv: boolean;
 	collections: boolean;
 }
 
@@ -19,6 +21,7 @@ const PAGE_KEYS: (keyof ServerPages)[] = [
 	'reminders',
 	'minecraft',
 	'minecraftAccounts',
+	'ffxiv',
 	'collections',
 ];
 
