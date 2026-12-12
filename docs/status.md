@@ -7,12 +7,13 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-11 by claude
 - Issue: none
-- Branch: `claude/feat-usernames-by-tiers`: who sees usernames on the
-  collections page follows the admin and moderator tiers, the owner's
-  setting, page, routes and tables gone (decision 0029, proposed; its
-  Why is the owner's). Finished; the PR waits on review.
+- Branch: `claude/docs-ffxiv-page-plan`, docs only, stacked on #188
+  (`claude/feat-usernames-by-tiers`): the FFXIV page plan,
+  `docs/plans/ffxiv-page.md`. Finished; the PR waits on review.
 - Done: #184, the refactor series' last, the last change on `main`.
-- Next: Lodestone news (Track C) on an FFXIV page in `/app`, using the
-  automations' code where that's simple; the paths go to the owner
-  first (roadmap's Next up, item 4).
-- Open questions: decision 0029's Why.
+- Next: in a new session, the FFXIV page plan's PR order, from F0 (its
+  decision record) and F1 (the page and the follow-ups section, from
+  #187's closed branch `claude/feat-follow-ups-on-settings-page`).
+- Open questions: decision 0029's Why (#188); the plan's four open
+  questions (Lodestone for moderators, when `/recruit config` goes, the
+  page's name, which categories first).

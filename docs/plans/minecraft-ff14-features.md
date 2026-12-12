@@ -801,6 +801,8 @@ Prune `news_items` and `news_deliveries` older than a few months so the tables s
 
 ### Commands
 
+**Replaced (2026-12-11):** Lodestone is set up on the dashboard only, on an FFXIV page in `/app`, with no `/lodestone` command; [`ffxiv-page.md`](ffxiv-page.md) says where each setting below goes. The table stays as the list of what the page must cover.
+
 `/lodestone`, guild-only, default permission Manage Server. Replies are ephemeral (CLAUDE.md: replies about settings), except `latest`, which posts the post's embed.
 
 | Command | Behaviour |
