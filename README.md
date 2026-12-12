@@ -285,6 +285,7 @@ src/
         helpers.ts        # finding an open entry by name, shared options, and why follow-ups are held back
       storage.ts          # the trial members' queries, row types and limits (settings, entries, due follow-ups)
       followUps.ts        # the scheduler's follow-up check — posts each due follow-up once, pausing a server whose posts fail
+      followUpSettings.ts # the FFXIV page's follow-ups section, by /recruit config's rules: the body read, why a save is refused, and what the section shows a moderator (decision 0030)
   collections/            # the collection tracker: each server's collections of items, and which members have each
     commands/
       collection.ts       # /collection: its subcommand list, autocomplete (item, collection, category), and routing to a subcommand
@@ -331,6 +332,7 @@ src/
     requestBody.ts        # reading /api's JSON bodies: JSON only (415 otherwise), and a body's fields, none if it isn't an object
     settingsApi.ts        # reading the server settings page's roles and notices channel (decision 0025)
     automationsRoutes.ts  # the Automations routes (registered by app.ts with its guards and lookups): the page, its live updates, saving, the switch and delete
+    ffxivRoutes.ts        # the FFXIV page's routes (registered by app.ts with its guards and lookups): trial member follow-ups, the moderators' (decision 0030)
     automationsApi.ts     # the Automations routes' checks: the body read, each role the server's (not @everyone), each given or taken one the admin could manage, each channel one they could post in; whether the bot can give each role; the page they answer with (decision 0028)
     collectionsApi.ts     # /app's collections data: a server's collections, a collection's page (members by place, no IDs, usernames for those who may see them, ticks as bitsets; read from the database first, then named, then each viewer's place), and reading a batch of ticks
     liveStreams.ts        # the pages' server-sent event streams (decision 0020): data on open and after each change, comments every 25 s, a re-check a minute, caps, `restarting` at shutdown
@@ -486,6 +488,7 @@ test/
     recruit/
       storage.test.ts               # entries, open-name uniqueness, settings, pausing, and the due query
       followUps.test.ts             # the follow-up check run by the scheduler, using fake timers
+      followUpSettings.test.ts      # the follow-ups section's refusal of @everyone
       subcommands/
         registered.test.ts          # every file in src/ffxiv/recruit/subcommands/ is registered by /recruit
   collections/
@@ -516,6 +519,7 @@ test/
     accounts.test.ts                # My Minecraft accounts: only the member's own links, a code given once and checked by LinkCodes, shown once after a redirect (a refresh, another member or an expiry shows none), refusals, 5 codes per 10 minutes, the fresh check, unlinking only their own (the helper told), choosing a linked name's picture (the helper told; previews, skin previews only when asked, the CSP's images, refusals), the bundled pictures served, the server list for a plain member
     settingsApi.test.ts             # the server's settings routes: who may see them, an admin by role changing only the moderators, the owner and Administrators the admins, roles checked, asking afresh; command access for admins only, roles of each tier, 503 when Discord can't be read; the notices channel's choices by the admin's permissions, the setting as each admin sees it, a channel refused, asking afresh; roles at one position listed older first
     automationsApi.test.ts          # the Automations routes: the page for an admin, creating, each refusal named (the spec's field, channels, roles, @everyone, roles above them), which roles the bot can give, a loop refused (a switched-off automation in it too), editing (steps changing end the runs), seeding (a watched role unseeded, retried after a failure, one at a time), a refusal afresh within the 30 s answer, the switch clearing a pause and checking roles when on, deleting twice, live updates told; role positions tied; a post in a channel the admin can't view hidden from them, not editable, still switchable; the stream: its page as it opens and after a change, each admin's own, the minute's recheck (members part way through sent, nothing when nothing changed, Discord failing to answer kept, signed out or no longer an admin ended)
+    ffxivApi.test.ts                # the FFXIV page's follow-ups routes: for moderators and admins (Manage Server once counted), saving and resuming, each refusal, channels and roles not named, asking afresh
     collectionsApi.test.ts          # /app's collections data: the list, a page as a plain member (no IDs or usernames anywhere) and as the owner, batches of ticks (applied, items checked against the collection, a stale batch undoing nothing, refusals, not joined, the fresh check), joining (once, telling open pages, another server's collection, the fresh check, timeout), the ticks' bitsets, who sees usernames (the owner, admin and moderator roles, Manage Server counted or not, a plain member, and the old settings route gone), a member who left named by username for those who see usernames (the owner here) (asked of Discord, an account gone giving none), JSON 429s
     liveStreams.test.ts             # with fake timers: a page's stream opening with the data route's data, after changes (one for a burst), usernames for the owner only, comments, re-checks (logged out, left, at its own offset, usernames shown or hidden by the owner's setting, nothing sent when nothing changed), a deleted collection, the caps, shutdown, one build a change shared by the streams (a stream's opening read, and a change during a build, building afresh)
     requestBody.test.ts             # a body's fields, and the automations and settings readers refusing a body that isn't an object

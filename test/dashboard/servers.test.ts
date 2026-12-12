@@ -1976,7 +1976,9 @@ describe('route access', () => {
 								? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
 								: path.endsWith('/notices-channel')
 									? JSON.stringify({ channelId: null })
-									: JSON.stringify({ obtained: [itemId], missing: [] });
+									: path.endsWith('/ffxiv/follow-ups')
+										? JSON.stringify({ channelId: '100000000000000001', pingRoleId: null, followUpDays: 30 })
+										: JSON.stringify({ obtained: [itemId], missing: [] });
 	const json = (method: string, headers: Record<string, string> = {}, body = '{"obtained":[1],"missing":[]}') =>
 		method === 'GET'
 			? { method, headers }
@@ -2164,6 +2166,8 @@ describe('route access', () => {
 		// Discord IDs, so the post's is refused; automationsApi.test.ts saves one.
 		'POST /api/servers/:guildId/automations': 400,
 		'POST /api/servers/:guildId/automations/:automationId': 400,
+		// The follow-ups' channel isn't one of the fake server's; ffxivApi.test.ts saves one.
+		'POST /api/servers/:guildId/ffxiv/follow-ups': 400,
 		'POST /api/servers/:guildId/collections/:collectionId/members/entries': 400,
 		'POST /api/servers/:guildId/collections/:collectionId/members/remove': 400,
 	};
@@ -2218,6 +2222,8 @@ describe('route access', () => {
 			// Discord IDs, so the post's is refused; automationsApi.test.ts saves one.
 			'POST /api/servers/:guildId/automations': 400,
 			'POST /api/servers/:guildId/automations/:automationId': 400,
+			// Reached, not the guard's 404: the follow-ups' channel isn't the fake server's.
+			'POST /api/servers/:guildId/ffxiv/follow-ups': 400,
 		};
 		const guarded = declared.filter((entry): entry is [string, keyof typeof levels] => entry[1] in levels);
 

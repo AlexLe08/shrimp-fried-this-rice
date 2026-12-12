@@ -7,7 +7,10 @@ export interface FakeGuildPeople {
 	ownerId?: string;
 	roles?: Record<string, string[]>;
 	/** The server's roles in its cache, by id: a name, or a name, whether an integration manages it, and its permissions (none if not given). */
-	serverRoles?: Record<string, string | { name: string; managed?: boolean; permissions?: bigint; position?: number }>;
+	serverRoles?: Record<
+		string,
+		string | { name: string; managed?: boolean; permissions?: bigint; position?: number; mentionable?: boolean }
+	>;
 	/** Members in the bot's cache, by id: their display name and username. */
 	cached?: Record<string, { displayName: string; username: string }>;
 	/** Members' names as Discord answers a request by ID, where they differ from `cached`; else `Member <id>`. */
@@ -121,6 +124,7 @@ export function fakeGuild(
 				managed = false,
 				permissions = 0n,
 				position = roleEntries.length - index,
+				mentionable = false,
 			} = typeof role === 'string' ? { name: role } : role;
 			return [
 				roleId,
@@ -129,6 +133,7 @@ export function fakeGuild(
 					name: roleName,
 					managed,
 					position,
+					mentionable,
 					permissions: { bitfield: permissions },
 				},
 			];

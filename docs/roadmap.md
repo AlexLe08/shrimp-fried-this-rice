@@ -2048,8 +2048,10 @@ them ahead of items 5 and 6.
    feature, not an automation template: trial members may not be in the
    Discord server (Discord is optional, the owner's rule). F0, its
    decision record (0030), is accepted; the page is named FFXIV. F0b,
-   `/recruit` by the moderator tier, is done (Done above). Next is F1,
-   the page and the follow-ups section.
+   `/recruit` by the moderator tier, is done (Done above). F1, the page
+   and the follow-ups section, goes in three PRs: F1a, the bot's routes
+   (under way), F1b, the page in `/app`, and F1c, the commands' hints
+   and link to it.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),

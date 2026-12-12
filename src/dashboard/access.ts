@@ -72,6 +72,8 @@ export interface DashboardRole {
 	/** Held by an integration (a bot's own role, a booster role): it can't be given to members. */
 	managed: boolean;
 	position: number;
+	/** "Allow anyone to @mention this role", for whether a ping reaches it (ffxiv/recruit/followUpSettings.ts). */
+	mentionable: boolean;
 	/** For whether its holders pass a command's default permission (settings/commandAccess.ts). */
 	permissions: { bitfield: bigint };
 }
