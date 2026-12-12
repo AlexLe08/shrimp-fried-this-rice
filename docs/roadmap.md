@@ -2056,6 +2056,11 @@ them ahead of items 5 and 6.
 
 ## Later (candidates, unordered)
 
+- Remove `collectionSettings` from `GET /api/servers/<id>`'s pages once
+  the site published with decision 0029 is live: it's always false, kept
+  only so a site built before then keeps its navigation while the deploy
+  restarts the bot before publishing the site (0029's Consequences). One
+  line in `dashboard/app.ts` and its tests.
 - Once the bot has the Server Members intent (decision 0027), a member
   update drops that member's cached dashboard access answer, so a
   demoted moderator loses access at once rather than within decision
