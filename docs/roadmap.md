@@ -1947,6 +1947,15 @@ Later item), not a follow-up.
   is listed, linking the FFXIV page; an admin's also link Automations,
   which the list had left out. The links follow `/app`'s navigation's
   order, the server's name linking the first. Not tried live.
+- **`/recruit`'s hints name the FFXIV page** (2026-12-12, F1d of
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md), decision 0030). The
+  notices about follow-ups not set up or paused (`add`, `list`, `edit`,
+  `snooze`, `config`) name the dashboard's FFXIV page beside `/recruit
+  config channel:`, linked to the server's page where the bot has a
+  dashboard (`core/dashboardUrl.ts`, which login now reads
+  `DASHBOARD_URL` through too) and named alone where it hasn't. `add`'s
+  `days` description names the page, so `/recruit` is re-registered.
+  Not tried live.
 
 ## Next up
 
@@ -2079,8 +2088,8 @@ them ahead of items 5 and 6.
    and the follow-ups section, goes in three PRs: F1a, the bot's routes,
    and F1b, the page in `/app`, are done (Done above), and so is F1c,
    `/servers` listing moderators' servers and linking every page (the
-   owner, 2026-12-12). Next is F1d, the commands' hints and link to the
-   page; then F2, `/recruit config` removed, once the owner has tried the
+   owner, 2026-12-12), and F1d, the commands' hints linking the page.
+   Next is F2, `/recruit config` removed, once the owner has tried the
    section live.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or

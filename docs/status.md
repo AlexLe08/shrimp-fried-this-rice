@@ -7,17 +7,14 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-12 by claude
 - Issue: none
-- Branch: `claude/feat-server-list-links`, F1c of
-  `docs/plans/ffxiv-page.md`: `/servers` lists servers where the user is
-  a moderator, admins included, and links every page they may open
-  (FFXIV for moderators, Automations for admins, which it had left out),
-  in `/app`'s navigation order. Based on #195 (F1b), itself on #194
-  (F1a), while they're open. Finished; the PR waits on the owner.
-- Done: #192, `/recruit` by the moderator tier, the last change on
-  `main`; #194 (F1a) and #195 (F1b) wait on the owner's merge.
-- Next: F1d, the commands' link helper (`DASHBOARD_URL` for commands)
-  and the hints naming the FFXIV page (`followUpsBlockedNotice`, `add`'s
-  `days` description), re-registering `/recruit`; then F2 after the
-  owner's live try.
+- Branch: `claude/feat-recruit-ffxiv-hints`, F1d of
+  `docs/plans/ffxiv-page.md`: `/recruit`'s hints name the FFXIV page,
+  linked where the bot has a dashboard (`core/dashboardUrl.ts`), and
+  `add`'s `days` description names it. Finished; the PR waits on the
+  owner.
+- Done: #196, `/servers` linking every page, the last change on `main`.
+- Next: F2, `/recruit config` removed, once the owner has tried the FFXIV
+  page's follow-ups section live (the plan lists the hints, comments and
+  tests it changes); then C0, verifying the Lodestone sources.
 - Open questions: which `/collectionadmin` subcommands go dashboard-only
   (the roadmap's Later list).

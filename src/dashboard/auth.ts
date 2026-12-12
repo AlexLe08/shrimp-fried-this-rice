@@ -1,3 +1,5 @@
+import { dashboardOrigin } from '../core/dashboardUrl.ts';
+
 const DISCORD_API = 'https://discord.com/api/v10';
 // A Discord call that hangs would otherwise hold the visitor's request, and
 // shutdown, until a timeout far above anything a login should take.
@@ -44,20 +46,14 @@ export function authConfigFromEnv(env: NodeJS.ProcessEnv): AuthConfig | null {
 		console.error('Dashboard login is off: set DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET and DASHBOARD_URL in .env.');
 		return null;
 	}
-	const parsed = URL.parse(url);
-	const local = parsed?.hostname === '127.0.0.1' || parsed?.hostname === 'localhost';
-	// Plain http only on this machine: elsewhere it would send the session cookie unencrypted.
-	if (
-		!parsed ||
-		parsed.origin !== url.replace(/\/$/, '') ||
-		!(parsed.protocol === 'https:' || (local && parsed.protocol === 'http:'))
-	) {
+	const origin = dashboardOrigin(url);
+	if (!origin) {
 		console.error(
 			'Dashboard login is off: DASHBOARD_URL must be an https origin, like https://shrimp-fried-rice.alexle.dev (http only on 127.0.0.1 or localhost), with no path.',
 		);
 		return null;
 	}
-	return { clientId, clientSecret, origin: parsed.origin };
+	return { clientId, clientSecret, origin };
 }
 
 export function redirectUri(config: AuthConfig): string {

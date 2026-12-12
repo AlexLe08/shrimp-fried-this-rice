@@ -30,7 +30,12 @@ export default {
 					.setDescription('A short note for the follow-up (e.g. who invited them)')
 					.setMaxLength(MAX_RECRUIT_NOTE_LENGTH),
 			)
-			.addIntegerOption(daysOption('days', "Days until the follow-up (default: the server's, set by /recruit config)")),
+			.addIntegerOption(
+				daysOption(
+					'days',
+					"Days until the follow-up (default: the server's, set on the FFXIV page or by /recruit config)",
+				),
+			),
 	async execute(interaction) {
 		const guildId = interaction.guildId;
 		const name = interaction.options.getString('name', true).trim();
@@ -66,7 +71,7 @@ export default {
 		});
 
 		const where = settings ? ` in <#${settings.channel_id}>` : '';
-		const blocked = followUpsBlockedNotice(settings);
+		const blocked = followUpsBlockedNotice(interaction.guildId, settings);
 		await replyEphemeral(
 			interaction,
 			`Added ${shownName(recruit.name)} as a trial member. I'll post a follow-up${where} ${discordTime(recruit.due_at, 'R')}, on ${discordTime(recruit.due_at, 'f')}.` +
