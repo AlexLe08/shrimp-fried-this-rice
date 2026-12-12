@@ -69,8 +69,8 @@ The three paths:
      storage);
    - the steps allowed per trigger, checked when an automation is saved;
    - posts with embeds and news placeholders;
-   - a record superseding 0028's "features with their own data stay
-     their own".
+   - a record superseding 0028's "Features with their own data and
+     commands … stay their own".
 3. **Path 1 now, emitting an event** that path 2's trigger can listen to
    later, without touching the poller. **The owner's choice.**
 

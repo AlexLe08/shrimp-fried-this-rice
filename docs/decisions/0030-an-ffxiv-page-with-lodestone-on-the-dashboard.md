@@ -7,7 +7,8 @@ Status: Proposed · 2026-12-12
 Two FFXIV features were planned or built with commands of their own:
 
 - **Trial member follow-ups** (`/recruit`, #39 to #41), the moderators'
-  (`settings/commandAccess.ts`), with `/recruit config` setting the
+  tier on the settings page (`settings/commandAccess.ts`), Manage Server
+  by default in Discord (`setDefaultMemberPermissions`), with `/recruit config` setting the
   channel the follow-ups post in, the role they ping and the default
   number of days.
 - **Lodestone news and scheduled events** (Track C of
@@ -35,7 +36,7 @@ maintenance events keep state across posts.
 |---|---|
 | **Lodestone its own feature, emitting an in-process event a trigger can listen to later** | A second way to post to channels beside the automations, until a trigger exists |
 | Lodestone its own feature, no event | A trigger later means touching the poller |
-| Lodestone's polling its own, its posting done by automations | Runs about something other than a member, steps checked per trigger, posts with embeds and news placeholders, and a record superseding 0028's "features with their own data stay their own" |
+| Lodestone's polling its own, its posting done by automations | Runs about something other than a member, steps checked per trigger, posts with embeds and news placeholders, and a record superseding 0028's "Features with their own data and commands … stay their own" |
 
 | Option | Cost |
 |---|---|
@@ -69,11 +70,24 @@ section has been tried live; the rest of `/recruit` stays.
   same settings, and the hints name both. After it, a bot without a
   dashboard configured can't set up or resume follow-ups; its hints name
   the page without a link.
+- Who sets the follow-ups changes. In Discord, `/recruit config` goes
+  to Manage Server holders and whoever a server lets in under
+  Integrations; the page's section goes to the moderator tier (0025):
+  the admins and moderator roles, Manage Server counting only once the
+  server switches it on (off by default). Until F2 both groups change
+  the same settings; after it, a member with Manage Server alone loses
+  the follow-ups' setup unless they're given an admin or moderator role
+  or the switch is turned on.
 - Commands gain a way to link the dashboard: today only
   `authConfigFromEnv` (`dashboard/auth.ts`) reads `DASHBOARD_URL`.
 - Members still act on Lodestone posts in Discord (C4's **Create event**,
   C5's **Fix times** and **Remove event** buttons): actions on a post
   where it is, not settings.
+- Posting stays in the poller, not a listener: it posts and records
+  deliveries inside its scheduled check, awaited and with the check's
+  `AbortSignal`, so shutdown waits for sends and nothing touches the
+  database after it closes. The event fires after a delivery is
+  recorded, and a later trigger only starts automation runs from it.
 - This agrees with 0028, which already says features like Lodestone stay
   their own and may later emit a trigger, and supersedes nothing. The
   `lodestone_posted` trigger comes with its own record when a server
