@@ -8,6 +8,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { DiscordRateLimitedError, authorizeUrl, discordUserFromCode, type AuthConfig, type Fetch } from './auth.ts';
 import { serverAccess, type DashboardClient, type DashboardGuild, type ServerRights } from './access.ts';
 import { registerAutomationRoutes } from './automationsRoutes.ts';
+import { registerFfxivRoutes } from './ffxivRoutes.ts';
 import { createFormTokens } from './formTokens.ts';
 import { createLoginGate } from './loginGate.ts';
 import {
@@ -245,6 +246,8 @@ export const ROUTE_ACCESS = {
 	'POST /api/servers/:guildId/automations/:automationId': 'admin',
 	'POST /api/servers/:guildId/automations/:automationId/enabled': 'admin',
 	'POST /api/servers/:guildId/automations/:automationId/delete': 'admin',
+	'GET /api/servers/:guildId/ffxiv/follow-ups': 'moderator',
+	'POST /api/servers/:guildId/ffxiv/follow-ups': 'moderator',
 	'POST /minecraft/connect': 'helper',
 	'POST /minecraft/poll': 'helper',
 	'POST /minecraft/link': 'helper',
@@ -548,6 +551,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 				reminders: server.admin,
 				minecraft: server.admin,
 				minecraftAccounts: hasBridges,
+				// Its sections are the moderators', each checking its own right (decision 0030).
+				ffxiv: server.moderator,
 				// An admin's way to create the first (B8e).
 				collections: server.admin || getCollections(server.id).length > 0,
 				// Its page went with decision 0029, but a site built before then
@@ -1249,6 +1254,15 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		notFound,
 		switchLimit: settingsLimit,
 		...(options.seedAutomations && { seedAutomations: options.seedAutomations }),
+	});
+
+	registerFfxivRoutes(app, {
+		guildIn,
+		requireModerator: requires('moderator'),
+		freshRights,
+		freshMember,
+		notFound,
+		settingsLimit,
 	});
 
 	const pairingOff = (c: Context) =>

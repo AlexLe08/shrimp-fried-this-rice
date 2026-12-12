@@ -560,6 +560,7 @@ describe('GET /api/servers/:guildId', () => {
 				reminders: true,
 				minecraft: true,
 				minecraftAccounts: true,
+				ffxiv: true,
 				collections: true,
 				collectionSettings: false,
 			},
@@ -573,13 +574,14 @@ describe('GET /api/servers/:guildId', () => {
 			reminders: true,
 			minecraft: true,
 			minecraftAccounts: false,
+			ffxiv: true,
 			// With none yet, to create the first (B8e).
 			collections: true,
 			collectionSettings: false,
 		});
 	});
 
-	it('gives a moderator or plain member only the pages any member has, where the server has them', async () => {
+	it('gives a moderator the FFXIV page too, and a plain member only the pages any member has, where the server has them', async () => {
 		testBridge();
 		const none = {
 			settings: false,
@@ -587,11 +589,13 @@ describe('GET /api/servers/:guildId', () => {
 			reminders: false,
 			minecraft: false,
 			minecraftAccounts: true,
+			ffxiv: false,
 			collections: false,
 			collectionSettings: false,
 		};
 
-		expect((await pagesFor('u-mod')).pages).toEqual(none);
+		// Its sections are the moderators' (decision 0030).
+		expect((await pagesFor('u-mod')).pages).toEqual({ ...none, ffxiv: true });
 		expect((await pagesFor('u-plain')).pages).toEqual(none);
 	});
 
