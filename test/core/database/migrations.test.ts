@@ -15,8 +15,8 @@ let dbPath: string;
 // collection tables, 8 who sees usernames on the collections page, 9 the
 // server's settings and roles (the bridges' allowed role becoming an admin
 // role), 10 automations, 11 what the automations keep of members, 12 runs'
-// depth.
-const LATEST_VERSION = 13;
+// depth, 13 dropping who sees usernames' tables (decision 0029).
+const LATEST_VERSION = 14;
 
 // Takes a database built at the latest back to before version 11.
 const BEFORE_AUTOMATION_MEMBERS = `
@@ -324,8 +324,6 @@ describe('schema migrations', () => {
 			DROP TABLE collection_items;
 			DROP TABLE collection_members;
 			DROP TABLE collection_entries;
-			DROP TABLE collection_guild_settings;
-			DROP TABLE collection_username_roles;
 			ALTER TABLE minecraft_bridges DROP COLUMN hidden_posts;
 			ALTER TABLE minecraft_bridges DROP COLUMN down_reactions;
 			ALTER TABLE minecraft_bridges DROP COLUMN down_notice;
@@ -355,8 +353,6 @@ describe('schema migrations', () => {
 			DROP TABLE collection_items;
 			DROP TABLE collection_members;
 			DROP TABLE collection_entries;
-			DROP TABLE collection_guild_settings;
-			DROP TABLE collection_username_roles;
 			ALTER TABLE minecraft_bridges DROP COLUMN down_reactions;
 			ALTER TABLE minecraft_bridges DROP COLUMN down_notice;
 			ALTER TABLE minecraft_bridges DROP COLUMN down_notice_gap_minutes;
@@ -390,8 +386,6 @@ describe('schema migrations', () => {
 			DROP TABLE collection_items;
 			DROP TABLE collection_members;
 			DROP TABLE collection_entries;
-			DROP TABLE collection_guild_settings;
-			DROP TABLE collection_username_roles;
 			INSERT INTO minecraft_bridges (id, guild_id, chat_channel_id, chat_webhook_id, chat_webhook_token,
 				alerts_channel_id, alerts_webhook_id, alerts_webhook_token, request_key, response_key, server_name, created_at)
 				VALUES ('b1', 'g1', 'c1', 'w1', 't1', 'c2', 'w2', 't2', zeroblob(32), zeroblob(32), 'Survival', 1);
@@ -409,14 +403,12 @@ describe('schema migrations', () => {
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});
 
-	it('takes a database at version 8 to the latest, its collections kept and usernames for the owner alone', async () => {
+	it('takes a database at version 8 to the latest, its collections kept', async () => {
 		const fresh = await openStorage();
 		fresh.closeDatabase();
 		const db = new Database(dbPath);
 		db.exec(`
 			${BEFORE_SERVER_SETTINGS}
-			DROP TABLE collection_guild_settings;
-			DROP TABLE collection_username_roles;
 			INSERT INTO collections (guild_id, name, name_key, created_at) VALUES ('g1', 'FF14 Mounts', 'ff14 mounts', 1);
 		`);
 		db.pragma('user_version = 8');
@@ -425,7 +417,6 @@ describe('schema migrations', () => {
 		const storage = await openStorage();
 		const collections = await import('../../../src/collections/storage.ts');
 		expect(collections.getCollections('g1')).toMatchObject([{ name: 'FF14 Mounts' }]);
-		expect(collections.getUsernameSettings('g1')).toEqual({ manageServer: false, roleIds: [] });
 		storage.closeDatabase();
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});
@@ -527,6 +518,43 @@ describe('schema migrations', () => {
 		after.seedRole('g1', '111111111111111111', ['u2'], 5);
 		expect(after.getRoleHolders('g1', '111111111111111111')).toEqual(new Set(['u2']));
 		storage.closeDatabase();
+		expect(inspect().version).toBe(LATEST_VERSION);
+	});
+
+	it("takes a database at version 13 to the latest, dropping who sees usernames' tables and keeping the collections", async () => {
+		const fresh = await openStorage();
+		const collections = await import('../../../src/collections/storage.ts');
+		expect(collections.createCollection('g1', 'FF14 Mounts', 1).ok).toBe(true);
+		fresh.closeDatabase();
+		const db = new Database(dbPath);
+		db.exec(`
+			CREATE TABLE collection_guild_settings (
+				guild_id TEXT PRIMARY KEY,
+				manage_server_sees_usernames INTEGER NOT NULL DEFAULT 0
+			);
+			CREATE TABLE collection_username_roles (guild_id TEXT NOT NULL, role_id TEXT NOT NULL, PRIMARY KEY (guild_id, role_id));
+			INSERT INTO collection_guild_settings (guild_id, manage_server_sees_usernames) VALUES ('g1', 1);
+			INSERT INTO collection_username_roles (guild_id, role_id) VALUES ('g1', 'r1');
+		`);
+		db.pragma('user_version = 13');
+		db.close();
+
+		const storage = await openStorage();
+		const after = await import('../../../src/collections/storage.ts');
+		expect(after.getCollections('g1')).toMatchObject([{ name: 'FF14 Mounts' }]);
+		storage.closeDatabase();
+		const check = new Database(dbPath, { readonly: true });
+		const tables = check
+			.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'collection_%' ORDER BY name")
+			.all() as { name: string }[];
+		check.close();
+		// LIKE's _ matches any character, so `collections` is listed too.
+		expect(tables.map((table) => table.name)).toEqual([
+			'collection_entries',
+			'collection_items',
+			'collection_members',
+			'collections',
+		]);
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});
 

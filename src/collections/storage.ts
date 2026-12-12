@@ -152,11 +152,9 @@ export function deleteCollection(guildId: string, id: number): boolean {
 	return told(deleted ? id : undefined, deleted);
 }
 
-/** Deletes every collection in the server, and who may see usernames there, for when the bot leaves it. */
+/** Deletes every collection in the server, for when the bot leaves it. */
 export function deleteGuildCollections(guildId: string): void {
 	const ids = db.transaction(() => {
-		db.prepare('DELETE FROM collection_guild_settings WHERE guild_id = ?').run(guildId);
-		db.prepare('DELETE FROM collection_username_roles WHERE guild_id = ?').run(guildId);
 		return getCollections(guildId)
 			.map((collection) => collection.id)
 			.filter((id) => deleteCollectionRows(guildId, id));
@@ -679,64 +677,4 @@ export function getCollectionEntries(collectionId: number): CollectionEntry[] {
 			 WHERE i.collection_id = ? ORDER BY e.user_id, e.item_id`,
 		)
 		.all(collectionId) as CollectionEntry[];
-}
-
-// --- Who sees usernames on the dashboard's page (decision 0021) ---
-
-export interface CollectionGuildSettings {
-	guild_id: string;
-	manage_server_sees_usernames: number;
-}
-
-export interface CollectionUsernameRole {
-	guild_id: string;
-	role_id: string;
-}
-
-// Checked against a member's roles on every rights answer; ten covers a
-// server's moderator, officer and helper roles together.
-export const MAX_USERNAME_ROLES = 10;
-
-/** Who besides the server's owner, who always does. */
-export interface UsernameSettings {
-	/** Members with Manage Server; off until the owner turns it on. */
-	manageServer: boolean;
-	/** Members with any of these roles, in the order the owner chose them. */
-	roleIds: string[];
-}
-
-export function getUsernameSettings(guildId: string): UsernameSettings {
-	const settings = db.prepare('SELECT * FROM collection_guild_settings WHERE guild_id = ?').get(guildId) as
-		CollectionGuildSettings | undefined;
-	const roles = db
-		.prepare('SELECT * FROM collection_username_roles WHERE guild_id = ? ORDER BY rowid')
-		.all(guildId) as CollectionUsernameRole[];
-	return {
-		manageServer: settings?.manage_server_sees_usernames === 1,
-		roleIds: roles.map((role) => role.role_id),
-	};
-}
-
-/** Replaces the server's settings whole, as the owner's page sends them. */
-export function setUsernameSettings(
-	guildId: string,
-	settings: UsernameSettings,
-): Result<UsernameSettings, 'too-many-roles'> {
-	const roleIds = [...new Set(settings.roleIds)];
-	if (roleIds.length > MAX_USERNAME_ROLES) return { ok: false, error: 'too-many-roles' };
-	db.transaction(() => {
-		db.prepare(
-			`INSERT INTO collection_guild_settings (guild_id, manage_server_sees_usernames) VALUES (?, ?)
-			 ON CONFLICT (guild_id) DO UPDATE SET manage_server_sees_usernames = excluded.manage_server_sees_usernames`,
-		).run(guildId, settings.manageServer ? 1 : 0);
-		db.prepare('DELETE FROM collection_username_roles WHERE guild_id = ?').run(guildId);
-		const insert = db.prepare('INSERT INTO collection_username_roles (guild_id, role_id) VALUES (?, ?)');
-		for (const roleId of roleIds) insert.run(guildId, roleId);
-	})();
-	return { ok: true, value: { manageServer: settings.manageServer, roleIds } };
-}
-
-/** A role Discord reports deleted, so the owner's page never offers one that's gone. */
-export function removeUsernameRole(roleId: string): void {
-	db.prepare('DELETE FROM collection_username_roles WHERE role_id = ?').run(roleId);
 }

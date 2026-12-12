@@ -1,9 +1,7 @@
-import { PermissionFlagsBits } from 'discord.js';
 import { isNoLongerMember } from '../core/discord.ts';
 import type { UsersClient } from '../core/usernames.ts';
 import { tiersOf } from '../settings/tiers.ts';
 import type { PostChannelCandidate } from '../core/postChannels.ts';
-import { getUsernameSettings, type UsernameSettings } from '../collections/storage.ts';
 
 /** What the dashboard uses of a member; discord.js's GuildMember fits it. */
 export interface DashboardMember {
@@ -102,12 +100,10 @@ export interface ServerRights extends ManagedServer {
 	moderator: boolean;
 	/** The owner or Administrator, not in timeout: who may change the admin roles (decision 0025). */
 	changeAdmins: boolean;
-	/** The server's owner, not in timeout: their own settings, such as who sees usernames (decision 0021). */
-	owner: boolean;
 	/**
-	 * The server's owner, a role they chose, or Manage Server if they allow
-	 * it, not in timeout: members' usernames on the collections page
-	 * (decision 0021).
+	 * The server's moderators, admins included, not in timeout: members'
+	 * usernames on the collections page (decision 0021, by the tiers since
+	 * decision 0029).
 	 */
 	seeUsernames: boolean;
 	/** In timeout: no right above, and no changes Discord's commands would refuse them, such as ticking a collection. */
@@ -143,14 +139,9 @@ export const ACCESS_CACHE_MS = 30_000;
 // Shown at 64 px; 128 covers high-DPI screens, as the helper's skin pictures do.
 const AVATAR_PREVIEW_SIZE = 128;
 
-// Besides the owner, who always does (decision 0021).
-function seesUsernamesBy(settings: UsernameSettings, manageServer: boolean, member: DashboardMember): boolean {
-	return (settings.manageServer && manageServer) || settings.roleIds.some((roleId) => member.roles.cache.has(roleId));
-}
-
 /**
- * A member's rights in a server: its tiers (settings/tiers.ts, decision 0025)
- * and the owner's own settings. A member in timeout is refused, as Discord
+ * A member's rights in a server: its tiers (settings/tiers.ts, decision 0025),
+ * from which who sees usernames follows (decision 0029). A member in timeout is refused, as Discord
  * refuses them commands too, though discord.js's permissions ignore it.
  * Asked of Discord, not taken from the
  * cache: the bot hears of role changes (decision 0027), but not those made
@@ -164,15 +155,12 @@ async function askDiscord(guild: DashboardGuild, userId: string): Promise<Server
 	try {
 		const member = await guild.members.fetch({ user: userId, force: true, cache: false });
 		const inTimeout = member.isCommunicationDisabled();
-		// Still decision 0021's to count for usernames, whatever the server's admins are.
-		const manageServer = member.permissions.has(PermissionFlagsBits.ManageGuild) && !inTimeout;
-		const owner = member.id === guild.ownerId && !inTimeout;
+		const tiers = tiersOf(guild, member);
 		return {
 			id: guild.id,
 			name: guild.name,
-			...tiersOf(guild, member),
-			owner,
-			seeUsernames: owner || (!inTimeout && seesUsernamesBy(getUsernameSettings(guild.id), manageServer, member)),
+			...tiers,
+			seeUsernames: tiers.moderator,
 			inTimeout,
 			avatarUrl: member.displayAvatarURL({ size: AVATAR_PREVIEW_SIZE }),
 		};

@@ -78,20 +78,16 @@ describe('the shell page', () => {
 		expect(screen.getByText('The bot is reachable.')).toBeTruthy();
 	});
 
-	it("shows a server's collection settings at their path, with the bot's status", async () => {
+	it("opens a server's collections at the path who sees usernames had before decision 0029, with the bot's status", async () => {
 		const fetchFn = vi.fn((url: string) =>
-			Promise.resolve(
-				url === '/health'
-					? new Response('ok')
-					: new Response(JSON.stringify({ manageServer: true, roleIds: [], choices: [], maxRoles: 10 })),
-			),
+			Promise.resolve(url === '/health' ? new Response('ok') : new Response(JSON.stringify({ collections: [] }))),
 		) as unknown as typeof fetch;
 		render(<App fetchFn={fetchFn} path="/app/servers/123456789012345678/collection-settings" />);
 		await act(() => vi.advanceTimersByTimeAsync(0));
 
-		expect(screen.getByRole('heading', { name: 'Who sees usernames on the collections page' })).toBeTruthy();
-		expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Members with Manage Server' }).checked).toBe(true);
-		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/collection-settings', { cache: 'no-store' });
+		expect(screen.getByRole('heading', { name: 'Collections' })).toBeTruthy();
+		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/collections', { cache: 'no-store' });
+		expect(fetchFn).not.toHaveBeenCalledWith('/api/servers/123456789012345678/collection-settings', expect.anything());
 		expect(screen.getByText('The bot is reachable.')).toBeTruthy();
 	});
 
@@ -123,7 +119,6 @@ describe('the shell page', () => {
 			minecraft: true,
 			minecraftAccounts: false,
 			collections: true,
-			collectionSettings: false,
 		};
 		const fetchFn = vi.fn((url: string) =>
 			Promise.resolve(

@@ -5,7 +5,6 @@ import {
 	MAX_COLLECTION_NAME_LENGTH,
 	MAX_ITEMS_PER_COLLECTION,
 	MAX_ITEM_NAME_LENGTH,
-	MAX_USERNAME_ROLES,
 	addItem,
 	applyEntryChanges,
 	applyModeratorEntryChanges,
@@ -31,7 +30,6 @@ import {
 	getMembers,
 	getMembersMissing,
 	getObtainedItemIds,
-	getUsernameSettings,
 	importItems,
 	isCollectionMember,
 	joinCollection,
@@ -40,9 +38,7 @@ import {
 	markMissing,
 	markObtained,
 	nameKey,
-	removeUsernameRole,
 	renameCollection,
-	setUsernameSettings,
 	updateItem,
 	type Collection,
 	type GuildItem,
@@ -779,70 +775,12 @@ describe("telling a collection's open pages", () => {
 	});
 });
 
-describe('who sees usernames (decision 0021)', () => {
-	it('is the owner alone until set: Manage Server off, no roles', () => {
-		expect(getUsernameSettings('g1')).toEqual({ manageServer: false, roleIds: [] });
-	});
-
-	it('replaces the settings whole, roles in the order given, each once', () => {
-		setUsernameSettings('g1', { manageServer: true, roleIds: ['r1', 'r2'] });
-		const saved = setUsernameSettings('g1', { manageServer: false, roleIds: ['r3', 'r1', 'r3'] });
-
-		expect(saved).toEqual({ ok: true, value: { manageServer: false, roleIds: ['r3', 'r1'] } });
-		expect(getUsernameSettings('g1')).toEqual({ manageServer: false, roleIds: ['r3', 'r1'] });
-	});
-
-	it('keeps each server to its own', () => {
-		setUsernameSettings('g1', { manageServer: true, roleIds: ['r1'] });
-
-		expect(getUsernameSettings('g2')).toEqual({ manageServer: false, roleIds: [] });
-	});
-
-	it(`refuses more than ${MAX_USERNAME_ROLES} roles, keeping what was there`, () => {
-		setUsernameSettings('g1', { manageServer: true, roleIds: ['r1'] });
-		const roleIds = Array.from({ length: MAX_USERNAME_ROLES + 1 }, (_, i) => `r${i}`);
-
-		expect(setUsernameSettings('g1', { manageServer: false, roleIds })).toEqual({
-			ok: false,
-			error: 'too-many-roles',
-		});
-		expect(setUsernameSettings('g2', { manageServer: false, roleIds: roleIds.slice(1) }).ok).toBe(true);
-		expect(getUsernameSettings('g1')).toEqual({ manageServer: true, roleIds: ['r1'] });
-	});
-
-	it('takes a deleted role off the list, leaving the rest', () => {
-		setUsernameSettings('g1', { manageServer: true, roleIds: ['r1', 'r2'] });
-
-		removeUsernameRole('r1');
-
-		expect(getUsernameSettings('g1')).toEqual({ manageServer: true, roleIds: ['r2'] });
-	});
-
-	it("deletes the server's settings with its collections when the bot leaves it, and no other server's", () => {
-		setUsernameSettings('g1', { manageServer: true, roleIds: ['r1'] });
-		setUsernameSettings('g2', { manageServer: true, roleIds: ['r2'] });
-
-		deleteGuildCollections('g1');
-
-		expect(getUsernameSettings('g1')).toEqual({ manageServer: false, roleIds: [] });
-		expect(getUsernameSettings('g2')).toEqual({ manageServer: true, roleIds: ['r2'] });
-	});
-});
-
 describe('__resetForTests', () => {
 	it('clears the collection tables', () => {
 		const c = collection();
 		markObtained('g1', item(c, 'Kirin').id, 'u1', 'u1', 1);
-		setUsernameSettings('g1', { manageServer: true, roleIds: ['r1'] });
 		__resetForTests();
-		for (const table of [
-			'collections',
-			'collection_items',
-			'collection_members',
-			'collection_entries',
-			'collection_guild_settings',
-			'collection_username_roles',
-		]) {
+		for (const table of ['collections', 'collection_items', 'collection_members', 'collection_entries']) {
 			expect(rowCount(table)).toBe(0);
 		}
 	});

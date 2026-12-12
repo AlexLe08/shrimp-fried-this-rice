@@ -1,6 +1,6 @@
 # 0021: On the collections page, members' usernames are for the server's owner, the roles they choose, and Manage Server if they allow it
 
-Status: Accepted · 2026-12-04
+Status: Accepted · 2026-12-04; superseded in part by [0029](0029-usernames-follow-the-server-tiers.md) (who sees usernames follows the server's tiers)
 
 ## Context
 

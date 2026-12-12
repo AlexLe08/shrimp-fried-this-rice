@@ -155,18 +155,14 @@ describe('servers', () => {
 		expect(text).toContain('No servers to show');
 	});
 
-	it("links the owner's choice of who sees usernames, and only for the owner", async () => {
+	it('links no page of who sees usernames, which follows the tiers since decision 0029', async () => {
 		createCollection('g1', 'FF14 Mounts', NOW);
-		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: true, u2: true }, {}, { ownerId: 'u1' })]);
+		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: true }, {}, { ownerId: 'u1' })]);
 
 		const owner = await (await app.request('/servers', { headers: signedIn('u1') })).text();
-		const manager = await (await app.request('/servers', { headers: signedIn('u2') })).text();
 
-		expect(owner).toContain(
-			'<a href="/app/servers/g1/collections">Collections</a> · <a href="/app/servers/g1/collection-settings">Who sees usernames</a>',
-		);
-		expect(manager).toContain('<a href="/app/servers/g1/collections">Collections</a>');
-		expect(manager).not.toContain('collection-settings');
+		expect(owner).toContain('<a href="/app/servers/g1/collections">Collections</a>');
+		expect(owner).not.toContain('collection-settings');
 	});
 
 	it('links both pages of a server to an Administrator who also has the admin role', async () => {
@@ -1976,13 +1972,11 @@ describe('route access', () => {
 						? JSON.stringify({ items: [itemId] })
 						: path.endsWith('/collections') || path.endsWith('/rename')
 							? JSON.stringify({ name: 'Mounts' })
-							: path.endsWith('/collection-settings')
-								? JSON.stringify({ manageServer: true, roleIds: [] })
-								: path.endsWith('/settings')
-									? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
-									: path.endsWith('/notices-channel')
-										? JSON.stringify({ channelId: null })
-										: JSON.stringify({ obtained: [itemId], missing: [] });
+							: path.endsWith('/settings')
+								? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
+								: path.endsWith('/notices-channel')
+									? JSON.stringify({ channelId: null })
+									: JSON.stringify({ obtained: [itemId], missing: [] });
 	const json = (method: string, headers: Record<string, string> = {}, body = '{"obtained":[1],"missing":[]}') =>
 		method === 'GET'
 			? { method, headers }
@@ -2051,9 +2045,9 @@ describe('route access', () => {
 		},
 	);
 
-	const underGuard = (access: string) => access === 'owner' || access === 'moderator' || access === 'member';
+	const underGuard = (access: string) => access === 'moderator' || access === 'member';
 
-	it('keeps every owner, moderator and member route under /servers/:guildId or /api/servers/:guildId, where the guard runs', () => {
+	it('keeps every moderator and member route under /servers/:guildId or /api/servers/:guildId, where the guard runs', () => {
 		for (const [route, access] of declared) {
 			// The guard's wildcard matches the server's own path too, as for its admin page.
 			if (underGuard(access)) expect(route.split(' ')[1]).toMatch(/^(\/api)?\/servers\/:guildId(\/|$)/);
@@ -2061,7 +2055,7 @@ describe('route access', () => {
 	});
 
 	// So no /api/ route escapes the server guard by being declared signed-in or public.
-	it('declares every /api/ route admin, owner, moderator or member', () => {
+	it('declares every /api/ route admin, moderator or member', () => {
 		const api = declared.filter(([route]) => isApiPath(route.split(' ')[1]!));
 
 		expect(api.length).toBeGreaterThan(0);
@@ -2177,7 +2171,7 @@ describe('route access', () => {
 	// requireServer lets in any member, so each route must check its own right
 	// (decisions 0013, 0014, 0025). u-admin is an admin by role, u-changer an
 	// Administrator who doesn't own the server, u-owner its owner, u-mod a
-	// moderator by role. Each level's route answers its user, and the same 404
+	// moderator by role (the owner level went with decision 0029). Each level's route answers its user, and the same 404
 	// to someone with another right but not this one; u-none, a member with
 	// no right, is refused them all.
 	describe('by right', () => {
@@ -2202,10 +2196,10 @@ describe('route access', () => {
 				now: () => NOW,
 			});
 		});
-		const levels = { admin: 'u-admin', moderator: 'u-mod', owner: 'u-owner' } as const;
-		// Someone with a right, but not this one. Every admin or owner right
-		// includes the moderators', so for theirs it's a member with none.
-		const other = { admin: 'u-mod', moderator: 'u-none', owner: 'u-changer' } as const;
+		const levels = { admin: 'u-admin', moderator: 'u-mod' } as const;
+		// Someone with a right, but not this one. Every admin right includes
+		// the moderators', so for theirs it's a member with none.
+		const other = { admin: 'u-mod', moderator: 'u-none' } as const;
 		// What a route answers when it's done: the role, settings, pictures and links forms save, then redirect.
 		const success: Record<string, number> = {
 			'POST /servers/:guildId/minecraft/bridges/:bridgeId': 303,

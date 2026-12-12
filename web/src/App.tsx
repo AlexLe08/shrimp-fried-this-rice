@@ -1,6 +1,5 @@
 import { CatalogPage } from './CatalogPage.tsx';
 import { CollectionPage } from './CollectionPage.tsx';
-import { CollectionSettingsPage } from './CollectionSettingsPage.tsx';
 import { CollectionsListPage } from './CollectionsListPage.tsx';
 import { AutomationsPage } from './AutomationsPage.tsx';
 import { ServerSettingsPage } from './ServerSettingsPage.tsx';
@@ -25,13 +24,6 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 					<p>
 						<a href="/">Go to the dashboard</a>
 					</p>
-				</>
-			);
-		case 'collection-settings':
-			return (
-				<>
-					<h1>Who sees usernames on the collections page</h1>
-					<CollectionSettingsPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
 				</>
 			);
 		case 'settings':
@@ -78,8 +70,6 @@ function serverPageOf(route: Route): { guildId: string; current: keyof ServerPag
 			return { guildId: route.guildId, current: 'settings' };
 		case 'automations':
 			return { guildId: route.guildId, current: 'automations' };
-		case 'collection-settings':
-			return { guildId: route.guildId, current: 'collectionSettings' };
 		case 'collections':
 			return { guildId: route.guildId, current: 'collections' };
 		case 'collection':

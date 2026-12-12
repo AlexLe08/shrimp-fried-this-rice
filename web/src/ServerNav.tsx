@@ -10,7 +10,6 @@ const LINKS: { page: keyof ServerPages; label: string; href: (guildId: string) =
 	{ page: 'automations', label: 'Automations', href: (id) => `/app/servers/${id}/automations` },
 	{ page: 'minecraftAccounts', label: 'My Minecraft accounts', href: (id) => `/servers/${id}/minecraft/accounts` },
 	{ page: 'collections', label: 'Collections', href: (id) => `/app/servers/${id}/collections` },
-	{ page: 'collectionSettings', label: 'Who sees usernames', href: (id) => `/app/servers/${id}/collection-settings` },
 ];
 
 /**

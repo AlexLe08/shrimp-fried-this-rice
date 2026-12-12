@@ -3,7 +3,6 @@ import { RESTJSONErrorCodes } from 'discord.js';
 import { ACCESS_CACHE_MS, serverAccess } from '../../src/dashboard/access.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import { setManageServerIsAdmin } from '../../src/settings/storage.ts';
-import { setUsernameSettings } from '../../src/collections/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 import { setRoles } from '../settings/roles.ts';
 
@@ -147,16 +146,16 @@ describe('rightsIn', () => {
 		);
 
 	it.each([
-		// Usernames for the owner alone, until they choose others (decision 0021).
-		['the owner', 'u1', true, true, true, true, true, false],
-		['a member with the admin role', 'u2', true, true, false, false, false, false],
-		['a member with a moderator role', 'u3', false, true, false, false, false, false],
-		['a member with Manage Server only, not counted as admin', 'u4', false, false, false, false, false, false],
-		['an Administrator in timeout, with the admin role', 'u5', false, false, false, false, false, true],
-		['an Administrator', 'u6', true, true, true, false, false, false],
+		// Usernames for the moderators, admins included (decision 0029).
+		['the owner', 'u1', true, true, true, true, false],
+		['a member with the admin role', 'u2', true, true, false, true, false],
+		['a member with a moderator role', 'u3', false, true, false, true, false],
+		['a member with Manage Server only, not counted as admin', 'u4', false, false, false, false, false],
+		['an Administrator in timeout, with the admin role', 'u5', false, false, false, false, true],
+		['an Administrator', 'u6', true, true, true, true, false],
 	])(
 		'gives %s the right rights, from one fetch',
-		async (_who, userId, admin, moderator, changeAdmins, owner, seeUsernames, inTimeout) => {
+		async (_who, userId, admin, moderator, changeAdmins, seeUsernames, inTimeout) => {
 			const server = guild();
 
 			await expect(serverAccess(fakeClient([server])).rightsIn('g1', userId)).resolves.toEqual({
@@ -165,7 +164,6 @@ describe('rightsIn', () => {
 				admin,
 				moderator,
 				changeAdmins,
-				owner,
 				seeUsernames,
 				inTimeout,
 				avatarUrl: avatar(userId),
@@ -183,6 +181,7 @@ describe('rightsIn', () => {
 			admin: true,
 			moderator: true,
 			changeAdmins: false,
+			seeUsernames: true,
 		});
 	});
 
@@ -198,25 +197,17 @@ describe('rightsIn', () => {
 			admin: false,
 			moderator: false,
 			changeAdmins: false,
-			owner: false,
+			seeUsernames: false,
 		});
 	});
 
-	// Decision 0021: the owner, a role they chose, or Manage Server if they allowed it; no one in timeout.
-	it.each([
-		['the owner, with nothing chosen', {}, 'u1', true],
-		['a chosen role', { roleIds: ['r-other'] }, 'u3', true],
-		['one of several chosen roles', { roleIds: ['r-none', 'r-mc'] }, 'u2', true],
-		['a role not chosen', { roleIds: ['r-mc'] }, 'u3', false],
-		['Manage Server, not allowed', { roleIds: ['r-mc'] }, 'u4', false],
-		['Manage Server, allowed', { manageServer: true }, 'u4', true],
-		['a chosen role and Manage Server allowed, in timeout', { manageServer: true, roleIds: ['r-mc'] }, 'u5', false],
-	])('lets %s see usernames: %s', async (_who, chosen, userId, seeUsernames) => {
-		setUsernameSettings('g1', { manageServer: false, roleIds: [], ...chosen });
+	it('lets a member see usernames once their role is made a moderator role, and not before (decision 0029)', async () => {
+		setRoles('g1', { moderator: [] });
+		const access = serverAccess(fakeClient([guild()]));
+		await expect(access.rightsIn('g1', 'u3')).resolves.toMatchObject({ seeUsernames: false });
 
-		await expect(serverAccess(fakeClient([guild()])).rightsIn('g1', userId)).resolves.toMatchObject({
-			seeUsernames,
-		});
+		setRoles('g1', { moderator: ['r-other'] });
+		await expect(access.rightsIn('g1', 'u3', { fresh: true })).resolves.toMatchObject({ seeUsernames: true });
 	});
 
 	it('is null for someone who is not a member', async () => {
@@ -276,7 +267,6 @@ describe('serversWithRights', () => {
 				admin: true,
 				moderator: true,
 				changeAdmins: true,
-				owner: true,
 				seeUsernames: true,
 				inTimeout: false,
 				avatarUrl: avatar('u1'),
@@ -287,8 +277,7 @@ describe('serversWithRights', () => {
 				admin: true,
 				moderator: true,
 				changeAdmins: true,
-				owner: false,
-				seeUsernames: false,
+				seeUsernames: true,
 				inTimeout: false,
 				avatarUrl: avatar('u1'),
 			},
@@ -311,7 +300,6 @@ describe('serversWithRights', () => {
 				admin: false,
 				moderator: false,
 				changeAdmins: false,
-				owner: false,
 				seeUsernames: false,
 				inTimeout: false,
 				avatarUrl: avatar('u1'),

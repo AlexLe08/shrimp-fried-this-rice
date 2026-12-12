@@ -11,7 +11,6 @@ import {
 	getMemberCount,
 	getMembers,
 	getObtainedCounts,
-	type UsernameSettings,
 } from '../collections/storage.ts';
 
 /**
@@ -167,7 +166,7 @@ export interface ViewerPage {
 
 export interface PageViewer {
 	userId: string;
-	/** Decision 0021: the server's owner, and those the owner chose (`ServerRights.seeUsernames`). */
+	/** Decision 0021: the server's moderators, admins included, since decision 0029 (`ServerRights.seeUsernames`). */
 	showUsernames: boolean;
 	/** Decision 0025: `ServerRights.moderator`. */
 	moderator: boolean;
@@ -341,20 +340,4 @@ export function readMemberRemoval(body: unknown): { member: PageMemberRef } | nu
 	const { place, joinedAt } = fieldsOf(member);
 	if (!isWhole(place) || !isWhole(joinedAt)) return null;
 	return { member: { place, joinedAt } };
-}
-
-// Bounded only: the route checks each against the server's roles.
-const isRoleId = (value: unknown): value is string =>
-	typeof value === 'string' && value.length > 0 && value.length <= 20;
-
-/**
- * Who sees usernames as the owner's page sends it, `{ manageServer: boolean,
- * roleIds: [ids] }`, or null if it isn't that: whether each role is one the
- * server offers, and how many, are the route's to check.
- */
-export function readUsernameSettings(body: unknown): UsernameSettings | null {
-	const { manageServer, roleIds } = fieldsOf(body);
-	if (typeof manageServer !== 'boolean' || !Array.isArray(roleIds)) return null;
-	if (!roleIds.every(isRoleId) || new Set(roleIds).size !== roleIds.length) return null;
-	return { manageServer, roleIds };
 }

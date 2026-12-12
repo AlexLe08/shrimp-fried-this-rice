@@ -25,7 +25,6 @@ import {
 	deleteCollection,
 	importItems,
 	markObtained,
-	setUsernameSettings,
 	type Collection,
 	type GuildItem,
 } from '../../src/collections/storage.ts';
@@ -86,7 +85,7 @@ function setUp(
 		{},
 		{
 			ownerId: 'id-owner-1111',
-			// A role that grants nothing until the owner chooses it (decision 0021).
+			// A role that grants nothing until it's made a moderator role (decision 0029).
 			roles: { 'id-plain-2222': ['r-mod'] },
 			cached: {
 				'id-owner-1111': { displayName: 'Alex', username: 'handle-owner' },
@@ -272,12 +271,12 @@ describe('GET /api/servers/:guildId/collections/:collectionId/events', () => {
 	});
 
 	// No change to the collection tells the stream; its re-check does.
-	it('sends the page again at its re-check once the owner chooses a role the viewer has, with usernames', async () => {
+	it("sends the page again at its re-check once the viewer's role is made a moderator role, with usernames", async () => {
 		const { app, c } = setUp();
 		const events = (await openStream(app, c, session('id-plain-2222'))).events!;
 		expect(JSON.stringify(await events.next())).not.toContain('handle-');
 
-		setUsernameSettings('g1', { manageServer: false, roleIds: ['r-mod'] });
+		setRoles('g1', { moderator: ['r-mod'] });
 		clock += ACCESS_CACHE_MS;
 		await vi.advanceTimersByTimeAsync(RECHECK_MS);
 
@@ -298,13 +297,13 @@ describe('GET /api/servers/:guildId/collections/:collectionId/events', () => {
 		expect(JSON.parse((event as SseEvent).data)).toMatchObject({ canModerate: true, joinedAt: [NOW] });
 	});
 
-	it('sends the page again at its re-check without usernames once the role is no longer chosen', async () => {
-		setUsernameSettings('g1', { manageServer: false, roleIds: ['r-mod'] });
+	it('sends the page again at its re-check without usernames once the role is no longer a moderator role', async () => {
+		setRoles('g1', { moderator: ['r-mod'] });
 		const { app, c } = setUp();
 		const events = (await openStream(app, c, session('id-plain-2222'))).events!;
 		expect(JSON.stringify(await events.next())).toContain('handle-plain');
 
-		setUsernameSettings('g1', { manageServer: false, roleIds: [] });
+		setRoles('g1', { moderator: [] });
 		clock += ACCESS_CACHE_MS;
 		await vi.advanceTimersByTimeAsync(RECHECK_MS);
 
@@ -562,21 +561,24 @@ describe('one build a change, shared by the streams reading after it', () => {
 
 	// B8's plan asked how many builds a moderator's page adds: none, as when
 	// members joined is sent beside the shared page.
+	// Since decision 0029 every moderator sees usernames, so a moderator's
+	// build is shared with the others who see them (the owner here), each with
+	// their own place and when members joined beside it.
 	it("shares a moderator's build with those who see the same names, adding when members joined beside it", async () => {
 		setRoles('g1', { moderator: ['r-mod'] });
 		const { app, c, lookup } = counted();
 		const moderator = (await openStream(app, c, session('id-plain-2222'))).events!;
-		const other = (await openStream(app, c, session('id-new-4444'))).events!;
-		for (const events of [moderator, other]) await events.next();
+		const owner = (await openStream(app, c, session('id-owner-1111'))).events!;
+		for (const events of [moderator, owner]) await events.next();
 
 		markObtained('g1', item(c, 'Fox').id, 'id-plain-2222', 'id-plain-2222', NOW);
 		await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
 		const moderatorPage = JSON.parse(((await moderator.next()) as SseEvent).data);
-		const otherPage = JSON.parse(((await other.next()) as SseEvent).data);
+		const ownerPage = JSON.parse(((await owner.next()) as SseEvent).data);
 
 		expect(lookup).toHaveBeenCalledTimes(3);
 		expect(moderatorPage).toMatchObject({ you: 0, canModerate: true, joinedAt: [NOW] });
-		expect(otherPage).toEqual({ you: null, canModerate: false, canAdmin: false, page: moderatorPage.page });
+		expect(ownerPage).toMatchObject({ you: null, canModerate: true, joinedAt: [NOW], page: moderatorPage.page });
 	});
 
 	it("reads afresh for a stream that opens after a change, rather than reusing that change's build", async () => {

@@ -60,7 +60,6 @@ import {
 	readEntryChanges,
 	readMemberEntryChanges,
 	readMemberRemoval,
-	readUsernameSettings,
 	sharedPage,
 	type PageViewer,
 	type SharedPage,
@@ -73,7 +72,6 @@ import { SESSION_COOKIE, endSession, sessionFromToken, startSession } from './se
 import { SESSION_LIFETIME_MS, type DashboardSession } from './storage.ts';
 import { MAX_REMINDERS_PER_GUILD, getGuildReminders, isGuildMasterEnabled } from '../reminders/storage.ts';
 import {
-	MAX_USERNAME_ROLES,
 	applyEntryChanges,
 	applyModeratorEntryChanges,
 	collectionTopic,
@@ -85,10 +83,8 @@ import {
 	getCollections,
 	getItems,
 	getMembers,
-	getUsernameSettings,
 	joinCollection,
 	renameCollection,
-	setUsernameSettings,
 	updateItem,
 	takeOutMember,
 } from '../collections/storage.ts';
@@ -183,14 +179,14 @@ export type Env = {
 /**
  * Who may reach each route, which a test checks against the app's routes, so
  * a new route can't be added without saying (decision 0009: deny by default).
- * `signed-in` routes go through requireSession. `admin`, `owner` and
+ * `signed-in` routes go through requireSession. `admin`, `moderator` and
  * `member` routes are under /servers/:guildId, or /api/servers/:guildId for
  * `/app`'s data (decision 0019), where requireServer checks the user is a
  * member of that server before any handler runs, then the route's own
  * `requires` checks the right it needs: the server's admins for `admin` (its
  * settings, reminders and Minecraft bridges, decision 0025; who the admins are
  * is checked within the settings route, for the owner and Administrators), the
- * owner alone for `owner`, and nothing more for `member` (a member's own
+ * admins and moderator roles for `moderator`, and nothing more for `member` (a member's own
  * Minecraft accounts, decision 0014). `helper`
  * routes are the Minecraft helper's, which open only with a bridge's keys
  * (minecraft/helperRoutes.ts). Under /api/ the guards answer in JSON (a 401
@@ -238,8 +234,6 @@ export const ROUTE_ACCESS = {
 	'POST /api/servers/:guildId/collections/:collectionId/members/entries': 'moderator',
 	'POST /api/servers/:guildId/collections/:collectionId/members/remove': 'moderator',
 	'GET /api/servers/:guildId/collections/:collectionId/events': 'member',
-	'GET /api/servers/:guildId/collection-settings': 'owner',
-	'POST /api/servers/:guildId/collection-settings': 'owner',
 	'GET /api/servers/:guildId/settings': 'admin',
 	'POST /api/servers/:guildId/settings': 'admin',
 	'GET /api/servers/:guildId/settings/command-access': 'admin',
@@ -528,7 +522,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// Each server route names the right it needs, after requireServer has
 	// found the user's rights; the same 404 for one they lack, as for a
 	// server they're not in. `member` needs no more than the guard's check.
-	const RIGHT_OF = { admin: 'admin', moderator: 'moderator', owner: 'owner' } as const;
+	const RIGHT_OF = { admin: 'admin', moderator: 'moderator' } as const;
 	const requires =
 		(level: keyof typeof RIGHT_OF | 'member'): MiddlewareHandler<Env> =>
 		async (c, next) =>
@@ -556,7 +550,10 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 				minecraftAccounts: hasBridges,
 				// An admin's way to create the first (B8e).
 				collections: server.admin || getCollections(server.id).length > 0,
-				collectionSettings: server.owner,
+				// Its page went with decision 0029, but a site built before then
+				// drops the whole navigation without the key: the deploy restarts
+				// the bot before it publishes the site. Remove once that site is gone.
+				collectionSettings: false,
 			},
 		});
 	});
@@ -1112,41 +1109,6 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			.sort(highestFirst)
 			.map(({ id, name }) => ({ id, name }));
 	};
-	// Who sees members' usernames on the collections page (decision 0021), for
-	// the owner's page in /app. A chosen role the server no longer has (deleted
-	// while the bot was down) isn't shown, and goes at the next save.
-	const usernameSettingsOf = (guildId: string) => {
-		const choices = roleChoices(guildId);
-		const offered = new Set(choices.map((choice) => choice.id));
-		const settings = getUsernameSettings(guildId);
-		return {
-			manageServer: settings.manageServer,
-			roleIds: settings.roleIds.filter((id) => offered.has(id)),
-			choices,
-			maxRoles: MAX_USERNAME_ROLES,
-		};
-	};
-
-	app.get('/api/servers/:guildId/collection-settings', requires('owner'), (c) =>
-		c.json(usernameSettingsOf(c.get('server').id)),
-	);
-
-	app.post('/api/servers/:guildId/collection-settings', requires('owner'), settingsLimit, async (c) => {
-		const server = c.get('server');
-		const body = await jsonBody(c);
-		if (body === undefined) return notJson(c);
-		const settings = readUsernameSettings(body);
-		if (!settings) return c.json({ error: 'invalid' }, 400);
-		// After the server changes hands, the cached answer still calls the
-		// former owner its owner for up to 30 s.
-		const fresh = await freshRights(c);
-		if (!fresh?.owner) return notFound(c);
-		const offered = new Set(roleChoices(server.id).map((choice) => choice.id));
-		if (!settings.roleIds.every((id) => offered.has(id))) return c.json({ error: 'unknown-role' }, 400);
-		const saved = setUsernameSettings(server.id, settings);
-		if (!saved.ok) return c.json({ error: saved.error }, 400);
-		return c.json(usernameSettingsOf(server.id));
-	});
 
 	// The server's settings every feature reads (decision 0025), for /app's
 	// settings page: its admins' to see. A role the server no longer has

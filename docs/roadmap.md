@@ -1897,6 +1897,20 @@ Later item), not a follow-up.
   for word, into `dashboard/automationsRoutes.ts`, registered as the
   Minecraft helper's are, with what they share with the other routes
   passed in.
+- **Who sees usernames follows the server's tiers** (2026-12-11; decision
+  0029, superseding 0021 in part). The owner first moved three
+  single-feature settings onto the server settings page (#185 to #187),
+  then cancelled them that day: a setting used by one feature stays with
+  it. Instead, members' usernames on the collections page go to the
+  server's moderators, its admins included (`seeUsernames` is the
+  moderator tier, `dashboard/access.ts`), and the owner's own setting
+  goes: its page (`/app/servers/<id>/collection-settings` now opens the
+  collections), its routes, the navigation and `/servers` links, the
+  role-delete handler, and its two tables, dropped by migration 13 (not
+  additive; agreed with the owner). The dashboard's `owner` route level
+  and right went with its last routes. `collectionSettings` stays in a
+  server's pages, always false, for a site built before this. Not tried
+  live.
 
 ## Next up
 
@@ -2014,6 +2028,12 @@ them ahead of items 5 and 6.
    the bot pausing).
    Then **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)).
+   The owner's direction (2026-12-11): an FFXIV page in `/app` houses the
+   FFXIV features, Lodestone among them, and Lodestone uses the
+   automations' code if that doesn't add much complexity; otherwise the
+   paths are laid out for the owner first. `/recruit` stays its own
+   feature, not an automation template: trial members may not be in the
+   Discord server (Discord is optional, the owner's rule).
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),
@@ -2032,6 +2052,11 @@ them ahead of items 5 and 6.
 
 ## Later (candidates, unordered)
 
+- Remove `collectionSettings` from `GET /api/servers/<id>`'s pages once
+  the site published with decision 0029 is live: it's always false, kept
+  only so a site built before then keeps its navigation while the deploy
+  restarts the bot before publishing the site (0029's Consequences). One
+  line in `dashboard/app.ts` and its tests.
 - Once the bot has the Server Members intent (decision 0027), a member
   update drops that member's cached dashboard access answer, so a
   demoted moderator loses access at once rather than within decision
