@@ -21,8 +21,13 @@ Second round, answering the plan's open questions:
 - **`/recruit config` goes after the section has been tried live**, in a
   PR of its own (F2), not with the section.
 - **Every Lodestone category** C0 confirms is offered.
-- **The page's name** is the owner's pick from suggestions (open question
-  below).
+- **The page's name** is **FFXIV** (2026-12-12), in the navigation and
+  its heading, from the suggestions FFXIV, Final Fantasy XIV, Eorzea,
+  Free Company, and FC & Lodestone.
+- **The follow-ups' settings follow the moderator tier** (2026-12-12),
+  on the page and, until F2, in `/recruit config` too: the admins and
+  moderator roles, Manage Server only while the server's switch is on
+  (decision 0030's Consequences).
 
 First round:
 
@@ -77,8 +82,7 @@ The three paths:
 ## The page
 
 - **`/app/servers/<id>/ffxiv`**, in the server's navigation
-  (`web/src/ServerNav.tsx`) under the owner's chosen name (open question
-  below), shown to those who may open one of its sections.
+  (`web/src/ServerNav.tsx`) as **FFXIV**, shown to those who may open one of its sections.
   `GET /api/servers/<id>` gains `pages.ffxiv`.
 - **Who may open it: the moderators, admins included**, as `/recruit` is
   the moderators' (`settings/commandAccess.ts`). Each section checks its
@@ -265,7 +269,9 @@ and `docs/status.md`, and has a Deploys line.
    - the follow-ups section, from #187's files (above), under `/ffxiv/`
      with the `moderator` right;
    - the commands' link helper;
-   - `/recruit config` kept, the hints naming the page too.
+   - `/recruit config` kept, the hints naming the page too, and checking
+     the moderator tier in code (`tiersOf`, as `/collectionadmin` does;
+     0030's Consequences).
 
    Deploys: restarts the bot, publishes the site, and re-registers
    `/recruit`, as `add`'s `days` description changes (and the command
@@ -304,16 +310,3 @@ and `docs/status.md`, and has a Deploys line.
 9. **C4 and C5 as Track C has them:** the manual and auto announcement
    modes, with the buttons in Discord and the modes on the page.
    Deploys: both.
-
-## Open question for the owner
-
-**The page's name** in the navigation and its heading. Suggestions:
-
-- **FFXIV**: short, and how the community writes it.
-- **Final Fantasy XIV**: spelt out, for members who don't play.
-- **Eorzea**: the game's world, a little more flavour.
-- **Free Company**: about the group rather than the game, if the page
-  grows FC tools beyond Lodestone.
-- **FC & Lodestone**: says what's there, at the cost of a longer label.
-
-The route stays `/app/servers/<id>/ffxiv` whatever the label.

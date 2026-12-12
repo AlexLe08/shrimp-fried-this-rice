@@ -8,9 +8,10 @@ Two FFXIV features were planned or built with commands of their own:
 
 - **Trial member follow-ups** (`/recruit`, #39 to #41), the moderators'
   tier on the settings page (`settings/commandAccess.ts`), Manage Server
-  by default in Discord (`setDefaultMemberPermissions`), with `/recruit config` setting the
-  channel the follow-ups post in, the role they ping and the default
-  number of days.
+  by default in Discord (`setDefaultMemberPermissions`), with
+  `/recruit config` setting the channel the follow-ups post in, the role
+  they ping and the default number of days. Unlike `/collectionadmin`
+  (D2a-4a), `/recruit` doesn't check the tier in code.
 - **Lodestone news and scheduled events** (Track C of
   [`minecraft-ff14-features.md`](../plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)),
   not yet built, designed around a `/lodestone` command with
@@ -55,7 +56,7 @@ feature whose poller tells new posts to an in-process event that a
 `/recruit config` is replaced by the page's follow-ups section once that
 section has been tried live; the rest of `/recruit` stays.
 
-**Why:** TODO(Alex)
+**Why:** This bot is becoming very multipurpose, and some features are a bias of mine to have mainly as its features I seek to use. As a result I chose to have FFXIV features go to its own page for organization purposes. If the bot ever achieves more users, then implementing toggles for features they want active or not would be trivial to do when pages are organized as they are. /recruit config's move to being page-only settings is also part of that organization vision. Lodestone also is a feature with settings that only need to be set by admins and owners. Regular server members typically only care about where the Lodestone output is, and can always check the official site if they prefer that over Discord messages.
 
 ## Consequences
 
@@ -69,15 +70,22 @@ section has been tried live; the rest of `/recruit` stays.
   the owner has tried the page's section live. Until then both set the
   same settings, and the hints name both. After it, a bot without a
   dashboard configured can't set up or resume follow-ups; its hints name
-  the page without a link.
-- Who sets the follow-ups changes. In Discord, `/recruit config` goes
-  to Manage Server holders and whoever a server lets in under
-  Integrations; the page's section goes to the moderator tier (0025):
-  the admins and moderator roles, Manage Server counting only once the
-  server switches it on (off by default). Until F2 both groups change
-  the same settings; after it, a member with Manage Server alone loses
-  the follow-ups' setup unless they're given an admin or moderator role
-  or the switch is turned on.
+  the page without a link. Local development still can: `DASHBOARD_URL`
+  may be `http` on `localhost`.
+- The follow-ups' settings follow the server settings' moderator tier
+  (0025), on the page and in the command alike: the owner,
+  Administrators, the admin and moderator roles, and Manage Server only
+  while the server's switch for it is on (off by default); no one in
+  timeout (the owner, 2026-12-12). Until F2, `/recruit config` checks the
+  tier in code, as `/collectionadmin` does, so the two ways agree.
+  Discord's own gate stays in front of the command: Manage Server by
+  default, widened in Integrations, which the settings page's command
+  access shows. So a member with Manage Server alone, while the switch is
+  off, loses `/recruit config` with F1, and a moderator role needs an
+  Integrations entry to reach the command (not the page).
+- The page groups a feature's settings, but switching a feature off per
+  server isn't part of this: it would also need the feature's commands,
+  scheduled checks and posts to honour the switch, a change of its own.
 - Commands gain a way to link the dashboard: today only
   `authConfigFromEnv` (`dashboard/auth.ts`) reads `DASHBOARD_URL`.
 - Members still act on Lodestone posts in Discord (C4's **Create event**,
