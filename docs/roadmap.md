@@ -1937,8 +1937,10 @@ Later item), not a follow-up.
   channel, ping role and days, what the bot lacks, a pause and resuming
   it, a channel set the moderator can't see left unnamed. `/recruit
   config` still works beside it. The server list (`/servers`) doesn't
-  link the page yet, as it doesn't the Automations page; a moderator
-  reaches it from another `/app` page's navigation. Not tried live.
+  link the page yet, as it doesn't the Automations page, and lists only
+  servers where the viewer is an admin: a moderator reaches it from the
+  Collections page's navigation where the server has a collection, or
+  else by its URL until F1c's hints link it. Not tried live.
 
 ## Next up
 

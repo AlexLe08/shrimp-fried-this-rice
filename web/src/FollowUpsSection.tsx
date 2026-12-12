@@ -67,6 +67,12 @@ function Status({ setting }: { setting: FollowUps }) {
 			problem: true,
 		});
 	else lines.push({ text: `Follow-ups go to #${channel.name}.`, problem: false });
+	// The list offers only channels they can send in, so the form starts with none chosen.
+	if (channel?.state === 'set' && !setting.channels.some((choice) => choice.id === channel.id))
+		lines.push({
+			text: `You can't send messages in #${channel.name}, so choose a channel you can to save.`,
+			problem: false,
+		});
 	if (setting.paused)
 		lines.push({
 			text: 'Follow-ups are paused: Discord refused one. Saving the channel resumes them, once the bot may post there.',
@@ -92,7 +98,7 @@ function Status({ setting }: { setting: FollowUps }) {
 
 /**
  * Trial member follow-ups on the FFXIV page (decision 0030), the moderators',
- * as `/recruit config` sets them until the command goes (decision 0030): the channel
+ * as `/recruit config` sets them until the command goes: the channel
  * `/recruit` posts a follow-up in, the role it pings, and the days until one
  * for members added from then on. Loaded on its own, as the bot asks Discord
  * for the moderator's permissions in each channel. The bot checks everything

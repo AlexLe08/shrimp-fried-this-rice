@@ -124,6 +124,48 @@ describe('trial member follow-ups on the FFXIV page (decision 0030)', () => {
 		expect(select('Ping').value).toBe('');
 	});
 
+	it("asks for a channel they can send in when the one set isn't, before Save", async () => {
+		await renderSection(
+			bot([
+				{ status: 200, body: { ...UNSET, channel: { state: 'set', id: '5', name: 'officers', botCanPost: true } } },
+			]),
+		);
+
+		expect(screen.getByText("You can't send messages in #officers, so choose a channel you can to save.")).toBeTruthy();
+		expect(select('Channel').value).toBe('');
+		expect(save().disabled).toBe(true);
+	});
+
+	it('shows the channels as they are now after a channel is refused, keeping the days typed', async () => {
+		const fewer: FollowUps = { ...UNSET, channels: [{ id: '2', name: 'staff', botCanPost: false }] };
+		const fetchFn = bot(
+			[
+				{ status: 200, body: UNSET },
+				{ status: 200, body: fewer },
+			],
+			[{ status: 400, body: { error: 'unusable-channel' } }],
+		);
+		await renderSection(fetchFn);
+		fireEvent.change(select('Channel'), { target: { value: '1' } });
+		fireEvent.change(screen.getByRole('spinbutton', { name: 'Days until a follow-up' }), { target: { value: '14' } });
+		fireEvent.click(save());
+
+		expect(await screen.findByText(/You can't choose that channel now/)).toBeTruthy();
+		expect(screen.queryByRole('option', { name: '#recruits' })).toBeNull();
+		expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Days until a follow-up' }).value).toBe('14');
+	});
+
+	it("says it's for the server's moderators when the bot answers 404", async () => {
+		render(
+			<FollowUpsSection
+				guildId={GUILD}
+				fetchFn={bot([{ status: 404, body: { error: 'not-found' } }]) as unknown as typeof fetch}
+			/>,
+		);
+
+		expect(await screen.findByText(/this is for the server's moderators and admins/)).toBeTruthy();
+	});
+
 	it('says why the bot refused a role, keeping the form', async () => {
 		await renderSection(bot([{ status: 200, body: UNSET }], [{ status: 400, body: { error: 'role-not-pingable' } }]));
 		fireEvent.change(select('Channel'), { target: { value: '1' } });
