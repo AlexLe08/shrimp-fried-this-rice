@@ -1,0 +1,316 @@
+# Plan: an FFXIV page in `/app`, with Lodestone news and trial member follow-ups
+
+The owner's asks (2026-12-11): a page in `/app` that houses a server's
+FFXIV features; Lodestone news and scheduled events (Track C of
+[`minecraft-ff14-features.md`](minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events))
+built on it, set up on the dashboard only; and the page taking over
+`/recruit`'s settings.
+
+This plan replaces Track C's **Commands**, **Layout** and **Steps**, and
+changes where its settings live. Track C's data source, polling, schema,
+posting and maintenance event rules still hold, except where this plan
+says otherwise.
+
+## The owner's calls (2026-12-11)
+
+Second round, answering the plan's open questions:
+
+- **Moderators and Lodestone:** a toggle, the admins', lets the server's
+  moderators see the Lodestone section read-only. Without it they don't
+  see it.
+- **`/recruit config` goes after the section has been tried live**, in a
+  PR of its own (F2), not with the section.
+- **Every Lodestone category** C0 confirms is offered.
+- **The page's name** is the owner's pick from suggestions (open question
+  below).
+
+First round:
+
+- **An FFXIV page** in `/app` holds the server's FFXIV features, each as
+  a section of its own. A setting used by one feature stays with that
+  feature (why the settings page moves were cancelled, #185 to #187); the
+  FFXIV page is that feature's home.
+- **Lodestone news is set up on the dashboard only.** There's no
+  `/lodestone` command.
+- **Lodestone its own feature, with an event for automations later**
+  (path 3 of the three weighed with the owner; see Why not automations
+  now). A new post is an event inside the bot. A `lodestone_posted`
+  automation trigger comes later, when a server needs routing beyond
+  "this category goes to that channel". The automations stay built
+  around members until then (decision 0028).
+- **The page takes over `/recruit`'s settings**: the follow-ups' channel,
+  ping role and default days.
+- **`/recruit` stays its own feature**, not an automation template:
+  trial members may not be in the Discord server (Discord is optional,
+  the owner's rule).
+
+## Why not automations now
+
+Weighed with the owner (2026-12-11). The automations are built around a
+member:
+
+- one run per member per automation (`automation_runs`, `UNIQUE
+  (automation_id, user_id)`);
+- the `check` step fetches that member afresh;
+- role steps change their roles;
+- `{user}` fills in their mention.
+
+Lodestone has no member. It's a polled feed with its own storage and
+de-duplication, and its maintenance events keep state across posts: a
+follow-up post edits its event, and one a human deleted is never
+recreated. Steps hold no such state.
+
+The three paths:
+
+1. **Lodestone its own feature**, set up on the page. No trigger.
+2. **A mix**: Lodestone's own polling and storage, its posting done by
+   automations. That needs:
+   - runs about something other than a member (a change to the runs'
+     storage);
+   - the steps allowed per trigger, checked when an automation is saved;
+   - posts with embeds and news placeholders;
+   - a record superseding 0028's "features with their own data stay
+     their own".
+3. **Path 1 now, emitting an event** that path 2's trigger can listen to
+   later, without touching the poller. **The owner's choice.**
+
+## The page
+
+- **`/app/servers/<id>/ffxiv`**, in the server's navigation
+  (`web/src/ServerNav.tsx`) under the owner's chosen name (open question
+  below), shown to those who may open one of its sections.
+  `GET /api/servers/<id>` gains `pages.ffxiv`.
+- **Who may open it: the moderators, admins included**, as `/recruit` is
+  the moderators' (`settings/commandAccess.ts`). Each section checks its
+  own right:
+  - **Trial member follow-ups**: moderators, as `/recruit` is.
+  - **Lodestone news**: admins change it, as it posts in channels and
+    pings roles for the whole server. Moderators see it read-only when
+    the section's toggle (below) allows it, and don't see it otherwise.
+- **Each section loads on its own**, as the settings page's sections do
+  (the notices channel's pattern), so one asking Discord for the
+  viewer's permissions in each channel doesn't hold up the others.
+- **Routes:**
+  - `GET /api/servers/<id>/ffxiv/follow-ups` and `POST …/ffxiv/follow-ups`
+    (`moderator` routes);
+  - `GET /api/servers/<id>/ffxiv/lodestone` (a `moderator` route that
+    answers 404 to a moderator while the toggle is off, and a read-only
+    view while it's on) and the Lodestone section's writes (`admin`
+    routes);
+  - each listed in `ROUTE_ACCESS`, and each write asking Discord afresh
+    (decision 0012).
+- **A channel the viewer can't see** is never named to them, in either
+  section or in the read-only view. It shows as "a channel you can't
+  see", as for the notices channel and in #187's follow-ups section.
+
+## Trial member follow-ups on the page
+
+Closed #187 holds most of this, built for the settings page. Its branch,
+`claude/feat-follow-ups-on-settings-page` (kept on GitHub), is stacked on
+the cancelled #185 and #186, so **take only its follow-ups work, not the
+branch**:
+
+- **Take:**
+  - `src/ffxiv/recruit/followUpSettings.ts` and its test;
+  - `web/src/followUps.ts`, `web/src/FollowUpsSection.tsx` and their
+    tests;
+  - `mentionable` on `DashboardRole` (`dashboard/access.ts`) and in
+    `test/dashboard/fakeGuilds.ts`;
+  - the follow-ups' tests in `test/dashboard/settingsApi.test.ts` and
+    the route matrix's entries in `test/dashboard/servers.test.ts`,
+    moved to the FFXIV routes.
+
+  Its commits for these: c8513b2, 54a5eda, 27a5b76 and 6cc961b.
+- **Leave:**
+  - usernames on the settings page (contrary to decision 0029);
+  - the reminders' switch;
+  - the cancelled decision 0030;
+  - the settings page edits;
+  - its README, roadmap and status text.
+- **Rewrite:**
+  - its comments citing "decision 0030", to P0's number;
+  - its routes, re-placed after #184's route split and #188, under
+    `/ffxiv/` with the `moderator` right (it had `admin`, for the
+    settings page).
+
+What the section does:
+
+- **The command's rules:**
+  - a role the viewer could ping themselves in the channel (anyone may
+    mention it, or they have Mention Everyone there), never `@everyone`,
+    checked only when the role or channel changes;
+  - 1 to 365 days;
+  - a text channel.
+- **One rule the dashboard adds**, as for the notices channel: the
+  channel must be one the viewer can send in. `config.ts` doesn't check
+  that.
+- **Saving resumes follow-ups** a refused post paused, as choosing the
+  channel with the command does.
+- **The section says** when the bot can't post there or reach the role,
+  or the role was deleted.
+
+### `/recruit config`'s removal (F2)
+
+It goes once the section has been tried live (the owner's call), in F2,
+a PR of its own after F1. Until then both set the same settings, and the
+hints name both. Pre-release, a command's shape is cheapest to change
+now. The rest of `/recruit` stays: `add`, `list`, `edit`, `resolve`,
+`snooze`, `remove`.
+
+- **The hints that name the command:**
+  - `followUpsBlockedNotice` (`subcommands/helpers.ts`) has two cases:
+    no channel set, and follow-ups paused by a refused post ("…then run
+    `/recruit config channel:` to resume"). Both point to the page, where
+    follow-ups are set up and resumed after F2. It's shown by `add` and
+    `list`, by `edit` and `snooze` through `withBlockedNotice`, and by
+    `config` itself until F2.
+  - `add`'s `days` option description.
+  - Comments: `ffxiv/recruit/storage.ts` (three),
+    `ffxiv/recruit/followUps.ts`, and `src/core/database.ts` beside a
+    merged migration. Editing a comment there is allowed; the SQL stays.
+- **Linking the page from a command.** Only `authConfigFromEnv`
+  (`dashboard/auth.ts`) reads `DASHBOARD_URL` today, once at startup for
+  the dashboard. F1 adds a small helper that gives commands the same
+  validated origin. Without a dashboard configured, a hint names "the
+  dashboard's FFXIV page" without a link.
+- **A bot without a dashboard** (local development, a self-host) can't
+  set up or resume follow-ups after F2. That's the cost of the
+  dashboard-only direction, for P0's Consequences and the owner to
+  accept.
+- **Tests F2 changes:**
+  - the expected strings in `test/ffxiv/commands/recruit.test.ts`;
+  - test names in `test/ffxiv/recruit/storage.test.ts` and
+    `followUps.test.ts`;
+  - `config`'s tests, deleted with it;
+  - the command snapshot.
+
+  The PR says so (AGENTS.md, Tests).
+
+## Lodestone news on the page
+
+Track C's design, set up on the page instead of by commands. **Wherever
+Track C says `/lodestone` (its Layout, Polling, Schema note, Events and
+Steps), read this section, and follow this plan's PR order rather than
+Track C's Steps.** Its settings, by Track C's schema:
+
+| Section part | Replaces | Behaviour |
+|---|---|---|
+| **Categories** | `/lodestone subscribe` / `unsubscribe` | Every category C0 confirms (topics, notices, maintenance, updates, status, developers; the owner's call) is offered, each off, or on with a channel and an optional role to ping. The channel is one the admin can send in (`core/postChannels.ts`, as the notices channel), and the role one they could ping, by `/recruit`'s rule. The section shows what the bot lacks in the channel: View Channel, Send Messages, and Embed Links (which `botCanPostIn` doesn't check, and the posts are embeds). |
+| **Paused categories** | Track C's "removes or disables that subscription and shows it in `/lodestone list`" | A category whose channel was deleted, or where Discord refused a post for good, is paused (`news_subscriptions.enabled = 0`), not deleted, and the section says why. Saving it with a channel resumes it, as for the follow-ups. |
+| **Region** | `/lodestone region` | The Lodestone locale (`na`, `eu`, …, as C0 confirms). |
+| **Maintenance events** | `/lodestone events` | Off, `all_worlds` (the recommended default once on), `game` or `everything`, and the server's data center if set. It warns when the bot lacks Create Events. |
+| **Other announcements** | `/lodestone announcements` | `off`, `manual` or `auto` (C4 and C5). |
+| **Send a test post** | `/lodestone latest` | Posts the newest item of a category in its channel, to check the setup. It **pings no one** (no role mention, `allowedMentions` empty), isn't recorded in `news_deliveries`, and is limited to one per category a minute per server. |
+| **What's happened** | `/lodestone list`'s counts | How many automatic events were later corrected or deleted (C5's evidence for `auto`). |
+| **Moderators can see this section** | (none) | A toggle, the admins', off by default: on, the server's moderators see the section read-only (the settings, not the controls). |
+
+**Schema changes to Track C's block** (C2's migration, noted there too):
+
+- `news_subscriptions.enabled INTEGER NOT NULL DEFAULT 1`, for paused
+  categories;
+- `news_guild_settings.moderators_see INTEGER NOT NULL DEFAULT 0`, for
+  the moderators' toggle.
+
+Still in Discord, for members:
+
+- the posts themselves (embeds, the role ping above the embed);
+- C4's **Create event** button and form, and C5's **Fix times** and
+  **Remove event** buttons, which check the clicker's permissions in
+  code.
+
+These are actions on a post where it is, not settings.
+
+### The event for automations later
+
+- **Posting isn't a listener.** The poller, a scheduled check, posts and
+  records deliveries itself, awaited and with the check's `AbortSignal`.
+  That way `stopScheduler` waits for sends under way, and nothing touches
+  the database after it closes (AGENTS.md; Track C's Polling).
+- **A thin hook after a delivery is recorded:** an in-process notifier
+  (`src/ffxiv/lodestone/newsEvents.ts`, synchronous like
+  `core/liveUpdates.ts`), with no listener yet.
+- **Later, the trigger:** a `lodestone_posted` trigger listens there and
+  only starts automation runs, which the runner sends in its own check.
+  It needs no change to the poller, and it comes with its own record.
+
+## Decision records
+
+- **P0, a record for the page and Lodestone** (proposed, the Why the
+  owner's), in F0:
+  - an FFXIV page in `/app` for a server's FFXIV features, each a
+    section with its own right;
+  - Lodestone set up on the dashboard only;
+  - `/recruit config` replaced by the page's section after a live try,
+    and a bot without a dashboard unable to set up follow-ups then;
+  - Lodestone its own feature, emitting an event for automations later.
+
+  It agrees with 0028, which already says features like Lodestone stay
+  their own and "may later emit a trigger", and supersedes nothing.
+- **Track C's planned record** (fetching from an outside service, and
+  creating Discord scheduled events: both firsts) stays, in C2's PR as
+  planned.
+
+## Suggested pull request order
+
+Each passes `scripts/check.sh` on its own, updates the README, roadmap
+and `docs/status.md`, and has a Deploys line.
+
+1. **F0, docs:** the P0 record. Track C's Commands, Layout and Steps
+   already point to this plan. Deploys: Markdown only.
+2. **F1, the page and follow-ups:**
+   - the FFXIV page shell (route, navigation, `pages.ffxiv`);
+   - the follow-ups section, from #187's files (above), under `/ffxiv/`
+     with the `moderator` right;
+   - the commands' link helper;
+   - `/recruit config` kept, the hints naming the page too.
+
+   Deploys: restarts the bot, publishes the site, and re-registers
+   `/recruit`, as `add`'s `days` description changes (and the command
+   snapshot with it).
+3. **F2, `/recruit config` removed**, once the owner has tried F1's
+   section live: the subcommand, and the hints, comments and tests above.
+   Deploys: restarts the bot and re-registers `/recruit`.
+4. **C0, verify (docs and fixtures):**
+   - the other categories and locales;
+   - where a post body comes from;
+   - the Atom fallback;
+   - the news API's terms and rate limits.
+
+   Real responses saved as fixtures. Deploys: no runtime change.
+5. **C1, the source client** with a stubbed `fetch` and the fixtures.
+   Deploys: restarts the bot; nothing calls it yet.
+6. **C2, storage, poller and posts:**
+   - the migration, with the two columns above;
+   - the poller as a scheduled check (once per locale, never per server,
+     no backlog flood, deliveries recorded, posting awaited);
+   - the embed builder;
+   - the notifier hook (`newsEvents.ts`).
+
+   Includes Track C's record. Deploys: restarts the bot; no server
+   subscribes until C2b.
+7. **C2b, the Lodestone section:** categories (paused ones included),
+   region, the test post and the moderators' toggle on the FFXIV page,
+   with its routes. Deploys: restarts the bot and publishes the site.
+8. **C3, maintenance events:**
+   - the classifier;
+   - the create, edit, skip and dismiss rules;
+   - the section's events setting;
+   - Create Events in the README's invite permissions.
+
+   Deploys: both.
+9. **C4 and C5 as Track C has them:** the manual and auto announcement
+   modes, with the buttons in Discord and the modes on the page.
+   Deploys: both.
+
+## Open question for the owner
+
+**The page's name** in the navigation and its heading. Suggestions:
+
+- **FFXIV**: short, and how the community writes it.
+- **Final Fantasy XIV**: spelt out, for members who don't play.
+- **Eorzea**: the game's world, a little more flavour.
+- **Free Company**: about the group rather than the game, if the page
+  grows FC tools beyond Lodestone.
+- **FC & Lodestone**: says what's there, at the cost of a longer label.
+
+The route stays `/app/servers/<id>/ffxiv` whatever the label.

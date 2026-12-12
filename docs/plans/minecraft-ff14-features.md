@@ -722,6 +722,8 @@ Where a post's **body** comes from is still open: no item carried one; topics ha
 
 ### Layout
 
+**Changed (2026-12-11):** no `src/ffxiv/commands/lodestone.ts`: Lodestone is set up on the FFXIV page in `/app` ([`ffxiv-page.md`](ffxiv-page.md)), its routes in the dashboard. Wherever this track says `/lodestone`, read that page's Lodestone section.
+
 ```
 src/ffxiv/lodestone/
   source.ts          # NewsSource interface + NewsItem type
@@ -744,6 +746,8 @@ src/ffxiv/commands/lodestone.ts
 - Record each delivery per server so a restart mid-batch neither repeats nor skips a post.
 
 ### Schema
+
+**Changed (2026-12-11):** [`ffxiv-page.md`](ffxiv-page.md) adds `news_subscriptions.enabled INTEGER NOT NULL DEFAULT 1` (a paused category, rather than deleting it) and `news_guild_settings.moderators_see INTEGER NOT NULL DEFAULT 0` (the moderators' read-only toggle) to C2's migration, and the settings are set on the FFXIV page, not by a command.
 
 One new migration appended to `MIGRATIONS`.
 
@@ -800,6 +804,8 @@ CREATE TABLE news_events (
 Prune `news_items` and `news_deliveries` older than a few months so the tables stay small.
 
 ### Commands
+
+**Replaced (2026-12-11):** Lodestone is set up on the dashboard only, on an FFXIV page in `/app`, with no `/lodestone` command; [`ffxiv-page.md`](ffxiv-page.md) says where each setting below goes. The table stays as the list of what the page must cover.
 
 `/lodestone`, guild-only, default permission Manage Server. Replies are ephemeral (CLAUDE.md: replies about settings), except `latest`, which posts the post's embed.
 
@@ -875,6 +881,8 @@ The parser is a pure function over post text, tested with fixtures of real posts
 Both modes need buttons and forms that keep working after a bot restart, so `src/core/events/interactionCreate.ts` must route `isButton()` and `isModalSubmit()` by a custom-ID prefix. Put that routing after the autocomplete branch and outside the cooldown (which applies to slash commands only), with the same logged, self-catching error handling. Buttons check the clicker's permissions in code, because a button has no `setDefaultMemberPermissions`.
 
 ### Steps
+
+**Replaced (2026-12-11):** build in the order of [`ffxiv-page.md`](ffxiv-page.md)'s Suggested pull request order, which drops the `/lodestone` command and adds the FFXIV page's Lodestone section (C2b); the steps below stay as the scope of each C-step.
 
 - **C0. Verify the remaining unknowns**: the other categories and locales, where a post body comes from, and the Atom fallback. Save real responses as fixtures (the 2026-11-20 maintenance list above is a good start), and correct this section.
 - **C1. Source client and normalisation**, tested with a stubbed `fetch` and the fixtures.

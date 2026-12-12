@@ -2028,10 +2028,14 @@ them ahead of items 5 and 6.
    the bot pausing).
    Then **Lodestone news and scheduled events**
    ([Track C](plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)).
-   The owner's direction (2026-12-11): an FFXIV page in `/app` houses the
-   FFXIV features, Lodestone among them, and Lodestone uses the
-   automations' code if that doesn't add much complexity; otherwise the
-   paths are laid out for the owner first. `/recruit` stays its own
+   Planned in [`plans/ffxiv-page.md`](plans/ffxiv-page.md) (the owner's
+   calls, 2026-12-11): an FFXIV page in `/app` houses the FFXIV
+   features, Lodestone among them, set up on the dashboard only (no
+   `/lodestone` command), and the page takes over `/recruit config`.
+   Lodestone is its own feature, its poller telling new posts to an
+   in-process event that a `lodestone_posted` automation trigger can
+   listen to later (path 3: the automations are built around members, so
+   routing news through them now would mean reworking their runs). `/recruit` stays its own
    feature, not an automation template: trial members may not be in the
    Discord server (Discord is optional, the owner's rule).
 5. **File or audio attachments on reminders** (bundled sounds or user
@@ -2149,8 +2153,8 @@ runtime dependency is the owner's decision.
   covers it while there are no users or releases.
 - Dependabot version updates (`.github/dependabot.yml`); security updates
   are already on.
-- The rest of the web dashboard (D2 onwards: editing reminders, Lodestone
-  and collections), after the tracks in Next up:
+- The rest of the web dashboard (D2 onwards: editing reminders and
+  collections; Lodestone's page is in Next up, `plans/ffxiv-page.md`), after the tracks in Next up:
   [Track D](plans/minecraft-ff14-features.md#track-d-web-dashboard)
   says why it waits and what it needs (its libraries being the owner's
   decision). Before D2, from reviewing decision 0012's consequences
