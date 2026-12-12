@@ -1920,6 +1920,15 @@ Later item), not a follow-up.
   Server gate was the only check, so a member with Manage Server alone
   loses `/recruit` while the server's switch is off. Not yet tried on a
   live server.
+- **The FFXIV page's follow-ups routes** (2026-12-12, F1a of
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md), decision 0030).
+  `GET`/`POST /api/servers/<id>/ffxiv/follow-ups` for the server's
+  moderators (`dashboard/ffxivRoutes.ts`), by `/recruit config`'s rules
+  plus a channel the moderator can send in, from #187's closed branch
+  (`ffxiv/recruit/followUpSettings.ts`), moved from the settings page's
+  admins to the moderators; a save asks Discord afresh and resumes paused
+  follow-ups. `GET /api/servers/<id>` gains `pages.ffxiv`. Not tried
+  live; no page uses the routes until F1b.
 
 ## Next up
 
@@ -2049,9 +2058,9 @@ them ahead of items 5 and 6.
    Discord server (Discord is optional, the owner's rule). F0, its
    decision record (0030), is accepted; the page is named FFXIV. F0b,
    `/recruit` by the moderator tier, is done (Done above). F1, the page
-   and the follow-ups section, goes in three PRs: F1a, the bot's routes
-   (under way), F1b, the page in `/app`, and F1c, the commands' hints
-   and link to it.
+   and the follow-ups section, goes in three PRs: F1a, the bot's routes,
+   is done (Done above). Next is F1b, the page in `/app`, then F1c, the
+   commands' hints and link to it.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),

@@ -4,9 +4,10 @@ import { botCanPostIn, canPost, type ChannelChoice, type PostChannelsGuild } fro
 import { DEFAULT_FOLLOW_UP_DAYS, MAX_FOLLOW_UP_DAYS, MIN_FOLLOW_UP_DAYS, type RecruitSettings } from './storage.ts';
 
 // Trial member follow-ups as the FFXIV page sets them (decision 0030), for
-// the server's moderators, by /recruit config's rules: a text channel the
-// moderator can post in, a role they could ping themselves (never
-// @everyone), 1 to 365 days. Choosing the channel resumes follow-ups paused
+// the server's moderators, by /recruit config's rules (a text channel, a
+// role they could ping themselves, never @everyone, 1 to 365 days), and a
+// channel they can send in, which the command doesn't check, as for the
+// notices channel. Choosing the channel resumes follow-ups paused
 // by a refused post, as the command does (storage.ts's setRecruitSettings).
 
 /** What this uses of a role; discord.js's Role fits it. */
