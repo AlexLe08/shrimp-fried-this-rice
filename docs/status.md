@@ -15,4 +15,6 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Next: Lodestone news (Track C) on an FFXIV page in `/app`, using the
   automations' code where that's simple; the paths go to the owner
   first (roadmap's Next up, item 4).
-- Open questions: decision 0029's Why.
+- Open questions: none. Before #188 deploys, the owner checks the latest
+  off-VM copy of `bot.db` for servers with chosen usernames roles or
+  Manage Server allowed (decision 0029's Consequences).

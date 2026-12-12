@@ -1,6 +1,6 @@
 # 0029: Who sees usernames on the collections page follows the server's tiers
 
-Status: Proposed · 2026-12-11
+Status: Accepted · 2026-12-11
 
 ## Context
 
@@ -40,7 +40,7 @@ Members' usernames on the collections page go to the server's moderators,
 its admins included, by the server settings' tiers; no one in timeout. The
 owner's own setting, its page, its routes and its tables go.
 
-**Why:** TODO(Alex)
+**Why:** Moderators and admins as defined by the server owner will likely need to know a user's actual username and not just the server nickname for various reasons, this could be for editing purposes where a server nickname might be the same between members, so username can be used here. This option makes it possible over just the admin tier. Ideally we're also not keeping two lists of trusted roles when one list can serve as the main source of truth for moderators and admins.
 
 ## Consequences
 
@@ -50,7 +50,16 @@ owner's own setting, its page, its routes and its tables go.
 - Migration 13 drops `collection_username_roles` and
   `collection_guild_settings` (not additive; agreed with the owner on
   2026-12-11), so a server's choices are lost: what each server's
-  moderators see changes on the deploy, without a notice.
+  moderators see changes on the deploy, without a notice. The chosen
+  roles aren't made moderator roles, which would also let them edit
+  members' entries. Instead, before the deploy, the owner checks the
+  latest off-VM copy of `bot.db` (`ORACLE_CLOUD_DEPLOYMENT.md` section
+  11) for servers with chosen roles or Manage Server allowed, and makes
+  those roles moderator roles afterwards where they should keep seeing
+  usernames. The snapshot the bot saves before migrating keeps the old
+  tables, should a server's choices be needed again.
+- `collectionSettings` (below) is temporary: the roadmap's Later list
+  tracks its removal.
 - `GET`/`POST /api/servers/<id>/collection-settings` go, and with them the
   dashboard's `owner` route level, which had no other route; the
   `ServerRights.owner` right goes too. A page for the owner alone would
