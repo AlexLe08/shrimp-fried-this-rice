@@ -122,8 +122,36 @@ describe('servers', () => {
 		expect(text).toContain('<a href="/servers/g1">Shrimp Hall</a>');
 		expect(text).toContain('<a href="/servers/g1/minecraft">Minecraft servers</a>');
 		expect(text).toContain('<a href="/app/servers/g1/settings">Settings</a>');
+		expect(text).toContain('<a href="/app/servers/g1/automations">Automations</a>');
+		expect(text).toContain('<a href="/app/servers/g1/ffxiv">FFXIV</a>');
 		// With no collection yet, to create the first (B8e).
 		expect(text).toContain('<a href="/app/servers/g1/collections">Collections</a>');
+	});
+
+	it("lists a server where the user is a moderator by role, its name linking the FFXIV page, none of the admins' (decision 0030)", async () => {
+		setRoles('g1', { moderator: ['r-mod'] });
+		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: false }, {}, { roles: { u1: ['r-mod'] } })]);
+
+		const text = await (await app.request('/servers', { headers: signedIn() })).text();
+
+		expect(text).toContain('<a href="/app/servers/g1/ffxiv">Shrimp Hall</a> (FFXIV)');
+		expect(text).not.toContain('/servers/g1/minecraft');
+		expect(text).not.toContain('/app/servers/g1/settings');
+		expect(text).not.toContain('/app/servers/g1/automations');
+		expect(text).not.toContain('/app/servers/g1/collections');
+	});
+
+	it('lists a moderator their accounts first where the server has a Minecraft server, then FFXIV and collections', async () => {
+		setRoles('g1', { moderator: ['r-mod'] });
+		testBridge();
+		createCollection('g1', 'FF14 Mounts', NOW);
+		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: false }, {}, { roles: { u1: ['r-mod'] } })]);
+
+		const text = await (await app.request('/servers', { headers: signedIn() })).text();
+
+		expect(text).toMatch(
+			/<a href="\/servers\/g1\/minecraft\/accounts">Shrimp Hall<\/a> \(My Minecraft accounts\)\s*· <a href="\/app\/servers\/g1\/ffxiv">FFXIV<\/a>\s*· <a href="\/app\/servers\/g1\/collections">Collections<\/a>/,
+		);
 	});
 
 	it('leaves out a server where the user has Manage Server alone, which it does not count as admin', async () => {

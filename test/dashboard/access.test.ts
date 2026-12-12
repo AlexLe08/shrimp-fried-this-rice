@@ -284,6 +284,26 @@ describe('serversWithRights', () => {
 		]);
 	});
 
+	it('lists a server where the user is a moderator by role, for the FFXIV page (decision 0030)', async () => {
+		setRoles('g1', { moderator: ['r-mod'] });
+		const access = serverAccess(
+			fakeClient([fakeGuild('g1', 'Alpha', { u1: false }, {}, { roles: { u1: ['r-mod'] } })]),
+		);
+
+		await expect(access.serversWithRights('u1')).resolves.toEqual([
+			{
+				id: 'g1',
+				name: 'Alpha',
+				admin: false,
+				moderator: true,
+				changeAdmins: false,
+				seeUsernames: true,
+				inTimeout: false,
+				avatarUrl: avatar('u1'),
+			},
+		]);
+	});
+
 	it('adds a server where the user is only a member when the caller picks it', async () => {
 		const access = serverAccess(
 			fakeClient([
