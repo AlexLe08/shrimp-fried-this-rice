@@ -9,8 +9,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Issue: none
 - Branch: `claude/feat-usernames-by-tiers`: who sees usernames on the
   collections page follows the admin and moderator tiers, the owner's
-  setting, page, routes and tables gone (decision 0029, proposed; its
-  Why is the owner's). Finished; the PR waits on review.
+  setting, page, routes and tables gone (decision 0029, accepted
+  with the owner's Why). Finished; the PR waits on review.
 - Done: #184, the refactor series' last, the last change on `main`.
 - Next: Lodestone news (Track C) on an FFXIV page in `/app`, using the
   automations' code where that's simple; the paths go to the owner
