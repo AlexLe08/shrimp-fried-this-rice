@@ -1911,6 +1911,15 @@ Later item), not a follow-up.
   and right went with its last routes. `collectionSettings` stays in a
   server's pages, always false, for a site built before this. Not tried
   live.
+- **`/recruit` by the server's moderator tier** (2026-12-12, F0b of
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md), decision 0030). Every
+  subcommand checks `tiersOf` in code, as `/collectionadmin` does: the
+  owner, Administrators, the admin and moderator roles, and Manage Server
+  only while the server counts it. Anyone else is refused ephemerally,
+  and the name autocomplete offers them nothing. Before, Discord's Manage
+  Server gate was the only check, so a member with Manage Server alone
+  loses `/recruit` while the server's switch is off. Not yet tried on a
+  live server.
 
 ## Next up
 
@@ -2038,10 +2047,9 @@ them ahead of items 5 and 6.
    routing news through them now would mean reworking their runs). `/recruit` stays its own
    feature, not an automation template: trial members may not be in the
    Discord server (Discord is optional, the owner's rule). F0, its
-   decision record (0030), is accepted; the page is named FFXIV. Next is
-   F0b, every `/recruit` subcommand checking the moderator tier in code
-   (the owner, 2026-12-12), then F1, the page and the follow-ups
-   section.
+   decision record (0030), is accepted; the page is named FFXIV. F0b,
+   `/recruit` by the moderator tier, is done (Done above). Next is F1,
+   the page and the follow-ups section.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),

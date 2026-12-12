@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { PermissionFlagsBits } from 'discord.js';
+import { MessageFlags, PermissionFlagsBits } from 'discord.js';
 import recruitCommand from '../../../src/ffxiv/commands/recruit.ts';
 import {
 	addRecruit,
@@ -15,12 +15,14 @@ import {
 import { __resetForTests } from '../../../src/core/database.ts';
 import { createMockInteraction, replyContent, type MockOptionsConfig } from '../../mockInteraction.ts';
 import { createMockGuild, createMockGuildChannel } from '../../mocks.ts';
+import { setRoles } from '../../settings/roles.ts';
 
 const NOW = Date.UTC(2026, 10, 21, 12);
 
 beforeEach(() => {
 	__resetForTests();
 	vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+	setRoles('g1', { admin: ['r-admin'], moderator: ['r-mod'] });
 });
 
 afterEach(() => {
@@ -29,10 +31,33 @@ afterEach(() => {
 
 type Guild = ReturnType<typeof createMockGuild>;
 
-async function run(
+// Who runs the command, for the server's tiers (decision 0030): by default a
+// member with the moderator role r-mod; the rest by the roles r-admin and r-mod.
+type Who = 'moderator role' | 'admin role' | 'administrator' | 'manage server' | 'timed out' | 'plain';
+
+function member(who: Who = 'moderator role') {
+	const permissions: Record<Who, bigint[]> = {
+		'moderator role': [],
+		'admin role': [],
+		administrator: [PermissionFlagsBits.Administrator, PermissionFlagsBits.ManageGuild],
+		'manage server': [PermissionFlagsBits.ManageGuild],
+		'timed out': [PermissionFlagsBits.Administrator, PermissionFlagsBits.ManageGuild],
+		plain: [],
+	};
+	const roles = who === 'moderator role' ? ['r-mod'] : who === 'admin role' ? ['r-admin'] : [];
+	return {
+		id: 'mod1',
+		roles: { cache: new Set(roles) },
+		permissions: { has: (bit: bigint) => permissions[who].includes(bit) },
+		isCommunicationDisabled: () => who === 'timed out',
+	};
+}
+
+function interactionFor(
 	subcommand: string,
 	options: Omit<MockOptionsConfig, 'subcommand'> = {},
 	guild: Guild = createMockGuild(),
+	who: Who = 'moderator role',
 ) {
 	const interaction = createMockInteraction({
 		inCachedGuild: true,
@@ -40,6 +65,15 @@ async function run(
 		user: { id: 'mod1', username: 'mod' },
 		options: { subcommand, ...options },
 	});
+	return Object.assign(interaction, { member: member(who) });
+}
+
+async function run(
+	subcommand: string,
+	options: Omit<MockOptionsConfig, 'subcommand'> = {},
+	guild: Guild = createMockGuild(),
+) {
+	const interaction = interactionFor(subcommand, options, guild);
 	await recruitCommand.execute(interaction as never);
 	return replyContent(interaction);
 }
@@ -72,7 +106,7 @@ describe('/recruit', () => {
 	});
 
 	it('replies ephemerally', async () => {
-		const interaction = createMockInteraction({ guild: createMockGuild(), options: { subcommand: 'list' } });
+		const interaction = interactionFor('list');
 		await recruitCommand.execute(interaction as never);
 		expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({ flags: expect.anything() }));
 	});
@@ -376,12 +410,15 @@ describe('/recruit config', () => {
 	});
 
 	it("falls back to the moderator's server-wide permissions when the channel isn't cached", async () => {
-		const interaction = createMockInteraction({
-			inCachedGuild: true,
-			guild: createMockGuild(),
-			memberPermissions: { has: (permission) => permission !== PermissionFlagsBits.MentionEveryone },
-			options: { subcommand: 'config', channels: {}, roles: { role: unmentionable } },
-		});
+		const interaction = Object.assign(
+			createMockInteraction({
+				inCachedGuild: true,
+				guild: createMockGuild(),
+				memberPermissions: { has: (permission) => permission !== PermissionFlagsBits.MentionEveryone },
+				options: { subcommand: 'config', channels: {}, roles: { role: unmentionable } },
+			}),
+			{ member: member() },
+		);
 		setRecruitSettings('g1', { channelId: 'c-uncached' });
 
 		await recruitCommand.execute(interaction as never);
@@ -401,14 +438,17 @@ describe('/recruit config', () => {
 });
 
 describe('/recruit name autocomplete', () => {
-	async function autocomplete(focused: string, inCachedGuild = true) {
-		const interaction = createMockInteraction({
-			isAutocomplete: true,
-			isChatInputCommand: false,
-			inCachedGuild,
-			guild: createMockGuild(),
-			focused,
-		});
+	async function autocomplete(focused: string, inCachedGuild = true, who: Who = 'moderator role') {
+		const interaction = Object.assign(
+			createMockInteraction({
+				isAutocomplete: true,
+				isChatInputCommand: false,
+				inCachedGuild,
+				guild: createMockGuild(),
+				focused,
+			}),
+			{ member: member(who) },
+		);
 		await recruitCommand.autocomplete(interaction as never);
 		return interaction.respond.mock.calls[0]?.[0] as { name: string; value: string }[];
 	}
@@ -431,5 +471,60 @@ describe('/recruit name autocomplete', () => {
 	it('offers nothing outside a server', async () => {
 		addOpen('Alex Le');
 		expect(await autocomplete('', false)).toEqual([]);
+	});
+
+	it('offers no names to someone the moderator tier refuses, as Manage Server alone', async () => {
+		addOpen('Alex Le');
+		expect(await autocomplete('', true, 'manage server')).toEqual([]);
+	});
+});
+
+// Decision 0030: Discord's gate decides who sees /recruit; the server's
+// moderator tier, as on the FFXIV page, decides who may use it.
+describe('/recruit tiers', () => {
+	it.each(['moderator role', 'admin role', 'administrator'] as const)('lets %s add a trial member', async (who) => {
+		await recruitCommand.execute(interactionFor('add', { strings: { name: 'Alex Le' } }, undefined, who) as never);
+
+		expect(getOpenRecruitByName('g1', 'Alex Le')).toBeDefined();
+	});
+
+	it('lets Manage Server in once the server counts it as an admin', async () => {
+		setRoles('g1', { manageServerIsAdmin: true });
+
+		await recruitCommand.execute(
+			interactionFor('add', { strings: { name: 'Alex Le' } }, undefined, 'manage server') as never,
+		);
+
+		expect(getOpenRecruitByName('g1', 'Alex Le')).toBeDefined();
+	});
+
+	it.each(['manage server', 'plain', 'timed out'] as const)(
+		'refuses %s, changing nothing, naming the settings page',
+		async (who) => {
+			const interaction = interactionFor('add', { strings: { name: 'Alex Le' } }, undefined, who);
+
+			await recruitCommand.execute(interaction as never);
+
+			expect(getOpenRecruitByName('g1', 'Alex Le')).toBeUndefined();
+			expect(replyContent(interaction)).toContain('server settings page');
+			expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({ flags: MessageFlags.Ephemeral }));
+		},
+	);
+
+	// Every subcommand, so one routed around the check fails here.
+	it.each(['add', 'list', 'edit', 'resolve', 'snooze', 'remove', 'config'])('refuses %s', async (subcommand) => {
+		addOpen('Alex Le');
+		const interaction = interactionFor(
+			subcommand,
+			{ strings: { name: 'Alex Le', outcome: 'promoted' }, integers: { days: 10 } },
+			undefined,
+			'manage server',
+		);
+
+		await recruitCommand.execute(interaction as never);
+
+		expect(replyContent(interaction)).toContain("for this server's moderators and admins");
+		expect(getOpenRecruits('g1')).toHaveLength(1);
+		expect(getRecruitSettings('g1')).toBeUndefined();
 	});
 });
