@@ -88,6 +88,7 @@ function serverLinks(server: ServerListItem): { label: string; href: string }[] 
 // before, and anyone else's says which page it is.
 function serverItem(server: ServerListItem): Page {
 	const [first, ...rest] = serverLinks(server);
+	// Unreached while serversWithRights lists only servers with a page for the user; kept so one without lists nothing.
 	if (!first) return html``;
 	const named = server.admin ? '' : html` (${first.label})`;
 	return html`<li>
@@ -105,8 +106,8 @@ export function serversPage(servers: ServerListItem[]): Page {
 				servers.length === 0
 					? html`<p>
 							No servers to show. This lists the servers the bot is in where you're an admin or a moderator (the
-							server's owner, Administrators, and members with an admin or moderator role), can link your Minecraft
-							account to a Minecraft server it has, or can open a collection it has.
+							server's owner, Administrators, members with an admin or moderator role, and Manage Server if the server
+							counts it), can link your Minecraft account to a Minecraft server it has, or can open a collection it has.
 						</p>`
 					: html`<ul>
 							${servers.map(serverItem)}
