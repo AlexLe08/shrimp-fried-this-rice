@@ -44,7 +44,7 @@ export default {
 			),
 	async execute(interaction) {
 		const settings = getRecruitSettings(interaction.guildId);
-		const blocked = followUpsBlockedNotice(settings);
+		const blocked = followUpsBlockedNotice(interaction.guildId, settings);
 		const recruits = getOpenRecruits(interaction.guildId);
 		if (recruits.length === 0) {
 			await replyEphemeral(

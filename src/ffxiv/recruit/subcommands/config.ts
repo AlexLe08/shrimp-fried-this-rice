@@ -91,7 +91,7 @@ export default {
 				await replyEphemeral(interaction, 'Not set up yet: `/recruit config channel:` picks where follow-ups go.');
 				return;
 			}
-			const blocked = followUpsBlockedNotice(settings);
+			const blocked = followUpsBlockedNotice(interaction.guildId, settings);
 			await replyEphemeral(interaction, describeSettings(settings) + (blocked ? `\n\n${blocked}` : ''));
 			return;
 		}

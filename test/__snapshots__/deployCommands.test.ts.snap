@@ -503,7 +503,7 @@ exports[`deploy-commands > registers the same command definitions 1`] = `
             "type": 3,
           },
           {
-            "description": "Days until the follow-up (default: the server's, set by /recruit config)",
+            "description": "Days until the follow-up (default: the server's, set on the FFXIV page or by /recruit config)",
             "max_value": 365,
             "min_value": 1,
             "name": "days",

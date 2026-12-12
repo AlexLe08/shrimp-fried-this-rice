@@ -239,6 +239,35 @@ describe('/recruit resolve, snooze and remove', () => {
 	});
 });
 
+// Decision 0030: the FFXIV page sets follow-ups up too, so the hints name it,
+// linked where the bot has a dashboard.
+describe('/recruit hints naming the FFXIV page', () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
+
+	it("links the server's FFXIV page where the bot has a dashboard", async () => {
+		vi.stubEnv('DASHBOARD_URL', 'https://dash.example');
+
+		const reply = await run('add', { strings: { name: 'A' } });
+
+		expect(reply).toContain(
+			"Follow-ups aren't posted until a channel is set, on the dashboard's [FFXIV page](<https://dash.example/app/servers/g1/ffxiv>) or with `/recruit config channel:`.",
+		);
+	});
+
+	it('names the page without a link where it has none, and in the paused hint', async () => {
+		vi.stubEnv('DASHBOARD_URL', '');
+		setRecruitSettings('g1', { channelId: 'c1' });
+		pauseRecruitFollowUps('g1', 'c1');
+
+		const reply = await run('list');
+
+		expect(reply).toContain("then save it on the dashboard's FFXIV page or run `/recruit config channel:` to resume.");
+		expect(reply).not.toContain('](');
+	});
+});
+
 describe('/recruit edit and snooze, when follow-ups are held back', () => {
 	it('say so when the date changes', async () => {
 		addOpen('Alex Le');

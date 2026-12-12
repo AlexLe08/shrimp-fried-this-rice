@@ -14,6 +14,7 @@ import {
 	type RecruitSettings,
 } from '../storage.ts';
 import { replyEphemeral } from '../../../core/discord.ts';
+import { dashboardLink } from '../../../core/dashboardUrl.ts';
 import type { GuildCommandInteraction } from '../../../core/types/command.ts';
 
 // One /recruit subcommand: its definition beside its handler. `recruit.ts`
@@ -64,22 +65,28 @@ export async function findRecruit(interaction: GuildCommandInteraction): Promise
 	return recruit ?? null;
 }
 
+// Where follow-ups are set up besides /recruit config, which goes once the
+// page has been tried live (decision 0030).
+function ffxivPage(guildId: string): string {
+	return `the dashboard's ${dashboardLink('FFXIV page', `/app/servers/${guildId}/ffxiv`)}`;
+}
+
 /**
  * Why follow-ups won't be posted in this server, if they won't: no settings
  * yet, or paused after a failed post (src/ffxiv/recruit/followUps.ts).
  */
-export function followUpsBlockedNotice(settings: RecruitSettings | undefined): string | null {
+export function followUpsBlockedNotice(guildId: string, settings: RecruitSettings | undefined): string | null {
 	if (!settings) {
-		return "⚠️ Follow-ups aren't posted until a channel is set with `/recruit config channel:`.";
+		return `⚠️ Follow-ups aren't posted until a channel is set, on ${ffxivPage(guildId)} or with \`/recruit config channel:\`.`;
 	}
 	if (!settings.enabled) {
-		return `⚠️ Follow-ups are paused: I couldn't post in <#${settings.channel_id}>. Give me View Channel and Send Messages there, or pick another channel, then run \`/recruit config channel:\` to resume.`;
+		return `⚠️ Follow-ups are paused: I couldn't post in <#${settings.channel_id}>. Give me View Channel and Send Messages there, or pick another channel, then save it on ${ffxivPage(guildId)} or run \`/recruit config channel:\` to resume.`;
 	}
 	return null;
 }
 
 // A reply about when a follow-up comes, with why it won't, if it won't.
 export function withBlockedNotice(guildId: string, reply: string): string {
-	const blocked = followUpsBlockedNotice(getRecruitSettings(guildId));
+	const blocked = followUpsBlockedNotice(guildId, getRecruitSettings(guildId));
 	return blocked ? `${reply}\n\n${blocked}` : reply;
 }
