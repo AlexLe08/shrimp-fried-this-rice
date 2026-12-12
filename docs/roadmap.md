@@ -2038,8 +2038,10 @@ them ahead of items 5 and 6.
    routing news through them now would mean reworking their runs). `/recruit` stays its own
    feature, not an automation template: trial members may not be in the
    Discord server (Discord is optional, the owner's rule). F0, its
-   decision record (0030), is proposed, waiting on the owner's Why; next
-   is F1, the page and the follow-ups section.
+   decision record (0030), is accepted; the page is named FFXIV. Next is
+   F0b, every `/recruit` subcommand checking the moderator tier in code
+   (the owner, 2026-12-12), then F1, the page and the follow-ups
+   section.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),
@@ -2057,6 +2059,11 @@ them ahead of items 5 and 6.
    is pre-release.
 
 ## Later (candidates, unordered)
+
+- **Some of `/collectionadmin` dashboard-only** (the owner, 2026-12-12),
+  as 0030 does for `/recruit config`: which subcommands move to the
+  collections page and which stay in Discord is to be worked out with
+  the owner first, likely with a record.
 
 - Remove `collectionSettings` from `GET /api/servers/<id>`'s pages once
   the site published with decision 0029 is live: it's always false, kept

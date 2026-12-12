@@ -24,10 +24,10 @@ Second round, answering the plan's open questions:
 - **The page's name** is **FFXIV** (2026-12-12), in the navigation and
   its heading, from the suggestions FFXIV, Final Fantasy XIV, Eorzea,
   Free Company, and FC & Lodestone.
-- **The follow-ups' settings follow the moderator tier** (2026-12-12),
-  on the page and, until F2, in `/recruit config` too: the admins and
-  moderator roles, Manage Server only while the server's switch is on
-  (decision 0030's Consequences).
+- **`/recruit` follows the moderator tier** (2026-12-12), on the page
+  and in every subcommand: the admins and moderator roles, Manage Server
+  only while the server's switch is on (decision 0030's Consequences).
+  The command's check is a PR of its own before F1 (F0b below).
 
 First round:
 
@@ -264,31 +264,33 @@ and `docs/status.md`, and has a Deploys line.
 
 1. **F0, docs:** the P0 record (0030). Track C's Commands, Layout and Steps
    already point to this plan. Deploys: Markdown only.
-2. **F1, the page and follow-ups:**
+2. **F0b, `/recruit` checks the moderator tier:** every subcommand
+   checks `tiersOf` in code, as `/collectionadmin` does, refusing
+   ephemerally otherwise. Deploys: restarts the bot; no command data
+   changes.
+3. **F1, the page and follow-ups:**
    - the FFXIV page shell (route, navigation, `pages.ffxiv`);
    - the follow-ups section, from #187's files (above), under `/ffxiv/`
      with the `moderator` right;
    - the commands' link helper;
-   - `/recruit config` kept, the hints naming the page too, and checking
-     the moderator tier in code (`tiersOf`, as `/collectionadmin` does;
-     0030's Consequences).
+   - `/recruit config` kept, the hints naming the page too.
 
    Deploys: restarts the bot, publishes the site, and re-registers
    `/recruit`, as `add`'s `days` description changes (and the command
    snapshot with it).
-3. **F2, `/recruit config` removed**, once the owner has tried F1's
+4. **F2, `/recruit config` removed**, once the owner has tried F1's
    section live: the subcommand, and the hints, comments and tests above.
    Deploys: restarts the bot and re-registers `/recruit`.
-4. **C0, verify (docs and fixtures):**
+5. **C0, verify (docs and fixtures):**
    - the other categories and locales;
    - where a post body comes from;
    - the Atom fallback;
    - the news API's terms and rate limits.
 
    Real responses saved as fixtures. Deploys: no runtime change.
-5. **C1, the source client** with a stubbed `fetch` and the fixtures.
+6. **C1, the source client** with a stubbed `fetch` and the fixtures.
    Deploys: restarts the bot; nothing calls it yet.
-6. **C2, storage, poller and posts:**
+7. **C2, storage, poller and posts:**
    - the migration, with the two columns above;
    - the poller as a scheduled check (once per locale, never per server,
      no backlog flood, deliveries recorded, posting awaited);
@@ -297,16 +299,16 @@ and `docs/status.md`, and has a Deploys line.
 
    Includes Track C's record. Deploys: restarts the bot; no server
    subscribes until C2b.
-7. **C2b, the Lodestone section:** categories (paused ones included),
+8. **C2b, the Lodestone section:** categories (paused ones included),
    region, the test post and the moderators' toggle on the FFXIV page,
    with its routes. Deploys: restarts the bot and publishes the site.
-8. **C3, maintenance events:**
+9. **C3, maintenance events:**
    - the classifier;
    - the create, edit, skip and dismiss rules;
    - the section's events setting;
    - Create Events in the README's invite permissions.
 
    Deploys: both.
-9. **C4 and C5 as Track C has them:** the manual and auto announcement
+10. **C4 and C5 as Track C has them:** the manual and auto announcement
    modes, with the buttons in Discord and the modes on the page.
    Deploys: both.

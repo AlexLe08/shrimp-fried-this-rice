@@ -1,6 +1,6 @@
 # 0030: An FFXIV page in `/app`, with Lodestone news set up there only
 
-Status: Proposed · 2026-12-12
+Status: Accepted · 2026-12-12
 
 ## Context
 
@@ -56,7 +56,7 @@ feature whose poller tells new posts to an in-process event that a
 `/recruit config` is replaced by the page's follow-ups section once that
 section has been tried live; the rest of `/recruit` stays.
 
-**Why:** This bot is becoming very multipurpose, and some features are a bias of mine to have mainly as its features I seek to use. As a result I chose to have FFXIV features go to its own page for organization purposes. If the bot ever achieves more users, then implementing toggles for features they want active or not would be trivial to do when pages are organized as they are. /recruit config's move to being page-only settings is also part of that organization vision. Lodestone also is a feature with settings that only need to be set by admins and owners. Regular server members typically only care about where the Lodestone output is, and can always check the official site if they prefer that over Discord messages.
+**Why:** This bot is becoming very multipurpose, and some features are a bias of mine to have mainly as its features I seek to use. As a result I chose to have FFXIV features go to its own page for organization purposes. If the bot ever achieves more users, then implementing toggles for features they want active or not would be easier to do when pages are organized as they are. /recruit config's move to being page-only settings is also part of that organization vision. Lodestone also is a feature with settings that only need to be set by admins and owners. Regular server members typically only care about where the Lodestone output is, and can always check the official site if they prefer that over Discord messages.
 
 ## Consequences
 
@@ -76,13 +76,14 @@ section has been tried live; the rest of `/recruit` stays.
   (0025), on the page and in the command alike: the owner,
   Administrators, the admin and moderator roles, and Manage Server only
   while the server's switch for it is on (off by default); no one in
-  timeout (the owner, 2026-12-12). Until F2, `/recruit config` checks the
-  tier in code, as `/collectionadmin` does, so the two ways agree.
-  Discord's own gate stays in front of the command: Manage Server by
-  default, widened in Integrations, which the settings page's command
-  access shows. So a member with Manage Server alone, while the switch is
-  off, loses `/recruit config` with F1, and a moderator role needs an
-  Integrations entry to reach the command (not the page).
+  timeout (the owner, 2026-12-12). Every `/recruit` subcommand checks
+  the tier in code, as `/collectionadmin` does, in a PR before F1, so the
+  command and the page agree. Discord's own gate stays in front of the
+  command: Manage Server by default, widened in Integrations, which the
+  settings page's command access shows. So a member with Manage Server
+  alone, while the switch is off, loses `/recruit` with that PR, and a
+  moderator role needs an Integrations entry to reach the command (not
+  the page).
 - The page groups a feature's settings, but switching a feature off per
   server isn't part of this: it would also need the feature's commands,
   scheduled checks and posts to honour the switch, a change of its own.
