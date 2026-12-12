@@ -1898,7 +1898,7 @@ Later item), not a follow-up.
   Minecraft helper's are, with what they share with the other routes
   passed in.
 - **Who sees usernames follows the server's tiers** (2026-12-11; decision
-  0029, proposed, superseding 0021 in part). The owner first moved three
+  0029, superseding 0021 in part). The owner first moved three
   single-feature settings onto the server settings page (#185 to #187),
   then cancelled them that day: a setting used by one feature stays with
   it. Instead, members' usernames on the collections page go to the

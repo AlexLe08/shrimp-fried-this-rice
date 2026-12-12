@@ -353,8 +353,8 @@ const MIGRATIONS = [
 	`ALTER TABLE automation_runs ADD COLUMN depth INTEGER NOT NULL DEFAULT 0;`,
 	// Who sees usernames on the collections page follows the server's tiers
 	// (decision 0029): the owner's choice of roles and Manage Server goes, with
-	// its tables. Not additive: agreed with the owner on 2026-12-11. IF EXISTS,
-	// as a database built from scratch at this version never needed them.
+	// its tables. Not additive: agreed with the owner on 2026-12-11. IF EXISTS
+	// is harmless here, as migration 8 always created them.
 	`DROP TABLE IF EXISTS collection_username_roles;
 	DROP TABLE IF EXISTS collection_guild_settings;`,
 ];

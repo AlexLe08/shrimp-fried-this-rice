@@ -15,7 +15,7 @@ let dbPath: string;
 // collection tables, 8 who sees usernames on the collections page, 9 the
 // server's settings and roles (the bridges' allowed role becoming an admin
 // role), 10 automations, 11 what the automations keep of members, 12 runs'
-// depth.
+// depth, 13 dropping who sees usernames' tables (decision 0029).
 const LATEST_VERSION = 14;
 
 // Takes a database built at the latest back to before version 11.
