@@ -1962,7 +1962,9 @@ Later item), not a follow-up.
   terms (non-commercial, attribution appreciated, refreshed every 10
   minutes, no stated rate limit), and the official Atom feeds, which
   carry each post's body. Found: French and Japanese maintenance posts
-  come without times, IDs differ per locale, and an unknown locale
+  come without times, German ones' times and follow-up titles are
+  unreliable, times can be wrong as well as missing, the API can miss a
+  post the feed has, IDs differ per locale, and an unknown locale
   answers NA's items. Real responses in `test/ffxiv/lodestone/fixtures/`;
   Track C's Data source corrected.
 
@@ -2100,9 +2102,9 @@ them ahead of items 5 and 6.
    owner, 2026-12-12), and F1d, the commands' hints linking the page.
    Next is F2, `/recruit config` removed, once the owner has tried the
    section live. C0, verifying the Lodestone sources, is done (Done
-   above); its open questions (events where French and Japanese posts
-   have no times, attribution, the polling period) are the owner's
-   before C1.
+   above); its open questions (which locales get automatic events, a
+   post the API misses, attribution, the polling period) are the
+   owner's before C1.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),

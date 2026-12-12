@@ -17,7 +17,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Next: C1, the source client (`src/ffxiv/lodestone/`), once the owner
   has answered C0's open questions; F2 whenever the owner has tried the
   follow-ups section live.
-- Open questions: C0's three (the plan's last section): events only for
-  `na`, `eu` and `de`, attribution in the embeds, polling every 10
-  minutes. Which `/collectionadmin` subcommands go dashboard-only (the
+- Open questions: C0's four (the plan's last section): automatic events
+  only for `na` and `eu`, a post the API misses, attribution in the
+  embeds, polling every 10 minutes. Which `/collectionadmin` subcommands go dashboard-only (the
   roadmap's Later list).

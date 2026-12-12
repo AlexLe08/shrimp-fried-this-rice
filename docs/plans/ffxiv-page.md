@@ -330,15 +330,30 @@ and `docs/status.md`, and has a Deploys line.
 C0's findings are in Track C's Data source. Three change what the
 Lodestone section can offer, for the owner before C1:
 
-- **French and Japanese maintenance posts come without times** from the
-  news API (0 of 20 in each; English and German have them). Automatic
-  maintenance events (C3) can't work there as designed. Options:
-  - **events only where the API gives times** (`na`, `eu`, `de`), the
-    section saying so for `fr` and `jp`, whose maintenance posts are
-    still posted (recommended: no parser per language to maintain);
-  - reading the times from the post's body (Atom), in Paris and Japan
-    time and each language's wording: a parser per language, in C3 or
-    later.
+- **Which locales get automatic maintenance events (C3).** The news
+  API's maintenance times, by locale:
+  - `na` and `eu`: times on 20 of 20; follow-ups match their base post
+    by title (`na` once only with spaces collapsed); one `na` window
+    only touches its base's.
+  - `de`: times on 19 of 20, one window ending before it starts, and 4
+    of 7 follow-ups whose titles don't match their base post's, so a
+    follow-up would create a second event instead of editing the first.
+  - `fr` and `jp`: no times at all (0 of 20).
+
+  Options:
+  - **`na` and `eu` only** for C3, the section saying events aren't
+    offered in the other languages, whose maintenance posts are still
+    posted (recommended: the data holds up there, and no parser per
+    language to maintain);
+  - also `de`, matching follow-ups by window and kind rather than title,
+    and dropping a window that ends before it starts;
+  - reading times from the post's body (Atom) for `fr` and `jp`, in
+    Paris and Japan time and each language's wording: a parser per
+    language, later if ever.
+- **The API can miss a post** the official feed has (one notice of 20
+  in `na` and `jp`). Recommended: accept it for now, as the feed has no
+  maintenance times; C2 could add the feed as a second source for news
+  categories later if misses prove common.
 - **Attribution.** The API is for non-commercial use (the bot is free)
   and "greatly appreciates" attribution linking to Lodestone News.
   Recommended: each post's embed footer says "via Lodestone News" and
