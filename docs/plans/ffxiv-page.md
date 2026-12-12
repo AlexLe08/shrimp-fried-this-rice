@@ -20,7 +20,8 @@ Second round, answering the plan's open questions:
   see it.
 - **`/recruit config` goes after the section has been tried live**, in a
   PR of its own (F2), not with the section.
-- **Every Lodestone category** C0 confirms is offered.
+- **Every Lodestone category** C0 confirms is offered: topics, notices,
+  maintenance, updates, status and the developers' blog (C0, 2026-12-12).
 - **The page's name** is **FFXIV** (2026-12-12), in the navigation and
   its heading, from the suggestions FFXIV, Final Fantasy XIV, Eorzea,
   Free Company, and FC & Lodestone.
@@ -297,8 +298,10 @@ and `docs/status.md`, and has a Deploys line.
    - the news API's terms and rate limits.
 
    Real responses saved as fixtures. Deploys: no runtime change.
-6. **C1, the source client** with a stubbed `fetch` and the fixtures.
-   Deploys: restarts the bot; nothing calls it yet.
+   **Done 2026-12-12**: Track C's Data source has the findings, and
+   "The owner's calls on C0" below what was decided from them.
+6. **C1, the source client** with a stubbed `fetch` and the fixtures
+   (brief below). Deploys: restarts the bot; nothing calls it yet.
 7. **C2, storage, poller and posts:**
    - the migration, with the two columns above;
    - the poller as a scheduled check (once per locale, never per server,
@@ -321,3 +324,92 @@ and `docs/status.md`, and has a Deploys line.
 10. **C4 and C5 as Track C has them:** the manual and auto announcement
    modes, with the buttons in Discord and the modes on the page.
    Deploys: both.
+
+## The owner's calls on C0 (2026-12-12)
+
+C0's findings are in Track C's Data source. The owner took each
+recommendation:
+
+- **Automatic maintenance events (C3) for `na` and `eu` only.** Their
+  times held up (20 of 20, follow-ups matching by title once spaces are
+  collapsed). `de` (a window ending before it starts, 4 of 7 follow-ups
+  not matching by title) and `fr` and `jp` (no times) get their
+  maintenance posts but no events, and the section says events aren't
+  offered in those languages. C3 still checks that an end is after its
+  start and counts windows that touch as overlapping. Reading times
+  from bodies per language is left out.
+- **A post the API misses is accepted** for now (one notice of 20 in
+  the feed). The Atom feed may become a second source for news
+  categories later if misses prove common.
+- **Attribution:** each post's embed footer says "via Lodestone News",
+  and the README credits it, as the API's terms ask (non-commercial
+  use, attribution appreciated).
+- **Polling:** one `/news/all` request per locale in use every 10
+  minutes, a few minutes after the service's refresh at :05, :15, and
+  so on, replacing Track C's "5 to 10 minutes".
+
+## C1 brief: the source client
+
+For the session that builds C1 (the owner, 2026-12-12: a new session
+once C0 has merged). It replaces Track C's `fetchItems(category,
+locale)` with one request per locale, as C0 found `/news/all`.
+
+**Files** (Track C's Layout, without the command):
+
+- `src/ffxiv/lodestone/source.ts`: the types and the interface the
+  poller will use, so another source (the Atom feed, C2 or later) can be
+  added without touching it:
+  - `LOCALES = ['na', 'eu', 'fr', 'de', 'jp']`, `type Locale`, and
+    `isLocale(value)`: the bot checks the locale itself, as the API
+    answers NA's items for an unknown one;
+  - `CATEGORIES = ['topics', 'notices', 'maintenance', 'updates',
+    'status', 'developers']` and `type Category`;
+  - `NewsItem`: `id` (text of any length: the developers' blog's are tag
+    URIs), `url`, `title`, `publishedAt` (ms since the epoch, from
+    `time`), and optionally `description`, `imageUrl`, and `window`
+    (`{ start, end }` in ms, maintenance only);
+  - `interface NewsSource { latest(locale, signal): Promise<Record<Category, NewsItem[]>> }`.
+- `src/ffxiv/lodestone/lodestoneNews.ts`: the client for
+  `https://lodestonenews.com/news/all?locale=<locale>`:
+  - `AbortSignal.any([signal, timeout])` with a timer the tests' fake
+    timers can advance (`core/offsiteBackup.ts` does this, as
+    `AbortSignal.timeout` can't be advanced), 10 s;
+  - a generic `User-Agent` naming the bot, never the owner (no personal
+    details to outside services);
+  - a non-2xx answer, a body that isn't JSON, or one that isn't an
+    object of arrays throws one error type the poller can log, saying
+    which locale and why;
+  - each item normalised on its own: one missing `id`, `url`, `title`
+    or a parseable `time` is left out (logged once per fetch, with a
+    count), the rest kept, so one bad item doesn't cost the batch;
+  - `window` only when both `start` and `end` parse; otherwise none (`fr`
+    and `jp` have none). A window ending before it starts is kept as
+    given: C3's rules check that (the owner's calls on C0), and a test
+    pins that C1 doesn't hide it;
+  - only `https` URLs, as they go into embeds: an item whose `url`
+    isn't one is left out; an `image` that isn't one is dropped, the
+    item kept;
+  - a category missing from the answer is an empty list, not an error.
+
+**Not in C1:** polling, storage, posting, the Atom feed (bodies are
+C5's, and reading XML without a new dependency is a choice for then;
+adding one is the owner's call, AGENTS.md), the decision record (C2's).
+
+**Tests** (`test/ffxiv/lodestone/lodestoneNews.test.ts`, `source.test.ts`),
+with `fetch` stubbed by `vi.fn()` answering the fixtures in
+`test/ffxiv/lodestone/fixtures/`:
+
+- `na` normalised: six categories of 20, maintenance windows in ms, a
+  topic's image and description, a developers' blog post's tag-URI ID;
+- `jp`: the same shape, maintenance with no window;
+- the request: the URL per locale, the `User-Agent`, the signal;
+- refusals: an unknown locale never fetched; 404/500, HTML, `{}` or an
+  array answer each a thrown error naming the locale; a timeout and an
+  aborted signal;
+- one malformed item left out and the rest kept; an item with a
+  non-`https` `url` left out, a non-`https` `image` dropped; the `de`
+  window that ends before it starts kept as given.
+
+**Docs:** the README's Project Structure (and Testing if it lists
+areas), the roadmap's Done entry, `docs/status.md`. Deploys: restarts
+the bot; no command or site change.

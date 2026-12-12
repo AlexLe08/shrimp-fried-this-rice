@@ -1,0 +1,725 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+	<title>ニュース | FINAL FANTASY XIV, The Lodestone</title>
+	<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/" />
+	<link rel="self" type="application/atom+xml" href="https://jp.finalfantasyxiv.com/lodestone/news/news.xml" />
+	<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/news/news.xml</id>
+	<updated>2026-12-10T08:00:00Z</updated>
+	<generator uri="https://www.finalfantasyxiv.com/">FINAL FANTAXY XIV</generator>
+	
+		<entry>
+			<title>ゲーム内でのRMTおよび不正行為への対応について(12/10)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/f040052a3c811d8b865d36bad6d490b37fd19be3" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/f040052a3c811d8b865d36bad6d490b37fd19be3</id>
+
+			<published>2026-12-10T08:00:00Z</published>
+			<updated>2026-12-10T08:00:00Z</updated>
+
+			<summary>ゲーム内でのRMTおよび不正行為への対応について(12/10)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="お知らせ" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">RMTや不正行為はゲームのバランスを崩壊させるため、禁止行為として利用規約で定めております。&lt;br&gt;
+それらの禁止行為を行っているプレイヤーに対し、以下のとおり対処を実施いたしました。&lt;br&gt;
+&lt;br&gt;
+・期間：2026年12月3日(木)～12月9日(水)&lt;br&gt;
+　・RMT行為、不正行為への関与&lt;br&gt;
+　　・永久利用停止：176アカウント&lt;br&gt;
+　　・一時利用停止：14アカウント&lt;br&gt;
+&lt;br&gt;
+　・BOT行為(RMT業者以外)&lt;br&gt;
+　　・永久利用停止：5アカウント&lt;br&gt;
+　　・一時利用停止：48アカウント&lt;br&gt;
+　　※RMT業者によるBOT行為は「RMT行為、不正行為への関与」でカウントしております。&lt;br&gt;
+&lt;br&gt;
+　・RMTサイトの宣伝行為&lt;br&gt;
+　　・永久利用停止：1,305アカウント&lt;br&gt;
+&lt;br&gt;
+万が一ゲーム内において不正行為を確認された場合には、決して悪用したり流布したりすることなく、ゲーム内のメインコマンド「システム」→「サポートデスクメニュー」→「報告」→「不正行為の報告」よりご報告いただければ幸いです。&lt;br&gt;
+&lt;br&gt;
+また、RMTサイトの宣伝行為を確認された場合には、ログウィンドウのキャラクター名を選択し、メニューの「報告」→「RMT宣伝を報告する」よりご報告ください。&lt;br&gt;
+こちらからの報告は自動処理され、RMT宣伝と判断された場合は発言者の会話が制限されます。&lt;br&gt;
+&lt;br&gt;
+今後もRMTおよび不正行為が確認された場合には、厳しい態度で対処を行ってまいりますので、規約違反行為に関与することの無いよう、十分ご注意ください。</content>
+		</entry>
+	
+		<entry>
+			<title>オンラインストア 障害復旧作業完了のお知らせ(12/8)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/8e4299c566a2e5e67b7b9ec592176cc3489dd7bf" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/8e4299c566a2e5e67b7b9ec592176cc3489dd7bf</id>
+
+			<published>2026-12-08T09:05:00Z</published>
+			<updated>2026-12-08T09:05:00Z</updated>
+
+			<summary>オンラインストア 障害復旧作業完了のお知らせ(12/8)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="障害情報" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">下記日時に、オンラインストアにおきまして、購入手続きの際にエラーが発生し、購入を完了できない障害が発生しておりました。&lt;br&gt;
+&lt;br&gt;
+現在は復旧しておりますが、お客様にはご迷惑をおかけいたしましたことをお詫びいたします。&lt;br&gt;
+&lt;br&gt;
+　　　　　　　　　　　　　記&lt;br&gt;
+&lt;br&gt;
+日　時：2026年12月7日(月) 20:00頃より&lt;br&gt;
+　　　　2026年12月8日(火) 17:40頃まで&lt;br&gt;
+&lt;br&gt;
+障害内容：オンラインストアで購入手続きの際にエラーが発生し、購入を完了できない&lt;br&gt;
+&lt;br&gt;
+原　因：オセアニアデータセンター移設に伴うメンテナンス作業の影響&lt;br&gt;
+&lt;br&gt;
+対　象：オンラインストアをご利用のお客様</content>
+		</entry>
+	
+		<entry>
+			<title>エターナルセレモニーの予約／実施ができない時間について</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/f5b6b0d6f2bd9efdeb4dbd6b2ba90383b136673f" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/f5b6b0d6f2bd9efdeb4dbd6b2ba90383b136673f</id>
+
+			<published>2026-12-08T09:05:00Z</published>
+			<updated>2026-12-08T09:05:00Z</updated>
+
+			<summary>エターナルセレモニーの予約／実施ができない時間について</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="お知らせ" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">メンテナンス作業による、エターナルセレモニーへの影響をこちらでお知らせいたします。&lt;br&gt;
+エターナルバンドのセレモニー会場の予約を行われる場合には、本お知らせを事前にご確認ください。&lt;br&gt;
+&lt;br&gt;
+【 メンテナンス作業実施の可能性のある日程 】&lt;br&gt;
+&lt;br&gt;
+・2026年12月9日(水) 13:00より20:00までのいずれかの時間&lt;br&gt;
+・2026年12月10日(木) 13:00より20:00までのいずれかの時間&lt;br&gt;
+・2026年12月15日(火) 13:00より20:00までのいずれかの時間&lt;br&gt;
+・2026年12月16日(水) 13:00より20:00までのいずれかの時間&lt;br&gt;
+・2026年12月17日(木) 13:00より20:00までのいずれかの時間&lt;br&gt;
+・2026年12月22日(火) 13:00より20:00までのいずれかの時間&lt;br&gt;
+・2026年12月23日(水) 13:00より20:00までのいずれかの時間&lt;br&gt;
+・2026年12月24日(木) 13:00より20:00までのいずれかの時間&lt;br&gt;
+&lt;br&gt;
+※メンテナンス作業が実施された場合、エターナルバンドを予約済みであってもセレモニーが実施されないため、再予約を行っていただく必要がございます。&lt;br&gt;
+※上記内容は、確定情報ではないため、時間変更や実施されない場合がございます。&lt;br&gt;
+※上記に記載のない場合でも、緊急メンテナンス作業などを実施させていただく場合がございます。&lt;br&gt;
+&lt;br&gt;
+【 メンテナンス作業実施が確定した日程 】&lt;br&gt;
+&lt;br&gt;
+◯なし&lt;br&gt;
+&lt;br&gt;
+※本日程でエターナルバンドを予約されていた場合には、申し訳ございませんが、別の日程にて再予約をお願いいたします。&lt;br&gt;
+&lt;br&gt;
+【 メンテナンス作業／サーバー障害の影響による現在の予約可否状況 】&lt;br&gt;
+&lt;br&gt;
+※パッチ4.2での対応により、2018年2月2日(金)以降、メンテナンス作業やサーバー障害があった場合でも、予約が行えるようになりました。</content>
+		</entry>
+	
+		<entry>
+			<title>コンパニオンアプリ メンテナンス作業 終了時間変更のお知らせ(12/7-8)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/278844aeb587e7a74503ab79cc93c75a350ddf55" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/278844aeb587e7a74503ab79cc93c75a350ddf55</id>
+
+			<published>2026-12-08T08:30:00Z</published>
+			<updated>2026-12-08T08:30:00Z</updated>
+
+			<summary>コンパニオンアプリ メンテナンス作業 終了時間変更のお知らせ(12/7-8)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="メンテナンス" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">現在実施しておりますファイナルファンタジーXIV コンパニオンのメンテナンス作業について、終了時刻を2026年12月8日(火) 17:40頃までに変更させていただきます。&lt;br&gt;
+&lt;br&gt;
+お客様にはご迷惑をおかけいたしますが、ご了承くださいますようお願いいたします。&lt;br&gt;
+&lt;br&gt;
+　　　　　　　　　　　　　記&lt;br&gt;
+&lt;br&gt;
+■オセアニアデータセンターのワールドに所属するキャラクター&lt;br&gt;
+日　時：2026年12月7日(月) 19:00より&lt;br&gt;
+　　　　2026年12月8日(火) 17:40頃まで&lt;br&gt;
+&lt;br&gt;
+■日本／北米／欧州データセンターのワールドに所属するキャラクター&lt;br&gt;
+日　時：2026年12月8日(火) 13:00より17:40頃まで&lt;br&gt;
+&lt;br&gt;
+※終了予定時刻に関しては、状況により変更する場合があります。&lt;br&gt;
+&lt;br&gt;
+内　容：システムメンテナンス作業&lt;br&gt;
+&lt;br&gt;
+対　象：ファイナルファンタジーXIV コンパニオンをご利用のお客様</content>
+		</entry>
+	
+		<entry>
+			<title>オセアニアデータセンター移設に伴う全ワールドメンテナンス作業 終了時間変更のお知らせ(12/7-8)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/bcb1fe242e2e6701b83e9d4fe14392e3fb320112" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/bcb1fe242e2e6701b83e9d4fe14392e3fb320112</id>
+
+			<published>2026-12-08T08:25:00Z</published>
+			<updated>2026-12-08T08:25:00Z</updated>
+
+			<summary>オセアニアデータセンター移設に伴う全ワールドメンテナンス作業 終了時間変更のお知らせ(12/7-8)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="メンテナンス" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">現在実施しております全ワールドのメンテナンス作業について、終了時刻を2026年12月8日(火) 17:40頃までに変更させていただきます。&lt;br&gt;
+&lt;br&gt;
+お客様にはご迷惑をおかけいたしますが、ご了承くださいますようお願いいたします。&lt;br&gt;
+&lt;br&gt;
+　　　　　　　　　　　　　記&lt;br&gt;
+&lt;br&gt;
+■オセアニアデータセンター配下のワールド&lt;br&gt;
+日　時：2026年12月7日(月) 19:00より&lt;br&gt;
+　　　　2026年12月8日(火) 17:40頃まで&lt;br&gt;
+&lt;br&gt;
+■日本／北米／欧州データセンター配下のワールド&lt;br&gt;
+日　時：2026年12月8日(火) 13:00より17:40頃まで&lt;br&gt;
+&lt;br&gt;
+※終了予定時刻に関しては、状況により変更する場合があります。&lt;br&gt;
+&lt;br&gt;
+対　象：ファイナルファンタジーXIVをご利用のお客様</content>
+		</entry>
+	
+		<entry>
+			<title>ワールド間人口の平均化優遇施策の対象ワールド変更について(12/8)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/1aae9f1bb704f29c53bffcdb582fe8106f5fc272" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/1aae9f1bb704f29c53bffcdb582fe8106f5fc272</id>
+
+			<published>2026-12-08T07:15:00Z</published>
+			<updated>2026-12-08T07:15:00Z</updated>
+
+			<summary>ワールド間人口の平均化優遇施策の対象ワールド変更について(12/8)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="お知らせ" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">ワールド間人口の平均化優遇施策へのご理解・ご協力、誠にありがとうございます。&lt;br&gt;
+現状を鑑み、本日、以下のワールドのワールド指定を変更いたしました。&lt;br&gt;
+&lt;br&gt;
+■日本データセンター&lt;br&gt;
+▼混雑ワールドに変更&lt;br&gt;
+Anima&lt;br&gt;
+Chocobo&lt;br&gt;
+Hades&lt;br&gt;
+Masamune&lt;br&gt;
+&lt;br&gt;
+▼通常ワールドに変更&lt;br&gt;
+Carbuncle&lt;br&gt;
+Kujata&lt;br&gt;
+Ramuh&lt;br&gt;
+Shinryu&lt;br&gt;
+Tiamat&lt;br&gt;
+Ultima&lt;br&gt;
+Yojimbo&lt;br&gt;
+&lt;br&gt;
+▼優遇ワールドに変更&lt;br&gt;
+Atomos&lt;br&gt;
+Durandal&lt;br&gt;
+Garuda&lt;br&gt;
+Gungnir&lt;br&gt;
+Ifrit&lt;br&gt;
+&lt;br&gt;
+■北米データセンター&lt;br&gt;
+▼混雑ワールドに変更&lt;br&gt;
+Adamantoise&lt;br&gt;
+Balmung&lt;br&gt;
+Behemoth&lt;br&gt;
+Brynhildr&lt;br&gt;
+Faerie&lt;br&gt;
+Famfrit&lt;br&gt;
+Jenova&lt;br&gt;
+Malboro&lt;br&gt;
+Mateus&lt;br&gt;
+Midgardsormr&lt;br&gt;
+&lt;br&gt;
+▼通常ワールドに変更&lt;br&gt;
+Maduin&lt;br&gt;
+Marilith&lt;br&gt;
+Rafflesia&lt;br&gt;
+Seraph&lt;br&gt;
+&lt;br&gt;
+▼優遇ワールドに変更&lt;br&gt;
+Golem&lt;br&gt;
+Halicarnassus&lt;br&gt;
+Kraken&lt;br&gt;
+&lt;br&gt;
+■欧州データセンター&lt;br&gt;
+▼通常ワールドに変更&lt;br&gt;
+Lich&lt;br&gt;
+Louisoix&lt;br&gt;
+Phantom&lt;br&gt;
+Sagittarius&lt;br&gt;
+Zodiark&lt;br&gt;
+&lt;br&gt;
+▼優遇ワールドに変更&lt;br&gt;
+Alpha&lt;br&gt;
+Cerberus&lt;br&gt;
+Omega&lt;br&gt;
+Spriggan&lt;br&gt;
+Twintania&lt;br&gt;
+&lt;br&gt;
+現在の新規キャラクター作成制限、および混雑／優遇ワールドの状況については「ワールド稼働状況」をご確認ください。&lt;br&gt;
+&lt;a href=&quot;https://sqex.to/l5dI3&quot;&gt;https://sqex.to/l5dI3&lt;/a&gt;&lt;br&gt;
+&lt;br&gt;
+今後も継続してログイン人数などを確認しながら、ワールド間人口が平均化するよう全ワールドのステータス変更を随時行ってまいりますので、引き続き、「ワールド間人口の平均化優遇施策」のご利用も含めご検討いただければ幸いです。&lt;br&gt;
+&lt;a href=&quot;https://sqex.to/9su&quot;&gt;https://sqex.to/9su&lt;/a&gt;</content>
+		</entry>
+	
+		<entry>
+			<title>Lodestone メンテナンス作業 終了時間変更のお知らせ(12/7-8)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/c2ce0b3abe27e4f83c1ac749ae46f26544266257" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/c2ce0b3abe27e4f83c1ac749ae46f26544266257</id>
+
+			<published>2026-12-08T06:30:00Z</published>
+			<updated>2026-12-08T06:30:00Z</updated>
+
+			<summary>Lodestone メンテナンス作業 終了時間変更のお知らせ(12/7-8)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="メンテナンス" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">現在実施しておりますLodestoneのメンテナンス作業について、作業終了時刻を2026年12月8日(火) 19:00頃までとお知らせしておりましたが、2026年12月8日(火) 15:30頃までに変更させていただきます。&lt;br&gt;
+メンテナンス作業中、以下の影響がございます。&lt;br&gt;
+&lt;br&gt;
+・一定期間Lodestoneにログインしていない場合、または初回ログインの場合、Lodestoneにログインできません。&lt;br&gt;
+・本メンテナンス作業の直前に変化したキャラクター情報はメンテナンス作業終了まで更新されません。&lt;br&gt;
+・一部の時間帯でワールド稼働状況を閲覧できません。&lt;br&gt;
+&lt;br&gt;
+お客様にはご迷惑をおかけいたしますが、ご了承くださいますようお願いいたします。&lt;br&gt;
+&lt;br&gt;
+　　　　　　　　　　　　　記&lt;br&gt;
+&lt;br&gt;
+日　時：2026年12月7日(月) 20:00より&lt;br&gt;
+　　　　2026年12月8日(火) 15:30頃まで&lt;br&gt;
+　　　 ※終了予定時刻に関しては、状況により変更する場合があります。&lt;br&gt;
+&lt;br&gt;
+対　象：Lodestoneをご利用のお客様</content>
+		</entry>
+	
+		<entry>
+			<title>Lodestone メンテナンス作業 延長のお知らせ(12/7-8)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/14af11af2cfee2eb2025e1c765156f30d4b00172" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/14af11af2cfee2eb2025e1c765156f30d4b00172</id>
+
+			<published>2026-12-08T04:40:00Z</published>
+			<updated>2026-12-08T04:40:00Z</updated>
+
+			<summary>Lodestone メンテナンス作業 延長のお知らせ(12/7-8)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="メンテナンス" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">現在実施しておりますLodestoneのメンテナンス作業について、2026年12月8日(火) 19:00頃まで作業を延長させていただきます。&lt;br&gt;
+メンテナンス作業中、以下の影響がございます。&lt;br&gt;
+&lt;br&gt;
+・一定期間Lodestoneにログインしていない場合、または初回ログインの場合、Lodestoneにログインできません。&lt;br&gt;
+・本メンテナンス作業の直前に変化したキャラクター情報はメンテナンス作業終了まで更新されません。&lt;br&gt;
+・一部の時間帯でワールド稼働状況を閲覧できません。&lt;br&gt;
+&lt;br&gt;
+お客様にはご迷惑をおかけいたしますが、ご了承くださいますようお願いいたします。&lt;br&gt;
+&lt;br&gt;
+　　　　　　　　　　　　　記&lt;br&gt;
+&lt;br&gt;
+日　時：2026年12月7日(月) 20:00より&lt;br&gt;
+　　　　2026年12月8日(火) 19:00頃まで&lt;br&gt;
+　　　　※終了予定時刻に関しては、状況により変更する場合があります。&lt;br&gt;
+&lt;br&gt;
+内　容：ファイナルファンタジーXIVのオセアニアデータセンター移設の作業に伴う対応のため&lt;br&gt;
+&lt;br&gt;
+対　象：Lodestoneをご利用のお客様</content>
+		</entry>
+	
+		<entry>
+			<title>オンラインストア 障害発生のお知らせ(12/7)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/c38a8c1f80a74f7dac4ca4493ba35245db6bd583" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/c38a8c1f80a74f7dac4ca4493ba35245db6bd583</id>
+
+			<published>2026-12-07T22:18:00Z</published>
+			<updated>2026-12-07T22:18:00Z</updated>
+
+			<summary>オンラインストア 障害発生のお知らせ(12/7)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="障害情報" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">現在、オンラインストアにおきまして、購入手続きの際にエラーが発生し、購入を完了できない障害が発生しております。調査・復旧作業を実施しておりますので、いましばらくお待ちくださいますようお願いいたします。&lt;br&gt;
+なお、本障害への一時的な対応として、2026年12月8日(火) 7:13頃より、オンラインストアをメンテナンス状態としております。&lt;br&gt;
+&lt;br&gt;
+お客様にはご迷惑をおかけしておりますことをお詫びいたします。&lt;br&gt;
+&lt;br&gt;
+　　　　　　　　　　　　　記&lt;br&gt;
+&lt;br&gt;
+日　時：2026年12月7日(月) 20:00頃より&lt;br&gt;
+&lt;br&gt;
+障害内容：オンラインストアで購入手続きの際にエラーが発生し、購入を完了できない&lt;br&gt;
+&lt;br&gt;
+原　因：オセアニアデータセンター移設に伴うメンテナンス作業の影響&lt;br&gt;
+&lt;br&gt;
+対　象：オンラインストアをご利用のお客様</content>
+		</entry>
+	
+		<entry>
+			<title>macOS Sonomaサポート終了のお知らせ(12/7)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/2a2860f94c4b832fe172ac1b02e96263597217e9" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/2a2860f94c4b832fe172ac1b02e96263597217e9</id>
+
+			<published>2026-12-07T08:15:00Z</published>
+			<updated>2026-12-07T08:15:00Z</updated>
+
+			<summary>macOS Sonomaサポート終了のお知らせ(12/7)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="お知らせ" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">日頃より、ファイナルファンタジーXIVをご愛顧いただき、ありがとうございます。&lt;br&gt;
+&lt;br&gt;
+このたびファイナルファンタジーXIVでは、2027年2月18日(木)をもって、「macOS Sonoma」のサポートを終了することにいたしました。サポート終了後も、macOS Sonomaにて引き続きファイナルファンタジーXIVを起動、プレイしていただくことは可能ですが、サポート終了日以降、該当するOS独自の問題が発生した場合には、原則としてファイナルファンタジーXIVクライアント側での対応は行われません。macOS Sonomaをご利用のお客様についてもユーザーサポートはさせていただきますが、動作保証外となるmacOS Sonomaに起因する問題に関しては原則として対応することができません。&lt;br&gt;
+&lt;br&gt;
+何とぞご理解とご協力を賜りますようお願い申し上げます。</content>
+		</entry>
+	
+		<entry>
+			<title>macOS Golden Gate サポート開始のお知らせ(12/7)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/af644b23311082573ae0e7e2e932b4b56d867074" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/af644b23311082573ae0e7e2e932b4b56d867074</id>
+
+			<published>2026-12-07T08:15:00Z</published>
+			<updated>2026-12-07T08:15:00Z</updated>
+
+			<summary>macOS Golden Gate サポート開始のお知らせ(12/7)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="お知らせ" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">「macOS Golden Gate (27.2)」における「ファイナルファンタジーXIV Mac版」の動作検証が完了したため、「macOS Golden Gate (27.2)」のサポートを開始いたしました。&lt;br&gt;
+&lt;br&gt;
+「macOS Golden Gate」へアップデートされる場合は、「macOS Golden Gate」のOSとしての必要動作環境、および「ファイナルファンタジーXIV Mac版」の必要動作環境を満たしていることを、あらかじめご確認くださいますようお願いいたします。&lt;br&gt;
+&lt;br&gt;
+※DirectInput方式のゲームパッドについて&lt;br&gt;
+macOSではDirectInput方式のゲームパッドは基本サポートされていませんが、一部動作する場合もございました。しかしながら、macOS Golden Gate上では動作しないケースを確認しております。あらかじめご了承ください。&lt;br&gt;
+&lt;br&gt;
+■ファイナルファンタジーXIV 必要動作環境&lt;br&gt;
+&lt;a href=&quot;https://jp.finalfantasyxiv.com/system_requirements/&quot;&gt;https://jp.finalfantasyxiv.com/system_requirements/&lt;/a&gt;&lt;br&gt;
+&lt;br&gt;
+■次期macOS 28でのファイナルファンタジーXIV Mac版に関するご案内&lt;br&gt;
+ファイナルファンタジーXIV Mac版は、Rosettaを利用して動作しておりますが、次期macOS 28以降、Rosettaのサポートを終了すると発表されています。&lt;br&gt;
+そのため、今後、Rosettaを利用せずに動作する形にアップデートすることを計画しております。具体的なアップデート時期などにつきましては、詳細が決まり次第、あらためてお知らせいたします。</content>
+		</entry>
+	
+		<entry>
+			<title>Lodestone メンテナンス作業のお知らせ(12/7-8)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/93fbe17a7e2e58b7102a268c5c134ac05bf34d14" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/93fbe17a7e2e58b7102a268c5c134ac05bf34d14</id>
+
+			<published>2026-12-04T12:45:00Z</published>
+			<updated>2026-12-04T12:45:00Z</updated>
+
+			<summary>Lodestone メンテナンス作業のお知らせ(12/7-8)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="メンテナンス" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">下記日時におきまして、ファイナルファンタジーXIVのオセアニアデータセンター移設の作業に伴う対応のため、Lodestoneのメンテナンス作業を実施いたします。&lt;br&gt;
+メンテナンス作業中、以下の影響がございます。&lt;br&gt;
+&lt;br&gt;
+・一定期間Lodestoneにログインしていない場合、または初回ログインの場合、Lodestoneにログインできません。&lt;br&gt;
+・本メンテナンス作業の直前に変化したキャラクター情報はメンテナンス作業終了まで更新されません。&lt;br&gt;
+・一部の時間帯でワールド稼働状況を閲覧できません。&lt;br&gt;
+&lt;br&gt;
+お客様にはご迷惑をおかけいたしますが、ご了承くださいますようお願いいたします。&lt;br&gt;
+&lt;br&gt;
+　　　　　　　　　　　　　記&lt;br&gt;
+&lt;br&gt;
+日　時：2026年12月7日(月) 20:00より&lt;br&gt;
+　　　　2026年12月8日(火) 13:00頃まで&lt;br&gt;
+　　　　※終了予定時刻に関しては、状況により変更する場合があります。&lt;br&gt;
+&lt;br&gt;
+内　容：ファイナルファンタジーXIVのオセアニアデータセンター移設の作業に伴う対応のため&lt;br&gt;
+&lt;br&gt;
+対　象：Lodestoneをご利用のお客様</content>
+		</entry>
+	
+		<entry>
+			<title>オセアニアデータセンター移設に伴う全ワールドメンテナンス作業のお知らせ(12/7-8)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/64b410de466681913511d92615aa0ab8ca21339e" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/64b410de466681913511d92615aa0ab8ca21339e</id>
+
+			<published>2026-12-04T11:00:00Z</published>
+			<updated>2026-12-04T11:00:00Z</updated>
+
+			<summary>オセアニアデータセンター移設に伴う全ワールドメンテナンス作業のお知らせ(12/7-8)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="メンテナンス" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">下記日時におきまして、オセアニアデータセンター移設に伴う全ワールドのメンテナンス作業を実施いたします。&lt;br&gt;
+メンテナンス作業中、ファイナルファンタジーXIVをご利用いただくことができません。&lt;br&gt;
+&lt;br&gt;
+お客様にはご迷惑をおかけいたしますが、ご了承くださいますようお願いいたします。&lt;br&gt;
+&lt;br&gt;
+※今回、オセアニアデータセンターを最新設備の揃った新たなデータセンターへ移設いたします。オセアニアデータセンターに存在するキャラクター情報を含むすべてのデータは、自動的に新しいオセアニアデータセンターに移動されます。移設後も、データセンター選択画面やワールド表示などの見た目や、キャラクターやワールドの情報などには一切の変更はありません。また、移設に伴い特別な作業や設定を行っていただく必要もありません。&lt;br&gt;
+&lt;br&gt;
+※新しいオセアニアデータセンターとの接続のため、日本／北米／欧州データセンターにつきましても、メンテナンス作業を実施させていただきます。それぞれメンテナンス作業の日時が異なりますので、詳しくは下記をご確認ください。&lt;br&gt;
+&lt;br&gt;
+※オセアニアデータセンター移設の作業に伴い、オセアニアデータセンターに属するワールドがホームワールドのキャラクターのうち、ワールド間テレポで別ワールドに移動中のキャラクターはホームワールドへ戻されます。&lt;br&gt;
+&lt;br&gt;
+※オセアニアデータセンターのメンテナンス作業開始30分前より、「データセンタートラベル」を停止いたします。メンテナンス作業終了まで「データセンタートラベル」はご利用いただけません。&lt;br&gt;
+&lt;br&gt;
+※オセアニアデータセンターのメンテナンス作業開始30分前より、モグステーションの以下のサービス／機能を停止いたします。メンテナンス作業終了まで以下のサービス／機能はご利用いただけません。&lt;br&gt;
+　・ホームワールド変更サービス&lt;br&gt;
+　・キャラクター名変更サービス&lt;br&gt;
+　・アイテムコード、ギフトコードの入力&lt;br&gt;
+&lt;br&gt;
+※ファイナルファンタジーXIV コンパニオンもメンテナンス作業を実施いたします。詳細は「コンパニオンアプリ メンテナンス作業のお知らせ(12/7-8)」をご覧ください。&lt;br&gt;
+&lt;br&gt;
+　　　　　　　　　　　　　記&lt;br&gt;
+&lt;br&gt;
+■オセアニアデータセンター配下のワールド&lt;br&gt;
+日　時：2026年12月7日(月) 19:00より&lt;br&gt;
+　　　　2026年12月8日(火) 19:00頃まで&lt;br&gt;
+&lt;br&gt;
+■日本／北米／欧州データセンター配下のワールド&lt;br&gt;
+日　時：2026年12月8日(火) 13:00より19:00頃まで&lt;br&gt;
+&lt;br&gt;
+※終了予定時刻に関しては、状況により変更する場合があります。&lt;br&gt;
+&lt;br&gt;
+対　象：ファイナルファンタジーXIVをご利用のお客様</content>
+		</entry>
+	
+		<entry>
+			<title>コンパニオンアプリ メンテナンス作業のお知らせ(12/7-8)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/cc3043e5cd485b19b19976734d4f8d13a549b106" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/cc3043e5cd485b19b19976734d4f8d13a549b106</id>
+
+			<published>2026-12-04T11:00:00Z</published>
+			<updated>2026-12-04T11:00:00Z</updated>
+
+			<summary>コンパニオンアプリ メンテナンス作業のお知らせ(12/7-8)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="メンテナンス" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">下記日時におきまして、ファイナルファンタジーXIV コンパニオンのメンテナンス作業を実施いたします。&lt;br&gt;
+メンテナンス作業中、ファイナルファンタジーXIV コンパニオンをご利用いただくことができません。&lt;br&gt;
+&lt;br&gt;
+なお、本メンテナンス作業は、キャラクターが所属するデータセンターによって実施時間が異なります。詳細は下記をご確認ください。&lt;br&gt;
+&lt;br&gt;
+お客様にはご迷惑をおかけいたしますが、ご了承くださいますようお願いいたします。&lt;br&gt;
+&lt;br&gt;
+　　　　　　　　　　　　　記&lt;br&gt;
+&lt;br&gt;
+■オセアニアデータセンターのワールドに所属するキャラクター&lt;br&gt;
+日　時：2026年12月7日(月) 19:00より&lt;br&gt;
+　　　　2026年12月8日(火) 19:00頃まで&lt;br&gt;
+&lt;br&gt;
+■日本／北米／欧州データセンターのワールドに所属するキャラクター&lt;br&gt;
+日　時：2026年12月8日(火) 13:00より19:00頃まで&lt;br&gt;
+&lt;br&gt;
+※終了予定時刻に関しては、状況により変更する場合があります。&lt;br&gt;
+&lt;br&gt;
+内　容：システムメンテナンス作業&lt;br&gt;
+&lt;br&gt;
+対　象：ファイナルファンタジーXIV コンパニオンをご利用のお客様</content>
+		</entry>
+	
+		<entry>
+			<title>オセアニアデータセンター コンテンツワールド 障害復旧作業完了のお知らせ(12/4)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/1d9b1a37970a09e52bb40e82bb72a93b2a84dca7" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/1d9b1a37970a09e52bb40e82bb72a93b2a84dca7</id>
+
+			<published>2026-12-04T01:44:00Z</published>
+			<updated>2026-12-04T01:44:00Z</updated>
+
+			<summary>オセアニアデータセンター コンテンツワールド 障害復旧作業完了のお知らせ(12/4)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="障害情報" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">下記日時におきまして、オセアニアデータセンターの一部のコンテンツワールドに障害が発生し、この影響により、コンテンツでプレイ中の一部のお客様がサーバーから切断され、ログインできなくなっておりました。&lt;br&gt;
+&lt;br&gt;
+現在は復旧しておりますが、お客様にはご迷惑をおかけいたしましたことをお詫びいたします。&lt;br&gt;
+&lt;br&gt;
+　　　　　　　　　　　　　記&lt;br&gt;
+&lt;br&gt;
+日　時：2026年12月4日(金) 10:13頃より10:35頃まで&lt;br&gt;
+&lt;br&gt;
+障害内容：コンテンツでプレイ中の一部のお客様がサーバーから切断され、ログインできなくなる&lt;br&gt;
+&lt;br&gt;
+原　因：サーバー機器の障害&lt;br&gt;
+&lt;br&gt;
+対　象：オセアニアデータセンターおよび配下のワールドをご利用のお客様</content>
+		</entry>
+	
+		<entry>
+			<title>ファイナルファンタジーXIV 著作物利用条件 改訂のお知らせ</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/08772b4b4f277d2b54f7c1d6966f8e3baf8c032d" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/08772b4b4f277d2b54f7c1d6966f8e3baf8c032d</id>
+
+			<published>2026-12-03T08:00:00Z</published>
+			<updated>2026-12-03T08:00:00Z</updated>
+
+			<summary>ファイナルファンタジーXIV 著作物利用条件 改訂のお知らせ</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="お知らせ" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">ファイナルファンタジーXIV 著作物利用条件を改訂いたしました。2027年2月10日に発売される『EVERCOLD 7-inch Vinyl Single』を利用できる著作物として追加しました。&lt;br&gt;
+&lt;br&gt;
+ファイナルファンタジーXIV 著作物利用条件は、スクウェア・エニックス サポートセンターにて、以下のURLよりご確認いただけますので、著作物を利用する前に必ずご確認いただき同意いただいた上でご利用ください。&lt;br&gt;
+&lt;a href=&quot;https://sqex.to/PGz&quot;&gt;https://sqex.to/PGz&lt;/a&gt;</content>
+		</entry>
+	
+		<entry>
+			<title>ゲーム内でのRMTおよび不正行為への対応について(12/3)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/ee0d8764fe225fb4478cb5261a9fc081fd9700ed" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/ee0d8764fe225fb4478cb5261a9fc081fd9700ed</id>
+
+			<published>2026-12-03T08:00:00Z</published>
+			<updated>2026-12-03T08:00:00Z</updated>
+
+			<summary>ゲーム内でのRMTおよび不正行為への対応について(12/3)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="お知らせ" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">RMTや不正行為はゲームのバランスを崩壊させるため、禁止行為として利用規約で定めております。&lt;br&gt;
+それらの禁止行為を行っているプレイヤーに対し、以下のとおり対処を実施いたしました。&lt;br&gt;
+&lt;br&gt;
+・期間：2026年11月26日(木)～12月2日(水)&lt;br&gt;
+　・RMT行為、不正行為への関与&lt;br&gt;
+　　・永久利用停止：159アカウント&lt;br&gt;
+　　・一時利用停止：13アカウント&lt;br&gt;
+&lt;br&gt;
+　・BOT行為(RMT業者以外)&lt;br&gt;
+　　・永久利用停止：8アカウント&lt;br&gt;
+　　・一時利用停止：67アカウント&lt;br&gt;
+　　※RMT業者によるBOT行為は「RMT行為、不正行為への関与」でカウントしております。&lt;br&gt;
+&lt;br&gt;
+　・RMTサイトの宣伝行為&lt;br&gt;
+　　・永久利用停止：1,031アカウント&lt;br&gt;
+&lt;br&gt;
+万が一ゲーム内において不正行為を確認された場合には、決して悪用したり流布したりすることなく、ゲーム内のメインコマンド「システム」→「サポートデスクメニュー」→「報告」→「不正行為の報告」よりご報告いただければ幸いです。&lt;br&gt;
+&lt;br&gt;
+また、RMTサイトの宣伝行為を確認された場合には、ログウィンドウのキャラクター名を選択し、メニューの「報告」→「RMT宣伝を報告する」よりご報告ください。&lt;br&gt;
+こちらからの報告は自動処理され、RMT宣伝と判断された場合は発言者の会話が制限されます。&lt;br&gt;
+&lt;br&gt;
+今後もRMTおよび不正行為が確認された場合には、厳しい態度で対処を行ってまいりますので、規約違反行為に関与することの無いよう、十分ご注意ください。</content>
+		</entry>
+	
+		<entry>
+			<title>全ワールド メンテナンス作業 終了時間変更のお知らせ(12/1)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/38fc5eb485fdbb519e2fc5e83c536ecc2aa77117" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/38fc5eb485fdbb519e2fc5e83c536ecc2aa77117</id>
+
+			<published>2026-12-01T09:30:00Z</published>
+			<updated>2026-12-01T09:30:00Z</updated>
+
+			<summary>全ワールド メンテナンス作業 終了時間変更のお知らせ(12/1)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="メンテナンス" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">現在実施しております全ワールドのメンテナンス作業について、終了時刻を2026年12月1日(火) 18:50頃までに変更させていただきます。&lt;br&gt;
+&lt;br&gt;
+お客様にはご迷惑をおかけいたしますが、ご了承くださいますようお願いいたします。&lt;br&gt;
+&lt;br&gt;
+　　　　　　　　　　　　　記&lt;br&gt;
+&lt;br&gt;
+日　時：2026年12月1日(火) 15:00より18:50頃まで&lt;br&gt;
+　　　　※終了予定時刻に関しては、状況により変更する場合があります。&lt;br&gt;
+&lt;br&gt;
+対　象：ファイナルファンタジーXIVをご利用のお客様</content>
+		</entry>
+	
+		<entry>
+			<title>更新のお知らせ(12/1)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/c2815aaf1bf5c83f27ab1c9638db7acec22adcc6" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/c2815aaf1bf5c83f27ab1c9638db7acec22adcc6</id>
+
+			<published>2026-12-01T07:20:00Z</published>
+			<updated>2026-12-01T07:20:00Z</updated>
+
+			<summary>更新のお知らせ(12/1)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="アップデート" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">下記日時におきまして、ファイナルファンタジーXIVのバージョンアップを実施いたしました。&lt;br&gt;
+&lt;br&gt;
+※下記日時以降にクライアントを起動すると、自動的にクライアントの更新が行われます。&lt;br&gt;
+&lt;br&gt;
+　　　　　　　　　　　　　記&lt;br&gt;
+&lt;br&gt;
+日　時：2026年12月1日(火) 16:13頃&lt;br&gt;
+&lt;br&gt;
+対　象：ファイナルファンタジーXIVをご利用のお客様&lt;br&gt;
+&lt;br&gt;
+【主な変更内容】&lt;br&gt;
+&lt;br&gt;
+◆ ファイナルファンタジーXIV HotFixes(2026/12/01) ◆&lt;br&gt;
+&lt;br&gt;
+■以下の不具合を修正しました。&lt;br&gt;
+・一部のカットシーンにおいて、NPC&quot;ヴィスナ&quot;の目のまばたきの挙動が不自然になる場合がある。&lt;br&gt;
+・『ファイナルファンタジーXVI』とのクロスオーバーイベント「炎影の旅路」において、NPC&quot;クライヴ&quot;の頬の刻印の色が正しくない。&lt;br&gt;
+・バトルコンテンツ「闘獣練」において、エネミーイベントマスで「盤上イベント構成」のウィンドウが表示されず進行不能になる場合がある。&lt;br&gt;
+・バトルコンテンツ「闘獣練」において、エネミーイベントで時の砂が発動したあと、直前に「呼び戻しの笛」で復活させていたペットが復活していない状態に戻ってしまう場合がある。&lt;br&gt;
+・「キーバウンド・ブロウラー」において、パーティリストが表示されてしまう場合がある。&lt;br&gt;
+・「キーバウンド・ブロウラー」において、Windowsの設定で「以前のバージョンの Microsoft IME を使う」を有効にし、変換モードを「無変換」に設定していると、A／I／U／E／Oのキーを押下した際に文字が入力されない。(Windows®版のみ)&lt;br&gt;
+・コンテンツファインダーにおいて、アライアンスを組んでいる状態で「トリプルトライアド：カードバトルルーム」の「該当するパーティ募集を見る」を選択すると、クライアントが強制終了する。&lt;br&gt;
+・ダイレクトチャットモードで、チャットウィンドウが非アクティブの状態から文字を入力した際に、特定の条件下で文字の先頭に「・」が入力されてしまう場合がある。(Windows®版のみ)</content>
+		</entry>
+	
+		<entry>
+			<title>モグステーション メンテナンス作業のお知らせ(12/1)</title>
+			<link rel="enclosure" href="https://lds-img.finalfantasyxiv.com/h/h/NGiLKgBAduOhdMn1BctzbFJ1IY.png" type="image/png" />
+			<link rel="alternate" type="text/html" href="https://jp.finalfantasyxiv.com/lodestone/news/detail/e1fb15b5bf7ad46d4782ca268e4396f94354a1d0" />
+			<id>tag:jp.finalfantasyxiv.com,2023-04-01:/lodestone/lodestone/news/detail/e1fb15b5bf7ad46d4782ca268e4396f94354a1d0</id>
+
+			<published>2026-11-29T07:00:00Z</published>
+			<updated>2026-11-29T07:00:00Z</updated>
+
+			<summary>モグステーション メンテナンス作業のお知らせ(12/1)</summary>
+			<author>
+				<name>FINAL FANTASY XIV, The Lodestone</name>
+			</author>
+			<category term="メンテナンス" />
+			<content type="html" xml:lang="ja" xml:base="https://jp.finalfantasyxiv.com/lodestone/">下記日時におきまして、モグステーションのメンテナンス作業を実施いたします。&lt;br&gt;
+メンテナンス作業中、以下の機能をご利用いただくことができません。&lt;br&gt;
+&lt;br&gt;
+・フリートライアル版からの製品版への手続き&lt;br&gt;
+・新規サービスアカウント追加の手続き&lt;br&gt;
+・拡張パッケージ追加の手続き&lt;br&gt;
+・プレイするプラットフォームの追加の手続き&lt;br&gt;
+・ネットカフェ版からの製品版への手続き&lt;br&gt;
+&lt;br&gt;
+お客様にはご迷惑をおかけいたしますが、ご了承くださいますようお願いいたします。&lt;br&gt;
+&lt;br&gt;
+　　　　　　　　　　　　　記&lt;br&gt;
+&lt;br&gt;
+日　時：2026年12月1日(火) 16:00より17:00頃まで&lt;br&gt;
+　　　　※終了予定時刻に関しては、状況により変更する場合があります。&lt;br&gt;
+&lt;br&gt;
+内　容：システムメンテナンス作業&lt;br&gt;
+&lt;br&gt;
+対　象：モグステーションをご利用のお客様</content>
+		</entry>
+	
+</feed>
