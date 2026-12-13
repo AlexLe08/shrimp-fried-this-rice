@@ -386,6 +386,23 @@ and `docs/status.md`, and has a Deploys line.
 10. **C4 and C5 as Track C has them:** the manual and auto announcement
    modes, with the buttons in Discord and the modes on the page.
    Deploys: both.
+   **C4 split (2026-12-13)** like C3: C4a, the bot's side (migration 16,
+   the patterns, the button and form, the route; restarts the bot), and
+   C4b, the switch on the page (publishes the site). What C4a settled:
+   - the button's on by default (Track C's `manual`), so posts after the
+     deploy carry it in `na` and `eu`, before the page can turn it off;
+   - who may press it: members with Create Events, as Discord asks of
+     anyone making an event (Administrators have it);
+   - the times are typed `YYYY-MM-DD HH:MM` in a time zone the form
+     starts with the post's own (NA's Pacific, EU's UK time, and so on),
+     as Discord's forms have no date picker; a blank end is an hour, as
+     the event says; a start passed or over a year away is refused;
+   - the post a press is about is found by its message, now recorded with
+     each delivery, so the button's ID stays fixed;
+   - a post gets one event from its button: the button is taken off, and
+     a second press or form finds the first event and links it;
+   - English titles only; other regions' posts get no button, and the
+     section says so.
 
 ## The owner's calls on C0 (2026-12-12)
 

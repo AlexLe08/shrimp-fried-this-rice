@@ -2031,6 +2031,14 @@ Later item), not a follow-up.
   server's data center, and why none may be made (a region without
   times, the bot without Create Events, Maintenance off); read-only for
   moderators the admins allow. Not tried live.
+- **A Create event button on dated Lodestone announcements, the bot's
+  side** (2026-12-13, C4a of [`plans/ffxiv-page.md`](plans/ffxiv-page.md)).
+  Migration 16. In `na` and `eu`, a topic or notice that looks dated
+  carries the button (on until an admin turns it off): a member with
+  Create Events types the times in the post's own time zone, and the bot
+  makes the event, links it and takes the button off. Routed by custom ID
+  in `ffxiv/events/interactionCreate.ts`, so it answers after a restart.
+  The page's switch comes with C4b. Not tried live.
 
 ## Next up
 
@@ -2172,10 +2180,10 @@ them ahead of items 5 and 6.
    minutes. C1, the source client, C2, the poller with its tables
    and posts, C2b, the Lodestone section's routes and its place on
    the FFXIV page, and C3a, maintenance events' bot side, are done (Done
-   above), and so is C3b, the events setting on the page. Next for
-   Lodestone: the owner tries events live on the dev server (the plan's
-   C3 entry lists what's unverified), then C4, a Create event button for
-   other dated announcements.
+   above), and so is C3b, the events setting on the page, and C4a, the
+   Create event button's bot side. Next for Lodestone: C4b, its switch
+   on the page; the owner tries events and the button live on the dev
+   server (the plan's C3 entry lists what's unverified); then C5.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),
