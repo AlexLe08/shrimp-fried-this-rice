@@ -2025,6 +2025,12 @@ Later item), not a follow-up.
   holding up the post. Admins set it through the section's events
   route; the page comes with C3b. Create Events joins the invite
   permissions. Not tried live.
+- **Maintenance events on the FFXIV page** (2026-12-13, C3b of
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md)). The Lodestone
+  section's Maintenance events part: on or off, the kinds ticked, the
+  server's data center, and why none may be made (a region without
+  times, the bot without Create Events, Maintenance off); read-only for
+  moderators the admins allow. Not tried live.
 
 ## Next up
 
@@ -2166,7 +2172,10 @@ them ahead of items 5 and 6.
    minutes. C1, the source client, C2, the poller with its tables
    and posts, C2b, the Lodestone section's routes and its place on
    the FFXIV page, and C3a, maintenance events' bot side, are done (Done
-   above). Next for Lodestone is C3b, the events setting on the page.
+   above), and so is C3b, the events setting on the page. Next for
+   Lodestone: the owner tries events live on the dev server (the plan's
+   C3 entry lists what's unverified), then C4, a Create event button for
+   other dated announcements.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),

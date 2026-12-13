@@ -39,6 +39,23 @@ export interface NewsChannelChoice {
 	botMissing: BotPermission[] | null;
 }
 
+/** The kinds of maintenance an admin ticks for events, as the bot names them (`maintenance.ts`). */
+export type EventKind = 'all-worlds' | 'data-center' | 'lodestone' | 'companion' | 'mog-station' | 'other';
+
+/** Maintenance events (C3): Discord scheduled events made from maintenance posts. */
+export interface MaintenanceEvents {
+	on: boolean;
+	kinds: EventKind[];
+	/** The server's own, for the `data-center` kind. */
+	dataCenter: string | null;
+	/** False in a region whose posts give no usable times, where none are made. */
+	offered: boolean;
+	/** Whether the bot has Create Events; null when it can't tell. */
+	botCanCreate: boolean | null;
+	allKinds: EventKind[];
+	dataCenters: string[];
+}
+
 /** `GET /api/servers/<id>/ffxiv/lodestone`: the section, for this viewer. */
 export interface LodestoneSection {
 	/** An admin: the controls are theirs. A moderator sees the rest read-only. */
@@ -51,6 +68,7 @@ export interface LodestoneSection {
 	channels: NewsChannelChoice[];
 	/** The server's roles but @everyone, highest first; empty read-only. */
 	roles: { id: string; name: string; mentionable: boolean }[];
+	events: MaintenanceEvents;
 }
 
 /**
@@ -102,6 +120,15 @@ export function saveGeneral(
 	fetchFn: typeof fetch = fetch,
 ): Promise<LodestoneAnswer> {
 	return ask(fetchFn, `${lodestoneUrl(guildId)}/settings`, postJson(change));
+}
+
+/** Maintenance events on or off, the kinds that get one and the server's data center, whole. */
+export function saveEvents(
+	guildId: string,
+	change: { on: boolean; kinds: EventKind[]; dataCenter: string | null },
+	fetchFn: typeof fetch = fetch,
+): Promise<LodestoneAnswer> {
+	return ask(fetchFn, `${lodestoneUrl(guildId)}/events`, postJson(change));
 }
 
 /** The category's newest post, sent to its channel pinging no one. */
@@ -163,6 +190,23 @@ function isSubscription(value: unknown): value is NewsSubscription | null {
 	);
 }
 
+const KINDS: readonly unknown[] = ['all-worlds', 'data-center', 'lodestone', 'companion', 'mog-station', 'other'];
+const isKinds = (value: unknown) => Array.isArray(value) && value.every((kind) => KINDS.includes(kind));
+
+function isEvents(value: unknown): value is MaintenanceEvents {
+	return (
+		isRecord(value) &&
+		typeof value['on'] === 'boolean' &&
+		isKinds(value['kinds']) &&
+		(value['dataCenter'] === null || typeof value['dataCenter'] === 'string') &&
+		typeof value['offered'] === 'boolean' &&
+		(value['botCanCreate'] === null || typeof value['botCanCreate'] === 'boolean') &&
+		isKinds(value['allKinds']) &&
+		Array.isArray(value['dataCenters']) &&
+		value['dataCenters'].every((name: unknown) => typeof name === 'string')
+	);
+}
+
 export function isLodestoneSection(body: unknown): body is LodestoneSection {
 	return (
 		isRecord(body) &&
@@ -187,6 +231,7 @@ export function isLodestoneSection(body: unknown): body is LodestoneSection {
 				typeof role['id'] === 'string' &&
 				typeof role['name'] === 'string' &&
 				typeof role['mentionable'] === 'boolean',
-		)
+		) &&
+		isEvents(body['events'])
 	);
 }
