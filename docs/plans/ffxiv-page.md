@@ -352,6 +352,23 @@ and `docs/status.md`, and has a Deploys line.
    - Create Events in the README's invite permissions.
 
    Deploys: both.
+   **Split (2026-12-13)** like C2b: C3a, the bot's side (migration 15,
+   `maintenance.ts`, `maintenanceEvents.ts`, the events route; restarts
+   the bot), and C3b, the setting in `/app` (publishes the site). What
+   C3a settled:
+   - events are made from maintenance posts a server is sent, so they
+     need the Maintenance category on, and are made after the post;
+   - the kinds: All Worlds and emergencies (ticked to start), the
+     server's own data center (chosen from the 11 physical ones, checked
+     2026-12-13), the Lodestone, the companion app, the Mog Station with
+     the Online Store, and other; a service's emergency is the service's;
+   - a follow-up's stem drops only the suffix after its dates' bracket,
+     so a colon earlier in a title stays in both;
+   - `news_events` has no `origin` or `corrected` yet: C5 adds them with
+     the code that reads them;
+   - **not verified live:** whether Discord refuses a past start (the
+     rule starts a maintenance under way a minute ahead either way), and
+     whether it lets an active event's end be moved.
 10. **C4 and C5 as Track C has them:** the manual and auto announcement
    modes, with the buttons in Discord and the modes on the page.
    Deploys: both.
