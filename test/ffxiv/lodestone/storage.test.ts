@@ -1,0 +1,176 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { __resetForTests, db } from '../../../src/core/database.ts';
+import type { LatestNews, NewsItem } from '../../../src/ffxiv/lodestone/source.ts';
+import {
+	CATCH_UP_LIMIT_MS,
+	DELIVERY_WINDOW_MS,
+	KEEP_MS,
+	NEWS_MAX_AGE_MS,
+	getNewsSettings,
+	getNewsSubscriptions,
+	localesInUse,
+	pauseNewsSubscription,
+	pendingDeliveries,
+	pruneNews,
+	recordDelivery,
+	recordLatestNews,
+	removeNewsSubscription,
+	setNewsLocale,
+	setNewsSubscription,
+} from '../../../src/ffxiv/lodestone/storage.ts';
+
+const T = Date.UTC(2026, 11, 12, 12, 8);
+const MINUTE = 60_000;
+
+function item(id: string, publishedAt = T): NewsItem {
+	return { id, url: `https://na.finalfantasyxiv.com/lodestone/news/detail/${id}`, title: `Post ${id}`, publishedAt };
+}
+
+function news(partial: Partial<LatestNews> = {}): LatestNews {
+	return { topics: [], notices: [], maintenance: [], updates: [], status: [], developers: [], ...partial };
+}
+
+function subscribe(guildId: string, category: 'topics' | 'maintenance' = 'topics', now = T, channelId = 'c1') {
+	setNewsSubscription(guildId, category, { channelId, mentionRoleId: null }, now);
+}
+
+beforeEach(() => {
+	__resetForTests();
+});
+
+describe('settings and subscriptions', () => {
+	it('gives a server with no row the defaults, and one from its first subscription', () => {
+		expect(getNewsSettings('g1')).toEqual({ guild_id: 'g1', locale: 'na', moderators_see: 0 });
+		subscribe('g1');
+		expect(getNewsSettings('g1')).toEqual({ guild_id: 'g1', locale: 'na', moderators_see: 0 });
+		setNewsLocale('g1', 'jp');
+		subscribe('g1', 'maintenance');
+		expect(getNewsSettings('g1').locale).toBe('jp');
+	});
+
+	it('lists a server’s subscriptions in category order', () => {
+		subscribe('g1', 'maintenance');
+		subscribe('g1', 'topics');
+		expect(getNewsSubscriptions('g1').map((s) => s.category)).toEqual(['topics', 'maintenance']);
+		expect(removeNewsSubscription('g1', 'topics')).toBe(true);
+		expect(removeNewsSubscription('g1', 'topics')).toBe(false);
+		expect(getNewsSubscriptions('g1').map((s) => s.category)).toEqual(['maintenance']);
+	});
+
+	it('keeps a running subscription’s place when its channel changes, and restarts a paused one from now', () => {
+		subscribe('g1', 'topics', T);
+		setNewsSubscription('g1', 'topics', { channelId: 'c2', mentionRoleId: 'r1' }, T + MINUTE);
+		expect(getNewsSubscriptions('g1')[0]).toMatchObject({ channel_id: 'c2', mention_role_id: 'r1', since: T });
+
+		expect(pauseNewsSubscription('g1', 'topics', 'c2', 'channel c2 was deleted')).toBe(true);
+		expect(getNewsSubscriptions('g1')[0]).toMatchObject({ enabled: 0, paused_reason: 'channel c2 was deleted' });
+
+		setNewsSubscription('g1', 'topics', { channelId: 'c3', mentionRoleId: null }, T + 2 * MINUTE);
+		expect(getNewsSubscriptions('g1')[0]).toMatchObject({
+			channel_id: 'c3',
+			since: T + 2 * MINUTE,
+			enabled: 1,
+			paused_reason: null,
+		});
+	});
+
+	it('pauses only while the subscription still posts to the refused channel', () => {
+		subscribe('g1', 'topics', T, 'c1');
+		setNewsSubscription('g1', 'topics', { channelId: 'c2', mentionRoleId: null }, T);
+		expect(pauseNewsSubscription('g1', 'topics', 'c1', 'refused')).toBe(false);
+		expect(getNewsSubscriptions('g1')[0]!.enabled).toBe(1);
+	});
+
+	it('lists each locale a running subscription follows once', () => {
+		subscribe('g1');
+		subscribe('g2');
+		setNewsLocale('g3', 'jp');
+		subscribe('g3');
+		setNewsLocale('g4', 'eu');
+		subscribe('g4');
+		pauseNewsSubscription('g4', 'topics', 'c1', 'refused');
+		// A locale chosen without a subscription isn't read.
+		setNewsLocale('g5', 'fr');
+		expect(localesInUse()).toEqual(['jp', 'na']);
+	});
+});
+
+describe('what the poller has seen', () => {
+	it('records the first read of a locale without counting anything as news', () => {
+		expect(recordLatestNews('na', news({ topics: [item('a')] }), T)).toBe(0);
+		subscribe('g1', 'topics', T - MINUTE);
+		expect(pendingDeliveries('na', T)).toEqual([]);
+	});
+
+	it('counts posts new since the last read as news, owed to subscriptions older than that read', () => {
+		recordLatestNews('na', news({ topics: [item('a')] }), T);
+		subscribe('g1', 'topics', T - MINUTE);
+		subscribe('g2', 'topics', T + MINUTE);
+		setNewsLocale('g3', 'jp');
+		subscribe('g3', 'topics', T - MINUTE);
+
+		const later = T + 10 * MINUTE;
+		expect(recordLatestNews('na', news({ topics: [item('b'), item('a')] }), later)).toBe(1);
+
+		// g2 subscribed after the read before b appeared, so b may predate it.
+		expect(pendingDeliveries('na', later)).toEqual([
+			{ guild_id: 'g1', category: 'topics', channel_id: 'c1', mention_role_id: null, news_id: 'b' },
+		]);
+		recordDelivery('g1', 'na', 'b', later);
+		expect(pendingDeliveries('na', later)).toEqual([]);
+	});
+
+	it('owes a category’s posts only to that category, oldest first', () => {
+		recordLatestNews('na', news(), T);
+		subscribe('g1', 'maintenance', T - MINUTE);
+		const later = T + 10 * MINUTE;
+		recordLatestNews('na', news({ topics: [item('t')], maintenance: [item('m2', T + 2), item('m1', T + 1)] }), later);
+		expect(pendingDeliveries('na', later).map((d) => d.news_id)).toEqual(['m1', 'm2']);
+	});
+
+	it('records what appeared after a gap past the catch-up limit without counting it as news', () => {
+		recordLatestNews('na', news(), T);
+		subscribe('g1', 'topics', T - MINUTE);
+		const later = T + CATCH_UP_LIMIT_MS + MINUTE;
+		expect(recordLatestNews('na', news({ topics: [item('a', later)] }), later)).toBe(0);
+		expect(pendingDeliveries('na', later)).toEqual([]);
+	});
+
+	it('never counts a post published past the news age as new, even without a row for it', () => {
+		recordLatestNews('na', news(), T);
+		subscribe('g1', 'topics', T - MINUTE);
+		const later = T + 10 * MINUTE;
+		expect(recordLatestNews('na', news({ topics: [item('old', later - NEWS_MAX_AGE_MS - 1)] }), later)).toBe(0);
+		expect(pendingDeliveries('na', later)).toEqual([]);
+	});
+
+	it('stops owing a post once it was first seen past the delivery window', () => {
+		recordLatestNews('na', news(), T);
+		subscribe('g1', 'topics', T - MINUTE);
+		recordLatestNews('na', news({ topics: [item('a')] }), T + MINUTE);
+		expect(pendingDeliveries('na', T + MINUTE + DELIVERY_WINDOW_MS)).toHaveLength(1);
+		expect(pendingDeliveries('na', T + MINUTE + DELIVERY_WINDOW_MS + 1)).toEqual([]);
+	});
+
+	it('owes nothing to a paused subscription', () => {
+		recordLatestNews('na', news(), T);
+		subscribe('g1', 'topics', T - MINUTE);
+		pauseNewsSubscription('g1', 'topics', 'c1', 'refused');
+		recordLatestNews('na', news({ topics: [item('a')] }), T + MINUTE);
+		expect(pendingDeliveries('na', T + MINUTE)).toEqual([]);
+	});
+
+	it('prunes items and deliveries past keeping', () => {
+		const count = (table: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+		recordLatestNews('na', news(), T);
+		subscribe('g1', 'topics', T - MINUTE);
+		recordLatestNews('na', news({ topics: [item('a')] }), T + MINUTE);
+		recordDelivery('g1', 'na', 'a', T + MINUTE);
+
+		pruneNews(T + MINUTE + KEEP_MS);
+		expect([count('news_items'), count('news_deliveries')]).toEqual([1, 1]);
+
+		pruneNews(T + MINUTE + KEEP_MS + 1);
+		expect([count('news_items'), count('news_deliveries')]).toEqual([0, 0]);
+	});
+});

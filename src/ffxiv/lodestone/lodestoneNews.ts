@@ -51,6 +51,9 @@ function normalise(raw: unknown): NewsItem | null {
 	return news;
 }
 
+// How many items each locale's last answer left out.
+const lastLeftOut = new Map<Locale, number>();
+
 /** The news API's answer as categories of items, leaving out (and counting) malformed items. */
 function parse(locale: Locale, body: unknown): LatestNews {
 	if (typeof body !== 'object' || body === null || Array.isArray(body)) {
@@ -72,9 +75,12 @@ function parse(locale: Locale, body: unknown): LatestNews {
 			else leftOut++;
 		}
 	}
-	if (leftOut > 0) {
+	// Logged when the count changes, not on every read: a bad item stays in
+	// the answer until it ages out, which would log it every 10 minutes.
+	if (leftOut > 0 && leftOut !== lastLeftOut.get(locale)) {
 		console.warn(`Lodestone News (${locale}): left out ${leftOut} item(s) without an id, title, https URL or time`);
 	}
+	lastLeftOut.set(locale, leftOut);
 	return news;
 }
 
@@ -115,3 +121,8 @@ async function latest(locale: Locale, signal: AbortSignal): Promise<LatestNews> 
 }
 
 export const lodestoneNews: NewsSource = { latest };
+
+/** Test-only: forgets how many items each locale's last answer left out. Not used in application code. */
+export function __resetLeftOutForTests(): void {
+	lastLeftOut.clear();
+}

@@ -357,6 +357,58 @@ const MIGRATIONS = [
 	// is harmless here, as migration 8 always created them.
 	`DROP TABLE IF EXISTS collection_username_roles;
 	DROP TABLE IF EXISTS collection_guild_settings;`,
+	// Lodestone news (src/ffxiv/lodestone/storage.ts; decisions 0030 and
+	// 0031), set up on the dashboard's FFXIV page. A server has a settings row
+	// from its first subscription, so no read has to supply defaults for a
+	// missing one. A subscription is one category's posts to one channel;
+	// enabled = 0 pauses it (paused_reason says why) after its channel went or
+	// Discord refused a post for good, until an admin saves it again. since:
+	// it receives only posts that appeared after this, so subscribing or
+	// resuming doesn't post a backlog. news_items is every post the poller has
+	// seen, per locale (the same post has another id in each): seen_after is
+	// when the locale was last read before the post appeared, NULL for posts
+	// recorded without posting (on the bot's first read of the locale, or
+	// after a gap of more than a day). news_locales says when each locale was
+	// last read. news_deliveries makes a restart mid-batch neither repeat nor
+	// skip a post. Times are epoch ms. Maintenance events (C3) and other
+	// announcements (C4) add their own columns and table.
+	`CREATE TABLE news_guild_settings (
+		guild_id TEXT PRIMARY KEY,
+		locale TEXT NOT NULL DEFAULT 'na',
+		moderators_see INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE TABLE news_subscriptions (
+		guild_id TEXT NOT NULL,
+		category TEXT NOT NULL,
+		channel_id TEXT NOT NULL,
+		mention_role_id TEXT,
+		since INTEGER NOT NULL,
+		enabled INTEGER NOT NULL DEFAULT 1,
+		paused_reason TEXT,
+		PRIMARY KEY (guild_id, category)
+	);
+	CREATE TABLE news_locales (
+		locale TEXT PRIMARY KEY,
+		fetched_at INTEGER NOT NULL
+	);
+	CREATE TABLE news_items (
+		locale TEXT NOT NULL,
+		id TEXT NOT NULL,
+		category TEXT NOT NULL,
+		title TEXT NOT NULL,
+		url TEXT NOT NULL,
+		published_at INTEGER NOT NULL,
+		first_seen_at INTEGER NOT NULL,
+		seen_after INTEGER,
+		PRIMARY KEY (locale, id)
+	);
+	CREATE TABLE news_deliveries (
+		guild_id TEXT NOT NULL,
+		locale TEXT NOT NULL,
+		news_id TEXT NOT NULL,
+		delivered_at INTEGER NOT NULL,
+		PRIMARY KEY (guild_id, locale, news_id)
+	);`,
 ];
 
 const schemaVersion = db.pragma('user_version', { simple: true }) as number;
@@ -403,5 +455,10 @@ export function __resetForTests(): void {
 	DELETE FROM automation_role_holders;
 	DELETE FROM automation_pending_members;
 	DELETE FROM automation_runs;
+	DELETE FROM news_guild_settings;
+	DELETE FROM news_subscriptions;
+	DELETE FROM news_locales;
+	DELETE FROM news_items;
+	DELETE FROM news_deliveries;
 	`);
 }

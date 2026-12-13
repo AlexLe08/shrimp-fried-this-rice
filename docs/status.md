@@ -7,18 +7,17 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-12 by claude
 - Issue: none
-- Branch: `claude/feat-lodestone-source`, C1 of `docs/plans/ffxiv-page.md`:
-  `src/ffxiv/lodestone/source.ts` and `lodestoneNews.ts`, tested against
-  C0's fixtures, README and roadmap updated. Finished; the PR waits on
-  the owner.
-- Done: #199, C0 (the Lodestone sources verified), the last change on
-  `main`.
-- Next: C2 (storage, the poller as a scheduled check, the embed, the
-  `newsEvents.ts` hook and Track C's decision record), once C1 merges,
-  per "Suggested pull request order" in `docs/plans/ffxiv-page.md`,
-  branch `claude/feat-lodestone-poller`. C1 warns of left-out items on every
-  fetch; C2's poller could log only when that count changes, so one bad
-  item doesn't log every 10 minutes. F2 whenever the owner has tried
-  the follow-ups section live.
+- Branch: `claude/feat-lodestone-poller`, C2 of `docs/plans/ffxiv-page.md`:
+  the Lodestone tables (migration 14), `storage.ts`, the poller as a
+  scheduled check (`poller.ts`), the embed (`newsEmbed.ts`), the notifier
+  (`newsEvents.ts`), the left-out warning logged only when its count
+  changes, and decision 0031 (proposed, the Why left for the owner).
+  Docs (README, roadmap, plans) in progress.
+- Done: #200, C1 (the source client), the last change on `main`.
+- Next: C2b (the Lodestone section on the FFXIV page, with its routes),
+  once C2 merges. C2b should reset a subscription's `since` when the
+  server's locale changes, and tell `liveUpdates` a topic when the
+  poller pauses a subscription, once the section shows it. F2 whenever
+  the owner has tried the follow-ups section live.
 - Open questions: which `/collectionadmin` subcommands go dashboard-only (the
-  roadmap's Later list).
+  roadmap's Later list); decision 0031's Why.
