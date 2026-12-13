@@ -6,6 +6,7 @@ import {
 	categoryRefusal,
 	lodestonePage,
 	readCategoryChange,
+	readAnnouncementsChange,
 	readEventsChange,
 	readGeneralChange,
 	readTestCategory,
@@ -17,6 +18,7 @@ import {
 	getNewsSubscriptions,
 	lodestoneTopic,
 	removeNewsSubscription,
+	setAnnouncementEvents,
 	setNewsEvents,
 	setNewsGeneral,
 	setNewsSubscription,
@@ -226,6 +228,19 @@ function registerLodestoneRoutes(app: Hono<Env>, options: FfxivRouteOptions): vo
 		const found = await adminAfresh(c);
 		if (!found) return notFound(c);
 		setNewsEvents(found.guild.id, change);
+		return c.json(pageOf(found.guild, found.admin, true));
+	});
+
+	// Other announcements (C4): whether one that looks dated carries a Create
+	// event button. Only on new posts: the button on posts already sent stays.
+	app.post('/api/servers/:guildId/ffxiv/lodestone/announcements', requireAdmin, settingsLimit, async (c) => {
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const mode = readAnnouncementsChange(fieldsOf(body));
+		if (!mode) return c.json({ error: 'invalid' }, 400);
+		const found = await adminAfresh(c);
+		if (!found) return notFound(c);
+		setAnnouncementEvents(found.guild.id, mode);
 		return c.json(pageOf(found.guild, found.admin, true));
 	});
 

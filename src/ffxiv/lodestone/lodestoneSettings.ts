@@ -16,8 +16,16 @@ import {
 	type DataCenter,
 	type EventKind,
 } from './maintenance.ts';
+import { ENGLISH_LOCALES } from './announcements.ts';
 import { CATEGORIES, LOCALES, isLocale, type Category, type Locale } from './source.ts';
-import { eventKindsOf, type NewsGuildSettings, type NewsSubscription } from './storage.ts';
+import {
+	ANNOUNCEMENT_MODES,
+	announcementModeOf,
+	eventKindsOf,
+	type AnnouncementMode,
+	type NewsGuildSettings,
+	type NewsSubscription,
+} from './storage.ts';
 
 // The FFXIV page's Lodestone section (decision 0030; docs/plans/ffxiv-page.md):
 // the admins set it up, and the moderators see it read-only while the admins'
@@ -80,6 +88,14 @@ export function readEventsChange(body: Record<string, unknown>): EventsChange | 
 	if (kinds.includes('data-center') && dataCenter === null) return null;
 	// In the order the page lists them, so the same choice is saved the same way.
 	return { on, kinds: EVENT_KINDS.filter((kind) => kinds.includes(kind)), dataCenter };
+}
+
+/** `{ mode }`, for other announcements' Create event button, or null. */
+export function readAnnouncementsChange(body: Record<string, unknown>): AnnouncementMode | null {
+	const { mode } = body;
+	return typeof mode === 'string' && (ANNOUNCEMENT_MODES as readonly string[]).includes(mode)
+		? (mode as AnnouncementMode)
+		: null;
 }
 
 /** `{ category }`, for the test post, or null. */
@@ -191,6 +207,14 @@ export function lodestonePage(
 			botCanCreate: me?.permissions ? me.permissions.has(PermissionFlagsBits.CreateEvents) : null,
 			allKinds: EVENT_KINDS,
 			dataCenters: DATA_CENTERS,
+		},
+		// Other announcements (C4): whether one that looks dated carries a
+		// Create event button, which members with Create Events may press.
+		announcements: {
+			mode: announcementModeOf(settings),
+			modes: ANNOUNCEMENT_MODES,
+			/** False outside `na` and `eu`, whose English titles the bot reads; no post gets the button there. */
+			offered: ENGLISH_LOCALES.includes(settings.locale),
 		},
 		categories,
 		channels: canEdit ? channelChoices(guild, viewer) : [],

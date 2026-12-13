@@ -2019,7 +2019,9 @@ describe('route access', () => {
 				? JSON.stringify({ locale: 'na', moderatorsSee: true })
 				: path.endsWith('/events')
 					? JSON.stringify({ on: false, kinds: ['all-worlds'], dataCenter: null })
-					: JSON.stringify({ category: 'topics' });
+					: path.endsWith('/announcements')
+						? JSON.stringify({ mode: 'off' })
+						: JSON.stringify({ category: 'topics' });
 	const json = (method: string, headers: Record<string, string> = {}, body = '{"obtained":[1],"missing":[]}') =>
 		method === 'GET'
 			? { method, headers }

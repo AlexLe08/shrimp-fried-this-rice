@@ -16,11 +16,20 @@ let dbPath: string;
 // server's settings and roles (the bridges' allowed role becoming an admin
 // role), 10 automations, 11 what the automations keep of members, 12 runs'
 // depth, 13 dropping who sees usernames' tables (decision 0029), 14 the
-// Lodestone news tables, 15 its maintenance events.
-const LATEST_VERSION = 16;
+// Lodestone news tables, 15 its maintenance events, 16 its announcements'
+// Create event button.
+const LATEST_VERSION = 17;
+
+// Takes a database built at the latest back to before version 16.
+const BEFORE_ANNOUNCEMENTS = `
+	ALTER TABLE news_guild_settings DROP COLUMN announcement_events;
+	ALTER TABLE news_deliveries DROP COLUMN message_id;
+	ALTER TABLE news_events DROP COLUMN origin;
+`;
 
 // Takes a database built at the latest back to before version 15.
 const BEFORE_EVENTS = `
+	${BEFORE_ANNOUNCEMENTS}
 	DROP TABLE news_events;
 	ALTER TABLE news_guild_settings DROP COLUMN events_on;
 	ALTER TABLE news_guild_settings DROP COLUMN event_kinds;
@@ -637,6 +646,7 @@ describe('schema migrations', () => {
 			events_on: 0,
 			event_kinds: 'all-worlds',
 			data_center: null,
+			announcement_events: 'manual',
 		});
 		storage.closeDatabase();
 		expect(inspect().version).toBe(LATEST_VERSION);
@@ -662,11 +672,36 @@ describe('schema migrations', () => {
 			events_on: 0,
 			event_kinds: 'all-worlds',
 			data_center: null,
+			announcement_events: 'manual',
 		});
 		expect(lodestone.getNewsSubscriptions('g1')).toMatchObject([{ category: 'maintenance', channel_id: 'c1' }]);
 		const event = { guild_id: 'g1', event_id: 'e1', locale: 'eu', news_id: 'm1', title_stem: 's' } as const;
 		lodestone.recordNewsEvent({ ...event, starts_at: 10, ends_at: 20, created_at: 5 });
 		expect(lodestone.eventFor('g1', 'eu', 's', { start: 20, end: 30 })).toMatchObject({ event_id: 'e1', dismissed: 0 });
+		storage.closeDatabase();
+		expect(inspect().version).toBe(LATEST_VERSION);
+	});
+	it("takes a database at version 16 to the latest, keeping the server's deliveries and events", async () => {
+		const fresh = await openStorage();
+		const before = await import('../../../src/ffxiv/lodestone/storage.ts');
+		before.recordDelivery('g1', 'na', 'n1', 5, null);
+		const event = { guild_id: 'g1', event_id: 'e1', locale: 'na', news_id: 'm1', title_stem: 's' } as const;
+		before.recordNewsEvent({ ...event, starts_at: 10, ends_at: 20, created_at: 5 });
+		fresh.closeDatabase();
+		const db = new Database(dbPath);
+		db.exec(BEFORE_ANNOUNCEMENTS);
+		db.pragma('user_version = 16');
+		db.close();
+
+		const storage = await openStorage();
+		const lodestone = await import('../../../src/ffxiv/lodestone/storage.ts');
+		expect(lodestone.getNewsSettings('g1').announcement_events).toBe('manual');
+		expect(lodestone.eventFor('g1', 'na', 's', { start: 10, end: 20 })).toMatchObject({ origin: 'maintenance' });
+		lodestone.recordDelivery('g1', 'na', 'n2', 6, 'msg2');
+		expect(storage.db.prepare('SELECT news_id, message_id FROM news_deliveries ORDER BY news_id').all()).toEqual([
+			{ news_id: 'n1', message_id: null },
+			{ news_id: 'n2', message_id: 'msg2' },
+		]);
 		storage.closeDatabase();
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});

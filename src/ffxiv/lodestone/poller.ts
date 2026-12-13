@@ -1,12 +1,15 @@
 import { RESTJSONErrorCodes, type MessageCreateOptions } from 'discord.js';
 import { isRefusedByDiscord } from '../../core/discord.ts';
 import type { ScheduledCheck } from '../../core/scheduler.ts';
+import { isDatedAnnouncement } from './announcements.ts';
 import { lodestoneNews } from './lodestoneNews.ts';
 import { maintenanceEvent, type EventsClient } from './maintenanceEvents.ts';
 import { newsMessage } from './newsEmbed.ts';
 import { notifyNewsPosted } from './newsEvents.ts';
 import type { LatestNews, Locale, NewsItem, NewsSource } from './source.ts';
 import {
+	announcementModeOf,
+	getNewsSettings,
 	localesInUse,
 	pauseNewsSubscription,
 	pendingDeliveries,
@@ -147,7 +150,11 @@ async function post(client: NewsClient, locale: Locale, delivery: PendingDeliver
 			pause(delivery, 'channel-gone', `channel ${delivery.channel_id} not found or not sendable`);
 			return false;
 		}
-		message = await channel.send(newsMessage(delivery.category, item, delivery.mention_role_id));
+		// The server's choice, read as the post goes: an admin may change it any time.
+		const eventButton =
+			announcementModeOf(getNewsSettings(delivery.guild_id)) === 'manual' &&
+			isDatedAnnouncement(locale, delivery.category, item.title);
+		message = await channel.send(newsMessage(delivery.category, item, delivery.mention_role_id, eventButton));
 	} catch (error) {
 		console.error(`Failed to post Lodestone news (guild ${delivery.guild_id}, ${delivery.category}):`, error);
 		if (!isRefusedByDiscord(error)) {
@@ -163,13 +170,13 @@ async function post(client: NewsClient, locale: Locale, delivery: PendingDeliver
 		// Refused for the post itself: it would be refused again, so it's
 		// recorded as delivered and skipped, and the subscription goes on.
 		console.error(`Skipping Lodestone post ${item.id} (${locale}): Discord refused it (${error.code}).`);
-		recordDelivery(delivery.guild_id, locale, item.id, Date.now());
+		recordDelivery(delivery.guild_id, locale, item.id, Date.now(), null);
 		return true;
 	}
 	// Apart from the send: the post is out, so a failure to record it
 	// mustn't count as a failed send, which would post it again next read.
 	try {
-		recordDelivery(delivery.guild_id, locale, item.id, Date.now());
+		recordDelivery(delivery.guild_id, locale, item.id, Date.now(), message.id);
 	} catch (error) {
 		console.error(`Lodestone post ${item.id} sent but not recorded (guild ${delivery.guild_id}):`, error);
 	}

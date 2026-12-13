@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RESTJSONErrorCodes, type MessageCreateOptions } from 'discord.js';
-import { __resetForTests } from '../../../src/core/database.ts';
+import { __resetForTests, db } from '../../../src/core/database.ts';
 import { startScheduler, stopScheduler } from '../../../src/core/scheduler.ts';
 import { LodestoneNewsError } from '../../../src/ffxiv/lodestone/lodestoneNews.ts';
 import { onNewsPosted } from '../../../src/ffxiv/lodestone/newsEvents.ts';
@@ -14,6 +14,7 @@ import type { LatestNews, Locale, NewsItem, NewsSource } from '../../../src/ffxi
 import {
 	getNewsSubscriptions,
 	removeNewsSubscription,
+	setAnnouncementEvents,
 	setNewsEvents,
 	setNewsLocale,
 	setNewsSubscription,
@@ -343,5 +344,33 @@ describe('Lodestone news check', () => {
 			scheduledStartTime: window.start,
 			scheduledEndTime: window.end,
 		});
+	});
+	it("puts a Create event button on a dated announcement while the server keeps it on, and records each post's message", async () => {
+		const channel = createMockChannel();
+		channel.send
+			.mockResolvedValueOnce({ id: 'msg1' })
+			.mockResolvedValueOnce({ id: 'msg2' })
+			.mockResolvedValue({ id: 'msg3' });
+		subscribe('g1');
+		startScheduler([lodestoneNewsCheck(newsClient({ channels: { 'g1-channel': channel } }), source)]);
+		await advanceTo(12, 1);
+		answers.na = news({
+			topics: [
+				{ ...item('s', START + 2), title: 'Starlight Celebration Begins December 17!' },
+				{ ...item('v', START + 1), title: 'New Optional Items Available!' },
+			],
+		});
+		await advanceTo(12, 8);
+
+		expect(sent(channel).map((message) => message.components?.length ?? 0)).toEqual([0, 1]);
+		expect(db.prepare('SELECT news_id, message_id FROM news_deliveries ORDER BY message_id').all()).toEqual([
+			{ news_id: 'v', message_id: 'msg1' },
+			{ news_id: 's', message_id: 'msg2' },
+		]);
+
+		setAnnouncementEvents('g1', 'off');
+		answers.na = news({ topics: [{ ...item('p', START + 3), title: 'Crucible Rankings Season 3 Commences!' }] });
+		await advanceTo(12, 18);
+		expect(sent(channel)[2]!.components).toBeUndefined();
 	});
 });

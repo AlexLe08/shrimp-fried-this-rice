@@ -14,6 +14,8 @@ export interface NewsGuildSettings {
 	/** The kinds of maintenance that get an event, comma-separated: `eventKindsOf` reads them. */
 	event_kinds: string;
 	data_center: DataCenter | null;
+	/** Read by `announcementModeOf`, an unknown value (from a later version) as `off`. */
+	announcement_events: string;
 }
 
 /** A Discord scheduled event the bot made from a maintenance post. */
@@ -28,6 +30,23 @@ export interface NewsEvent {
 	/** 1 once Discord said it's gone (a human deleted it): never made again. */
 	dismissed: number;
 	created_at: number;
+	/** A maintenance post's (C3), or one a moderator made from an announcement's button (C4). */
+	origin: EventOrigin;
+}
+
+export type EventOrigin = 'maintenance' | 'manual';
+
+/** Whether a post that looks like a dated announcement carries a Create event button (C4; `auto` is C5's). */
+export const ANNOUNCEMENT_MODES = ['off', 'manual'] as const;
+export type AnnouncementMode = (typeof ANNOUNCEMENT_MODES)[number];
+
+/** A post the bot sent a server, by its message there: what a Create event button is about. */
+export interface DeliveredPost {
+	locale: Locale;
+	news_id: string;
+	category: Category;
+	title: string;
+	url: string;
 }
 
 export interface NewsSubscription {
@@ -100,8 +119,26 @@ export function getNewsSettings(guildId: string): NewsGuildSettings {
 			// As migration 15's column default.
 			event_kinds: DEFAULT_EVENT_KINDS.join(','),
 			data_center: null,
+			// As migration 16's column default (Track C's).
+			announcement_events: 'manual',
 		}
 	);
+}
+
+export function announcementModeOf(settings: NewsGuildSettings): AnnouncementMode {
+	return (ANNOUNCEMENT_MODES as readonly string[]).includes(settings.announcement_events)
+		? (settings.announcement_events as AnnouncementMode)
+		: 'off';
+}
+
+/** Whether announcements that look dated carry a Create event button. */
+export function setAnnouncementEvents(guildId: string, mode: AnnouncementMode): void {
+	const changed = getNewsSettings(guildId).announcement_events !== mode;
+	db.prepare(
+		`INSERT INTO news_guild_settings (guild_id, announcement_events) VALUES (?, ?)
+		 ON CONFLICT(guild_id) DO UPDATE SET announcement_events = excluded.announcement_events`,
+	).run(guildId, mode);
+	told(guildId, changed, undefined);
 }
 
 /** The kinds ticked, any unknown one (from a later version) left out. */
@@ -322,13 +359,30 @@ export function stillOwed(locale: Locale, delivery: PendingDelivery, now: number
 		PendingDelivery | undefined;
 }
 
-export function recordDelivery(guildId: string, locale: Locale, newsId: string, now: number): void {
-	db.prepare('INSERT OR IGNORE INTO news_deliveries (guild_id, locale, news_id, delivered_at) VALUES (?, ?, ?, ?)').run(
-		guildId,
-		locale,
-		newsId,
-		now,
-	);
+/** `messageId` is the post as sent, null for one Discord refused and that was skipped. */
+export function recordDelivery(
+	guildId: string,
+	locale: Locale,
+	newsId: string,
+	now: number,
+	messageId: string | null,
+): void {
+	db.prepare(
+		`INSERT OR IGNORE INTO news_deliveries (guild_id, locale, news_id, delivered_at, message_id)
+		 VALUES (?, ?, ?, ?, ?)`,
+	).run(guildId, locale, newsId, now, messageId);
+}
+
+/** The post the bot sent as this message in the server, while its item is kept (90 days), or undefined. */
+export function deliveredPost(guildId: string, messageId: string): DeliveredPost | undefined {
+	return db
+		.prepare(
+			`SELECT d.locale, d.news_id, i.category, i.title, i.url
+			 FROM news_deliveries d
+			 JOIN news_items i ON i.locale = d.locale AND i.id = d.news_id
+			 WHERE d.guild_id = ? AND d.message_id = ?`,
+		)
+		.get(guildId, messageId) as DeliveredPost | undefined;
 }
 
 /** Drops items, deliveries and events past keeping, so the tables stay small. */
@@ -356,16 +410,27 @@ export function eventFor(guildId: string, locale: Locale, stem: string, window: 
 		.prepare(
 			`SELECT * FROM news_events
 			 WHERE guild_id = ? AND locale = ? AND title_stem = ? AND starts_at <= ? AND ? <= ends_at
+				AND origin = 'maintenance'
 			 ORDER BY created_at DESC LIMIT 1`,
 		)
 		.get(guildId, locale, stem, window.end, window.start) as NewsEvent | undefined;
 }
 
-export function recordNewsEvent(event: Omit<NewsEvent, 'dismissed'>): void {
+/** The event a member made from this post's button, unless the button found it deleted in Discord since (`dismissed`). */
+export function manualEventFor(guildId: string, locale: Locale, newsId: string): NewsEvent | undefined {
+	return db
+		.prepare(
+			`SELECT * FROM news_events
+			 WHERE guild_id = ? AND locale = ? AND news_id = ? AND origin = 'manual' AND dismissed = 0`,
+		)
+		.get(guildId, locale, newsId) as NewsEvent | undefined;
+}
+
+export function recordNewsEvent(event: Omit<NewsEvent, 'dismissed' | 'origin'> & { origin?: EventOrigin }): void {
 	db.prepare(
 		`INSERT OR REPLACE INTO news_events
-		 (guild_id, event_id, locale, news_id, title_stem, starts_at, ends_at, dismissed, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+		 (guild_id, event_id, locale, news_id, title_stem, starts_at, ends_at, dismissed, created_at, origin)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
 	).run(
 		event.guild_id,
 		event.event_id,
@@ -375,6 +440,7 @@ export function recordNewsEvent(event: Omit<NewsEvent, 'dismissed'>): void {
 		event.starts_at,
 		event.ends_at,
 		event.created_at,
+		event.origin ?? 'maintenance',
 	);
 }
 

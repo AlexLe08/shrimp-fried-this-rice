@@ -1,4 +1,4 @@
-import { EmbedBuilder, type MessageCreateOptions } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type MessageCreateOptions } from 'discord.js';
 import { discordTime, fitTo } from '../../core/discord.ts';
 import type { Category, NewsItem } from './source.ts';
 
@@ -30,8 +30,20 @@ const COLORS: Record<Category, number> = {
 // owner's calls on C0); the README links it, as a footer can't.
 const FOOTER = 'via Lodestone News';
 
-/** One post as it's sent: the role mention above the embed, as a mention inside an embed doesn't ping. */
-export function newsMessage(category: Category, item: NewsItem, mentionRoleId: string | null): MessageCreateOptions {
+/** The Create event button's ID: fixed, as the post it's on says which news it's about (C4). */
+export const CREATE_EVENT_BUTTON = 'lodestone-event';
+
+/**
+ * One post as it's sent: the role mention above the embed, as a mention
+ * inside an embed doesn't ping, and a Create event button when `eventButton`
+ * (a dated announcement, where the server keeps the button on).
+ */
+export function newsMessage(
+	category: Category,
+	item: NewsItem,
+	mentionRoleId: string | null,
+	eventButton = false,
+): MessageCreateOptions {
 	const embed = new EmbedBuilder()
 		.setAuthor({ name: `Lodestone · ${LABELS[category]}` })
 		.setTitle(fitTo(item.title, TITLE_MAX))
@@ -56,5 +68,12 @@ export function newsMessage(category: Category, item: NewsItem, mentionRoleId: s
 		embeds: [embed],
 		// The chosen role is the only mention: a post's text is the Lodestone's, not the server's.
 		allowedMentions: { parse: [], roles: mentionRoleId ? [mentionRoleId] : [] },
+		...(eventButton && {
+			components: [
+				new ActionRowBuilder<ButtonBuilder>().addComponents(
+					new ButtonBuilder().setCustomId(CREATE_EVENT_BUTTON).setLabel('Create event').setStyle(ButtonStyle.Secondary),
+				),
+			],
+		}),
 	};
 }
