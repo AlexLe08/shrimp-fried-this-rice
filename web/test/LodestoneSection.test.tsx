@@ -7,6 +7,16 @@ import { FakeEventSource } from './fakeEventSource.ts';
 const GUILD = '123456789012345678';
 const URL = `/api/servers/${GUILD}/ffxiv/lodestone`;
 
+const EVENTS_OFF: Section['events'] = {
+	on: false,
+	kinds: ['all-worlds'],
+	dataCenter: null,
+	offered: true,
+	botCanCreate: true,
+	allKinds: ['all-worlds', 'data-center', 'lodestone', 'companion', 'mog-station', 'other'],
+	dataCenters: ['Aether', 'Primal'],
+};
+
 function section(subscriptions: Partial<Record<string, NewsSubscription>> = {}, rest: Partial<Section> = {}): Section {
 	return {
 		canEdit: true,
@@ -22,6 +32,7 @@ function section(subscriptions: Partial<Record<string, NewsSubscription>> = {}, 
 			{ id: '9', name: 'Officers', mentionable: true },
 			{ id: '8', name: 'Quiet', mentionable: false },
 		],
+		events: EVENTS_OFF,
 		...rest,
 	};
 }
@@ -285,5 +296,68 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 		act(() => stream().send('end', { reason: 'not-found' }));
 
 		expect(screen.queryByRole('heading', { name: 'Lodestone news' })).toBeNull();
+	});
+
+	describe('maintenance events (C3)', () => {
+		const events = () => group('Maintenance events');
+
+		it('turns them on for the kinds ticked and the data center chosen, saving them whole', async () => {
+			const saved = section(
+				{},
+				{ events: { ...EVENTS_OFF, on: true, kinds: ['all-worlds', 'data-center'], dataCenter: 'Aether' } },
+			);
+			const { fetchFn } = await renderSection([{ status: 200, body: saved }]);
+			await send(section());
+			const save = within(events()).getByRole<HTMLButtonElement>('button', { name: 'Save events' });
+			expect(save.disabled).toBe(true);
+
+			fireEvent.click(within(events()).getByRole('checkbox', { name: 'Make Discord events for maintenance' }));
+			fireEvent.click(within(events()).getByRole('checkbox', { name: 'Your data center, its emergencies too' }));
+			expect(save.disabled).toBe(true);
+			expect(within(events()).getByText('Choose your data center to tick its kind.')).toBeTruthy();
+			fireEvent.change(within(events()).getByRole('combobox', { name: 'Your data center' }), {
+				target: { value: 'Aether' },
+			});
+			fireEvent.click(save);
+
+			expect(await within(events()).findByText('Saved.')).toBeTruthy();
+			expect(fetchFn.mock.calls.at(-1)![0]).toBe(`${URL}/events`);
+			expect(bodyOf(fetchFn)).toEqual({ on: true, kinds: ['all-worlds', 'data-center'], dataCenter: 'Aether' });
+		});
+
+		it("says when the region has no times, the bot lacks Create Events, or Maintenance isn't on", async () => {
+			await renderSection();
+			await send(section({}, { events: { ...EVENTS_OFF, on: true, offered: false, botCanCreate: false } }));
+
+			expect(within(events()).getByText(/^Events aren't made in this region/)).toBeTruthy();
+			expect(within(events()).getByText(/^The bot lacks Create Events/)).toBeTruthy();
+			expect(within(events()).getByText(/turn on Maintenance above too\.$/)).toBeTruthy();
+
+			await send(section({ maintenance: inNews() }, { events: { ...EVENTS_OFF, on: true } }));
+			expect(within(events()).queryByText(/turn on Maintenance above too/)).toBeNull();
+			expect(within(events()).queryByText(/^The bot lacks Create Events/)).toBeNull();
+		});
+
+		it('shows a moderator what is on, with no controls', async () => {
+			await renderSection();
+			await send(
+				section(
+					{},
+					{
+						canEdit: false,
+						channels: [],
+						roles: [],
+						events: { ...EVENTS_OFF, on: true, kinds: ['all-worlds', 'data-center'], dataCenter: 'Primal' },
+					},
+				),
+			);
+
+			expect(
+				within(events()).getByText(
+					'On, for: All Worlds, and emergencies naming no data center; the Primal data center.',
+				),
+			).toBeTruthy();
+			expect(within(events()).queryByRole('checkbox')).toBeNull();
+		});
 	});
 });

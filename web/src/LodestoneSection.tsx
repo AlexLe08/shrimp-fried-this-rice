@@ -4,10 +4,12 @@ import {
 	loadLodestone,
 	lodestoneUrl,
 	saveCategory,
+	saveEvents,
 	saveGeneral,
 	sendTestPost,
 	type BotPermission,
 	type Category,
+	type EventKind,
 	type LodestoneAnswer,
 	type LodestoneProblem,
 	type LodestoneSection as Section,
@@ -32,6 +34,15 @@ const REGIONS: Record<string, string> = {
 	fr: 'Français',
 	de: 'Deutsch',
 	jp: '日本語',
+};
+
+const KIND_LABELS: Record<EventKind, string> = {
+	'all-worlds': 'All Worlds, and emergencies naming no data center',
+	'data-center': 'Your data center, its emergencies too',
+	lodestone: 'The Lodestone',
+	companion: 'The companion app',
+	'mog-station': 'The Mog Station and Online Store',
+	other: 'Anything else (a few Worlds, PlayStation Network)',
 };
 
 const PERMISSION_NAMES: Record<BotPermission, string> = {
@@ -97,8 +108,11 @@ interface Draft {
 	mentionRoleId: string;
 }
 
-/** The last outcome, beside the part it was about: a category, or the region and toggle. */
-type Said = { about: Category | 'general'; text: string; problem: boolean } | null;
+/** What an outcome is about: a category, the region and toggle, or maintenance events. */
+type About = Category | 'general' | 'events';
+
+/** The last outcome, beside the part it was about. */
+type Said = { about: About; text: string; problem: boolean } | null;
 
 function savedDraft(section: Section, category: Category): Draft {
 	const subscription = section.categories.find((entry) => entry.category === category)?.subscription;
@@ -187,7 +201,8 @@ export function LodestoneSection({
 	const [status, setStatus] = useState<LiveStatus>('connecting');
 	const [drafts, setDrafts] = useState<Partial<Record<Category, Draft>>>({});
 	const [general, setGeneral] = useState<{ locale: string; moderatorsSee: boolean } | null>(null);
-	const [busy, setBusy] = useState<Category | 'general' | null>(null);
+	const [events, setEvents] = useState<{ on: boolean; kinds: EventKind[]; dataCenter: string | null } | null>(null);
+	const [busy, setBusy] = useState<About | null>(null);
 	const [said, setSaid] = useState<Said>(null);
 	// Sections the stream has brought: an action's answer older than the
 	// latest isn't shown over it (another admin's change, or a pause).
@@ -252,12 +267,7 @@ export function LodestoneSection({
 		return usable ? draft : savedDraft(section, category);
 	};
 
-	const act = async (
-		about: Category | 'general',
-		request: () => Promise<LodestoneAnswer>,
-		done: string,
-		testing = false,
-	) => {
+	const act = async (about: About, request: () => Promise<LodestoneAnswer>, done: string, testing = false) => {
 		setBusy(about);
 		setSaid(null);
 		const before = streamed.current;
@@ -314,7 +324,29 @@ export function LodestoneSection({
 		if (await act('general', () => saveGeneral(guildId, shownGeneral, fetchFn), 'Saved.')) setGeneral(null);
 	};
 
-	const saidFor = (about: Category | 'general') => (
+	const savedEvents = { on: section.events.on, kinds: section.events.kinds, dataCenter: section.events.dataCenter };
+	const shownEvents = events ?? savedEvents;
+	const eventsChanged =
+		shownEvents.on !== savedEvents.on ||
+		shownEvents.dataCenter !== savedEvents.dataCenter ||
+		shownEvents.kinds.length !== savedEvents.kinds.length ||
+		shownEvents.kinds.some((kind) => !savedEvents.kinds.includes(kind));
+	// The bot takes the data-center kind only with a data center, as it means the server's own.
+	const eventsValid = !shownEvents.kinds.includes('data-center') || shownEvents.dataCenter !== null;
+	const tick = (kind: EventKind, ticked: boolean) =>
+		setEvents({
+			...shownEvents,
+			kinds: ticked ? [...shownEvents.kinds, kind] : shownEvents.kinds.filter((other) => other !== kind),
+		});
+	const saveEventsNow = async (event: FormEvent) => {
+		event.preventDefault();
+		if (await act('events', () => saveEvents(guildId, shownEvents, fetchFn), 'Saved.')) setEvents(null);
+	};
+	const maintenanceOn = section.categories.some(
+		(entry) => entry.category === 'maintenance' && entry.subscription !== null,
+	);
+
+	const saidFor = (about: About) => (
 		<div aria-live="polite">
 			{said?.about === about && (
 				<p className={said.problem ? 'notice notice-problem' : 'notice notice-saved'}>{said.text}</p>
@@ -440,6 +472,98 @@ export function LodestoneSection({
 					newest post to its channel, pinging no one: one a category a minute.
 				</p>
 			)}
+
+			<fieldset aria-labelledby="lodestone-events">
+				<legend id="lodestone-events">Maintenance events</legend>
+				<p>
+					A Discord event in the server for each maintenance of the kinds chosen, from its post's times, so members see
+					when it is. A later post about the same maintenance moves its event; one deleted in Discord isn't made again.
+				</p>
+				<Lines
+					lines={[
+						...(!section.events.offered
+							? [
+									{
+										text: "Events aren't made in this region: its maintenance posts give no usable times. North America and Europe have them.",
+										problem: true,
+									},
+								]
+							: []),
+						...(section.events.botCanCreate === false
+							? [
+									{
+										text: 'The bot lacks Create Events in this server: give it in Discord, or no event is made.',
+										problem: true,
+									},
+								]
+							: []),
+						...(section.events.on && !maintenanceOn
+							? [
+									{
+										text: 'Events are made from the Maintenance posts the server is sent: turn on Maintenance above too.',
+										problem: true,
+									},
+								]
+							: []),
+					]}
+				/>
+				{section.canEdit ? (
+					<form onSubmit={(event) => void saveEventsNow(event)}>
+						<label>
+							<input
+								type="checkbox"
+								checked={shownEvents.on}
+								onChange={(event) => setEvents({ ...shownEvents, on: event.target.checked })}
+							/>{' '}
+							Make Discord events for maintenance
+						</label>
+						<fieldset disabled={!shownEvents.on}>
+							<legend>For these kinds</legend>
+							{section.events.allKinds.map((kind) => (
+								<label key={kind}>
+									<input
+										type="checkbox"
+										checked={shownEvents.kinds.includes(kind)}
+										onChange={(event) => tick(kind, event.target.checked)}
+									/>{' '}
+									{KIND_LABELS[kind]}
+								</label>
+							))}
+							<label>
+								Your data center{' '}
+								<select
+									value={shownEvents.dataCenter ?? ''}
+									onChange={(event) => setEvents({ ...shownEvents, dataCenter: event.target.value || null })}
+								>
+									<option value="">None chosen</option>
+									{section.events.dataCenters.map((name) => (
+										<option key={name} value={name}>
+											{name}
+										</option>
+									))}
+								</select>
+							</label>
+						</fieldset>
+						{!eventsValid && <p className="hint">Choose your data center to tick its kind.</p>}
+						<button type="submit" disabled={busy !== null || !eventsChanged || !eventsValid}>
+							{busy === 'events' ? 'Saving…' : 'Save events'}
+						</button>
+						{saidFor('events')}
+					</form>
+				) : (
+					<p>
+						{section.events.on
+							? `On, for: ${section.events.kinds
+									.map((kind) =>
+										kind === 'data-center' && section.events.dataCenter
+											? `the ${section.events.dataCenter} data center`
+											: KIND_LABELS[kind],
+									)
+									.join('; ')}.`
+							: 'Off.'}
+					</p>
+				)}
+			</fieldset>
 		</section>
 	);
 }

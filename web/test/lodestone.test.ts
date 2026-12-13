@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	isLodestoneSection,
 	saveCategory,
+	saveEvents,
 	saveGeneral,
 	sendTestPost,
 	type LodestoneSection,
@@ -29,6 +30,15 @@ const SECTION: LodestoneSection = {
 	],
 	channels: [{ id: '1', name: 'news', botMissing: null }],
 	roles: [{ id: '9', name: 'Officers', mentionable: true }],
+	events: {
+		on: false,
+		kinds: ['all-worlds'],
+		dataCenter: null,
+		offered: true,
+		botCanCreate: true,
+		allKinds: ['all-worlds', 'data-center', 'lodestone', 'companion', 'mog-station', 'other'],
+		dataCenters: ['Aether', 'Primal'],
+	},
 };
 
 const answering = (status: number, body: unknown) =>
@@ -53,6 +63,8 @@ describe('isLodestoneSection', () => {
 		],
 		['an unknown permission', { ...SECTION, channels: [{ id: '1', name: 'news', botMissing: ['Speak'] }] }],
 		['roles not a list', { ...SECTION, roles: 'x' }],
+		['no events', { ...SECTION, events: undefined }],
+		['an unknown event kind', { ...SECTION, events: { ...SECTION.events, kinds: ['housing'] } }],
 	])('refuses %s', (_, body) => {
 		expect(isLodestoneSection(body)).toBe(false);
 	});
@@ -68,11 +80,13 @@ describe("the Lodestone section's writes", () => {
 			section: SECTION,
 		});
 		await saveGeneral(GUILD, { locale: 'eu', moderatorsSee: true }, asFetch);
+		await saveEvents(GUILD, { on: true, kinds: ['data-center'], dataCenter: 'Aether' }, asFetch);
 		await sendTestPost(GUILD, 'notices', asFetch);
 
 		expect(fetchFn.mock.calls.map(([url, init]) => [url, init?.method, JSON.parse(init?.body as string)])).toEqual([
 			[`${URL}/categories`, 'POST', { category: 'topics', channelId: '1', mentionRoleId: null }],
 			[`${URL}/settings`, 'POST', { locale: 'eu', moderatorsSee: true }],
+			[`${URL}/events`, 'POST', { on: true, kinds: ['data-center'], dataCenter: 'Aether' }],
 			[`${URL}/test`, 'POST', { category: 'notices' }],
 		]);
 	});
