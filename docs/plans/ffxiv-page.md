@@ -404,6 +404,10 @@ and `docs/status.md`, and has a Deploys line.
    - English titles only; other regions' posts get no button, and the
      section says so.
 
+   **C4 done 2026-12-13**: C4a (#206), and C4b, the switch on the page
+   (on or off; the section says when the region's titles aren't read or
+   neither Topics nor Notices is on).
+
 ## The owner's calls on C0 (2026-12-12)
 
 C0's findings are in Track C's Data source. The owner took each
