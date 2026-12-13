@@ -321,10 +321,13 @@ and `docs/status.md`, and has a Deploys line.
    gap of more than a day records rather than posts; `news_deliveries`
    has `locale` and `delivered_at` (for pruning); `news_events` and the
    settings' `events_mode`, `data_center` and `announcement_events` are
-   left to C3 and C4, which add them with the code that reads them. For
-   C2b: reset a subscription's `since` when the server's locale changes
-   (else the new locale's last day could be posted), and tell
-   `core/liveUpdates.ts` a topic when the poller pauses one.
+   left to C3 and C4, which add them with the code that reads them.
+   `setNewsLocale` restarts a server's subscriptions when the locale
+   changes. For C2b: tell `core/liveUpdates.ts` a topic when the poller
+   pauses one, and check before each send that the subscription still
+   posts to that channel, as the poller reads what's owed once per
+   locale and an admin's change mid-batch would otherwise post to the
+   old channel once.
 8. **C2b, the Lodestone section:** categories (paused ones included),
    region, the test post and the moderators' toggle on the FFXIV page,
    with its routes. Deploys: restarts the bot and publishes the site.

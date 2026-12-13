@@ -3,12 +3,12 @@ import { discordTime, fitTo } from '../../core/discord.ts';
 import type { Category, NewsItem } from './source.ts';
 
 // Discord's embed limits: a longer title or description is refused, and the
-// poller would try the same post again every read.
+// post skipped in every server.
 const TITLE_MAX = 256;
 const DESCRIPTION_MAX = 4096;
 
 const LABELS: Record<Category, string> = {
-	topics: 'Topics',
+	topics: 'Topic',
 	notices: 'Notice',
 	maintenance: 'Maintenance',
 	updates: 'Update',

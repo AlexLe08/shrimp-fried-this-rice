@@ -1991,8 +1991,9 @@ Later item), not a follow-up.
   it, and tells `newsEvents.ts`, which nothing listens to yet. No flood:
   a locale's first read, or one after a gap past a day, records without
   posting, and a server gets only posts that appeared after it
-  subscribed. A refused post pauses its subscription; other failures are
-  tried at the next read for a day; shutdown finishes the send under way.
+  subscribed. A post refused for its channel pauses the subscription,
+  one refused for itself is skipped; other failures are tried at the
+  next read for a day; shutdown finishes the send under way.
   The client's left-out warning now logs only when its count changes.
   Not tried live: nothing subscribes until C2b.
 

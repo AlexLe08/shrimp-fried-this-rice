@@ -55,11 +55,21 @@ export function getNewsSettings(guildId: string): NewsGuildSettings {
 
 const ensureSettings = db.prepare('INSERT OR IGNORE INTO news_guild_settings (guild_id) VALUES (?)');
 
-export function setNewsLocale(guildId: string, locale: Locale): void {
-	db.prepare(
-		`INSERT INTO news_guild_settings (guild_id, locale) VALUES (?, ?)
-		 ON CONFLICT(guild_id) DO UPDATE SET locale = excluded.locale`,
-	).run(guildId, locale);
+/**
+ * Sets the server's locale. A change restarts its subscriptions from `now`:
+ * posts are recorded per locale, so the new one's last day would otherwise
+ * be owed, and posts already received come again in the other language.
+ */
+export function setNewsLocale(guildId: string, locale: Locale, now: number): void {
+	db.transaction(() => {
+		if (getNewsSettings(guildId).locale !== locale) {
+			db.prepare('UPDATE news_subscriptions SET since = ? WHERE guild_id = ?').run(now, guildId);
+		}
+		db.prepare(
+			`INSERT INTO news_guild_settings (guild_id, locale) VALUES (?, ?)
+			 ON CONFLICT(guild_id) DO UPDATE SET locale = excluded.locale`,
+		).run(guildId, locale);
+	})();
 }
 
 export function getNewsSubscriptions(guildId: string): NewsSubscription[] {
@@ -168,7 +178,9 @@ export function recordLatestNews(locale: Locale, news: LatestNews, now: number):
 
 /**
  * What each running subscription in `locale` is owed: posts that appeared
- * after it started (the locale's read before the post came after `since`),
+ * after it started (the locale's read before the post came after `since`,
+ * or the post is dated after it; one dated earlier that the read after
+ * subscribing finds may predate the subscription, so it isn't owed),
  * not yet delivered, first seen within the delivery window. In order per
  * subscription, oldest first.
  */
@@ -180,7 +192,7 @@ export function pendingDeliveries(locale: Locale, now: number): PendingDelivery[
 			 JOIN news_guild_settings g ON g.guild_id = s.guild_id
 			 JOIN news_items i ON i.locale = g.locale AND i.category = s.category
 			 WHERE g.locale = ? AND s.enabled = 1
-				AND i.seen_after IS NOT NULL AND i.seen_after >= s.since
+				AND i.seen_after IS NOT NULL AND (i.seen_after >= s.since OR i.published_at >= s.since)
 				AND i.first_seen_at >= ?
 				AND NOT EXISTS (
 					SELECT 1 FROM news_deliveries d

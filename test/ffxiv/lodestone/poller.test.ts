@@ -117,7 +117,7 @@ describe('Lodestone news check', () => {
 	it('reads each locale in use once a read, at its own times rather than every minute', async () => {
 		subscribe('g1');
 		subscribe('g2');
-		setNewsLocale('g3', 'jp');
+		setNewsLocale('g3', 'jp', Date.now());
 		subscribe('g3');
 		answers.jp = news();
 
@@ -133,7 +133,7 @@ describe('Lodestone news check', () => {
 	it('logs a locale it can’t read, still reads the others, and tries again at the next time', async () => {
 		const channel = createMockChannel();
 		subscribe('g1');
-		setNewsLocale('g2', 'eu');
+		setNewsLocale('g2', 'eu', Date.now());
 		setNewsSubscription('g2', 'topics', { channelId: 'g2-channel', mentionRoleId: null }, Date.now());
 		const client = createMockClient({ channels: { 'g1-channel': channel } });
 
@@ -170,6 +170,22 @@ describe('Lodestone news check', () => {
 			{ category: 'topics', enabled: 0, paused_reason: reason },
 			{ category: 'maintenance', enabled: 0, paused_reason: reason },
 		]);
+		await advanceTo(12, 18);
+		expect(channel.send).toHaveBeenCalledTimes(2);
+	});
+
+	it('skips a post Discord refuses for itself, without pausing or trying it again', async () => {
+		const channel = createMockChannel();
+		channel.send.mockRejectedValueOnce(discordError(RESTJSONErrorCodes.InvalidFormBodyOrContentType, 400));
+		subscribe('g1');
+
+		startScheduler([lodestoneNewsCheck(createMockClient({ channels: { 'g1-channel': channel } }), source)]);
+		await advanceTo(12, 1);
+		answers.na = news({ topics: [item('b', START + 2), item('a', START + 1)] });
+		await advanceTo(12, 8);
+		expect(titles(channel)).toEqual(['Post a', 'Post b']);
+		expect(getNewsSubscriptions('g1')[0]!.enabled).toBe(1);
+
 		await advanceTo(12, 18);
 		expect(channel.send).toHaveBeenCalledTimes(2);
 	});

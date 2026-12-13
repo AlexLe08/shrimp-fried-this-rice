@@ -30,7 +30,7 @@ describe('newsMessage', () => {
 	it('links the title, labels the category, credits the source and dates the post', () => {
 		const embed = embedOf(newsMessage('topics', topic, null));
 		expect(embed).toMatchObject({
-			author: { name: 'Lodestone · Topics' },
+			author: { name: 'Lodestone · Topic' },
 			title: topic.title,
 			url: topic.url,
 			description: topic.description,

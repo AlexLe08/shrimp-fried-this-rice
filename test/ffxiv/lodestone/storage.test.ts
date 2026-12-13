@@ -43,7 +43,7 @@ describe('settings and subscriptions', () => {
 		expect(getNewsSettings('g1')).toEqual({ guild_id: 'g1', locale: 'na', moderators_see: 0 });
 		subscribe('g1');
 		expect(getNewsSettings('g1')).toEqual({ guild_id: 'g1', locale: 'na', moderators_see: 0 });
-		setNewsLocale('g1', 'jp');
+		setNewsLocale('g1', 'jp', T);
 		subscribe('g1', 'maintenance');
 		expect(getNewsSettings('g1').locale).toBe('jp');
 	});
@@ -84,13 +84,13 @@ describe('settings and subscriptions', () => {
 	it('lists each locale a running subscription follows once', () => {
 		subscribe('g1');
 		subscribe('g2');
-		setNewsLocale('g3', 'jp');
+		setNewsLocale('g3', 'jp', T);
 		subscribe('g3');
-		setNewsLocale('g4', 'eu');
+		setNewsLocale('g4', 'eu', T);
 		subscribe('g4');
 		pauseNewsSubscription('g4', 'topics', 'c1', 'refused');
 		// A locale chosen without a subscription isn't read.
-		setNewsLocale('g5', 'fr');
+		setNewsLocale('g5', 'fr', T);
 		expect(localesInUse()).toEqual(['jp', 'na']);
 	});
 });
@@ -106,7 +106,7 @@ describe('what the poller has seen', () => {
 		recordLatestNews('na', news({ topics: [item('a')] }), T);
 		subscribe('g1', 'topics', T - MINUTE);
 		subscribe('g2', 'topics', T + MINUTE);
-		setNewsLocale('g3', 'jp');
+		setNewsLocale('g3', 'jp', T);
 		subscribe('g3', 'topics', T - MINUTE);
 
 		const later = T + 10 * MINUTE;
@@ -118,6 +118,23 @@ describe('what the poller has seen', () => {
 		]);
 		recordDelivery('g1', 'na', 'b', later);
 		expect(pendingDeliveries('na', later)).toEqual([]);
+	});
+
+	it('owes a post dated after the subscription even when the read before it came earlier', () => {
+		recordLatestNews('na', news(), T);
+		subscribe('g1', 'topics', T + MINUTE);
+		const later = T + 10 * MINUTE;
+		recordLatestNews('na', news({ topics: [item('dated', T + 2 * MINUTE), item('undated', T)] }), later);
+		expect(pendingDeliveries('na', later).map((d) => d.news_id)).toEqual(['dated']);
+	});
+
+	it('restarts a server’s subscriptions when its locale changes, and only then', () => {
+		subscribe('g1', 'topics', T);
+		setNewsLocale('g1', 'na', T + MINUTE);
+		expect(getNewsSubscriptions('g1')[0]!.since).toBe(T);
+		setNewsLocale('g1', 'eu', T + 2 * MINUTE);
+		expect(getNewsSubscriptions('g1')[0]!.since).toBe(T + 2 * MINUTE);
+		expect(getNewsSettings('g1').locale).toBe('eu');
 	});
 
 	it('owes a category’s posts only to that category, oldest first', () => {

@@ -102,37 +102,61 @@ async function deliver(
 	}
 }
 
-/** Sends one post and records it; false when it failed. */
+// Refusals about the channel, which hold for every post there until an
+// admin acts. Any other refusal (Invalid Form Body, say) is about the post,
+// which is the Lodestone's and the same for every server: pausing for it
+// would pause the category everywhere at once.
+const CHANNEL_REFUSALS = new Set<unknown>([
+	RESTJSONErrorCodes.UnknownChannel,
+	RESTJSONErrorCodes.MissingAccess,
+	RESTJSONErrorCodes.MissingPermissions,
+	RESTJSONErrorCodes.InvalidActionOnArchivedThread,
+]);
+
+/** Sends one post and records it; false when the subscription's later posts should wait for the next read. */
 async function post(client: NewsClient, locale: Locale, delivery: PendingDelivery, item: NewsItem): Promise<boolean> {
+	let message: { id: string };
 	try {
 		const channel = await client.channels.fetch(delivery.channel_id);
 		if (!channel || !channel.isSendable()) {
 			pause(delivery, `channel ${delivery.channel_id} not found or not sendable`);
 			return false;
 		}
-		const message = await channel.send(newsMessage(delivery.category, item, delivery.mention_role_id));
-		recordDelivery(delivery.guild_id, locale, item.id, Date.now());
-		notifyNewsPosted({
-			guildId: delivery.guild_id,
-			channelId: delivery.channel_id,
-			messageId: message.id,
-			locale,
-			category: delivery.category,
-			item,
-		});
-		return true;
+		message = await channel.send(newsMessage(delivery.category, item, delivery.mention_role_id));
 	} catch (error) {
 		console.error(`Failed to post Lodestone news (guild ${delivery.guild_id}, ${delivery.category}):`, error);
-		// A deleted channel or a refusal (missing access or permissions) would
-		// fail every read until an admin acts, so the subscription is paused,
-		// shown on the FFXIV page, and resumed by saving it there. Network and
-		// 5xx errors are tried again at the next read.
-		if (isRefusedByDiscord(error)) {
+		if (!isRefusedByDiscord(error)) {
+			// Network and 5xx errors: tried again at the next read, for a day.
+			return false;
+		}
+		if (CHANNEL_REFUSALS.has(error.code)) {
+			// The subscription is paused, shown on the FFXIV page, and resumed by saving it there.
 			const gone = error.code === RESTJSONErrorCodes.UnknownChannel;
 			pause(delivery, gone ? `channel ${delivery.channel_id} was deleted` : `Discord refused the post (${error.code})`);
+			return false;
 		}
-		return false;
+		// Refused for the post itself: it would be refused again, so it's
+		// recorded as delivered and skipped, and the subscription goes on.
+		console.error(`Skipping Lodestone post ${item.id} (${locale}): Discord refused it (${error.code}).`);
+		recordDelivery(delivery.guild_id, locale, item.id, Date.now());
+		return true;
 	}
+	// Apart from the send: the post is out, so a failure to record it
+	// mustn't count as a failed send, which would post it again next read.
+	try {
+		recordDelivery(delivery.guild_id, locale, item.id, Date.now());
+	} catch (error) {
+		console.error(`Lodestone post ${item.id} sent but not recorded (guild ${delivery.guild_id}):`, error);
+	}
+	notifyNewsPosted({
+		guildId: delivery.guild_id,
+		channelId: delivery.channel_id,
+		messageId: message.id,
+		locale,
+		category: delivery.category,
+		item,
+	});
+	return true;
 }
 
 function pause(delivery: PendingDelivery, reason: string): void {
