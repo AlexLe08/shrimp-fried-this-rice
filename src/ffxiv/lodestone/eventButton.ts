@@ -15,7 +15,7 @@ import { fitTo, isRefusedByDiscord } from '../../core/discord.ts';
 import { isTimeZone, parseZonedTime } from '../../core/zonedTime.ts';
 import { titleStem } from './maintenance.ts';
 import type { Locale } from './source.ts';
-import { deliveredPost, manualEventFor, recordNewsEvent, type DeliveredPost } from './storage.ts';
+import { deliveredPost, dismissNewsEvent, manualEventFor, recordNewsEvent, type DeliveredPost } from './storage.ts';
 
 // The Create event button on a dated announcement (C4; Track C's `manual`
 // mode): a member who may make events in the server opens a form with the
@@ -52,7 +52,13 @@ export const DEFAULT_LENGTH_MS = 60 * 60_000;
 // year typed wrong.
 export const MAX_AHEAD_MS = 366 * 24 * 60 * 60_000;
 
-/** Who may use the button: those Discord lets make events in the server. Administrators have it. */
+/**
+ * Who may use the button: those Discord lets make events. Administrators
+ * have it. Discord gives an interaction the member's permissions in the
+ * channel, overwrites included, so a channel granting Create Events
+ * counts; such an overwrite is offered on voice and stage channels, where
+ * the news isn't posted.
+ */
 function mayMakeEvents(interaction: ButtonInteraction | ModalSubmitInteraction): boolean {
 	return interaction.memberPermissions?.has(PermissionFlagsBits.CreateEvents) ?? false;
 }
@@ -60,22 +66,42 @@ function mayMakeEvents(interaction: ButtonInteraction | ModalSubmitInteraction):
 const eventLink = (guildId: string, eventId: string) => `https://discord.com/events/${guildId}/${eventId}`;
 
 /**
- * Why the button can't open the form for this post, or null: the clicker's
- * permission, the post forgotten (past the bot's 90 days), or an event
- * already made from it.
+ * Why the button can't open the form for this post, or the post: the
+ * presser's permission, the post forgotten (past the bot's 90 days), or an
+ * event already made from it. One deleted in Discord since is forgotten, so
+ * the post can have another (its button may still be there, if taking it
+ * off failed).
  */
-function refusal(interaction: ButtonInteraction | ModalSubmitInteraction, messageId: string): string | DeliveredPost {
+async function refusal(
+	interaction: ButtonInteraction | ModalSubmitInteraction,
+	messageId: string,
+): Promise<string | DeliveredPost> {
 	if (!interaction.inGuild()) return 'Events are made in a server.';
 	if (!mayMakeEvents(interaction)) return 'You need Create Events in this server to make an event from a post.';
 	const post = deliveredPost(interaction.guildId, messageId);
 	if (!post) return "The bot no longer has this post's details, so it can't make an event from it.";
 	const made = manualEventFor(interaction.guildId, post.locale, post.news_id);
-	if (made) return `This post already has an event: ${eventLink(interaction.guildId, made.event_id)}`;
-	return post;
+	if (!made) return post;
+	const guildId = interaction.guildId;
+	try {
+		await interaction.guild?.scheduledEvents.fetch(made.event_id);
+	} catch (error) {
+		if (isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.UnknownGuildScheduledEvent) {
+			dismissNewsEvent(guildId, made.event_id);
+			return post;
+		}
+		// Discord didn't say it's gone: the link is the safer answer than a second event.
+	}
+	return `This post already has an event: ${eventLink(guildId, made.event_id)}`;
 }
 
+// Posts whose event a form is making now: two members submitting at once
+// would each pass the check above before either event exists. One process,
+// so a set is enough.
+const making = new Set<string>();
+
 export async function onCreateEventButton(interaction: ButtonInteraction): Promise<void> {
-	const post = refusal(interaction, interaction.message.id);
+	const post = await refusal(interaction, interaction.message.id);
 	if (typeof post === 'string') {
 		await interaction.reply({ content: post, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 		return;
@@ -150,11 +176,25 @@ export async function onCreateEventModal(interaction: ModalSubmitInteraction): P
 	await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 	// Asked again: the form may have been open for a while, and another
 	// member may have made the event meanwhile.
-	const post = refusal(interaction, messageId);
+	const post = await refusal(interaction, messageId);
 	if (typeof post === 'string') {
 		await interaction.editReply({ content: post, allowedMentions: { parse: [] } });
 		return;
 	}
+	const key = `${interaction.guildId}:${post.locale}:${post.news_id}`;
+	if (making.has(key)) {
+		await interaction.editReply("Another member is making this post's event right now: no second one was made.");
+		return;
+	}
+	making.add(key);
+	try {
+		await makeEvent(interaction, messageId, post);
+	} finally {
+		making.delete(key);
+	}
+}
+
+async function makeEvent(interaction: ModalSubmitInteraction, messageId: string, post: DeliveredPost): Promise<void> {
 	const field = (id: string) => interaction.fields.getTextInputValue(id);
 	const times = readEventForm(
 		{ name: field(FIELD.name), start: field(FIELD.start), end: field(FIELD.end), zone: field(FIELD.zone) },
@@ -168,7 +208,10 @@ export async function onCreateEventModal(interaction: ModalSubmitInteraction): P
 		return;
 	}
 	const guild = interaction.guild;
-	if (!guild) return;
+	if (!guild) {
+		await interaction.editReply("No event made: the bot couldn't find this server. Try again in a moment.");
+		return;
+	}
 	let eventId: string;
 	try {
 		const event = await guild.scheduledEvents.create({
@@ -181,7 +224,7 @@ export async function onCreateEventModal(interaction: ModalSubmitInteraction): P
 			description: fitTo(
 				[
 					`Announced on the Lodestone: ${post.url}`,
-					...(times.endDefaulted ? ['The post gives no end, so this event lasts an hour.'] : []),
+					...(times.endDefaulted ? ['No end was given, so this event lasts an hour.'] : []),
 				].join('\n\n'),
 				DESCRIPTION_MAX,
 			),

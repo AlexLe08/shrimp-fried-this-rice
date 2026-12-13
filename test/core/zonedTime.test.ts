@@ -18,6 +18,17 @@ describe('parseZonedTime', () => {
 		expect(parseZonedTime('2026-03-08 03:00', 'America/Los_Angeles')).toBe(Date.UTC(2026, 2, 8, 10, 0));
 	});
 
+	it('reads a skipped time with the offset from before, and a repeated one as its first, whichever side of UTC', () => {
+		// 02:30 doesn't exist on 2027-03-14 in Los Angeles: read as PST, 10:30 UTC.
+		expect(parseZonedTime('2027-03-14 02:30', 'America/Los_Angeles')).toBe(Date.UTC(2027, 2, 14, 10, 30));
+		// 01:30 doesn't exist on 2027-03-28 in London: read as GMT, 01:30 UTC.
+		expect(parseZonedTime('2027-03-28 01:30', 'Europe/London')).toBe(Date.UTC(2027, 2, 28, 1, 30));
+		// 01:30 comes twice on 2026-11-01 in Los Angeles: the first is PDT, 08:30 UTC.
+		expect(parseZonedTime('2026-11-01 01:30', 'America/Los_Angeles')).toBe(Date.UTC(2026, 10, 1, 8, 30));
+		// 01:30 comes twice on 2026-10-25 in London: the first is BST, 00:30 UTC.
+		expect(parseZonedTime('2026-10-25 01:30', 'Europe/London')).toBe(Date.UTC(2026, 9, 25, 0, 30));
+	});
+
 	it.each([
 		['not a date', 'tomorrow 1pm'],
 		['a 12-hour time', '2026-12-17 1:00 am'],

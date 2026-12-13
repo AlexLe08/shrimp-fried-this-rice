@@ -32,10 +32,13 @@ function offsetAt(at: number, zone: string): number {
 
 const PATTERN = /^\s*(\d{4})-(\d{1,2})-(\d{1,2})[ T]+(\d{1,2}):(\d{2})\s*$/;
 
+const DAY_MS = 24 * 60 * 60_000;
+
 /**
  * `YYYY-MM-DD HH:MM` (24-hour) in `zone`, as epoch ms, or null for text
- * that isn't one, a date that doesn't exist, or an unknown zone. A time a
- * clock change skips is read with the offset from before the change.
+ * that isn't one, a date that doesn't exist, or an unknown zone. Around a
+ * clock change, the same in every zone: a time the change skips is read
+ * with the offset from before it, and one it repeats as its first.
  */
 export function parseZonedTime(text: string, zone: string): number | null {
 	const match = PATTERN.exec(text);
@@ -45,8 +48,11 @@ export function parseZonedTime(text: string, zone: string): number | null {
 	const wall = Date.UTC(year, month - 1, day, hour, minute);
 	// Rejects the 31st of a 30-day month, which Date.UTC rolls over.
 	if (new Date(wall).getUTCDate() !== day) return null;
-	// The offset at the wall time read as UTC is right but for a few hours
-	// around a clock change; asking again at the first guess settles it.
-	const first = wall - offsetAt(wall, zone);
-	return wall - offsetAt(first, zone);
+	// Clocks change at most once a day: the offsets a day either side are
+	// the two the time could have. One that reads back as the same wall time
+	// is right; both do in a repeated hour, neither in a skipped one.
+	const before = offsetAt(wall - DAY_MS, zone);
+	const after = offsetAt(wall + DAY_MS, zone);
+	const fits = [wall - before, wall - after].filter((at) => offsetAt(at, zone) === wall - at);
+	return fits.length > 0 ? Math.min(...fits) : wall - before;
 }

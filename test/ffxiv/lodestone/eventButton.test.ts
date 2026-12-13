@@ -36,6 +36,7 @@ function button(permissions: bigint[] = CAN, messageId = 'msg1') {
 		guildId: 'g1',
 		memberPermissions: { has: (bit: bigint) => permissions.includes(bit) },
 		message: { id: messageId },
+		guild: { scheduledEvents: { fetch: vi.fn().mockResolvedValue({}) } },
 		reply: vi.fn(),
 		showModal: vi.fn(),
 	};
@@ -51,7 +52,7 @@ function form(values: Record<string, string>, permissions: bigint[] = CAN) {
 		deferReply: vi.fn(),
 		editReply: vi.fn(),
 		fields: { getTextInputValue: (id: string) => values[id] ?? '' },
-		guild: { id: 'g1', scheduledEvents: { create } },
+		guild: { id: 'g1', scheduledEvents: { create, fetch: vi.fn().mockResolvedValue({}) } },
 		isFromMessage: () => true,
 		message: { edit: vi.fn() },
 	};
@@ -164,6 +165,15 @@ describe('the Create event button', () => {
 
 		expect(click.showModal).not.toHaveBeenCalled();
 		expect(repliedWith(click)).toBe('This post already has an event: https://discord.com/events/g1/e1');
+
+		// Deleted in Discord since: forgotten, and the form opens for another.
+		const again = button();
+		again.guild.scheduledEvents.fetch.mockRejectedValue(
+			discordError(RESTJSONErrorCodes.UnknownGuildScheduledEvent, 404),
+		);
+		await onCreateEventButton(again as unknown as ButtonInteraction);
+		expect(again.showModal).toHaveBeenCalledOnce();
+		expect(db.prepare('SELECT dismissed FROM news_events').get()).toEqual({ dismissed: 1 });
 	});
 });
 
@@ -195,7 +205,7 @@ describe('the Create event form', () => {
 		await onCreateEventModal(submitted as unknown as ModalSubmitInteraction);
 
 		expect(submitted.guild.scheduledEvents.create.mock.calls[0]![0]).toMatchObject({
-			description: `Announced on the Lodestone: ${URL}\n\nThe post gives no end, so this event lasts an hour.`,
+			description: `Announced on the Lodestone: ${URL}\n\nNo end was given, so this event lasts an hour.`,
 		});
 	});
 
@@ -236,5 +246,22 @@ describe('the Create event form', () => {
 		expect(editedWith(submitted)).toMatch(answer);
 		expect(db.prepare('SELECT COUNT(*) AS n FROM news_events').get()).toEqual({ n: 0 });
 		expect(submitted.message.edit).not.toHaveBeenCalled();
+	});
+
+	it('makes one event when two members submit at once', async () => {
+		let finish!: (event: { id: string }) => void;
+		const first = form(filled);
+		first.guild.scheduledEvents.create.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+		const second = form(filled);
+
+		const making = onCreateEventModal(first as unknown as ModalSubmitInteraction);
+		await vi.waitFor(() => expect(first.guild.scheduledEvents.create).toHaveBeenCalled());
+		await onCreateEventModal(second as unknown as ModalSubmitInteraction);
+		finish({ id: 'e9' });
+		await making;
+
+		expect(second.guild.scheduledEvents.create).not.toHaveBeenCalled();
+		expect(editedWith(second)).toMatch(/^Another member is making this post's event/);
+		expect(db.prepare('SELECT COUNT(*) AS n FROM news_events').get()).toEqual({ n: 1 });
 	});
 });

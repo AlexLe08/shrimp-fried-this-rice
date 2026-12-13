@@ -416,7 +416,7 @@ export function eventFor(guildId: string, locale: Locale, stem: string, window: 
 		.get(guildId, locale, stem, window.end, window.start) as NewsEvent | undefined;
 }
 
-/** The event a moderator made from this post's button, unless it was deleted since. */
+/** The event a member made from this post's button, unless the button found it deleted in Discord since (`dismissed`). */
 export function manualEventFor(guildId: string, locale: Locale, newsId: string): NewsEvent | undefined {
 	return db
 		.prepare(

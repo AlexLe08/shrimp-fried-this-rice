@@ -515,6 +515,8 @@ test/
       followUpSettings.test.ts      # the follow-ups section's refusal of @everyone
       subcommands/
         registered.test.ts          # every file in src/ffxiv/recruit/subcommands/ is registered by /recruit
+    events/
+      interactionCreate.test.ts     # the Create event button and form routed by custom ID, other buttons and commands left alone, a failure logged and told
     lodestone/
       source.test.ts                # the locales and categories the bot accepts
       lodestoneNews.test.ts         # the Lodestone News client against real answers saved in fixtures/: normalised items, the request, refusals, timeouts and malformed items
