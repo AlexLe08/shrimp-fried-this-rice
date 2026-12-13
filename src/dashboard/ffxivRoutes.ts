@@ -16,8 +16,7 @@ import {
 	getNewsSubscriptions,
 	lodestoneTopic,
 	removeNewsSubscription,
-	setModeratorsSeeNews,
-	setNewsLocale,
+	setNewsGeneral,
 	setNewsSubscription,
 } from '../ffxiv/lodestone/storage.ts';
 import { followUpRefusal, followUpsPage, readFollowUpChange } from '../ffxiv/recruit/followUpSettings.ts';
@@ -210,8 +209,7 @@ function registerLodestoneRoutes(app: Hono<Env>, options: FfxivRouteOptions): vo
 		if (!change) return c.json({ error: 'invalid' }, 400);
 		const found = await adminAfresh(c);
 		if (!found) return notFound(c);
-		setNewsLocale(found.guild.id, change.locale, now());
-		setModeratorsSeeNews(found.guild.id, change.moderatorsSee);
+		setNewsGeneral(found.guild.id, change, now());
 		return c.json(pageOf(found.guild, found.admin, true));
 	});
 
@@ -241,12 +239,15 @@ function registerLodestoneRoutes(app: Hono<Env>, options: FfxivRouteOptions): vo
 			setRetryAfter(c, wait);
 			return c.json({ error: 'too-soon' }, 429);
 		}
+		// Read before the post is sent, which may finish after shutdown has
+		// closed the database; the post changes nothing the section shows.
+		const page = pageOf(guild, admin, true);
 		try {
 			await channel.send({ ...newsMessage(category, item, null), allowedMentions: { parse: [] } });
 		} catch (error) {
 			console.error(`Dashboard: the Lodestone test post failed (guild ${guild.id}, ${category}):`, error);
 			return isRefusedByDiscord(error) ? c.json({ error: 'refused' }, 400) : c.json({ error: 'failed' }, 502);
 		}
-		return c.json({ sent: true, ...pageOf(guild, admin, true) });
+		return c.json({ sent: true, ...page });
 	});
 }

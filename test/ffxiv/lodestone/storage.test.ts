@@ -17,7 +17,7 @@ import {
 	recordDelivery,
 	recordLatestNews,
 	removeNewsSubscription,
-	setModeratorsSeeNews,
+	setNewsGeneral,
 	setNewsLocale,
 	setNewsSubscription,
 	stillOwed,
@@ -98,12 +98,14 @@ describe('settings and subscriptions', () => {
 		expect(localesInUse()).toEqual(['jp', 'na']);
 	});
 
-	it("sets the moderators' toggle, keeping the locale", () => {
-		setNewsLocale('g1', 'eu', T);
-		setModeratorsSeeNews('g1', true);
-		expect(getNewsSettings('g1')).toEqual({ guild_id: 'g1', locale: 'eu', moderators_see: 1 });
-		setModeratorsSeeNews('g1', false);
-		expect(getNewsSettings('g1').moderators_see).toBe(0);
+	it("sets the region and the moderators' toggle together, restarting the subscriptions only for another region", () => {
+		subscribe('g1', 'topics', T);
+		setNewsGeneral('g1', { locale: 'na', moderatorsSee: true }, T + MINUTE);
+		expect(getNewsSettings('g1')).toEqual({ guild_id: 'g1', locale: 'na', moderators_see: 1 });
+		expect(getNewsSubscriptions('g1')[0]!.since).toBe(T);
+		setNewsGeneral('g1', { locale: 'eu', moderatorsSee: false }, T + 2 * MINUTE);
+		expect(getNewsSettings('g1')).toEqual({ guild_id: 'g1', locale: 'eu', moderators_see: 0 });
+		expect(getNewsSubscriptions('g1')[0]!.since).toBe(T + 2 * MINUTE);
 	});
 
 	it("tells the server's open sections of each change, and not of one that changed nothing", () => {
@@ -113,8 +115,9 @@ describe('settings and subscriptions', () => {
 			['subscribing', () => subscribe('g1'), 1],
 			['the same locale', () => setNewsLocale('g1', 'na', T), 0],
 			['another locale', () => setNewsLocale('g1', 'eu', T), 1],
-			['the toggle on', () => setModeratorsSeeNews('g1', true), 1],
-			['the toggle on again', () => setModeratorsSeeNews('g1', true), 0],
+			['the toggle on', () => setNewsGeneral('g1', { locale: 'eu', moderatorsSee: true }, T), 1],
+			['both as they are', () => setNewsGeneral('g1', { locale: 'eu', moderatorsSee: true }, T), 0],
+			['both changed', () => setNewsGeneral('g1', { locale: 'na', moderatorsSee: false }, T), 1],
 			['a pause for another channel', () => pauseNewsSubscription('g1', 'topics', 'c9', 'channel-gone'), 0],
 			['the poller pausing it', () => pauseNewsSubscription('g1', 'topics', 'c1', 'channel-gone'), 1],
 			['removing it', () => removeNewsSubscription('g1', 'topics'), 1],

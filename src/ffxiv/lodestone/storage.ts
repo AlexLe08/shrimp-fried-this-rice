@@ -95,13 +95,24 @@ export function setNewsLocale(guildId: string, locale: Locale, now: number): voi
 	told(guildId, changed, undefined);
 }
 
-/** Whether the server's moderators see the Lodestone section, read-only (the admins' toggle). */
-export function setModeratorsSeeNews(guildId: string, on: boolean): void {
-	const changed = getNewsSettings(guildId).moderators_see !== Number(on);
-	db.prepare(
-		`INSERT INTO news_guild_settings (guild_id, moderators_see) VALUES (?, ?)
-		 ON CONFLICT(guild_id) DO UPDATE SET moderators_see = excluded.moderators_see`,
-	).run(guildId, Number(on));
+/**
+ * The section's region and whether the server's moderators see it,
+ * read-only (the admins' toggle), as the page sends them: in one
+ * transaction, so a failure saves neither, and its open pages are told once.
+ * A locale change restarts the subscriptions, as `setNewsLocale` says.
+ */
+export function setNewsGeneral(guildId: string, change: { locale: Locale; moderatorsSee: boolean }, now: number): void {
+	const before = getNewsSettings(guildId);
+	const changed = before.locale !== change.locale || before.moderators_see !== Number(change.moderatorsSee);
+	db.transaction(() => {
+		if (before.locale !== change.locale) {
+			db.prepare('UPDATE news_subscriptions SET since = ? WHERE guild_id = ?').run(now, guildId);
+		}
+		db.prepare(
+			`INSERT INTO news_guild_settings (guild_id, locale, moderators_see) VALUES (?, ?, ?)
+			 ON CONFLICT(guild_id) DO UPDATE SET locale = excluded.locale, moderators_see = excluded.moderators_see`,
+		).run(guildId, change.locale, Number(change.moderatorsSee));
+	})();
 	told(guildId, changed, undefined);
 }
 

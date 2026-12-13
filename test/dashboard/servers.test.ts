@@ -27,7 +27,7 @@ import {
 	updateBridgeSettings,
 } from '../../src/minecraft/storage.ts';
 import { addItem, createCollection, joinCollection } from '../../src/collections/storage.ts';
-import { setModeratorsSeeNews } from '../../src/ffxiv/lodestone/storage.ts';
+import { setNewsGeneral } from '../../src/ffxiv/lodestone/storage.ts';
 import { fakeClient, fakeGuild, type FakeGuildPeople } from './fakeGuilds.ts';
 import { fakePairing } from './fakePairing.ts';
 import type { BridgePairing, PairAnswer } from '../../src/minecraft/dashboardPairing.ts';
@@ -2275,7 +2275,7 @@ describe('route access', () => {
 			setRoles('g1', { moderator: ['r-mod'] });
 			// The Lodestone section's moderators see it only with the admins'
 			// toggle on; ffxivApi.test.ts checks the 404 without it.
-			setModeratorsSeeNews('g1', true);
+			setNewsGeneral('g1', { locale: 'na', moderatorsSee: true }, NOW);
 			const bridge = testBridge({
 				now: NOW,
 				chat: { channelId: 'c1', webhookId: 'w1', token: 't' },

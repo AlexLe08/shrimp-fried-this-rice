@@ -13,7 +13,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   its live-updates topic, the poller re-reading each post before sending
   it and keeping its last read for the test post, and decision 0031
   marked Accepted (forgotten when C2 merged). README, roadmap and plan
-  updated. Next on this branch: the reviewer's pass, then the PR.
+  updated; reviewed (the test post's page read before the send, the
+  region and toggle saved in one transaction). The PR waits on the owner.
 - Done: #201, C2 (the poller, its tables, posts and notifier), the last
   change on `main`.
 - Next: C2b2, the Lodestone section in `/app` (`web/src/`, beside

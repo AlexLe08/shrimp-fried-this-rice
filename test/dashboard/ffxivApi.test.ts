@@ -11,7 +11,7 @@ import {
 	getNewsSettings,
 	getNewsSubscriptions,
 	pauseNewsSubscription,
-	setModeratorsSeeNews,
+	setNewsGeneral,
 	setNewsLocale,
 	setNewsSubscription,
 } from '../../src/ffxiv/lodestone/storage.ts';
@@ -401,7 +401,7 @@ describe('Lodestone news, /api/servers/:guildId/ffxiv/lodestone (decision 0030)'
 		setNewsSubscription('g1', 'notices', { channelId: STAFF, mentionRoleId: null }, NOW);
 		expect((await app.request(lodestonePath, { headers: signedIn('u-mod') })).status).toBe(404);
 
-		setModeratorsSeeNews('g1', true);
+		setNewsGeneral('g1', { locale: 'na', moderatorsSee: true }, NOW);
 		const response = await app.request(lodestonePath, { headers: signedIn('u-mod') });
 
 		expect(response.status).toBe(200);
@@ -425,7 +425,7 @@ describe('Lodestone news, /api/servers/:guildId/ffxiv/lodestone (decision 0030)'
 	});
 
 	it.each(['u-plain', 'u-mod'])('lets %s change nothing, even with the toggle on', async (userId) => {
-		setModeratorsSeeNews('g1', true);
+		setNewsGeneral('g1', { locale: 'na', moderatorsSee: true }, NOW);
 		const { app } = lodestoneApp();
 
 		for (const [path, body] of [
@@ -712,11 +712,11 @@ describe('Lodestone news, /api/servers/:guildId/ffxiv/lodestone (decision 0030)'
 			const app = createApp({ auth, client: fakeClient([guild]), now: () => NOW, streams: new LiveStreams(() => 0.5) });
 			expect((await app.request(`${lodestonePath}/events`, { headers: signedIn('u-mod') })).status).toBe(404);
 
-			setModeratorsSeeNews('g1', true);
+			setNewsGeneral('g1', { locale: 'na', moderatorsSee: true }, NOW);
 			const events = eventsOf(await app.request(`${lodestonePath}/events`, { headers: signedIn('u-mod') }));
 			await nextPage(events);
 
-			setModeratorsSeeNews('g1', false);
+			setNewsGeneral('g1', { locale: 'na', moderatorsSee: false }, NOW);
 			await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
 
 			expect(await nextPage(events)).toEqual({ event: 'end', data: JSON.stringify({ reason: 'not-found' }) });
