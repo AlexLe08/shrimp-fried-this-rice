@@ -24,6 +24,7 @@ describe('findAreaModules', () => {
 			'collections/events/guildDelete.ts',
 			'core/events/interactionCreate.ts',
 			'core/events/ready.ts',
+			'ffxiv/events/interactionCreate.ts',
 			'minecraft/events/guildDelete.ts',
 			'minecraft/events/messageCreate.ts',
 			'minecraft/events/ready.ts',

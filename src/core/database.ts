@@ -431,6 +431,16 @@ const MIGRATIONS = [
 		created_at INTEGER NOT NULL,
 		PRIMARY KEY (guild_id, event_id)
 	);`,
+	// Lodestone announcements' Create event button (C4): announcement_events
+	// says whether a post that looks like a dated announcement carries it
+	// ('manual', Track C's default) or not ('off'; 'auto' is C5's).
+	// news_deliveries.message_id is the post a button was clicked on (NULL
+	// for rows from before, and for a post Discord refused), and
+	// news_events.origin tells a moderator's event ('manual') from a
+	// maintenance one, so a post gets one of each at most.
+	`ALTER TABLE news_guild_settings ADD COLUMN announcement_events TEXT NOT NULL DEFAULT 'manual';
+	ALTER TABLE news_deliveries ADD COLUMN message_id TEXT;
+	ALTER TABLE news_events ADD COLUMN origin TEXT NOT NULL DEFAULT 'maintenance';`,
 ];
 
 const schemaVersion = db.pragma('user_version', { simple: true }) as number;

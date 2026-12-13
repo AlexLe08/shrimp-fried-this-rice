@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { APIEmbed } from 'discord.js';
-import { newsMessage } from '../../../src/ffxiv/lodestone/newsEmbed.ts';
+import { CREATE_EVENT_BUTTON, newsMessage } from '../../../src/ffxiv/lodestone/newsEmbed.ts';
 import type { NewsItem } from '../../../src/ffxiv/lodestone/source.ts';
 
 const PUBLISHED = Date.UTC(2026, 11, 8, 8, 40);
@@ -77,5 +77,13 @@ describe('newsMessage', () => {
 
 	it('labels the developers’ blog', () => {
 		expect(embedOf(newsMessage('developers', topic, null)).author?.name).toBe("Lodestone · Developers' Blog");
+	});
+	it('carries a Create event button only when asked', () => {
+		const post = { id: 't1', url: 'https://na.finalfantasyxiv.com/x', title: 'Season 3 Begins!', publishedAt: 0 };
+		expect(newsMessage('topics', post, null).components).toBeUndefined();
+		const [row] = newsMessage('topics', post, null, true).components as { toJSON(): unknown }[];
+		expect(row!.toJSON()).toMatchObject({
+			components: [{ custom_id: CREATE_EVENT_BUTTON, label: 'Create event' }],
+		});
 	});
 });

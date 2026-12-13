@@ -38,6 +38,7 @@ const on = (rest: Partial<NewsGuildSettings> = {}): NewsGuildSettings => ({
 	events_on: 1,
 	event_kinds: 'all-worlds',
 	data_center: null,
+	announcement_events: 'manual',
 	...rest,
 });
 const existing = (rest: Partial<NewsEvent> = {}): NewsEvent => ({
@@ -50,6 +51,7 @@ const existing = (rest: Partial<NewsEvent> = {}): NewsEvent => ({
 	ends_at: NOW + 3 * HOUR,
 	dismissed: 0,
 	created_at: NOW - HOUR,
+	origin: 'maintenance',
 	...rest,
 });
 
@@ -204,6 +206,7 @@ describe('maintenanceEvent', () => {
 				ends_at: NOW + 3 * HOUR,
 				dismissed: 0,
 				created_at: NOW,
+				origin: 'maintenance',
 			},
 		]);
 	});

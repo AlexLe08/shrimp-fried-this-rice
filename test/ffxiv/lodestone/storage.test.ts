@@ -7,7 +7,11 @@ import {
 	DELIVERY_WINDOW_MS,
 	KEEP_MS,
 	NEWS_MAX_AGE_MS,
+	announcementModeOf,
+	deliveredPost,
+	eventFor,
 	getNewsSettings,
+	manualEventFor,
 	getNewsSubscriptions,
 	localesInUse,
 	lodestoneTopic,
@@ -19,6 +23,7 @@ import {
 	removeNewsSubscription,
 	eventKindsOf,
 	recordNewsEvent,
+	setAnnouncementEvents,
 	setNewsEvents,
 	setNewsGeneral,
 	setNewsLocale,
@@ -36,6 +41,7 @@ const DEFAULTS = {
 	events_on: 0,
 	event_kinds: 'all-worlds',
 	data_center: null,
+	announcement_events: 'manual',
 };
 
 function item(id: string, publishedAt = T): NewsItem {
@@ -166,6 +172,16 @@ describe('settings and subscriptions', () => {
 		]);
 		expect(eventKindsOf({ ...DEFAULTS, locale: 'na', event_kinds: '' })).toEqual([]);
 	});
+
+	it('sets whether dated announcements carry a Create event button, an unknown value read as off', () => {
+		expect(announcementModeOf(getNewsSettings('g1'))).toBe('manual');
+		const before = changeCount(lodestoneTopic('g1'));
+		setAnnouncementEvents('g1', 'off');
+		setAnnouncementEvents('g1', 'off');
+		expect(announcementModeOf(getNewsSettings('g1'))).toBe('off');
+		expect(changeCount(lodestoneTopic('g1')) - before).toBe(1);
+		expect(announcementModeOf({ ...DEFAULTS, locale: 'na', announcement_events: 'auto' })).toBe('off');
+	});
 });
 
 describe('what the poller has seen', () => {
@@ -189,7 +205,7 @@ describe('what the poller has seen', () => {
 		expect(pendingDeliveries('na', later)).toEqual([
 			{ guild_id: 'g1', category: 'topics', channel_id: 'c1', mention_role_id: null, news_id: 'b' },
 		]);
-		recordDelivery('g1', 'na', 'b', later);
+		recordDelivery('g1', 'na', 'b', later, null);
 		expect(pendingDeliveries('na', later)).toEqual([]);
 	});
 
@@ -202,7 +218,7 @@ describe('what the poller has seen', () => {
 
 		setNewsSubscription('g1', 'topics', { channelId: 'c2', mentionRoleId: 'r1' }, later);
 		expect(stillOwed('na', listed!, later)).toEqual({ ...listed, channel_id: 'c2', mention_role_id: 'r1' });
-		recordDelivery('g1', 'na', 'a', later);
+		recordDelivery('g1', 'na', 'a', later, null);
 		expect(stillOwed('na', listed!, later)).toBeUndefined();
 	});
 
@@ -268,7 +284,7 @@ describe('what the poller has seen', () => {
 		recordLatestNews('na', news(), T);
 		subscribe('g1', 'topics', T - MINUTE);
 		recordLatestNews('na', news({ topics: [item('a')] }), T + MINUTE);
-		recordDelivery('g1', 'na', 'a', T + MINUTE);
+		recordDelivery('g1', 'na', 'a', T + MINUTE, null);
 		const event = { guild_id: 'g1', locale: 'na', news_id: 'a', title_stem: 'a', starts_at: T, created_at: T } as const;
 		recordNewsEvent({ ...event, event_id: 'e1', ends_at: T + MINUTE });
 
@@ -277,5 +293,30 @@ describe('what the poller has seen', () => {
 
 		pruneNews(T + MINUTE + KEEP_MS + 1);
 		expect([count('news_items'), count('news_deliveries'), count('news_events')]).toEqual([0, 0, 0]);
+	});
+	it('finds the post sent as a message, and the event a moderator made from it, apart from maintenance ones', () => {
+		recordLatestNews('na', news({ topics: [item('t')] }), T);
+		recordDelivery('g1', 'na', 't', T, 'msg1');
+		expect(deliveredPost('g1', 'msg1')).toEqual({
+			locale: 'na',
+			news_id: 't',
+			category: 'topics',
+			title: 'Post t',
+			url: item('t').url,
+		});
+		expect(deliveredPost('g2', 'msg1')).toBeUndefined();
+
+		const event = {
+			guild_id: 'g1',
+			locale: 'na',
+			news_id: 't',
+			title_stem: 'post t',
+			starts_at: T,
+			ends_at: T + MINUTE,
+		} as const;
+		recordNewsEvent({ ...event, event_id: 'e1', created_at: T, origin: 'manual' });
+		expect(manualEventFor('g1', 'na', 't')).toMatchObject({ event_id: 'e1', origin: 'manual' });
+		// A maintenance follow-up never edits a moderator's event.
+		expect(eventFor('g1', 'na', 'post t', { start: T, end: T + MINUTE })).toBeUndefined();
 	});
 });

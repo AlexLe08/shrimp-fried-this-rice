@@ -413,6 +413,34 @@ describe('Lodestone news, /api/servers/:guildId/ffxiv/lodestone (decision 0030)'
 					'Meteor',
 				],
 			},
+			announcements: { mode: 'manual', modes: ['off', 'manual'], offered: true },
+		});
+	});
+
+	describe("other announcements' Create event button (C4)", () => {
+		it('turns it off and on, answering as GET', async () => {
+			const { app } = lodestoneApp();
+
+			const off = await app.request(`${lodestonePath}/announcements`, post('u-admin', { mode: 'off' }));
+
+			expect(off.status).toBe(200);
+			expect((await pageIn(off)).announcements).toEqual({ mode: 'off', modes: ['off', 'manual'], offered: true });
+			expect(getNewsSettings('g1').announcement_events).toBe('off');
+		});
+
+		it.each([{ mode: 'auto' }, { mode: true }, {}])('refuses %j, saving nothing', async (body) => {
+			const response = await lodestoneApp().app.request(`${lodestonePath}/announcements`, post('u-admin', body));
+			expect(response.status).toBe(400);
+			expect(getNewsSettings('g1').announcement_events).toBe('manual');
+		});
+
+		it('says the button is not offered outside the English regions, and lets a moderator change nothing', async () => {
+			setNewsGeneral('g1', { locale: 'jp', moderatorsSee: true }, NOW);
+			const { app } = lodestoneApp();
+
+			const page = await pageIn(await app.request(lodestonePath, { headers: signedIn('u-admin') }));
+			expect(page.announcements.offered).toBe(false);
+			expect((await app.request(`${lodestonePath}/announcements`, post('u-mod', { mode: 'off' }))).status).toBe(404);
 		});
 	});
 
