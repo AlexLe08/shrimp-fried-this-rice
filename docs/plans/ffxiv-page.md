@@ -361,14 +361,25 @@ and `docs/status.md`, and has a Deploys line.
    - the kinds: All Worlds and emergencies (ticked to start), the
      server's own data center (chosen from the 11 physical ones, checked
      2026-12-13), the Lodestone, the companion app, the Mog Station with
-     the Online Store, and other; a service's emergency is the service's;
+     the Online Store, and other; a service's emergency is the service's,
+     and a data center's emergency is that data center's (so servers
+     elsewhere don't get it under All Worlds); a title naming several
+     data centers counts for each;
+   - a follow-up saying a maintenance under way already ended ends its
+     event a minute from now, rather than leave it running;
+   - **deferred:** Track C's "a known post's times change, edit the
+     event". The Lodestone posts a follow-up (a new post) for a change,
+     which C3a handles; an edited post's new times aren't read again, as
+     a post is handled once, when it's sent. Revisit if one is seen;
    - a follow-up's stem drops only the suffix after its dates' bracket,
      so a colon earlier in a title stays in both;
    - `news_events` has no `origin` or `corrected` yet: C5 adds them with
      the code that reads them;
-   - **not verified live:** whether Discord refuses a past start (the
-     rule starts a maintenance under way a minute ahead either way), and
-     whether it lets an active event's end be moved.
+   - **not verified live** (try on the dev server with C3b): whether
+     Discord refuses a past start (the rule starts a maintenance under way
+     a minute ahead either way), whether it lets an active event's end be
+     moved, and what editing an event it already completed answers (10070
+     marks it dismissed; anything else is logged).
 10. **C4 and C5 as Track C has them:** the manual and auto announcement
    modes, with the buttons in Discord and the modes on the page.
    Deploys: both.

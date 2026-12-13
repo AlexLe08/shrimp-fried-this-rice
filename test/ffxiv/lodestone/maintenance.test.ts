@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { maintenanceKind, titleStem, windowsMeet } from '../../../src/ffxiv/lodestone/maintenance.ts';
+import { maintenanceKind, titleStem } from '../../../src/ffxiv/lodestone/maintenance.ts';
 
 const fixture = (name: string) => new URL(`./fixtures/${name}`, import.meta.url);
 const naTitles = (
@@ -33,21 +33,22 @@ describe('maintenanceKind', () => {
 	});
 
 	it.each([
-		['All Worlds Maintenance for the Oceanian Data Center Relocation (Dec. 7-8)', 'all-worlds', null],
-		['Companion App Emergency Maintenance (Oct. 21): Follow-up', 'companion', null],
-		['Online Store / Mog Station Maintenance (Nov. 15)', 'mog-station', null],
-		['Emergency Maintenance (Jan. 3)', 'all-worlds', null],
-		['Aether Data Center Emergency Maintenance (Jan. 3)', 'all-worlds', 'Aether'],
-		['Light Data Center Maintenance (Feb. 4)', 'data-center', 'Light'],
-		['Dynamis Data Center Server Maintenance (Feb. 4): Follow-up', 'data-center', 'Dynamis'],
-		['PlayStation™Network Maintenance (Mar. 1)', 'other', null],
-		['Select Worlds Maintenance (Mar. 2)', 'other', null],
-	])('reads %s as %s', (title, kind, dataCenter) => {
-		expect(maintenanceKind(title)).toEqual({ kind, dataCenter });
+		['All Worlds Maintenance for the Oceanian Data Center Relocation (Dec. 7-8)', 'all-worlds', []],
+		['Companion App Emergency Maintenance (Oct. 21): Follow-up', 'companion', []],
+		['Online Store / Mog Station Maintenance (Nov. 15)', 'mog-station', []],
+		['Emergency Maintenance (Jan. 3)', 'all-worlds', []],
+		['Aether Data Center Emergency Maintenance (Jan. 3)', 'data-center', ['Aether']],
+		['Light Data Center Maintenance (Feb. 4)', 'data-center', ['Light']],
+		['Dynamis Data Center Server Maintenance (Feb. 4): Follow-up', 'data-center', ['Dynamis']],
+		['Aether, Crystal, and Primal Data Center Maintenance (Feb. 5)', 'data-center', ['Aether', 'Crystal', 'Primal']],
+		['PlayStation™Network Maintenance (Mar. 1)', 'other', []],
+		['Select Worlds Maintenance (Mar. 2)', 'other', []],
+	])('reads %s as %s', (title, kind, dataCenters) => {
+		expect(maintenanceKind(title)).toEqual({ kind, dataCenters });
 	});
 
 	it('names a data center only as a whole word', () => {
-		expect(maintenanceKind('Manaplasm Maintenance (Mar. 2)')).toEqual({ kind: 'other', dataCenter: null });
+		expect(maintenanceKind('Manaplasm Maintenance (Mar. 2)')).toEqual({ kind: 'other', dataCenters: [] });
 	});
 });
 
@@ -67,13 +68,5 @@ describe('titleStem', () => {
 		const post = 'Notice: All Worlds Maintenance (Jan. 3)';
 		expect(titleStem(`${post}: Follow-up 2`)).toBe(titleStem(post));
 		expect(titleStem(post)).toBe('notice:allworldsmaintenance(jan.3)');
-	});
-});
-
-describe('windowsMeet', () => {
-	it('counts windows that overlap or only touch, not ones apart', () => {
-		expect(windowsMeet({ start: 0, end: 10 }, { start: 5, end: 20 })).toBe(true);
-		expect(windowsMeet({ start: 0, end: 10 }, { start: 10, end: 20 })).toBe(true);
-		expect(windowsMeet({ start: 0, end: 10 }, { start: 11, end: 20 })).toBe(false);
 	});
 });

@@ -1,4 +1,4 @@
-import type { Locale, NewsWindow } from './source.ts';
+import type { Locale } from './source.ts';
 
 // Reading a maintenance post's title, for the Discord events C3 makes from
 // them (decision 0031; docs/plans/ffxiv-page.md). Pure, and tested against
@@ -6,8 +6,8 @@ import type { Locale, NewsWindow } from './source.ts';
 
 /**
  * The kinds of maintenance an admin ticks for events (the owner, 2026-12-12):
- * - `all-worlds`: the game's All Worlds maintenance, and any emergency one;
- * - `data-center`: one naming the server's own data center;
+ * - `all-worlds`: the game's All Worlds maintenance, and an emergency naming no data center;
+ * - `data-center`: one naming the server's own data center, its emergencies too;
  * - `lodestone`, `companion`, `mog-station` (the Online Store with it):
  *   the services';
  * - `other`: anything else (a few Worlds, PlayStation Network, the forums).
@@ -55,17 +55,21 @@ export const EVENT_LOCALES: readonly Locale[] = ['na', 'eu'];
 
 const word = (text: string) => new RegExp(`\\b${text}\\b`, 'i');
 
-/** Which kind of maintenance a title is, and the data center it names, if any. English titles only (`na`, `eu`). */
-export function maintenanceKind(title: string): { kind: EventKind; dataCenter: DataCenter | null } {
-	const dataCenter = DATA_CENTERS.find((name) => word(name).test(title)) ?? null;
+/** Which kind of maintenance a title is, and every data center it names. English titles only (`na`, `eu`). */
+export function maintenanceKind(title: string): { kind: EventKind; dataCenters: DataCenter[] } {
+	const dataCenters = DATA_CENTERS.filter((name) => word(name).test(title));
 	// The services first: "Companion App Emergency Maintenance" is the app's.
-	if (word('lodestone').test(title)) return { kind: 'lodestone', dataCenter };
-	if (word('companion').test(title)) return { kind: 'companion', dataCenter };
-	if (word('mog station').test(title) || word('online store').test(title)) return { kind: 'mog-station', dataCenter };
+	if (word('lodestone').test(title)) return { kind: 'lodestone', dataCenters };
+	if (word('companion').test(title)) return { kind: 'companion', dataCenters };
+	if (word('mog station').test(title) || word('online store').test(title)) return { kind: 'mog-station', dataCenters };
 	// "All Worlds Maintenance for the Oceanian Data Center Relocation" is All Worlds.
-	if (word('all worlds').test(title) || word('emergency').test(title)) return { kind: 'all-worlds', dataCenter };
-	if (dataCenter) return { kind: 'data-center', dataCenter };
-	return { kind: 'other', dataCenter: null };
+	if (word('all worlds').test(title)) return { kind: 'all-worlds', dataCenters };
+	// A data center's emergency is that data center's, so servers elsewhere
+	// with All Worlds ticked don't get an event for it; one naming none is
+	// the game's, as All Worlds.
+	if (dataCenters.length > 0) return { kind: 'data-center', dataCenters };
+	if (word('emergency').test(title)) return { kind: 'all-worlds', dataCenters };
+	return { kind: 'other', dataCenters };
 }
 
 /**
@@ -80,9 +84,4 @@ export function titleStem(title: string): string {
 		.replace(/\)\s*:[^()]*$/, ')')
 		.replace(/\s+/g, '')
 		.toLowerCase();
-}
-
-/** Windows that overlap or only touch (C0: NA's "Completed Early" starts where its base post ended). */
-export function windowsMeet(a: NewsWindow, b: NewsWindow): boolean {
-	return a.start <= b.end && b.start <= a.end;
 }

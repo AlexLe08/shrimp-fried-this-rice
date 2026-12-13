@@ -13,7 +13,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   after a maintenance post, and the section's events route). C3b, the
   setting in `/app`, follows. Done on this branch: the migration,
   classifier, events, route and page data, with tests; README, roadmap
-  and plan updated. Next on this branch: the reviewer's pass, then the PR.
+  and plan updated; reviewed (several data centers per title, a data
+  center's emergency its own, an event ended when a follow-up says the
+  maintenance ended, the deferred rule recorded). The PR waits on the owner.
 - Done: #203, C2b2 (the Lodestone section in `/app`), the last change on
   `main`.
 - Next: C3b (the events setting in `web/src/LodestoneSection.tsx`, from

@@ -128,6 +128,31 @@ describe('planMaintenanceEvent', () => {
 		});
 	});
 
+	it("makes one for a maintenance naming several data centers, the server's among them", () => {
+		const several = maintenance(
+			'Aether, Crystal, and Primal Data Center Maintenance (Dec. 14)',
+			NOW + HOUR,
+			NOW + 2 * HOUR,
+		);
+		const settings = on({ event_kinds: 'data-center', data_center: 'Primal' });
+		expect(planMaintenanceEvent(settings, 'na', several, undefined, NOW)).toMatchObject({ action: 'create' });
+	});
+
+	it('ends an event under way now when a follow-up says the maintenance already ended', () => {
+		const endedEarly = maintenance(`${ALL_WORLDS}: Completed Early`, NOW - 2 * HOUR, NOW - HOUR, 'm2');
+		const running = existing({ starts_at: NOW - 2 * HOUR, ends_at: NOW + HOUR });
+		expect(planMaintenanceEvent(on(), 'na', endedEarly, running, NOW)).toEqual({
+			action: 'edit',
+			eventId: 'e1',
+			start: null,
+			end: NOW + START_LEAD_MS,
+		});
+		// Already ending within the minute: nothing to change.
+		expect(
+			planMaintenanceEvent(on(), 'na', endedEarly, existing({ starts_at: NOW - 2 * HOUR, ends_at: NOW + 1 }), NOW),
+		).toEqual({ action: 'skip', reason: 'over' });
+	});
+
 	it('never edits or remakes an event a human deleted', () => {
 		expect(planMaintenanceEvent(on(), 'na', ahead, existing({ dismissed: 1 }), NOW)).toEqual({
 			action: 'skip',

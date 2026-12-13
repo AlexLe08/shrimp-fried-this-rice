@@ -630,7 +630,14 @@ describe('schema migrations', () => {
 		expect(after.getCollections('g1')).toMatchObject([{ name: 'FF14 Mounts' }]);
 		lodestone.setNewsSubscription('g1', 'maintenance', { channelId: 'c1', mentionRoleId: null }, 5);
 		expect(lodestone.getNewsSubscriptions('g1')).toMatchObject([{ category: 'maintenance', since: 5, enabled: 1 }]);
-		expect(lodestone.getNewsSettings('g1')).toMatchObject({ guild_id: 'g1', locale: 'na', moderators_see: 0 });
+		expect(lodestone.getNewsSettings('g1')).toEqual({
+			guild_id: 'g1',
+			locale: 'na',
+			moderators_see: 0,
+			events_on: 0,
+			event_kinds: 'all-worlds',
+			data_center: null,
+		});
 		storage.closeDatabase();
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});
@@ -657,6 +664,9 @@ describe('schema migrations', () => {
 			data_center: null,
 		});
 		expect(lodestone.getNewsSubscriptions('g1')).toMatchObject([{ category: 'maintenance', channel_id: 'c1' }]);
+		const event = { guild_id: 'g1', event_id: 'e1', locale: 'eu', news_id: 'm1', title_stem: 's' } as const;
+		lodestone.recordNewsEvent({ ...event, starts_at: 10, ends_at: 20, created_at: 5 });
+		expect(lodestone.eventFor('g1', 'eu', 's', { start: 20, end: 30 })).toMatchObject({ event_id: 'e1', dismissed: 0 });
 		storage.closeDatabase();
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});

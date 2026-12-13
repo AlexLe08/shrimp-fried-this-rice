@@ -67,16 +67,25 @@ export function planMaintenanceEvent(
 	const { window } = item;
 	// No times, or times that can't be right (C0's German end before its start).
 	if (!window || window.end <= window.start) return { action: 'skip', reason: 'no-window' };
-	const { kind, dataCenter } = maintenanceKind(item.title);
+	const { kind, dataCenters } = maintenanceKind(item.title);
 	if (!eventKindsOf(settings).includes(kind)) return { action: 'skip', reason: 'kind' };
-	if (kind === 'data-center' && dataCenter !== settings.data_center) return { action: 'skip', reason: 'kind' };
+	if (kind === 'data-center' && !(settings.data_center && dataCenters.includes(settings.data_center))) {
+		return { action: 'skip', reason: 'kind' };
+	}
 	if (existing?.dismissed) return { action: 'skip', reason: 'dismissed' };
-	// Over: an event would end before it began. A follow-up saying a
-	// maintenance ended early leaves its event to end at the old time.
-	if (window.end <= now + START_LEAD_MS) return { action: 'skip', reason: 'over' };
-	const start = Math.max(window.start, now + START_LEAD_MS);
+	const underWay = existing !== undefined && existing.starts_at <= now;
+	const soon = now + START_LEAD_MS;
+	if (window.end <= soon) {
+		// A follow-up saying a maintenance under way already ended (C0: the
+		// Lodestone's Dec. 7 one ended at 06:30, not 10:00) ends its event
+		// now, rather than leave it running for hours. Otherwise it's over:
+		// an event would end before it began.
+		if (underWay && existing.ends_at > soon)
+			return { action: 'edit', eventId: existing.event_id, start: null, end: soon };
+		return { action: 'skip', reason: 'over' };
+	}
+	const start = Math.max(window.start, soon);
 	if (!existing) return { action: 'create', start, end: window.end };
-	const underWay = existing.starts_at <= now;
 	return { action: 'edit', eventId: existing.event_id, start: underWay ? null : start, end: window.end };
 }
 
@@ -114,16 +123,22 @@ export async function maintenanceEvent(
 		if (!guild) return;
 		if (plan.action === 'create') {
 			const event = await guild.scheduledEvents.create(eventOptions(item, plan.start, plan.end));
-			recordNewsEvent({
-				guild_id: guildId,
-				event_id: event.id,
-				locale,
-				news_id: item.id,
-				title_stem: titleStem(item.title),
-				starts_at: plan.start,
-				ends_at: plan.end,
-				created_at: now,
-			});
+			try {
+				recordNewsEvent({
+					guild_id: guildId,
+					event_id: event.id,
+					locale,
+					news_id: item.id,
+					title_stem: titleStem(item.title),
+					starts_at: plan.start,
+					ends_at: plan.end,
+					created_at: now,
+				});
+			} catch (error) {
+				// Made but not recorded: a follow-up would make a second, so the
+				// log names it for an admin to delete by hand if one does.
+				console.error(`Lodestone: event ${event.id} made but not recorded (guild ${guildId}):`, error);
+			}
 			return;
 		}
 		try {

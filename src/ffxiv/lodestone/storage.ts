@@ -1,6 +1,6 @@
 import { db } from '../../core/database.ts';
 import { notifyChange } from '../../core/liveUpdates.ts';
-import { isEventKind, type DataCenter, type EventKind } from './maintenance.ts';
+import { DEFAULT_EVENT_KINDS, isEventKind, type DataCenter, type EventKind } from './maintenance.ts';
 import { CATEGORIES, type Category, type LatestNews, type Locale, type NewsWindow } from './source.ts';
 
 // Row shapes, written by hand: query results are cast to these unchecked,
@@ -97,7 +97,8 @@ export function getNewsSettings(guildId: string): NewsGuildSettings {
 			locale: DEFAULT_LOCALE,
 			moderators_see: 0,
 			events_on: 0,
-			event_kinds: 'all-worlds',
+			// As migration 15's column default.
+			event_kinds: DEFAULT_EVENT_KINDS.join(','),
 			data_center: null,
 		}
 	);
@@ -345,7 +346,8 @@ export function pruneNews(now: number): void {
 
 /**
  * The event a follow-up post is about: the server's, from the same locale,
- * with the same title stem and a window that meets this one's, the newest
+ * with the same title stem and a window that overlaps or only touches this
+ * one's (C0: NA's "Completed Early" starts where its post ended), the newest
  * if more than one. Dismissed ones count, so a follow-up never remakes one
  * a human deleted.
  */
