@@ -312,6 +312,19 @@ and `docs/status.md`, and has a Deploys line.
 
    Includes Track C's record. Deploys: restarts the bot; no server
    subscribes until C2b.
+   **Done 2026-12-12**, with decision 0031 proposed. What it changed
+   from Track C's schema, all for C2's own rules: `news_subscriptions`
+   has `since` (posts that appeared after it, reset on resume) in place
+   of `created_at`, and `paused_reason`; `news_items` has `seen_after`
+   (the locale's previous read, NULL for posts recorded without posting)
+   and a new `news_locales` says when each locale was last read, so a
+   gap of more than a day records rather than posts; `news_deliveries`
+   has `locale` and `delivered_at` (for pruning); `news_events` and the
+   settings' `events_mode`, `data_center` and `announcement_events` are
+   left to C3 and C4, which add them with the code that reads them. For
+   C2b: reset a subscription's `since` when the server's locale changes
+   (else the new locale's last day could be posted), and tell
+   `core/liveUpdates.ts` a topic when the poller pauses one.
 8. **C2b, the Lodestone section:** categories (paused ones included),
    region, the test post and the moderators' toggle on the FFXIV page,
    with its routes. Deploys: restarts the bot and publishes the site.

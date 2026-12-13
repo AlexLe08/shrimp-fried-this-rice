@@ -1978,6 +1978,23 @@ Later item), not a follow-up.
   naming the locale; a malformed item or one without an `https` URL is
   left out and counted, the rest kept. Tested against C0's fixtures.
   Nothing calls it yet.
+- **The Lodestone poller** (2026-12-12, C2 of
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md), decision 0031 proposed).
+  Migration 14 adds the Lodestone tables (`ffxiv/lodestone/storage.ts`):
+  each server's locale and the moderators' toggle, its subscriptions
+  (paused with a reason rather than deleted), every post seen per locale,
+  when each locale was last read, and deliveries. `poller.ts`, a
+  scheduled check, reads each locale some server follows once every 10
+  minutes (:08, :18, …), posts each new item to the servers following its
+  category (`newsEmbed.ts`: linked title, summary, image, a maintenance's
+  window in members' time zones, the chosen role pinged above it), records
+  it, and tells `newsEvents.ts`, which nothing listens to yet. No flood:
+  a locale's first read, or one after a gap past a day, records without
+  posting, and a server gets only posts that appeared after it
+  subscribed. A refused post pauses its subscription; other failures are
+  tried at the next read for a day; shutdown finishes the send under way.
+  The client's left-out warning now logs only when its count changes.
+  Not tried live: nothing subscribes until C2b.
 
 ## Next up
 
@@ -2116,8 +2133,9 @@ them ahead of items 5 and 6.
    above), with the owner's calls on it: automatic maintenance events
    for `na` and `eu` only, a post the API misses accepted, "via
    Lodestone News" in each embed, one request per locale every 10
-   minutes. C1, the source client, is done (Done above). Next for
-   Lodestone is C2, storage, the poller and the posts.
+   minutes. C1, the source client, and C2, the poller with its tables
+   and posts, are done (Done above). Next for Lodestone is C2b, its
+   section on the FFXIV page.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),

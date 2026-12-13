@@ -12,7 +12,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   scheduled check (`poller.ts`), the embed (`newsEmbed.ts`), the notifier
   (`newsEvents.ts`), the left-out warning logged only when its count
   changes, and decision 0031 (proposed, the Why left for the owner).
-  Docs (README, roadmap, plans) in progress.
+  README, roadmap and plans updated; waiting on review, then the PR.
 - Done: #200, C1 (the source client), the last change on `main`.
 - Next: C2b (the Lodestone section on the FFXIV page, with its routes),
   once C2 merges. C2b should reset a subscription's `since` when the

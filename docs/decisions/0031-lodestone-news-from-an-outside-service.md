@@ -1,0 +1,68 @@
+# 0031: Lodestone news read from an outside service, and Discord scheduled events made from it
+
+Status: Proposed · 2026-12-12
+
+## Context
+
+Until now the bot has only talked to Discord: everything it posts comes
+from its own database (reminders, follow-ups, automations) or from the
+Minecraft helpers, which send to the bot rather than the bot reaching out
+([0005](0005-minecraft-bridge-webhook-helper.md),
+[0015](0015-helper-reports-server-state-to-the-bot.md)). Track C of
+[`minecraft-ff14-features.md`](../plans/minecraft-ff14-features.md#track-c-lodestone-news-and-scheduled-events)
+needs two firsts, and planned this record for C2:
+
+- **Reading an outside service on a timer.** Square Enix offers no API
+  for the Lodestone. C0 (#199) compared the sources:
+
+  | Source | What it gives | Cost |
+  |---|---|---|
+  | **Lodestone News** (`lodestonenews.com`, community-run) | JSON, all six categories of a locale in one request, maintenance windows as times (`na`, `eu`, mostly `de`) | Run by one person, with no promise of uptime; non-commercial use only, attribution appreciated; refreshed every 10 minutes; missed one notice of 20 the official feed had |
+  | The official Atom feeds | Square Enix's own, every locale, each post's whole body | No maintenance times; XML, which the bot has no parser for without a new dependency (the owner's call); no developers' blog |
+  | Scraping the Lodestone's pages | Everything | Breaks when the layout changes |
+
+  The owner's calls on C0 (in [`ffxiv-page.md`](../plans/ffxiv-page.md#the-owners-calls-on-c0-2026-12-12)):
+  Lodestone News as the source, a post it misses accepted for now, "via
+  Lodestone News" in each post, one request per locale in use every 10
+  minutes.
+- **Creating Discord scheduled events** (C3), for maintenance windows:
+  the bot would need Create Events, and keeps state across posts (a
+  follow-up edits its event; one a human deleted is never recreated).
+  Discord's limits (100 scheduled or active events a server, an external
+  event's end time required) are in Track C, checked 2026-11-20.
+
+C1 (#200) built the client behind a `NewsSource` interface; C2 adds the
+poller, as one of the scheduler's checks, and the tables.
+
+## Decision
+
+The bot reads Lodestone news from Lodestone News, once per locale some
+server follows, every 10 minutes (3 minutes after the service's own
+refresh), behind an interface a second source can be added to, and posts
+each new item to the servers following its category. For maintenance
+posts with usable times (`na` and `eu`), it creates and edits Discord
+scheduled events (C3), as Track C's rules have it.
+
+**Why:** TODO(Alex)
+
+## Consequences
+
+- The VM now makes outbound HTTPS requests to a third party, at most 5
+  every 10 minutes whatever the number of servers. Still outbound only:
+  no port opens.
+- Lodestone news depends on one person's free service. When it's down
+  or answers nonsense, the poller logs it and tries again at the next
+  read; posts that appeared meanwhile are caught up if the gap is under
+  a day, and recorded without posting past that, so an outage never ends
+  in a flood. If it closes, the Atom feeds are the fallback behind the
+  same interface, without maintenance times (and so without events)
+  unless times are read from post bodies.
+- Its terms rule out commercial use: a paid tier of the bot would need
+  another source or the service's permission.
+- What the service sends goes into embeds, so the client keeps only
+  `https` links and well-formed items, and the posts allow no mention
+  but the server's chosen role.
+- Scheduled events (C3) add Create Events to the invite permissions and
+  a table of events the bot made, and count against a server's 100.
+- Revisit if Lodestone News misses posts often (the Atom feed as a
+  second source), changes its terms, or Square Enix offers an API.
