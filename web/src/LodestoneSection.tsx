@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
 import {
+	loadLodestone,
 	lodestoneUrl,
 	saveCategory,
 	saveGeneral,
@@ -55,7 +56,7 @@ const LIVE_TEXT: Partial<Record<LiveStatus, string>> = {
 		"You're signed out, so this section has stopped updating. Sign in on the dashboard, then open it again.",
 };
 
-function problemText(problem: LodestoneProblem): string {
+function problemText(problem: LodestoneProblem, testing = false): string {
 	switch (problem) {
 		case 'signed-out':
 			return "You're signed out. Sign in on the dashboard, then open this page again.";
@@ -74,7 +75,9 @@ function problemText(problem: LodestoneProblem): string {
 		case 'refused':
 			return 'Discord refused the test post: the bot may lack View Channel, Send Messages or Embed Links in the channel.';
 		case 'too-many-requests':
-			return 'Too many requests: one test post a category a minute. Wait a minute, then try again.';
+			return testing
+				? 'One test post a category a minute: wait a minute, then try again.'
+				: 'Too many requests. Wait a minute, then try again.';
 		case 'unreachable':
 			return "The bot didn't answer. It may be restarting: try again in a moment.";
 		case 'failed':
@@ -109,7 +112,11 @@ function savedDraft(section: Section, category: Category): Draft {
 }
 
 /** What a category's state says, a line each, problems marked. */
-function statusLines(subscription: NewsSubscription | null, canEdit: boolean): { text: string; problem: boolean }[] {
+function statusLines(
+	subscription: NewsSubscription | null,
+	canEdit: boolean,
+	offered: boolean,
+): { text: string; problem: boolean }[] {
 	if (!subscription) return [{ text: 'Off.', problem: false }];
 	const lines: { text: string; problem: boolean }[] = [];
 	const { channel, mentionRole } = subscription;
@@ -124,6 +131,12 @@ function statusLines(subscription: NewsSubscription | null, canEdit: boolean): {
 	else {
 		const ping = mentionRole ? `, pinging @${mentionRole.name ?? 'a deleted role'}` : '';
 		lines.push({ text: `Posts go to #${channel.name}${ping}.`, problem: false });
+		// The list offers only channels the admin can send in.
+		if (canEdit && !offered)
+			lines.push({
+				text: `You can't send messages in #${channel.name}, so you can't change it or test it here: choose another channel, or Off.`,
+				problem: false,
+			});
 		if (channel.botMissing && channel.botMissing.length > 0)
 			lines.push({
 				text: `The bot lacks ${channel.botMissing.map((name) => PERMISSION_NAMES[name]).join(', ')} in #${channel.name}: give it in Discord.`,
@@ -180,41 +193,78 @@ export function LodestoneSection({
 	// latest isn't shown over it (another admin's change, or a pause).
 	const streamed = useRef(0);
 
+	// Asked once before the stream opens: a browser's EventSource can't tell a
+	// 404 from a dropped connection, so a moderator the admins haven't let see
+	// the section (the usual case, as the toggle starts off) would otherwise
+	// wait through the stream's retries before it went.
 	useEffect(() => {
-		const deps: LiveDataDeps = { ...(fetchFn && { fetchFn }), ...(EventSourceImpl && { EventSourceImpl }) };
-		return openLiveData<Section>(
-			lodestoneUrl(guildId),
-			{
-				onData: (next) => {
-					streamed.current++;
-					setSection(next);
+		let stale = false;
+		let stop: (() => void) | undefined;
+		void loadLodestone(guildId, fetchFn).then((answer) => {
+			if (stale) return;
+			if (!answer.ok && (answer.problem === 'not-found' || answer.problem === 'signed-out')) {
+				setStatus(answer.problem);
+				return;
+			}
+			if (answer.ok) setSection(answer.section);
+			const deps: LiveDataDeps = { ...(fetchFn && { fetchFn }), ...(EventSourceImpl && { EventSourceImpl }) };
+			stop = openLiveData<Section>(
+				lodestoneUrl(guildId),
+				{
+					onData: (next) => {
+						streamed.current++;
+						setSection(next);
+					},
+					onStatus: setStatus,
 				},
-				onStatus: setStatus,
-			},
-			deps,
-		);
+				deps,
+			);
+		});
+		return () => {
+			stale = true;
+			stop?.();
+		};
 	}, [guildId, fetchFn, EventSourceImpl]);
 
 	// A moderator without the admins' leave, or one whose leave was taken
-	// back (the stream ends), doesn't see the section at all.
+	// back (the stream ends), doesn't see the section at all; nor does anyone
+	// while it loads, so it doesn't flash up for them first.
 	if (status === 'not-found') return null;
 	if (!section) {
-		return (
+		return status === 'signed-out' ? (
 			<section aria-labelledby="lodestone-heading">
 				<h2 id="lodestone-heading">Lodestone news</h2>
-				<p aria-live="polite">{status === 'signed-out' ? LIVE_TEXT['signed-out'] : 'Loading the Lodestone news…'}</p>
+				<p>{LIVE_TEXT['signed-out']}</p>
 			</section>
-		);
+		) : null;
 	}
 
-	const act = async (about: Category | 'general', request: () => Promise<LodestoneAnswer>, done: string) => {
+	// A draft whose channel has left the list (deleted, or the admin can no
+	// longer send there) gives way to what's saved, rather than show Off
+	// while it would send the old channel.
+	const draftOf = (category: Category): Draft => {
+		const draft = drafts[category];
+		const usable =
+			draft &&
+			(draft.channelId === OFF ||
+				draft.channelId === KEEP ||
+				section.channels.some((choice) => choice.id === draft.channelId));
+		return usable ? draft : savedDraft(section, category);
+	};
+
+	const act = async (
+		about: Category | 'general',
+		request: () => Promise<LodestoneAnswer>,
+		done: string,
+		testing = false,
+	) => {
 		setBusy(about);
 		setSaid(null);
 		const before = streamed.current;
 		const answer = await request();
 		setBusy(null);
 		if (!answer.ok) {
-			setSaid({ about, text: problemText(answer.problem), problem: true });
+			setSaid({ about, text: problemText(answer.problem, testing), problem: true });
 			return false;
 		}
 		if (streamed.current === before) setSection(answer.section);
@@ -224,7 +274,8 @@ export function LodestoneSection({
 
 	const saveOne = async (event: FormEvent, category: Category) => {
 		event.preventDefault();
-		const draft = drafts[category] ?? savedDraft(section, category);
+		const draft = draftOf(category);
+		if (draft.channelId === KEEP) return;
 		const on = draft.channelId !== OFF;
 		const saved = await act(
 			category,
@@ -249,7 +300,12 @@ export function LodestoneSection({
 	};
 
 	const test = (category: Category) =>
-		void act(category, () => sendTestPost(guildId, category, fetchFn), `Sent the newest ${LABELS[category]} post.`);
+		void act(
+			category,
+			() => sendTestPost(guildId, category, fetchFn),
+			`Sent the newest ${LABELS[category]} post.`,
+			true,
+		);
 
 	const shownGeneral = general ?? { locale: section.locale, moderatorsSee: section.moderatorsSee };
 	const generalChanged = shownGeneral.locale !== section.locale || shownGeneral.moderatorsSee !== section.moderatorsSee;
@@ -273,7 +329,8 @@ export function LodestoneSection({
 				New posts from the Lodestone, Final Fantasy XIV's official news site, sent to the channels chosen here. The bot
 				reads them from Lodestone News every 10 minutes and sends only posts that appear after a category is turned on.
 			</p>
-			{LIVE_TEXT[status] && <p aria-live="polite">{LIVE_TEXT[status]}</p>}
+			{/* Always mounted, so a change of text is announced. */}
+			<p aria-live="polite">{LIVE_TEXT[status] ?? ''}</p>
 			{!section.canEdit && <p>The server's admins set this up; you see it read-only.</p>}
 
 			{section.canEdit ? (
@@ -312,7 +369,7 @@ export function LodestoneSection({
 			)}
 
 			{section.categories.map(({ category, subscription }) => {
-				const draft = drafts[category] ?? savedDraft(section, category);
+				const draft = draftOf(category);
 				const saved = savedDraft(section, category);
 				// Saving a paused one as it is resumes it, so it counts as a change then.
 				const changed =
@@ -325,7 +382,7 @@ export function LodestoneSection({
 				return (
 					<fieldset key={category} aria-labelledby={headingId}>
 						<legend id={headingId}>{LABELS[category]}</legend>
-						<Lines lines={statusLines(subscription, section.canEdit)} />
+						<Lines lines={statusLines(subscription, section.canEdit, saved.channelId !== KEEP)} />
 						{section.canEdit && (
 							<form onSubmit={(event) => void saveOne(event, category)}>
 								<label>
@@ -368,7 +425,7 @@ export function LodestoneSection({
 								</button>{' '}
 								{subscription && (
 									<button type="button" disabled={busy !== null} onClick={() => test(category)}>
-										Send a test post
+										{busy === category ? 'Sending…' : 'Send a test post'}
 									</button>
 								)}
 								{saidFor(category)}

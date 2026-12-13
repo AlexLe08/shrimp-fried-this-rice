@@ -81,6 +81,11 @@ export function lodestoneUrl(guildId: string): string {
 	return `/api/servers/${guildId}/ffxiv/lodestone`;
 }
 
+/** The section, for this viewer: a 404 for a moderator the admins haven't let see it. */
+export function loadLodestone(guildId: string, fetchFn: typeof fetch = fetch): Promise<LodestoneAnswer> {
+	return ask(fetchFn, lodestoneUrl(guildId), { cache: 'no-store' });
+}
+
 /** One category on, with its channel and the role to ping, or off (`channelId` null). */
 export function saveCategory(
 	guildId: string,
