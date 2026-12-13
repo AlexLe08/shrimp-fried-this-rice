@@ -7,19 +7,17 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-13 by claude
 - Issue: none
-- Branch: `claude/feat-lodestone-section`, C2b1 of `docs/plans/ffxiv-page.md`
-  (C2b split in two like F1, recorded in the plan): the Lodestone
-  section's routes (`dashboard/ffxivRoutes.ts`, `ffxiv/lodestone/lodestoneSettings.ts`),
-  its live-updates topic, the poller re-reading each post before sending
-  it and keeping its last read for the test post, and decision 0031
-  marked Accepted (forgotten when C2 merged). README, roadmap and plan
-  updated; reviewed (the test post's page read before the send, the
-  region and toggle saved in one transaction). The PR waits on the owner.
-- Done: #201, C2 (the poller, its tables, posts and notifier), the last
-  change on `main`.
-- Next: C2b2, the Lodestone section in `/app` (`web/src/`, beside
-  `FollowUpsSection.tsx`), on the routes C2b1 adds, once C2b1 merges,
-  branch `claude/feat-lodestone-section-page`. F2 whenever the owner has
-  tried the follow-ups section live.
+- Branch: `claude/feat-lodestone-section-page`, C2b2 of `docs/plans/ffxiv-page.md`:
+  the Lodestone section on the FFXIV page in `/app`
+  (`web/src/lodestone.ts`, `web/src/LodestoneSection.tsx`, their tests),
+  on C2b1's routes. README, roadmap and plan updated; reviewed (the
+  section asked for once before its stream, so a refused moderator never
+  sees it; plainer rate-limit text; a kept channel explained). The PR
+  waits on the owner.
+- Done: #202, C2b1 (the Lodestone section's routes, decision 0031
+  accepted), the last change on `main`.
+- Next: the owner tries the section live; then C3 (maintenance events)
+  per the plan's order. F2 whenever the owner has tried the follow-ups
+  section live.
 - Open questions: which `/collectionadmin` subcommands go dashboard-only (the
   roadmap's Later list).

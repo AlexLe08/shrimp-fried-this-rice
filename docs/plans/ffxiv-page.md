@@ -341,6 +341,10 @@ and `docs/status.md`, and has a Deploys line.
    after a restart; a pause is stored as a reason the section can name
    (`channel-gone`, `missing-access`, `missing-permissions`) rather than
    the log's text.
+   **Done 2026-12-13**: C2b1 (#202), and C2b2, the section in `/app`.
+   A category on in a channel the admin can't choose from (hidden or
+   deleted) is kept until they choose another or Off; a moderator the
+   bot answers 404 sees no section at all.
 9. **C3, maintenance events:**
    - the classifier;
    - the create, edit, skip and dismiss rules;

@@ -2007,6 +2007,14 @@ Later item), not a follow-up.
   open pages over a live-updates topic, and the poller reads each
   post's subscription again just before sending it. Not tried live:
   no page uses the routes until C2b2.
+- **The Lodestone section on the FFXIV page** (2026-12-13, C2b2 of
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md), decision 0030).
+  `web/src/LodestoneSection.tsx`, below the follow-ups, kept live from
+  the section's stream: each category's channel (text or announcement,
+  one the admin can send in) and role, what the bot lacks there, why it
+  was paused (saving resumes it), a test post, and the region and
+  moderators' toggle. Moderators the admins allow see it read-only;
+  others don't see it. Not tried live.
 
 ## Next up
 
@@ -2146,9 +2154,9 @@ them ahead of items 5 and 6.
    for `na` and `eu` only, a post the API misses accepted, "via
    Lodestone News" in each embed, one request per locale every 10
    minutes. C1, the source client, C2, the poller with its tables
-   and posts, and C2b1, the Lodestone section's routes, are done (Done
-   above). Next for Lodestone is C2b2, the section on the FFXIV page in
-   `/app`.
+   and posts, and C2b, the Lodestone section's routes and its place on
+   the FFXIV page, are done (Done above). Next for Lodestone is C3,
+   maintenance events, once the owner has tried the section live.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),

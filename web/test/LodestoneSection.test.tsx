@@ -1,0 +1,289 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LodestoneSection } from '../src/LodestoneSection.tsx';
+import { CATEGORIES, type LodestoneSection as Section, type NewsSubscription } from '../src/lodestone.ts';
+import { FakeEventSource } from './fakeEventSource.ts';
+
+const GUILD = '123456789012345678';
+const URL = `/api/servers/${GUILD}/ffxiv/lodestone`;
+
+function section(subscriptions: Partial<Record<string, NewsSubscription>> = {}, rest: Partial<Section> = {}): Section {
+	return {
+		canEdit: true,
+		locale: 'na',
+		locales: ['na', 'eu', 'fr', 'de', 'jp'],
+		moderatorsSee: false,
+		categories: CATEGORIES.map((category) => ({ category, subscription: subscriptions[category] ?? null })),
+		channels: [
+			{ id: '1', name: 'news', botMissing: [] },
+			{ id: '2', name: 'plain', botMissing: ['EmbedLinks'] },
+		],
+		roles: [
+			{ id: '9', name: 'Officers', mentionable: true },
+			{ id: '8', name: 'Quiet', mentionable: false },
+		],
+		...rest,
+	};
+}
+
+const inNews = (rest: Partial<NewsSubscription> = {}): NewsSubscription => ({
+	channel: { state: 'set', id: '1', name: 'news', botMissing: [] },
+	mentionRole: null,
+	botCanPing: true,
+	paused: null,
+	...rest,
+});
+
+type Answer = { status: number; body: unknown };
+
+/**
+ * The section, with a fetch answering its first GET with `first` and its
+ * POSTs with `posts` in turn, the last from then on; once the GET's answer is
+ * in (and the stream open, unless it was refused).
+ */
+async function renderSection(posts: Answer[] = [], first: Answer = { status: 200, body: section() }) {
+	let count = 0;
+	const fetchFn = vi.fn((_url: string, init?: RequestInit) => {
+		const answer =
+			init?.method === 'POST' ? (posts[Math.min(count++, posts.length - 1)] ?? { status: 500, body: {} }) : first;
+		return Promise.resolve(new Response(JSON.stringify(answer.body), { status: answer.status }));
+	});
+	render(
+		<LodestoneSection
+			guildId={GUILD}
+			fetchFn={fetchFn as unknown as typeof fetch}
+			EventSourceImpl={FakeEventSource as unknown as typeof EventSource}
+		/>,
+	);
+	await act(async () => {});
+	return { fetchFn };
+}
+
+const stream = () => FakeEventSource.opened.at(-1)!;
+const send = (data: unknown) => act(() => stream().send('page', data));
+const group = (name: string) => screen.getByRole('group', { name });
+const bodyOf = (fetchFn: Awaited<ReturnType<typeof renderSection>>['fetchFn']) =>
+	JSON.parse(fetchFn.mock.calls.at(-1)![1]!.body as string) as unknown;
+
+beforeEach(() => {
+	FakeEventSource.opened = [];
+});
+
+afterEach(() => {
+	cleanup();
+});
+
+describe('Lodestone news on the FFXIV page (decision 0030)', () => {
+	it('asks for the section once, shows it, then keeps it live from its stream', async () => {
+		const { fetchFn } = await renderSection([], { status: 200, body: section({ topics: inNews() }) });
+
+		expect(fetchFn).toHaveBeenCalledWith(URL, { cache: 'no-store' });
+		expect(within(group('Topics')).getByText('Posts go to #news.')).toBeTruthy();
+		expect(stream().url).toBe(`${URL}/events`);
+	});
+
+	it('shows nothing while it loads, and nothing to a moderator the bot answers 404, opening no stream', async () => {
+		let answer!: (response: Response) => void;
+		const fetchFn = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)));
+		render(
+			<LodestoneSection
+				guildId={GUILD}
+				fetchFn={fetchFn as unknown as typeof fetch}
+				EventSourceImpl={FakeEventSource as unknown as typeof EventSource}
+			/>,
+		);
+		expect(screen.queryByRole('heading', { name: 'Lodestone news' })).toBeNull();
+
+		await act(async () => answer(new Response('{"error":"not-found"}', { status: 404 })));
+
+		expect(screen.queryByRole('heading', { name: 'Lodestone news' })).toBeNull();
+		expect(FakeEventSource.opened).toEqual([]);
+	});
+
+	it('says the rate limit plainly for a save, and names the test post’s own for a test', async () => {
+		await renderSection([{ status: 429, body: { error: 'too-many-requests' } }]);
+		await send(section({ topics: inNews() }));
+
+		fireEvent.change(within(group('Topics')).getByRole('combobox', { name: 'Channel' }), { target: { value: '' } });
+		fireEvent.click(within(group('Topics')).getByRole('button', { name: 'Save Topics' }));
+		expect(await within(group('Topics')).findByText('Too many requests. Wait a minute, then try again.')).toBeTruthy();
+
+		fireEvent.click(within(group('Topics')).getByRole('button', { name: 'Send a test post' }));
+		expect(
+			await within(group('Topics')).findByText('One test post a category a minute: wait a minute, then try again.'),
+		).toBeTruthy();
+	});
+
+	it("says why a category in a channel the admin can see but not send in can't be changed here", async () => {
+		await renderSection();
+		await send(section({ status: inNews({ channel: { state: 'set', id: '5', name: 'rules', botMissing: [] } }) }));
+
+		expect(
+			within(group('Status')).getByText(
+				"You can't send messages in #rules, so you can't change it or test it here: choose another channel, or Off.",
+			),
+		).toBeTruthy();
+		expect(within(group('Status')).getByRole<HTMLSelectElement>('combobox', { name: 'Channel' }).value).toBe('keep');
+	});
+
+	it('drops a draft whose channel has left the list, showing what is saved', async () => {
+		await renderSection();
+		await send(section({ topics: inNews() }));
+		fireEvent.change(within(group('Topics')).getByRole('combobox', { name: 'Channel' }), { target: { value: '2' } });
+
+		await send(section({ topics: inNews() }, { channels: [{ id: '1', name: 'news', botMissing: [] }] }));
+
+		expect(within(group('Topics')).getByRole<HTMLSelectElement>('combobox', { name: 'Channel' }).value).toBe('1');
+		expect(within(group('Topics')).getByRole<HTMLButtonElement>('button', { name: 'Save Topics' }).disabled).toBe(true);
+	});
+
+	it('turns a category on with its channel and role, saying so, and shows the answer', async () => {
+		const saved = section({ topics: inNews({ mentionRole: { id: '9', name: 'Officers' } }) });
+		const { fetchFn } = await renderSection([{ status: 200, body: saved }]);
+		await send(section());
+		const topics = group('Topics');
+		expect(within(topics).getByText('Off.')).toBeTruthy();
+		const save = within(topics).getByRole<HTMLButtonElement>('button', { name: 'Save Topics' });
+		expect(save.disabled).toBe(true);
+		expect(within(topics).queryByRole('button', { name: 'Send a test post' })).toBeNull();
+
+		fireEvent.change(within(topics).getByRole('combobox', { name: 'Channel' }), { target: { value: '1' } });
+		fireEvent.change(within(topics).getByRole('combobox', { name: 'Ping' }), { target: { value: '9' } });
+		fireEvent.click(save);
+
+		expect(await within(group('Topics')).findByText('Saved Topics.')).toBeTruthy();
+		expect(within(group('Topics')).getByText('Posts go to #news, pinging @Officers.')).toBeTruthy();
+		expect(fetchFn.mock.calls.at(-1)![0]).toBe(`${URL}/categories`);
+		expect(bodyOf(fetchFn)).toEqual({ category: 'topics', channelId: '1', mentionRoleId: '9' });
+	});
+
+	it('turns a category off, sending no role', async () => {
+		const { fetchFn } = await renderSection([{ status: 200, body: section() }]);
+		await send(section({ notices: inNews({ mentionRole: { id: '9', name: 'Officers' } }) }));
+
+		fireEvent.change(within(group('Notices')).getByRole('combobox', { name: 'Channel' }), { target: { value: '' } });
+		fireEvent.click(within(group('Notices')).getByRole('button', { name: 'Save Notices' }));
+
+		expect(await within(group('Notices')).findByText('Turned off Notices.')).toBeTruthy();
+		expect(bodyOf(fetchFn)).toEqual({ category: 'notices', channelId: null, mentionRoleId: null });
+	});
+
+	it('says what the bot lacks, why a category was paused, and lets it be saved as it is to resume', async () => {
+		await renderSection([{ status: 200, body: section({ maintenance: inNews() }) }]);
+		await send(
+			section({
+				maintenance: inNews({
+					channel: { state: 'set', id: '2', name: 'plain', botMissing: ['EmbedLinks'] },
+					paused: 'missing-permissions',
+				}),
+			}),
+		);
+		const maintenance = group('Maintenance');
+
+		expect(within(maintenance).getByText('The bot lacks Embed Links in #plain: give it in Discord.')).toBeTruthy();
+		expect(within(maintenance).getByText(/^Paused: Discord refused a post for a missing permission/)).toBeTruthy();
+		const save = within(maintenance).getByRole<HTMLButtonElement>('button', { name: 'Save Maintenance' });
+		expect(save.disabled).toBe(false);
+		fireEvent.click(save);
+		expect(await within(group('Maintenance')).findByText('Saved Maintenance.')).toBeTruthy();
+	});
+
+	it("keeps a category in a channel the admin can't see until they choose another or Off", async () => {
+		await renderSection();
+		await send(section({ updates: inNews({ channel: { state: 'hidden' } }) }));
+		const updates = group('Updates');
+
+		expect(
+			within(updates).getByText("Posts go to a channel you can't see. Choosing one here replaces it."),
+		).toBeTruthy();
+		expect(within(updates).getByRole<HTMLSelectElement>('combobox', { name: 'Channel' }).value).toBe('keep');
+		expect(within(updates).getByRole<HTMLButtonElement>('button', { name: 'Save Updates' }).disabled).toBe(true);
+
+		fireEvent.change(within(updates).getByRole('combobox', { name: 'Channel' }), { target: { value: '' } });
+		expect(within(updates).getByRole<HTMLButtonElement>('button', { name: 'Save Updates' }).disabled).toBe(false);
+	});
+
+	it("says a refused save's problem beside its category", async () => {
+		await renderSection([{ status: 400, body: { error: 'role-not-pingable' } }]);
+		await send(section());
+		const topics = group('Topics');
+
+		fireEvent.change(within(topics).getByRole('combobox', { name: 'Channel' }), { target: { value: '1' } });
+		fireEvent.change(within(topics).getByRole('combobox', { name: 'Ping' }), { target: { value: '8' } });
+		fireEvent.click(within(topics).getByRole('button', { name: 'Save Topics' }));
+
+		expect(await within(group('Topics')).findByText(/^No one may mention that role/)).toBeTruthy();
+		// The choice stays, to change.
+		expect(within(group('Topics')).getByRole<HTMLSelectElement>('combobox', { name: 'Ping' }).value).toBe('8');
+	});
+
+	it('sends a test post of a category that is on, and says when it has nothing to send', async () => {
+		const { fetchFn } = await renderSection([
+			{ status: 200, body: { sent: true, ...section({ topics: inNews() }) } },
+			{ status: 409, body: { error: 'no-news-yet' } },
+		]);
+		await send(section({ topics: inNews() }));
+		const test = () => within(group('Topics')).getByRole('button', { name: 'Send a test post' });
+
+		fireEvent.click(test());
+		expect(await within(group('Topics')).findByText('Sent the newest Topics post.')).toBeTruthy();
+		expect(fetchFn.mock.calls.at(-1)![0]).toBe(`${URL}/test`);
+		expect(bodyOf(fetchFn)).toEqual({ category: 'topics' });
+
+		fireEvent.click(test());
+		expect(await within(group('Topics')).findByText(/^The bot has no post of that category to send yet/)).toBeTruthy();
+	});
+
+	it('saves the region and the moderators’ toggle together', async () => {
+		const { fetchFn } = await renderSection([
+			{ status: 200, body: section({}, { locale: 'eu', moderatorsSee: true }) },
+		]);
+		await send(section());
+		const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save region' });
+		expect(save.disabled).toBe(true);
+
+		fireEvent.change(screen.getByRole('combobox', { name: 'Region' }), { target: { value: 'eu' } });
+		fireEvent.click(screen.getByRole('checkbox', { name: "Let the server's moderators see this section, read-only" }));
+		fireEvent.click(save);
+
+		expect(await screen.findByText('Saved.')).toBeTruthy();
+		expect(bodyOf(fetchFn)).toEqual({ locale: 'eu', moderatorsSee: true });
+		expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Region' }).value).toBe('eu');
+	});
+
+	it('shows a moderator the section read-only, with no controls', async () => {
+		await renderSection();
+		await send(
+			section(
+				{ topics: inNews({ mentionRole: { id: '9', name: 'Officers' } }) },
+				{ canEdit: false, moderatorsSee: true, locale: 'de', channels: [], roles: [] },
+			),
+		);
+
+		expect(screen.getByText("The server's admins set this up; you see it read-only.")).toBeTruthy();
+		expect(screen.getByText('Region: Deutsch.')).toBeTruthy();
+		expect(within(group('Topics')).getByText('Posts go to #news, pinging @Officers.')).toBeTruthy();
+		expect(screen.queryByRole('combobox')).toBeNull();
+		expect(screen.queryByRole('button')).toBeNull();
+	});
+
+	it('shows a pause the bot makes while the page is open', async () => {
+		await renderSection();
+		await send(section({ status: inNews() }));
+		expect(within(group('Status')).queryByText(/^Paused/)).toBeNull();
+
+		await send(section({ status: inNews({ paused: 'channel-gone' }) }));
+
+		expect(within(group('Status')).getByText(/^Paused: its channel was deleted/)).toBeTruthy();
+	});
+
+	it("shows nothing to a moderator the bot answers 404, or whose leave is taken back while it's open", async () => {
+		await renderSection();
+		await send(section({}, { canEdit: false, channels: [], roles: [] }));
+		expect(screen.getByRole('heading', { name: 'Lodestone news' })).toBeTruthy();
+
+		act(() => stream().send('end', { reason: 'not-found' }));
+
+		expect(screen.queryByRole('heading', { name: 'Lodestone news' })).toBeNull();
+	});
+});

@@ -33,6 +33,7 @@ describe('the shell page', () => {
 	afterEach(() => {
 		cleanup();
 		vi.useRealTimers();
+		vi.unstubAllGlobals();
 	});
 
 	it('says the bot is reachable when /health answers', async () => {
@@ -111,7 +112,7 @@ describe('the shell page', () => {
 		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/settings', { cache: 'no-store' });
 	});
 
-	it("shows a server's FFXIV page at its path, with its follow-ups section loaded on its own", async () => {
+	it("shows a server's FFXIV page at its path, with its follow-ups and Lodestone sections loaded on their own", async () => {
 		const fetchFn = vi.fn((url: string) =>
 			Promise.resolve(url === '/health' ? new Response('ok') : new Response('{}', { status: 404 })),
 		) as unknown as typeof fetch;
@@ -121,6 +122,9 @@ describe('the shell page', () => {
 		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('FFXIV');
 		expect(screen.getByRole('heading', { name: 'Trial member follow-ups' })).toBeTruthy();
 		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/ffxiv/follow-ups', { cache: 'no-store' });
+		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/ffxiv/lodestone', { cache: 'no-store' });
+		// Answered 404, as a moderator the admins haven't let see it is: no section.
+		expect(screen.queryByRole('heading', { name: 'Lodestone news' })).toBeNull();
 	});
 
 	it("puts the server's pages beside one about a server, and none beside the home page", async () => {
