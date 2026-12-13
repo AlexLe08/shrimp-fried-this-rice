@@ -375,7 +375,10 @@ and `docs/status.md`, and has a Deploys line.
      so a colon earlier in a title stays in both;
    - `news_events` has no `origin` or `corrected` yet: C5 adds them with
      the code that reads them;
-   - **not verified live** (try on the dev server with C3b): whether
+   **Done 2026-12-13**: C3a (#204), and C3b, the setting on the page
+   (on, the kinds, the data center; the section says when the region
+   has no times, the bot lacks Create Events, or Maintenance is off).
+   - **not verified live** (try on the dev server now C3b is in): whether
      Discord refuses a past start (the rule starts a maintenance under way
      a minute ahead either way), whether it lets an active event's end be
      moved, and what editing an event it already completed answers (10070
