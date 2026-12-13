@@ -17,6 +17,9 @@ import {
 	recordDelivery,
 	recordLatestNews,
 	removeNewsSubscription,
+	eventKindsOf,
+	recordNewsEvent,
+	setNewsEvents,
 	setNewsGeneral,
 	setNewsLocale,
 	setNewsSubscription,
@@ -25,6 +28,15 @@ import {
 
 const T = Date.UTC(2026, 11, 12, 12, 8);
 const MINUTE = 60_000;
+// A server's settings before anyone changes them: events off, All Worlds ticked for when they're on (C3).
+const DEFAULTS = {
+	guild_id: 'g1',
+	locale: 'na',
+	moderators_see: 0,
+	events_on: 0,
+	event_kinds: 'all-worlds',
+	data_center: null,
+};
 
 function item(id: string, publishedAt = T): NewsItem {
 	return { id, url: `https://na.finalfantasyxiv.com/lodestone/news/detail/${id}`, title: `Post ${id}`, publishedAt };
@@ -44,9 +56,9 @@ beforeEach(() => {
 
 describe('settings and subscriptions', () => {
 	it('gives a server with no row the defaults, and one from its first subscription', () => {
-		expect(getNewsSettings('g1')).toEqual({ guild_id: 'g1', locale: 'na', moderators_see: 0 });
+		expect(getNewsSettings('g1')).toEqual({ ...DEFAULTS, locale: 'na', moderators_see: 0 });
 		subscribe('g1');
-		expect(getNewsSettings('g1')).toEqual({ guild_id: 'g1', locale: 'na', moderators_see: 0 });
+		expect(getNewsSettings('g1')).toEqual({ ...DEFAULTS, locale: 'na', moderators_see: 0 });
 		setNewsLocale('g1', 'jp', T);
 		subscribe('g1', 'maintenance');
 		expect(getNewsSettings('g1').locale).toBe('jp');
@@ -101,10 +113,10 @@ describe('settings and subscriptions', () => {
 	it("sets the region and the moderators' toggle together, restarting the subscriptions only for another region", () => {
 		subscribe('g1', 'topics', T);
 		setNewsGeneral('g1', { locale: 'na', moderatorsSee: true }, T + MINUTE);
-		expect(getNewsSettings('g1')).toEqual({ guild_id: 'g1', locale: 'na', moderators_see: 1 });
+		expect(getNewsSettings('g1')).toEqual({ ...DEFAULTS, locale: 'na', moderators_see: 1 });
 		expect(getNewsSubscriptions('g1')[0]!.since).toBe(T);
 		setNewsGeneral('g1', { locale: 'eu', moderatorsSee: false }, T + 2 * MINUTE);
-		expect(getNewsSettings('g1')).toEqual({ guild_id: 'g1', locale: 'eu', moderators_see: 0 });
+		expect(getNewsSettings('g1')).toEqual({ ...DEFAULTS, locale: 'eu', moderators_see: 0 });
 		expect(getNewsSubscriptions('g1')[0]!.since).toBe(T + 2 * MINUTE);
 	});
 
@@ -129,6 +141,30 @@ describe('settings and subscriptions', () => {
 			expect([what, changes() - before]).toEqual([what, told]);
 		}
 		expect(changeCount(lodestoneTopic('g2'))).toBe(otherServer);
+	});
+
+	it('turns maintenance events on with their kinds and data center, keeping the kinds while off, and tells the section', () => {
+		const changes = () => changeCount(lodestoneTopic('g1'));
+		const before = changes();
+		setNewsEvents('g1', { on: true, kinds: ['all-worlds', 'data-center'], dataCenter: 'Aether' });
+		expect(getNewsSettings('g1')).toMatchObject({
+			events_on: 1,
+			event_kinds: 'all-worlds,data-center',
+			data_center: 'Aether',
+		});
+		setNewsEvents('g1', { on: true, kinds: ['all-worlds', 'data-center'], dataCenter: 'Aether' });
+		expect(changes() - before).toBe(1);
+		setNewsEvents('g1', { on: false, kinds: ['all-worlds', 'data-center'], dataCenter: 'Aether' });
+		expect(eventKindsOf(getNewsSettings('g1'))).toEqual(['all-worlds', 'data-center']);
+		expect(changes() - before).toBe(2);
+	});
+
+	it('reads only the kinds it knows', () => {
+		expect(eventKindsOf({ ...DEFAULTS, locale: 'na', event_kinds: 'all-worlds,someday,lodestone' })).toEqual([
+			'all-worlds',
+			'lodestone',
+		]);
+		expect(eventKindsOf({ ...DEFAULTS, locale: 'na', event_kinds: '' })).toEqual([]);
 	});
 });
 
@@ -227,17 +263,19 @@ describe('what the poller has seen', () => {
 		expect(pendingDeliveries('na', T + MINUTE)).toEqual([]);
 	});
 
-	it('prunes items and deliveries past keeping', () => {
+	it('prunes items, deliveries and events past keeping', () => {
 		const count = (table: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
 		recordLatestNews('na', news(), T);
 		subscribe('g1', 'topics', T - MINUTE);
 		recordLatestNews('na', news({ topics: [item('a')] }), T + MINUTE);
 		recordDelivery('g1', 'na', 'a', T + MINUTE);
+		const event = { guild_id: 'g1', locale: 'na', news_id: 'a', title_stem: 'a', starts_at: T, created_at: T } as const;
+		recordNewsEvent({ ...event, event_id: 'e1', ends_at: T + MINUTE });
 
 		pruneNews(T + MINUTE + KEEP_MS);
-		expect([count('news_items'), count('news_deliveries')]).toEqual([1, 1]);
+		expect([count('news_items'), count('news_deliveries'), count('news_events')]).toEqual([1, 1, 1]);
 
 		pruneNews(T + MINUTE + KEEP_MS + 1);
-		expect([count('news_items'), count('news_deliveries')]).toEqual([0, 0]);
+		expect([count('news_items'), count('news_deliveries'), count('news_events')]).toEqual([0, 0, 0]);
 	});
 });

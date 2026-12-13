@@ -16,11 +16,20 @@ let dbPath: string;
 // server's settings and roles (the bridges' allowed role becoming an admin
 // role), 10 automations, 11 what the automations keep of members, 12 runs'
 // depth, 13 dropping who sees usernames' tables (decision 0029), 14 the
-// Lodestone news tables.
-const LATEST_VERSION = 15;
+// Lodestone news tables, 15 its maintenance events.
+const LATEST_VERSION = 16;
+
+// Takes a database built at the latest back to before version 15.
+const BEFORE_EVENTS = `
+	DROP TABLE news_events;
+	ALTER TABLE news_guild_settings DROP COLUMN events_on;
+	ALTER TABLE news_guild_settings DROP COLUMN event_kinds;
+	ALTER TABLE news_guild_settings DROP COLUMN data_center;
+`;
 
 // Takes a database built at the latest back to before version 14.
 const BEFORE_LODESTONE = `
+	DROP TABLE news_events;
 	DROP TABLE news_guild_settings;
 	DROP TABLE news_subscriptions;
 	DROP TABLE news_locales;
@@ -621,7 +630,33 @@ describe('schema migrations', () => {
 		expect(after.getCollections('g1')).toMatchObject([{ name: 'FF14 Mounts' }]);
 		lodestone.setNewsSubscription('g1', 'maintenance', { channelId: 'c1', mentionRoleId: null }, 5);
 		expect(lodestone.getNewsSubscriptions('g1')).toMatchObject([{ category: 'maintenance', since: 5, enabled: 1 }]);
-		expect(lodestone.getNewsSettings('g1')).toEqual({ guild_id: 'g1', locale: 'na', moderators_see: 0 });
+		expect(lodestone.getNewsSettings('g1')).toMatchObject({ guild_id: 'g1', locale: 'na', moderators_see: 0 });
+		storage.closeDatabase();
+		expect(inspect().version).toBe(LATEST_VERSION);
+	});
+
+	it("takes a database at version 15 to the latest, adding maintenance events off and keeping a server's Lodestone", async () => {
+		const fresh = await openStorage();
+		const before = await import('../../../src/ffxiv/lodestone/storage.ts');
+		before.setNewsSubscription('g1', 'maintenance', { channelId: 'c1', mentionRoleId: null }, 5);
+		before.setNewsGeneral('g1', { locale: 'eu', moderatorsSee: true }, 5);
+		fresh.closeDatabase();
+		const db = new Database(dbPath);
+		db.exec(BEFORE_EVENTS);
+		db.pragma('user_version = 15');
+		db.close();
+
+		const storage = await openStorage();
+		const lodestone = await import('../../../src/ffxiv/lodestone/storage.ts');
+		expect(lodestone.getNewsSettings('g1')).toEqual({
+			guild_id: 'g1',
+			locale: 'eu',
+			moderators_see: 1,
+			events_on: 0,
+			event_kinds: 'all-worlds',
+			data_center: null,
+		});
+		expect(lodestone.getNewsSubscriptions('g1')).toMatchObject([{ category: 'maintenance', channel_id: 'c1' }]);
 		storage.closeDatabase();
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});

@@ -14,14 +14,21 @@ import type { LatestNews, Locale, NewsItem, NewsSource } from '../../../src/ffxi
 import {
 	getNewsSubscriptions,
 	removeNewsSubscription,
+	setNewsEvents,
 	setNewsLocale,
 	setNewsSubscription,
 } from '../../../src/ffxiv/lodestone/storage.ts';
 import { createMockChannel, createMockClient, discordError } from '../../mocks.ts';
+import type { EventsGuild } from '../../../src/ffxiv/lodestone/maintenanceEvents.ts';
 
 // Half a minute past noon: the scheduler's polls fall at :01:30, :02:30, …,
 // so the first read is at 12:01:30 and the next at 12:08:30, 12:18:30.
 const START = Date.UTC(2026, 11, 12, 12, 0, 30);
+
+// The mock client, with the servers whose scheduled events the poller may make (C3).
+function newsClient(options: Parameters<typeof createMockClient>[0] = {}, guilds: Record<string, EventsGuild> = {}) {
+	return { ...createMockClient(options), guilds: { cache: new Map(Object.entries(guilds)) } };
+}
 
 function item(id: string, publishedAt = START): NewsItem {
 	return { id, url: `https://na.finalfantasyxiv.com/lodestone/news/detail/${id}`, title: `Post ${id}`, publishedAt };
@@ -88,7 +95,7 @@ describe('nextFetchAfter', () => {
 
 describe('Lodestone news check', () => {
 	it('reads nothing while no server follows the news', async () => {
-		startScheduler([lodestoneNewsCheck(createMockClient(), source)]);
+		startScheduler([lodestoneNewsCheck(newsClient(), source)]);
 		await advanceTo(12, 30);
 		expect(source.latest).not.toHaveBeenCalled();
 	});
@@ -96,7 +103,7 @@ describe('Lodestone news check', () => {
 	it('posts what appeared since the first read, once, to each server following its category', async () => {
 		const g1 = createMockChannel();
 		const g2 = createMockChannel();
-		const client = createMockClient({ channels: { 'g1-channel': g1, 'g2-channel': g2 } });
+		const client = newsClient({ channels: { 'g1-channel': g1, 'g2-channel': g2 } });
 		subscribe('g1', 'topics', 'r1');
 		subscribe('g2', 'maintenance');
 		answers.na = news({ topics: [item('old')] });
@@ -132,7 +139,7 @@ describe('Lodestone news check', () => {
 		subscribe('g3');
 		answers.jp = news();
 
-		startScheduler([lodestoneNewsCheck(createMockClient(), source)]);
+		startScheduler([lodestoneNewsCheck(newsClient(), source)]);
 		await advanceTo(12, 7);
 		expect(source.latest.mock.calls.map((call) => call[0])).toEqual(['jp', 'na']);
 		await advanceTo(12, 8);
@@ -146,7 +153,7 @@ describe('Lodestone news check', () => {
 		subscribe('g1');
 		setNewsLocale('g2', 'eu', Date.now());
 		setNewsSubscription('g2', 'topics', { channelId: 'g2-channel', mentionRoleId: null }, Date.now());
-		const client = createMockClient({ channels: { 'g1-channel': channel } });
+		const client = newsClient({ channels: { 'g1-channel': channel } });
 
 		startScheduler([lodestoneNewsCheck(client, source)]);
 		await advanceTo(12, 1);
@@ -171,7 +178,7 @@ describe('Lodestone news check', () => {
 		subscribe('g1');
 		subscribe('g1', 'maintenance');
 
-		startScheduler([lodestoneNewsCheck(createMockClient({ channels: { 'g1-channel': channel } }), source)]);
+		startScheduler([lodestoneNewsCheck(newsClient({ channels: { 'g1-channel': channel } }), source)]);
 		await advanceTo(12, 1);
 		answers.na = news({ topics: [item('b'), item('a')], maintenance: [item('m')] });
 		await advanceTo(12, 8);
@@ -191,7 +198,7 @@ describe('Lodestone news check', () => {
 		channel.send.mockRejectedValueOnce(discordError(RESTJSONErrorCodes.InvalidFormBodyOrContentType, 400));
 		subscribe('g1');
 
-		startScheduler([lodestoneNewsCheck(createMockClient({ channels: { 'g1-channel': channel } }), source)]);
+		startScheduler([lodestoneNewsCheck(newsClient({ channels: { 'g1-channel': channel } }), source)]);
 		await advanceTo(12, 1);
 		answers.na = news({ topics: [item('b', START + 2), item('a', START + 1)] });
 		await advanceTo(12, 8);
@@ -204,7 +211,7 @@ describe('Lodestone news check', () => {
 
 	it('pauses a subscription whose channel is gone or not one it can send in', async () => {
 		subscribe('g1');
-		startScheduler([lodestoneNewsCheck(createMockClient(), source)]);
+		startScheduler([lodestoneNewsCheck(newsClient(), source)]);
 		await advanceTo(12, 1);
 		answers.na = news({ topics: [item('a')] });
 		await advanceTo(12, 8);
@@ -219,7 +226,7 @@ describe('Lodestone news check', () => {
 		channel.send.mockRejectedValueOnce(new Error('ECONNRESET'));
 		subscribe('g1');
 
-		startScheduler([lodestoneNewsCheck(createMockClient({ channels: { 'g1-channel': channel } }), source)]);
+		startScheduler([lodestoneNewsCheck(newsClient({ channels: { 'g1-channel': channel } }), source)]);
 		await advanceTo(12, 1);
 		answers.na = news({ topics: [item('b', START + 2), item('a', START + 1)] });
 		await advanceTo(12, 8);
@@ -236,7 +243,7 @@ describe('Lodestone news check', () => {
 		channel.send.mockImplementationOnce(
 			() => new Promise((resolve) => (finishSend = () => resolve({ id: 'm1', channelId: 'g1-channel' }))),
 		);
-		const client = createMockClient({ channels: { 'g1-channel': channel } });
+		const client = newsClient({ channels: { 'g1-channel': channel } });
 		subscribe('g1');
 
 		startScheduler([lodestoneNewsCheck(client, source)]);
@@ -265,7 +272,7 @@ describe('Lodestone news check', () => {
 		});
 		subscribe('g1');
 
-		const client = createMockClient({ channels: { 'g1-channel': first, 'g1-other': second } });
+		const client = newsClient({ channels: { 'g1-channel': first, 'g1-other': second } });
 		startScheduler([lodestoneNewsCheck(client, source)]);
 		await advanceTo(12, 1);
 		answers.na = news({ topics: [item('b', START + 2), item('a', START + 1)] });
@@ -287,7 +294,7 @@ describe('Lodestone news check', () => {
 		subscribe('g1');
 		subscribe('g2');
 
-		const client = createMockClient({ channels: { 'g1-channel': channel, 'g2-channel': other } });
+		const client = newsClient({ channels: { 'g1-channel': channel, 'g2-channel': other } });
 		startScheduler([lodestoneNewsCheck(client, source)]);
 		await advanceTo(12, 1);
 		answers.na = news({ topics: [item('b', START + 2), item('a', START + 1)] });
@@ -304,10 +311,37 @@ describe('Lodestone news check', () => {
 		expect(lastRead('na')).toBeUndefined();
 
 		answers.na = news({ topics: [item('a')] });
-		startScheduler([lodestoneNewsCheck(createMockClient(), source)]);
+		startScheduler([lodestoneNewsCheck(newsClient(), source)]);
 		await advanceTo(12, 1);
 
 		expect(lastRead('na')?.topics.map((news) => news.id)).toEqual(['a']);
 		expect(lastRead('eu')).toBeUndefined();
+	});
+
+	it("makes a maintenance post's event after sending it, where the server turned events on", async () => {
+		const channel = createMockChannel();
+		const create = vi.fn().mockResolvedValue({ id: 'e1' });
+		const guild = { scheduledEvents: { create, edit: vi.fn() } };
+		subscribe('g1', 'maintenance');
+		subscribe('g1', 'topics');
+		setNewsEvents('g1', { on: true, kinds: ['all-worlds'], dataCenter: null });
+
+		const client = newsClient({ channels: { 'g1-channel': channel } }, { g1: guild });
+		startScheduler([lodestoneNewsCheck(client, source)]);
+		await advanceTo(12, 1);
+		const window = { start: START + 60 * 60_000, end: START + 3 * 60 * 60_000 };
+		answers.na = news({
+			maintenance: [{ ...item('m'), title: 'All Worlds Maintenance (Dec. 13)', window }],
+			topics: [item('t')],
+		});
+		await advanceTo(12, 8);
+
+		expect(channel.send).toHaveBeenCalledTimes(2);
+		expect(create).toHaveBeenCalledOnce();
+		expect(create.mock.calls[0]![0]).toMatchObject({
+			name: 'All Worlds Maintenance (Dec. 13)',
+			scheduledStartTime: window.start,
+			scheduledEndTime: window.end,
+		});
 	});
 });

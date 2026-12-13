@@ -409,6 +409,28 @@ const MIGRATIONS = [
 		delivered_at INTEGER NOT NULL,
 		PRIMARY KEY (guild_id, locale, news_id)
 	);`,
+	// Lodestone maintenance events (C3; decision 0031): off until an admin
+	// turns them on, then made for the kinds of maintenance they ticked
+	// (event_kinds, comma-separated; All Worlds to start, the owner's call),
+	// data_center for the kind naming theirs. news_events is each Discord
+	// scheduled event the bot made from a maintenance post, so a follow-up
+	// post edits it (matched by title_stem and window) and one a human
+	// deleted (dismissed = 1) is never made again. Times are epoch ms.
+	`ALTER TABLE news_guild_settings ADD COLUMN events_on INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE news_guild_settings ADD COLUMN event_kinds TEXT NOT NULL DEFAULT 'all-worlds';
+	ALTER TABLE news_guild_settings ADD COLUMN data_center TEXT;
+	CREATE TABLE news_events (
+		guild_id TEXT NOT NULL,
+		event_id TEXT NOT NULL,
+		locale TEXT NOT NULL,
+		news_id TEXT NOT NULL,
+		title_stem TEXT NOT NULL,
+		starts_at INTEGER NOT NULL,
+		ends_at INTEGER NOT NULL,
+		dismissed INTEGER NOT NULL DEFAULT 0,
+		created_at INTEGER NOT NULL,
+		PRIMARY KEY (guild_id, event_id)
+	);`,
 ];
 
 const schemaVersion = db.pragma('user_version', { simple: true }) as number;
@@ -460,5 +482,6 @@ export function __resetForTests(): void {
 	DELETE FROM news_locales;
 	DELETE FROM news_items;
 	DELETE FROM news_deliveries;
+	DELETE FROM news_events;
 	`);
 }
