@@ -76,8 +76,13 @@ export interface LodestoneSection {
 export type AnnouncementMode = 'off' | 'manual';
 
 export interface AnnouncementButton {
-	mode: AnnouncementMode;
-	modes: AnnouncementMode[];
+	/**
+	 * Read loosely, as a string: a later bot may add a mode (C5's `auto`),
+	 * and a page built before it should still show the rest of the section,
+	 * reading an unknown mode as not the button.
+	 */
+	mode: string;
+	modes: string[];
 	/** False outside the English regions, whose titles the bot reads: no post gets the button there. */
 	offered: boolean;
 }
@@ -133,7 +138,6 @@ export function saveGeneral(
 	return ask(fetchFn, `${lodestoneUrl(guildId)}/settings`, postJson(change));
 }
 
-/** Maintenance events on or off, the kinds that get one and the server's data center, whole. */
 /** Whether dated announcements carry a Create event button. */
 export function saveAnnouncements(
 	guildId: string,
@@ -143,6 +147,7 @@ export function saveAnnouncements(
 	return ask(fetchFn, `${lodestoneUrl(guildId)}/announcements`, postJson({ mode }));
 }
 
+/** Maintenance events on or off, the kinds that get one and the server's data center, whole. */
 export function saveEvents(
 	guildId: string,
 	change: { on: boolean; kinds: EventKind[]; dataCenter: string | null },
@@ -213,14 +218,12 @@ function isSubscription(value: unknown): value is NewsSubscription | null {
 const KINDS: readonly unknown[] = ['all-worlds', 'data-center', 'lodestone', 'companion', 'mog-station', 'other'];
 const isKinds = (value: unknown) => Array.isArray(value) && value.every((kind) => KINDS.includes(kind));
 
-const MODES: readonly unknown[] = ['off', 'manual'];
-
 function isAnnouncements(value: unknown): value is AnnouncementButton {
 	return (
 		isRecord(value) &&
-		MODES.includes(value['mode']) &&
+		typeof value['mode'] === 'string' &&
 		Array.isArray(value['modes']) &&
-		value['modes'].every((mode) => MODES.includes(mode)) &&
+		value['modes'].every((mode) => typeof mode === 'string') &&
 		typeof value['offered'] === 'boolean'
 	);
 }

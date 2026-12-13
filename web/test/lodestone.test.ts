@@ -49,8 +49,14 @@ const answering = (status: number, body: unknown) =>
 	);
 
 describe('isLodestoneSection', () => {
-	it('reads the section, a test post answer included', () => {
+	it('reads the section, a test post answer included, and an announcements mode from a later bot', () => {
 		expect(isLodestoneSection(SECTION)).toBe(true);
+		expect(
+			isLodestoneSection({
+				...SECTION,
+				announcements: { mode: 'auto', modes: ['off', 'manual', 'auto'], offered: true },
+			}),
+		).toBe(true);
 		expect(isLodestoneSection({ sent: true, ...SECTION })).toBe(true);
 	});
 
@@ -67,7 +73,7 @@ describe('isLodestoneSection', () => {
 		['roles not a list', { ...SECTION, roles: 'x' }],
 		['no events', { ...SECTION, events: undefined }],
 		['no announcements', { ...SECTION, announcements: undefined }],
-		['an unknown announcements mode', { ...SECTION, announcements: { ...SECTION.announcements, mode: 'auto' } }],
+		['an announcements mode not text', { ...SECTION, announcements: { ...SECTION.announcements, mode: 1 } }],
 		['an unknown event kind', { ...SECTION, events: { ...SECTION.events, kinds: ['housing'] } }],
 	])('refuses %s', (_, body) => {
 		expect(isLodestoneSection(body)).toBe(false);

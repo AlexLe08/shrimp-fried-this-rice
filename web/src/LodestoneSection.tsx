@@ -624,7 +624,16 @@ export function LodestoneSection({
 							? [
 									{
 										text: 'The button goes on Topics and Notices posts: turn on one of them above for it to appear.',
-										problem: false,
+										problem: true,
+									},
+								]
+							: []),
+						// The bot makes the event: without Create Events, every press fails at the end.
+						...(section.announcements.mode === 'manual' && section.events.botCanCreate === false
+							? [
+									{
+										text: 'The bot lacks Create Events in this server: give it in Discord, or a press of the button makes no event.',
+										problem: true,
 									},
 								]
 							: []),

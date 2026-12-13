@@ -11,8 +11,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `docs/plans/ffxiv-page.md`: the Event buttons on announcements part of
   the Lodestone section in `/app` (`web/src/lodestone.ts`,
   `web/src/LodestoneSection.tsx`, their tests), on C4a's route. README,
-  roadmap and plan updated. Next on this branch: the reviewer's pass,
-  then the PR.
+  roadmap and plan updated; reviewed (the bot without Create Events warned
+  of, a mode from a later bot read as off rather than losing the section).
 - Done: #206, C4a (the Create event button's bot side), the last change
   on `main`.
 - Next: the owner tries maintenance events and the button live on the

@@ -448,5 +448,55 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 			expect(within(buttons()).getByText('On.')).toBeTruthy();
 			expect(within(buttons()).queryByRole('checkbox')).toBeNull();
 		});
+
+		it('turns the button on, and says a refused save beside it', async () => {
+			const off = { mode: 'off', modes: ['off', 'manual'], offered: true };
+			const { fetchFn } = await renderSection([
+				{ status: 200, body: section({}, { announcements: { ...off, mode: 'manual' } }) },
+				{ status: 404, body: { error: 'not-found' } },
+			]);
+			await send(section({ topics: inNews() }, { announcements: off }));
+
+			fireEvent.click(box());
+			fireEvent.click(within(buttons()).getByRole('button', { name: 'Save buttons' }));
+			expect(await within(buttons()).findByText('Saved.')).toBeTruthy();
+			expect(bodyOf(fetchFn)).toEqual({ mode: 'manual' });
+
+			fireEvent.click(box());
+			fireEvent.click(within(buttons()).getByRole('button', { name: 'Save buttons' }));
+			expect(await within(buttons()).findByText(/^The bot couldn't check your permissions/)).toBeTruthy();
+		});
+
+		it('warns when the bot lacks Create Events, and not of Topics and Notices while the button is off or they are on', async () => {
+			await renderSection();
+			await send(section({ topics: inNews() }, { events: { ...EVENTS_OFF, botCanCreate: false } }));
+			expect(within(buttons()).getByText(/^The bot lacks Create Events/)).toBeTruthy();
+			expect(within(buttons()).queryByText(/^The button goes on Topics and Notices posts/)).toBeNull();
+
+			// A paused Notices posts nothing, so nothing carries the button.
+			await send(section({ notices: inNews({ paused: 'channel-gone' }) }));
+			expect(within(buttons()).getByText(/^The button goes on Topics and Notices posts/)).toBeTruthy();
+
+			await send(section({}, { announcements: { mode: 'off', modes: ['off', 'manual'], offered: true } }));
+			expect(within(buttons()).queryByText(/^The button goes on Topics and Notices posts/)).toBeNull();
+		});
+
+		it("shows a moderator it's off, and reads a mode it doesn't know as off without losing the section", async () => {
+			await renderSection();
+			await send(
+				section(
+					{},
+					{
+						canEdit: false,
+						channels: [],
+						roles: [],
+						announcements: { mode: 'auto', modes: ['off', 'manual', 'auto'], offered: true },
+					},
+				),
+			);
+
+			expect(within(buttons()).getByText('Off.')).toBeTruthy();
+			expect(screen.getByRole('heading', { name: 'Lodestone news' })).toBeTruthy();
+		});
 	});
 });
