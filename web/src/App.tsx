@@ -3,6 +3,7 @@ import { CollectionPage } from './CollectionPage.tsx';
 import { CollectionsListPage } from './CollectionsListPage.tsx';
 import { AutomationsPage } from './AutomationsPage.tsx';
 import { FollowUpsSection } from './FollowUpsSection.tsx';
+import { LodestoneSection } from './LodestoneSection.tsx';
 import { ServerSettingsPage } from './ServerSettingsPage.tsx';
 import { routeOf, type Route } from './routes.ts';
 import { ServerNav } from './ServerNav.tsx';
@@ -47,6 +48,7 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 					<h1>FFXIV</h1>
 					<p>The server's Final Fantasy XIV features, each in a section of its own.</p>
 					<FollowUpsSection guildId={route.guildId} {...(fetchFn && { fetchFn })} />
+					<LodestoneSection guildId={route.guildId} {...(fetchFn && { fetchFn })} />
 				</>
 			);
 		case 'collections':
