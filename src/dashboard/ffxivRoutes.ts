@@ -6,6 +6,7 @@ import {
 	categoryRefusal,
 	lodestonePage,
 	readCategoryChange,
+	readEventsChange,
 	readGeneralChange,
 	readTestCategory,
 } from '../ffxiv/lodestone/lodestoneSettings.ts';
@@ -16,6 +17,7 @@ import {
 	getNewsSubscriptions,
 	lodestoneTopic,
 	removeNewsSubscription,
+	setNewsEvents,
 	setNewsGeneral,
 	setNewsSubscription,
 } from '../ffxiv/lodestone/storage.ts';
@@ -210,6 +212,20 @@ function registerLodestoneRoutes(app: Hono<Env>, options: FfxivRouteOptions): vo
 		const found = await adminAfresh(c);
 		if (!found) return notFound(c);
 		setNewsGeneral(found.guild.id, change, now());
+		return c.json(pageOf(found.guild, found.admin, true));
+	});
+
+	// Maintenance events (C3), on or off, the kinds that get one and the
+	// server's data center, sent whole. A route of its own, beside the
+	// region's, so a page built before it still saves the region.
+	app.post('/api/servers/:guildId/ffxiv/lodestone/events', requireAdmin, settingsLimit, async (c) => {
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const change = readEventsChange(fieldsOf(body));
+		if (!change) return c.json({ error: 'invalid' }, 400);
+		const found = await adminAfresh(c);
+		if (!found) return notFound(c);
+		setNewsEvents(found.guild.id, change);
 		return c.json(pageOf(found.guild, found.admin, true));
 	});
 

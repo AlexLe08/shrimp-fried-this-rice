@@ -11,11 +11,13 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   split like C2b: this is C3a, the bot's side (migration 15, the
   classifier `maintenance.ts`, `maintenanceEvents.ts` called by the poller
   after a maintenance post, and the section's events route). C3b, the
-  setting in `/app`, follows. In progress: migration, classifier and
-  events committed with tests; the route and page data next, then docs.
+  setting in `/app`, follows. Done on this branch: the migration,
+  classifier, events, route and page data, with tests; README, roadmap
+  and plan updated. Next on this branch: the reviewer's pass, then the PR.
 - Done: #203, C2b2 (the Lodestone section in `/app`), the last change on
   `main`.
-- Next: finish C3a, then C3b. F2 whenever the owner has tried the
+- Next: C3b (the events setting in `web/src/LodestoneSection.tsx`, from
+  the page's `events` block), once C3a merges. F2 whenever the owner has tried the
   follow-ups section live.
 - Open questions: which `/collectionadmin` subcommands go dashboard-only (the
   roadmap's Later list).

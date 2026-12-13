@@ -392,6 +392,108 @@ describe('Lodestone news, /api/servers/:guildId/ffxiv/lodestone (decision 0030)'
 				{ id: OFFICERS, name: 'Officers', mentionable: true },
 				{ id: QUIET, name: 'Quiet', mentionable: false },
 			],
+			events: {
+				on: false,
+				kinds: ['all-worlds'],
+				dataCenter: null,
+				offered: true,
+				botCanCreate: null,
+				allKinds: ['all-worlds', 'data-center', 'lodestone', 'companion', 'mog-station', 'other'],
+				dataCenters: [
+					'Aether',
+					'Crystal',
+					'Dynamis',
+					'Primal',
+					'Chaos',
+					'Light',
+					'Materia',
+					'Elemental',
+					'Gaia',
+					'Mana',
+					'Meteor',
+				],
+			},
+		});
+	});
+
+	describe('maintenance events (C3)', () => {
+		const eventsPath = `${lodestonePath}/events`;
+
+		it('turns them on with the kinds and data center, answering as GET, and keeps the kinds when off', async () => {
+			const { app } = lodestoneApp();
+
+			const on = await app.request(
+				eventsPath,
+				post('u-admin', { on: true, kinds: ['data-center', 'all-worlds'], dataCenter: 'Aether' }),
+			);
+
+			expect(on.status).toBe(200);
+			expect((await pageIn(on)).events).toMatchObject({
+				on: true,
+				kinds: ['all-worlds', 'data-center'],
+				dataCenter: 'Aether',
+			});
+			expect(getNewsSettings('g1')).toMatchObject({
+				events_on: 1,
+				event_kinds: 'all-worlds,data-center',
+				data_center: 'Aether',
+			});
+
+			await app.request(eventsPath, post('u-admin', { on: false, kinds: ['data-center'], dataCenter: 'Aether' }));
+			expect(getNewsSettings('g1')).toMatchObject({ events_on: 0, event_kinds: 'data-center' });
+		});
+
+		it.each([
+			['no kinds list', { on: true, dataCenter: null }],
+			['an unknown kind', { on: true, kinds: ['housing'], dataCenter: null }],
+			['a kind twice', { on: true, kinds: ['all-worlds', 'all-worlds'], dataCenter: null }],
+			['an unknown data center', { on: true, kinds: ['all-worlds'], dataCenter: 'Shadow' }],
+			['their data center ticked without one', { on: true, kinds: ['data-center'], dataCenter: null }],
+			['on not a switch', { on: 'yes', kinds: [], dataCenter: null }],
+		])('refuses %s, saving nothing', async (_, body) => {
+			const response = await lodestoneApp().app.request(eventsPath, post('u-admin', body));
+
+			expect(response.status).toBe(400);
+			expect(await response.json()).toEqual({ error: 'invalid' });
+			expect(getNewsSettings('g1').events_on).toBe(0);
+		});
+
+		it('says events are not offered in a region without usable times', async () => {
+			setNewsGeneral('g1', { locale: 'de', moderatorsSee: false }, NOW);
+
+			const page = await pageIn(await lodestoneApp().app.request(lodestonePath, { headers: signedIn('u-admin') }));
+
+			expect(page.events.offered).toBe(false);
+		});
+
+		it('says whether the bot has Create Events', async () => {
+			for (const [permissions, can] of [
+				[[PermissionFlagsBits.CreateEvents], true],
+				[[PermissionFlagsBits.ManageEvents], false],
+			] as const) {
+				const guild = fakeGuild(
+					'g1',
+					'Shrimp Hall',
+					{ 'u-admin': false },
+					{},
+					{ roles: { 'u-admin': ['r-admin'] }, bot: { highest: 1, permissions: [...permissions] } },
+				);
+				const app = createApp({ auth, client: fakeClient([guild]), now: () => NOW });
+
+				const page = await pageIn(await app.request(lodestonePath, { headers: signedIn('u-admin') }));
+
+				expect(page.events.botCanCreate).toBe(can);
+			}
+		});
+
+		it("lets a moderator change nothing, even with the admins' toggle on", async () => {
+			setNewsGeneral('g1', { locale: 'na', moderatorsSee: true }, NOW);
+			const response = await lodestoneApp().app.request(
+				eventsPath,
+				post('u-mod', { on: true, kinds: ['all-worlds'], dataCenter: null }),
+			);
+			expect(response.status).toBe(404);
+			expect(getNewsSettings('g1').events_on).toBe(0);
 		});
 	});
 

@@ -7,8 +7,17 @@ import {
 	type PostChannelsGuild,
 } from '../../core/postChannels.ts';
 import { canPing, type FollowUpRole } from '../recruit/followUpSettings.ts';
+import {
+	DATA_CENTERS,
+	EVENT_KINDS,
+	EVENT_LOCALES,
+	isDataCenter,
+	isEventKind,
+	type DataCenter,
+	type EventKind,
+} from './maintenance.ts';
 import { CATEGORIES, LOCALES, isLocale, type Category, type Locale } from './source.ts';
-import type { NewsGuildSettings, NewsSubscription } from './storage.ts';
+import { eventKindsOf, type NewsGuildSettings, type NewsSubscription } from './storage.ts';
 
 // The FFXIV page's Lodestone section (decision 0030; docs/plans/ffxiv-page.md):
 // the admins set it up, and the moderators see it read-only while the admins'
@@ -19,6 +28,8 @@ import type { NewsGuildSettings, NewsSubscription } from './storage.ts';
 /** What this uses of a server; discord.js's Guild fits it. */
 export interface LodestoneGuild extends PostChannelsGuild {
 	id: string;
+	/** The bot, whose server-wide permissions say whether it may make events; null before discord.js has it. */
+	members: { me?: { permissions?: { has(permission: bigint): boolean } } | null };
 	roles: { cache: { get(id: string): FollowUpRole | undefined; values(): Iterable<FollowUpRole> } };
 }
 
@@ -49,6 +60,26 @@ export function readGeneralChange(body: Record<string, unknown>): GeneralChange 
 	const { locale, moderatorsSee } = body;
 	if (!isLocale(locale) || typeof moderatorsSee !== 'boolean') return null;
 	return { locale, moderatorsSee };
+}
+
+export interface EventsChange {
+	on: boolean;
+	kinds: EventKind[];
+	dataCenter: DataCenter | null;
+}
+
+/**
+ * `{ on, kinds, dataCenter }` whole, or null: each kind known and once, and
+ * a data center whenever its kind is ticked, as that kind means the server's own.
+ */
+export function readEventsChange(body: Record<string, unknown>): EventsChange | null {
+	const { on, kinds, dataCenter } = body;
+	if (typeof on !== 'boolean' || !Array.isArray(kinds) || !kinds.every(isEventKind)) return null;
+	if (new Set(kinds).size !== kinds.length) return null;
+	if (dataCenter !== null && !isDataCenter(dataCenter)) return null;
+	if (kinds.includes('data-center') && dataCenter === null) return null;
+	// In the order the page lists them, so the same choice is saved the same way.
+	return { on, kinds: EVENT_KINDS.filter((kind) => kinds.includes(kind)), dataCenter };
 }
 
 /** `{ category }`, for the test post, or null. */
@@ -148,6 +179,19 @@ export function lodestonePage(
 		locale: settings.locale,
 		locales: LOCALES,
 		moderatorsSee: settings.moderators_see === 1,
+		// Maintenance events (C3): made from maintenance posts the server is
+		// sent, so they need the Maintenance category on too.
+		events: {
+			on: settings.events_on === 1,
+			kinds: eventKindsOf(settings),
+			dataCenter: settings.data_center,
+			/** False in a region whose posts have no usable times (`fr`, `de`, `jp`), where none are made. */
+			offered: EVENT_LOCALES.includes(settings.locale),
+			/** Whether the bot has Create Events; null while discord.js hasn't the bot's member. */
+			botCanCreate: me?.permissions ? me.permissions.has(PermissionFlagsBits.CreateEvents) : null,
+			allKinds: EVENT_KINDS,
+			dataCenters: DATA_CENTERS,
+		},
 		categories,
 		channels: canEdit ? channelChoices(guild, viewer) : [],
 		// Every role but @everyone, highest first, each saying whether anyone

@@ -77,7 +77,7 @@ describe('planMaintenanceEvent', () => {
 		['events off', on({ events_on: 0 }), 'na', ahead, 'off'],
 		['a locale whose times C0 found unreliable', on(), 'de', ahead, 'locale'],
 		['a locale with no times', on(), 'jp', ahead, 'locale'],
-		['no window', on(), 'na', { ...ahead, window: undefined }, 'no-window'],
+		['no window', on(), 'na', { id: 'm1', url: ahead.url, title: ALL_WORLDS, publishedAt: NOW }, 'no-window'],
 		['a window ending before it starts', on(), 'na', maintenance(ALL_WORLDS, NOW + 2 * HOUR, NOW + HOUR), 'no-window'],
 		[
 			'a kind not ticked',

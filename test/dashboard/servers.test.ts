@@ -2010,14 +2010,16 @@ describe('route access', () => {
 										: path.endsWith('/ffxiv/follow-ups')
 											? JSON.stringify({ channelId: '100000000000000001', pingRoleId: null, followUpDays: 30 })
 											: JSON.stringify({ obtained: [itemId], missing: [] });
-	// A category turned off, the region and toggle as they are, and a test
-	// post of a category the server hasn't turned on.
+	// A category turned off, the region and toggle as they are, events off,
+	// and a test post of a category the server hasn't turned on.
 	const lodestoneBody = (path: string) =>
 		path.endsWith('/categories')
 			? JSON.stringify({ category: 'topics', channelId: null, mentionRoleId: null })
 			: path.endsWith('/settings')
 				? JSON.stringify({ locale: 'na', moderatorsSee: true })
-				: JSON.stringify({ category: 'topics' });
+				: path.endsWith('/events')
+					? JSON.stringify({ on: false, kinds: ['all-worlds'], dataCenter: null })
+					: JSON.stringify({ category: 'topics' });
 	const json = (method: string, headers: Record<string, string> = {}, body = '{"obtained":[1],"missing":[]}') =>
 		method === 'GET'
 			? { method, headers }
