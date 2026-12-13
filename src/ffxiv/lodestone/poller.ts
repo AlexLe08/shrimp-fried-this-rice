@@ -4,7 +4,7 @@ import type { ScheduledCheck } from '../../core/scheduler.ts';
 import { lodestoneNews } from './lodestoneNews.ts';
 import { newsMessage } from './newsEmbed.ts';
 import { notifyNewsPosted } from './newsEvents.ts';
-import type { Locale, NewsItem, NewsSource } from './source.ts';
+import type { LatestNews, Locale, NewsItem, NewsSource } from './source.ts';
 import {
 	localesInUse,
 	pauseNewsSubscription,
@@ -12,6 +12,8 @@ import {
 	pruneNews,
 	recordDelivery,
 	recordLatestNews,
+	stillOwed,
+	type PauseReason,
 	type PendingDelivery,
 } from './storage.ts';
 
@@ -61,6 +63,22 @@ export function lodestoneNewsCheck(client: NewsClient, source: NewsSource = lode
 	};
 }
 
+// Each locale's last good read, for the FFXIV page's test post, which
+// sends the newest item of a category: kept here so the test asks the
+// service nothing (decision 0031's at most 5 requests every 10 minutes).
+// Empty after a restart until the first read, at most 10 minutes later.
+const lastReads = new Map<Locale, LatestNews>();
+
+/** What the poller last read for `locale`, or undefined if it hasn't since the bot started. */
+export function lastRead(locale: Locale): LatestNews | undefined {
+	return lastReads.get(locale);
+}
+
+/** Test-only: forgets every read. Not used in application code. */
+export function __forgetReadsForTests(): void {
+	lastReads.clear();
+}
+
 async function pollNews(client: NewsClient, source: NewsSource, signal: AbortSignal): Promise<void> {
 	pruneNews(Date.now());
 	// One read per locale in use, never per server, then every server
@@ -75,6 +93,7 @@ async function pollNews(client: NewsClient, source: NewsSource, signal: AbortSig
 			console.error('Lodestone: reading the news failed:', error);
 			continue;
 		}
+		lastReads.set(locale, news);
 		recordLatestNews(locale, news, Date.now());
 		const byId = new Map(Object.values(news).flatMap((items) => items.map((item) => [item.id, item] as const)));
 		await deliver(client, locale, byId, signal);
@@ -92,12 +111,16 @@ async function deliver(
 ): Promise<void> {
 	// Subscriptions that failed this read: the rest of their posts wait, in order, for the next.
 	const stopped = new Set<string>();
-	for (const delivery of pendingDeliveries(locale, Date.now())) {
+	for (const listed of pendingDeliveries(locale, Date.now())) {
 		if (signal.aborted) return;
-		const key = `${delivery.guild_id}:${delivery.category}`;
+		const key = `${listed.guild_id}:${listed.category}`;
 		if (stopped.has(key)) continue;
-		const item = byId.get(delivery.news_id);
+		const item = byId.get(listed.news_id);
 		if (!item) continue;
+		// The earlier sends were awaited, during which an admin may have
+		// changed the subscription on the FFXIV page.
+		const delivery = stillOwed(locale, listed, Date.now());
+		if (!delivery) continue;
 		if (!(await post(client, locale, delivery, item))) stopped.add(key);
 	}
 }
@@ -106,11 +129,12 @@ async function deliver(
 // admin acts. Any other refusal (Invalid Form Body, say) is about the post,
 // which is the Lodestone's and the same for every server: pausing for it
 // would pause the category everywhere at once.
-const CHANNEL_REFUSALS = new Set<unknown>([
-	RESTJSONErrorCodes.UnknownChannel,
-	RESTJSONErrorCodes.MissingAccess,
-	RESTJSONErrorCodes.MissingPermissions,
-	RESTJSONErrorCodes.InvalidActionOnArchivedThread,
+const CHANNEL_REFUSALS = new Map<unknown, PauseReason>([
+	[RESTJSONErrorCodes.UnknownChannel, 'channel-gone'],
+	[RESTJSONErrorCodes.MissingAccess, 'missing-access'],
+	[RESTJSONErrorCodes.MissingPermissions, 'missing-permissions'],
+	// The page offers only text and announcement channels, never threads.
+	[RESTJSONErrorCodes.InvalidActionOnArchivedThread, 'channel-gone'],
 ]);
 
 /** Sends one post and records it; false when the subscription's later posts should wait for the next read. */
@@ -119,7 +143,7 @@ async function post(client: NewsClient, locale: Locale, delivery: PendingDeliver
 	try {
 		const channel = await client.channels.fetch(delivery.channel_id);
 		if (!channel || !channel.isSendable()) {
-			pause(delivery, `channel ${delivery.channel_id} not found or not sendable`);
+			pause(delivery, 'channel-gone', `channel ${delivery.channel_id} not found or not sendable`);
 			return false;
 		}
 		message = await channel.send(newsMessage(delivery.category, item, delivery.mention_role_id));
@@ -129,10 +153,10 @@ async function post(client: NewsClient, locale: Locale, delivery: PendingDeliver
 			// Network and 5xx errors: tried again at the next read, for a day.
 			return false;
 		}
-		if (CHANNEL_REFUSALS.has(error.code)) {
+		const reason = CHANNEL_REFUSALS.get(error.code);
+		if (reason) {
 			// The subscription is paused, shown on the FFXIV page, and resumed by saving it there.
-			const gone = error.code === RESTJSONErrorCodes.UnknownChannel;
-			pause(delivery, gone ? `channel ${delivery.channel_id} was deleted` : `Discord refused the post (${error.code})`);
+			pause(delivery, reason, `Discord refused the post in channel ${delivery.channel_id} (${error.code})`);
 			return false;
 		}
 		// Refused for the post itself: it would be refused again, so it's
@@ -159,7 +183,7 @@ async function post(client: NewsClient, locale: Locale, delivery: PendingDeliver
 	return true;
 }
 
-function pause(delivery: PendingDelivery, reason: string): void {
-	console.error(`Pausing Lodestone ${delivery.category} (guild ${delivery.guild_id}): ${reason}.`);
+function pause(delivery: PendingDelivery, reason: PauseReason, detail: string): void {
+	console.error(`Pausing Lodestone ${delivery.category} (guild ${delivery.guild_id}): ${detail}.`);
 	pauseNewsSubscription(delivery.guild_id, delivery.category, delivery.channel_id, reason);
 }

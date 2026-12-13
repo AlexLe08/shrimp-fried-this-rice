@@ -12,7 +12,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   section's routes, its live-updates topic, the poller re-checking a
   subscription before each send), with decision 0031 marked Accepted
   (forgotten when C2 merged). C2b2, the section in `/app`, follows.
-  In progress: 0031 accepted; the routes next.
+  In progress: 0031 accepted; storage tells a live-updates topic and the
+  poller re-reads each post before sending it (committed); the routes next.
 - Done: #201, C2 (the poller, its tables, posts and notifier), the last
   change on `main`.
 - Next: finish C2b1 (`src/ffxiv/lodestone/lodestoneSettings.ts`, the

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { __resetForTests, db } from '../../../src/core/database.ts';
+import { changeCount } from '../../../src/core/liveUpdates.ts';
 import type { LatestNews, NewsItem } from '../../../src/ffxiv/lodestone/source.ts';
 import {
 	CATCH_UP_LIMIT_MS,
@@ -9,14 +10,17 @@ import {
 	getNewsSettings,
 	getNewsSubscriptions,
 	localesInUse,
+	lodestoneTopic,
 	pauseNewsSubscription,
 	pendingDeliveries,
 	pruneNews,
 	recordDelivery,
 	recordLatestNews,
 	removeNewsSubscription,
+	setModeratorsSeeNews,
 	setNewsLocale,
 	setNewsSubscription,
+	stillOwed,
 } from '../../../src/ffxiv/lodestone/storage.ts';
 
 const T = Date.UTC(2026, 11, 12, 12, 8);
@@ -62,8 +66,8 @@ describe('settings and subscriptions', () => {
 		setNewsSubscription('g1', 'topics', { channelId: 'c2', mentionRoleId: 'r1' }, T + MINUTE);
 		expect(getNewsSubscriptions('g1')[0]).toMatchObject({ channel_id: 'c2', mention_role_id: 'r1', since: T });
 
-		expect(pauseNewsSubscription('g1', 'topics', 'c2', 'channel c2 was deleted')).toBe(true);
-		expect(getNewsSubscriptions('g1')[0]).toMatchObject({ enabled: 0, paused_reason: 'channel c2 was deleted' });
+		expect(pauseNewsSubscription('g1', 'topics', 'c2', 'channel-gone')).toBe(true);
+		expect(getNewsSubscriptions('g1')[0]).toMatchObject({ enabled: 0, paused_reason: 'channel-gone' });
 
 		setNewsSubscription('g1', 'topics', { channelId: 'c3', mentionRoleId: null }, T + 2 * MINUTE);
 		expect(getNewsSubscriptions('g1')[0]).toMatchObject({
@@ -77,7 +81,7 @@ describe('settings and subscriptions', () => {
 	it('pauses only while the subscription still posts to the refused channel', () => {
 		subscribe('g1', 'topics', T, 'c1');
 		setNewsSubscription('g1', 'topics', { channelId: 'c2', mentionRoleId: null }, T);
-		expect(pauseNewsSubscription('g1', 'topics', 'c1', 'refused')).toBe(false);
+		expect(pauseNewsSubscription('g1', 'topics', 'c1', 'missing-permissions')).toBe(false);
 		expect(getNewsSubscriptions('g1')[0]!.enabled).toBe(1);
 	});
 
@@ -88,10 +92,40 @@ describe('settings and subscriptions', () => {
 		subscribe('g3');
 		setNewsLocale('g4', 'eu', T);
 		subscribe('g4');
-		pauseNewsSubscription('g4', 'topics', 'c1', 'refused');
+		pauseNewsSubscription('g4', 'topics', 'c1', 'missing-permissions');
 		// A locale chosen without a subscription isn't read.
 		setNewsLocale('g5', 'fr', T);
 		expect(localesInUse()).toEqual(['jp', 'na']);
+	});
+
+	it("sets the moderators' toggle, keeping the locale", () => {
+		setNewsLocale('g1', 'eu', T);
+		setModeratorsSeeNews('g1', true);
+		expect(getNewsSettings('g1')).toEqual({ guild_id: 'g1', locale: 'eu', moderators_see: 1 });
+		setModeratorsSeeNews('g1', false);
+		expect(getNewsSettings('g1').moderators_see).toBe(0);
+	});
+
+	it("tells the server's open sections of each change, and not of one that changed nothing", () => {
+		const changes = () => changeCount(lodestoneTopic('g1'));
+		const otherServer = changeCount(lodestoneTopic('g2'));
+		const steps: [string, () => void, number][] = [
+			['subscribing', () => subscribe('g1'), 1],
+			['the same locale', () => setNewsLocale('g1', 'na', T), 0],
+			['another locale', () => setNewsLocale('g1', 'eu', T), 1],
+			['the toggle on', () => setModeratorsSeeNews('g1', true), 1],
+			['the toggle on again', () => setModeratorsSeeNews('g1', true), 0],
+			['a pause for another channel', () => pauseNewsSubscription('g1', 'topics', 'c9', 'channel-gone'), 0],
+			['the poller pausing it', () => pauseNewsSubscription('g1', 'topics', 'c1', 'channel-gone'), 1],
+			['removing it', () => removeNewsSubscription('g1', 'topics'), 1],
+			['removing it again', () => removeNewsSubscription('g1', 'topics'), 0],
+		];
+		for (const [what, step, told] of steps) {
+			const before = changes();
+			step();
+			expect([what, changes() - before]).toEqual([what, told]);
+		}
+		expect(changeCount(lodestoneTopic('g2'))).toBe(otherServer);
 	});
 });
 
@@ -118,6 +152,19 @@ describe('what the poller has seen', () => {
 		]);
 		recordDelivery('g1', 'na', 'b', later);
 		expect(pendingDeliveries('na', later)).toEqual([]);
+	});
+
+	it('reads one listed post again as it is owed now: its channel and role, or not at all', () => {
+		recordLatestNews('na', news(), T);
+		subscribe('g1', 'topics', T - MINUTE);
+		const later = T + 10 * MINUTE;
+		recordLatestNews('na', news({ topics: [item('a')] }), later);
+		const [listed] = pendingDeliveries('na', later);
+
+		setNewsSubscription('g1', 'topics', { channelId: 'c2', mentionRoleId: 'r1' }, later);
+		expect(stillOwed('na', listed!, later)).toEqual({ ...listed, channel_id: 'c2', mention_role_id: 'r1' });
+		recordDelivery('g1', 'na', 'a', later);
+		expect(stillOwed('na', listed!, later)).toBeUndefined();
 	});
 
 	it('owes a post dated after the subscription even when the read before it came earlier', () => {
@@ -172,7 +219,7 @@ describe('what the poller has seen', () => {
 	it('owes nothing to a paused subscription', () => {
 		recordLatestNews('na', news(), T);
 		subscribe('g1', 'topics', T - MINUTE);
-		pauseNewsSubscription('g1', 'topics', 'c1', 'refused');
+		pauseNewsSubscription('g1', 'topics', 'c1', 'missing-permissions');
 		recordLatestNews('na', news({ topics: [item('a')] }), T + MINUTE);
 		expect(pendingDeliveries('na', T + MINUTE)).toEqual([]);
 	});
