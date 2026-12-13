@@ -1,6 +1,12 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { highestFirst, isSnowflake } from '../../core/discord.ts';
-import { botCanPostIn, canPost, type ChannelChoice, type PostChannelsGuild } from '../../core/postChannels.ts';
+import {
+	botCanPostIn,
+	canPost,
+	type ChannelChoice,
+	type PostChannelCandidate,
+	type PostChannelsGuild,
+} from '../../core/postChannels.ts';
 import { DEFAULT_FOLLOW_UP_DAYS, MAX_FOLLOW_UP_DAYS, MIN_FOLLOW_UP_DAYS, type RecruitSettings } from './storage.ts';
 
 // Trial member follow-ups as the FFXIV page sets them (decision 0030), for
@@ -54,7 +60,7 @@ function isFollowUpChannel(guild: FollowUpsGuild, channelId: string) {
 }
 
 /** Whether a member can ping the role in the channel: one anyone may mention, or Mention Everyone there. */
-function canPing(role: FollowUpRole, channel: ReturnType<typeof isFollowUpChannel>, who: object | null | undefined) {
+export function canPing(role: FollowUpRole, channel: PostChannelCandidate | undefined, who: object | null | undefined) {
 	if (role.mentionable) return true;
 	return !!who && !!channel?.permissionsFor?.(who)?.has(PermissionFlagsBits.MentionEveryone);
 }

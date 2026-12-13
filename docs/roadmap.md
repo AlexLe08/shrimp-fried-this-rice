@@ -1996,6 +1996,17 @@ Later item), not a follow-up.
   next read for a day; shutdown finishes the send under way.
   The client's left-out warning now logs only when its count changes.
   Not tried live: nothing subscribes until C2b.
+- **The Lodestone section's routes** (2026-12-13, C2b1 of
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md); decision 0031 accepted).
+  Under `/api/servers/:guildId/ffxiv/lodestone`: the admins turn a
+  category on (a channel they can send in, a role they could ping
+  there) or off, set the region and the moderators' toggle, and send a
+  test post (the newest item from the poller's last read, pinging no
+  one, one a category a minute). Moderators get the section read-only
+  while the toggle is on, a 404 otherwise. A pause or a change reaches
+  open pages over a live-updates topic, and the poller reads each
+  post's subscription again just before sending it. Not tried live:
+  no page uses the routes until C2b2.
 
 ## Next up
 
@@ -2134,9 +2145,10 @@ them ahead of items 5 and 6.
    above), with the owner's calls on it: automatic maintenance events
    for `na` and `eu` only, a post the API misses accepted, "via
    Lodestone News" in each embed, one request per locale every 10
-   minutes. C1, the source client, and C2, the poller with its tables
-   and posts, are done (Done above). Next for Lodestone is C2b, its
-   section on the FFXIV page.
+   minutes. C1, the source client, C2, the poller with its tables
+   and posts, and C2b1, the Lodestone section's routes, are done (Done
+   above). Next for Lodestone is C2b2, the section on the FFXIV page in
+   `/app`.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),

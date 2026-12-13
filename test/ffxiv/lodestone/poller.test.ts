@@ -4,9 +4,19 @@ import { __resetForTests } from '../../../src/core/database.ts';
 import { startScheduler, stopScheduler } from '../../../src/core/scheduler.ts';
 import { LodestoneNewsError } from '../../../src/ffxiv/lodestone/lodestoneNews.ts';
 import { onNewsPosted } from '../../../src/ffxiv/lodestone/newsEvents.ts';
-import { lodestoneNewsCheck, nextFetchAfter } from '../../../src/ffxiv/lodestone/poller.ts';
+import {
+	__forgetReadsForTests,
+	lastRead,
+	lodestoneNewsCheck,
+	nextFetchAfter,
+} from '../../../src/ffxiv/lodestone/poller.ts';
 import type { LatestNews, Locale, NewsItem, NewsSource } from '../../../src/ffxiv/lodestone/source.ts';
-import { getNewsSubscriptions, setNewsLocale, setNewsSubscription } from '../../../src/ffxiv/lodestone/storage.ts';
+import {
+	getNewsSubscriptions,
+	removeNewsSubscription,
+	setNewsLocale,
+	setNewsSubscription,
+} from '../../../src/ffxiv/lodestone/storage.ts';
 import { createMockChannel, createMockClient, discordError } from '../../mocks.ts';
 
 // Half a minute past noon: the scheduler's polls fall at :01:30, :02:30, …,
@@ -48,6 +58,7 @@ async function advanceTo(hours: number, minutes: number): Promise<void> {
 
 beforeEach(() => {
 	__resetForTests();
+	__forgetReadsForTests();
 	vi.useFakeTimers({ now: START });
 	vi.spyOn(console, 'log').mockImplementation(() => {});
 	vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -151,8 +162,9 @@ describe('Lodestone news check', () => {
 	});
 
 	it.each([
-		['deleted', discordError(RESTJSONErrorCodes.UnknownChannel, 404), 'channel g1-channel was deleted'],
-		['refused', discordError(RESTJSONErrorCodes.MissingPermissions, 403), 'Discord refused the post (50013)'],
+		['deleted', discordError(RESTJSONErrorCodes.UnknownChannel, 404), 'channel-gone'],
+		['out of reach', discordError(RESTJSONErrorCodes.MissingAccess, 403), 'missing-access'],
+		['refused', discordError(RESTJSONErrorCodes.MissingPermissions, 403), 'missing-permissions'],
 	])('pauses a subscription whose channel Discord says is %s, and stops posting there', async (_, error, reason) => {
 		const channel = createMockChannel();
 		channel.send.mockRejectedValue(error);
@@ -198,7 +210,7 @@ describe('Lodestone news check', () => {
 		await advanceTo(12, 8);
 		expect(getNewsSubscriptions('g1')[0]).toMatchObject({
 			enabled: 0,
-			paused_reason: 'channel g1-channel not found or not sendable',
+			paused_reason: 'channel-gone',
 		});
 	});
 
@@ -242,5 +254,60 @@ describe('Lodestone news check', () => {
 		startScheduler([lodestoneNewsCheck(client, source)]);
 		await advanceTo(12, 10);
 		expect(titles(channel)).toEqual(['Post a', 'Post b']);
+	});
+
+	it("sends a post to the channel an admin chose during the batch's earlier sends, not the one listed", async () => {
+		const first = createMockChannel();
+		const second = createMockChannel();
+		first.send.mockImplementationOnce(async () => {
+			setNewsSubscription('g1', 'topics', { channelId: 'g1-other', mentionRoleId: 'r1' }, Date.now());
+			return { id: 'm1', channelId: 'g1-channel' };
+		});
+		subscribe('g1');
+
+		const client = createMockClient({ channels: { 'g1-channel': first, 'g1-other': second } });
+		startScheduler([lodestoneNewsCheck(client, source)]);
+		await advanceTo(12, 1);
+		answers.na = news({ topics: [item('b', START + 2), item('a', START + 1)] });
+		await advanceTo(12, 8);
+
+		expect(titles(first)).toEqual(['Post a']);
+		expect(titles(second)).toEqual(['Post b']);
+		expect(sent(second)[0]!.content).toBe('<@&r1>');
+	});
+
+	it('sends nothing more for a category turned off, or a locale changed, during the batch', async () => {
+		const channel = createMockChannel();
+		channel.send.mockImplementationOnce(async () => {
+			removeNewsSubscription('g1', 'topics');
+			setNewsLocale('g2', 'eu', Date.now());
+			return { id: 'm1', channelId: 'g1-channel' };
+		});
+		const other = createMockChannel();
+		subscribe('g1');
+		subscribe('g2');
+
+		const client = createMockClient({ channels: { 'g1-channel': channel, 'g2-channel': other } });
+		startScheduler([lodestoneNewsCheck(client, source)]);
+		await advanceTo(12, 1);
+		answers.na = news({ topics: [item('b', START + 2), item('a', START + 1)] });
+		await advanceTo(12, 8);
+
+		expect(titles(channel)).toEqual(['Post a']);
+		expect(other.send).not.toHaveBeenCalled();
+	});
+
+	it("keeps each locale's last read for the test post, and nothing for a locale it couldn't read", async () => {
+		subscribe('g1');
+		setNewsLocale('g2', 'eu', START);
+		subscribe('g2');
+		expect(lastRead('na')).toBeUndefined();
+
+		answers.na = news({ topics: [item('a')] });
+		startScheduler([lodestoneNewsCheck(createMockClient(), source)]);
+		await advanceTo(12, 1);
+
+		expect(lastRead('na')?.topics.map((news) => news.id)).toEqual(['a']);
+		expect(lastRead('eu')).toBeUndefined();
 	});
 });

@@ -1,6 +1,6 @@
 # 0031: Lodestone news read from an outside service, and Discord scheduled events made from it
 
-Status: Proposed · 2026-12-12
+Status: Accepted · 2026-12-13
 
 ## Context
 

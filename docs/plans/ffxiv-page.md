@@ -331,6 +331,16 @@ and `docs/status.md`, and has a Deploys line.
 8. **C2b, the Lodestone section:** categories (paused ones included),
    region, the test post and the moderators' toggle on the FFXIV page,
    with its routes. Deploys: restarts the bot and publishes the site.
+   **Split (2026-12-13)** like F1, each small enough to proofread: C2b1,
+   the bot's routes, the live-updates topic and the poller re-reading
+   each post before sending it (C2's two to-dos), with decision 0031
+   marked Accepted (restarts the bot); C2b2, the section in `/app`
+   (publishes the site). What C2b1 settled: the test post sends from
+   the poller's last read, kept in memory, so it never asks Lodestone
+   News (0031's bound), and answers "no news yet" until the first read
+   after a restart; a pause is stored as a reason the section can name
+   (`channel-gone`, `missing-access`, `missing-permissions`) rather than
+   the log's text.
 9. **C3, maintenance events:**
    - the classifier;
    - the create, edit, skip and dismiss rules;
