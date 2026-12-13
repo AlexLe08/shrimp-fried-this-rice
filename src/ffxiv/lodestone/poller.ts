@@ -2,6 +2,7 @@ import { RESTJSONErrorCodes, type MessageCreateOptions } from 'discord.js';
 import { isRefusedByDiscord } from '../../core/discord.ts';
 import type { ScheduledCheck } from '../../core/scheduler.ts';
 import { lodestoneNews } from './lodestoneNews.ts';
+import { maintenanceEvent, type EventsClient } from './maintenanceEvents.ts';
 import { newsMessage } from './newsEmbed.ts';
 import { notifyNewsPosted } from './newsEvents.ts';
 import type { LatestNews, Locale, NewsItem, NewsSource } from './source.ts';
@@ -19,7 +20,7 @@ import {
 
 // The part of the client the check uses, so tests can pass a plain fake
 // (as RecruitClient is for the follow-ups).
-export interface NewsClient {
+export interface NewsClient extends EventsClient {
 	channels: { fetch(id: string): Promise<NewsChannel | null> };
 }
 
@@ -180,6 +181,8 @@ async function post(client: NewsClient, locale: Locale, delivery: PendingDeliver
 		category: delivery.category,
 		item,
 	});
+	// After the post, which is sent whatever comes of its event (C3).
+	if (delivery.category === 'maintenance') await maintenanceEvent(client, delivery.guild_id, locale, item);
 	return true;
 }
 

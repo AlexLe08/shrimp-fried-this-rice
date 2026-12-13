@@ -1,6 +1,7 @@
 import { db } from '../../core/database.ts';
 import { notifyChange } from '../../core/liveUpdates.ts';
-import { CATEGORIES, type Category, type LatestNews, type Locale } from './source.ts';
+import { DEFAULT_EVENT_KINDS, isEventKind, type DataCenter, type EventKind } from './maintenance.ts';
+import { CATEGORIES, type Category, type LatestNews, type Locale, type NewsWindow } from './source.ts';
 
 // Row shapes, written by hand: query results are cast to these unchecked,
 // so a column change updates its interface in the same commit.
@@ -8,6 +9,25 @@ export interface NewsGuildSettings {
 	guild_id: string;
 	locale: Locale;
 	moderators_see: number;
+	/** Maintenance events (C3): 1 once an admin turns them on. */
+	events_on: number;
+	/** The kinds of maintenance that get an event, comma-separated: `eventKindsOf` reads them. */
+	event_kinds: string;
+	data_center: DataCenter | null;
+}
+
+/** A Discord scheduled event the bot made from a maintenance post. */
+export interface NewsEvent {
+	guild_id: string;
+	event_id: string;
+	locale: Locale;
+	news_id: string;
+	title_stem: string;
+	starts_at: number;
+	ends_at: number;
+	/** 1 once Discord said it's gone (a human deleted it): never made again. */
+	dismissed: number;
+	created_at: number;
 }
 
 export interface NewsSubscription {
@@ -71,7 +91,22 @@ function told<T>(guildId: string, changed: boolean, result: T): T {
 export function getNewsSettings(guildId: string): NewsGuildSettings {
 	const row = db.prepare('SELECT * FROM news_guild_settings WHERE guild_id = ?').get(guildId) as
 		NewsGuildSettings | undefined;
-	return row ?? { guild_id: guildId, locale: DEFAULT_LOCALE, moderators_see: 0 };
+	return (
+		row ?? {
+			guild_id: guildId,
+			locale: DEFAULT_LOCALE,
+			moderators_see: 0,
+			events_on: 0,
+			// As migration 15's column default.
+			event_kinds: DEFAULT_EVENT_KINDS.join(','),
+			data_center: null,
+		}
+	);
+}
+
+/** The kinds ticked, any unknown one (from a later version) left out. */
+export function eventKindsOf(settings: NewsGuildSettings): EventKind[] {
+	return settings.event_kinds.split(',').filter(isEventKind);
 }
 
 const ensureSettings = db.prepare('INSERT OR IGNORE INTO news_guild_settings (guild_id) VALUES (?)');
@@ -113,6 +148,27 @@ export function setNewsGeneral(guildId: string, change: { locale: Locale; modera
 			 ON CONFLICT(guild_id) DO UPDATE SET locale = excluded.locale, moderators_see = excluded.moderators_see`,
 		).run(guildId, change.locale, Number(change.moderatorsSee));
 	})();
+	told(guildId, changed, undefined);
+}
+
+/**
+ * Maintenance events on or off, the kinds that get one, and the server's
+ * data center (for the kind naming it). Kinds are kept while events are off,
+ * so turning them on again brings back the admin's choice.
+ */
+export function setNewsEvents(
+	guildId: string,
+	change: { on: boolean; kinds: readonly EventKind[]; dataCenter: DataCenter | null },
+): void {
+	const before = getNewsSettings(guildId);
+	const kinds = change.kinds.join(',');
+	const changed =
+		before.events_on !== Number(change.on) || before.event_kinds !== kinds || before.data_center !== change.dataCenter;
+	db.prepare(
+		`INSERT INTO news_guild_settings (guild_id, events_on, event_kinds, data_center) VALUES (?, ?, ?, ?)
+		 ON CONFLICT(guild_id) DO UPDATE SET
+			events_on = excluded.events_on, event_kinds = excluded.event_kinds, data_center = excluded.data_center`,
+	).run(guildId, Number(change.on), kinds, change.dataCenter);
 	told(guildId, changed, undefined);
 }
 
@@ -275,11 +331,63 @@ export function recordDelivery(guildId: string, locale: Locale, newsId: string, 
 	);
 }
 
-/** Drops items and deliveries past keeping, so the tables stay small. */
+/** Drops items, deliveries and events past keeping, so the tables stay small. */
 export function pruneNews(now: number): void {
 	const before = now - KEEP_MS;
 	db.transaction(() => {
 		db.prepare('DELETE FROM news_items WHERE first_seen_at < ? AND published_at < ?').run(before, before);
 		db.prepare('DELETE FROM news_deliveries WHERE delivered_at < ?').run(before);
+		// Long over: no follow-up comes for a maintenance months ago.
+		db.prepare('DELETE FROM news_events WHERE ends_at < ?').run(before);
 	})();
+}
+
+// --- Maintenance events ---
+
+/**
+ * The event a follow-up post is about: the server's, from the same locale,
+ * with the same title stem and a window that overlaps or only touches this
+ * one's (C0: NA's "Completed Early" starts where its post ended), the newest
+ * if more than one. Dismissed ones count, so a follow-up never remakes one
+ * a human deleted.
+ */
+export function eventFor(guildId: string, locale: Locale, stem: string, window: NewsWindow): NewsEvent | undefined {
+	return db
+		.prepare(
+			`SELECT * FROM news_events
+			 WHERE guild_id = ? AND locale = ? AND title_stem = ? AND starts_at <= ? AND ? <= ends_at
+			 ORDER BY created_at DESC LIMIT 1`,
+		)
+		.get(guildId, locale, stem, window.end, window.start) as NewsEvent | undefined;
+}
+
+export function recordNewsEvent(event: Omit<NewsEvent, 'dismissed'>): void {
+	db.prepare(
+		`INSERT OR REPLACE INTO news_events
+		 (guild_id, event_id, locale, news_id, title_stem, starts_at, ends_at, dismissed, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+	).run(
+		event.guild_id,
+		event.event_id,
+		event.locale,
+		event.news_id,
+		event.title_stem,
+		event.starts_at,
+		event.ends_at,
+		event.created_at,
+	);
+}
+
+/** The event's window after a follow-up edited it, so the next follow-up matches it. */
+export function moveNewsEvent(guildId: string, eventId: string, window: NewsWindow): void {
+	db.prepare('UPDATE news_events SET starts_at = ?, ends_at = ? WHERE guild_id = ? AND event_id = ?').run(
+		window.start,
+		window.end,
+		guildId,
+		eventId,
+	);
+}
+
+export function dismissNewsEvent(guildId: string, eventId: string): void {
+	db.prepare('UPDATE news_events SET dismissed = 1 WHERE guild_id = ? AND event_id = ?').run(guildId, eventId);
 }

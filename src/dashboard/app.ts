@@ -256,6 +256,7 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/ffxiv/lodestone/events': 'moderator',
 	'POST /api/servers/:guildId/ffxiv/lodestone/categories': 'admin',
 	'POST /api/servers/:guildId/ffxiv/lodestone/settings': 'admin',
+	'POST /api/servers/:guildId/ffxiv/lodestone/events': 'admin',
 	'POST /api/servers/:guildId/ffxiv/lodestone/test': 'admin',
 	'POST /minecraft/connect': 'helper',
 	'POST /minecraft/poll': 'helper',

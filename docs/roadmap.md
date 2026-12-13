@@ -2015,6 +2015,16 @@ Later item), not a follow-up.
   was paused (saving resumes it), a test post, and the region and
   moderators' toggle. Moderators the admins allow see it read-only;
   others don't see it. Not tried live.
+- **Lodestone maintenance events, the bot's side** (2026-12-13, C3a of
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md), decision 0031).
+  Migration 15 adds the events setting (off; All Worlds ticked) and
+  `news_events`. A maintenance post a server is sent becomes a Discord
+  scheduled event when its kind is ticked (`maintenance.ts` reads it
+  from the title), in `na` and `eu` only; a follow-up edits it, one a
+  human deleted is never remade, and a refusal is logged without
+  holding up the post. Admins set it through the section's events
+  route; the page comes with C3b. Create Events joins the invite
+  permissions. Not tried live.
 
 ## Next up
 
@@ -2154,9 +2164,9 @@ them ahead of items 5 and 6.
    for `na` and `eu` only, a post the API misses accepted, "via
    Lodestone News" in each embed, one request per locale every 10
    minutes. C1, the source client, C2, the poller with its tables
-   and posts, and C2b, the Lodestone section's routes and its place on
-   the FFXIV page, are done (Done above). Next for Lodestone is C3,
-   maintenance events, once the owner has tried the section live.
+   and posts, C2b, the Lodestone section's routes and its place on
+   the FFXIV page, and C3a, maintenance events' bot side, are done (Done
+   above). Next for Lodestone is C3b, the events setting on the page.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),
