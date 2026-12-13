@@ -4,6 +4,7 @@ import {
 	loadLodestone,
 	lodestoneUrl,
 	saveCategory,
+	saveAnnouncements,
 	saveEvents,
 	saveGeneral,
 	sendTestPost,
@@ -108,8 +109,8 @@ interface Draft {
 	mentionRoleId: string;
 }
 
-/** What an outcome is about: a category, the region and toggle, or maintenance events. */
-type About = Category | 'general' | 'events';
+/** What an outcome is about: a category, the region and toggle, maintenance events, or announcements' button. */
+type About = Category | 'general' | 'events' | 'announcements';
 
 /** The last outcome, beside the part it was about. */
 type Said = { about: About; text: string; problem: boolean } | null;
@@ -201,6 +202,7 @@ export function LodestoneSection({
 	const [status, setStatus] = useState<LiveStatus>('connecting');
 	const [drafts, setDrafts] = useState<Partial<Record<Category, Draft>>>({});
 	const [general, setGeneral] = useState<{ locale: string; moderatorsSee: boolean } | null>(null);
+	const [buttonOn, setButtonOn] = useState<boolean | null>(null);
 	const [events, setEvents] = useState<{ on: boolean; kinds: EventKind[]; dataCenter: string | null } | null>(null);
 	const [busy, setBusy] = useState<About | null>(null);
 	const [said, setSaid] = useState<Said>(null);
@@ -354,6 +356,21 @@ export function LodestoneSection({
 		event.preventDefault();
 		if (await act('events', () => saveEvents(guildId, shownEvents, fetchFn), 'Saved.')) setEvents(null);
 	};
+	const savedButtonOn = section.announcements.mode === 'manual';
+	const shownButtonOn = buttonOn ?? savedButtonOn;
+	const saveButton = async (event: FormEvent) => {
+		event.preventDefault();
+		const mode = shownButtonOn ? 'manual' : 'off';
+		if (await act('announcements', () => saveAnnouncements(guildId, mode, fetchFn), 'Saved.')) setButtonOn(null);
+	};
+	// The button goes on topics and notices only.
+	const announcementsOn = section.categories.some(
+		(entry) =>
+			(entry.category === 'topics' || entry.category === 'notices') &&
+			entry.subscription !== null &&
+			!entry.subscription.paused,
+	);
+
 	const maintenanceOn = section.categories.some(
 		// A paused one is sent nothing, so it makes no events either.
 		(entry) => entry.category === 'maintenance' && entry.subscription !== null && !entry.subscription.paused,
@@ -583,6 +600,56 @@ export function LodestoneSection({
 										.join('; ')}.`
 								: 'Off.'}
 					</p>
+				)}
+			</fieldset>
+
+			<fieldset aria-labelledby="lodestone-announcements">
+				<legend id="lodestone-announcements">Event buttons on announcements</legend>
+				<p>
+					A topic or notice that gives a date (a season, a seasonal event, a live letter) carries a Create event button.
+					A member who may create events in the server presses it, types the times from the post, and the bot makes the
+					event. Only new posts change when this does.
+				</p>
+				<Lines
+					lines={[
+						...(!section.announcements.offered
+							? [
+									{
+										text: 'No post gets the button in this region: the bot reads English titles only (North America and Europe).',
+										problem: true,
+									},
+								]
+							: []),
+						...(section.announcements.mode === 'manual' && section.announcements.offered && !announcementsOn
+							? [
+									{
+										text: 'The button goes on Topics and Notices posts: turn on one of them above for it to appear.',
+										problem: false,
+									},
+								]
+							: []),
+					]}
+				/>
+				{section.canEdit ? (
+					<form onSubmit={(event) => void saveButton(event)}>
+						<label>
+							<input
+								type="checkbox"
+								checked={shownButtonOn}
+								onChange={(event) => {
+									setButtonOn(event.target.checked);
+									setSaid(null);
+								}}
+							/>{' '}
+							Put a Create event button on announcements that give a date
+						</label>
+						<button type="submit" disabled={busy !== null || shownButtonOn === savedButtonOn}>
+							{busy === 'announcements' ? 'Saving…' : 'Save buttons'}
+						</button>
+						{saidFor('announcements')}
+					</form>
+				) : (
+					<p>{section.announcements.mode === 'manual' ? 'On.' : 'Off.'}</p>
 				)}
 			</fieldset>
 		</section>

@@ -33,6 +33,7 @@ function section(subscriptions: Partial<Record<string, NewsSubscription>> = {}, 
 			{ id: '8', name: 'Quiet', mentionable: false },
 		],
 		events: EVENTS_OFF,
+		announcements: { mode: 'manual', modes: ['off', 'manual'], offered: true },
 		...rest,
 	};
 }
@@ -402,6 +403,50 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 				section({}, { canEdit: false, channels: [], roles: [], events: { ...EVENTS_OFF, on: true, kinds: [] } }),
 			);
 			expect(within(events()).getByText('On, but for no kind of maintenance, so none gets an event.')).toBeTruthy();
+		});
+	});
+
+	describe("announcements' Create event button (C4)", () => {
+		const buttons = () => group('Event buttons on announcements');
+		const box = () =>
+			within(buttons()).getByRole<HTMLInputElement>('checkbox', {
+				name: 'Put a Create event button on announcements that give a date',
+			});
+
+		it('turns the button off, saving the mode', async () => {
+			const { fetchFn } = await renderSection([
+				{ status: 200, body: section({}, { announcements: { mode: 'off', modes: ['off', 'manual'], offered: true } }) },
+			]);
+			await send(section({ topics: inNews() }));
+			const save = within(buttons()).getByRole<HTMLButtonElement>('button', { name: 'Save buttons' });
+			expect(box().checked).toBe(true);
+			expect(save.disabled).toBe(true);
+
+			fireEvent.click(box());
+			fireEvent.click(save);
+
+			expect(await within(buttons()).findByText('Saved.')).toBeTruthy();
+			expect(fetchFn.mock.calls.at(-1)![0]).toBe(`${URL}/announcements`);
+			expect(bodyOf(fetchFn)).toEqual({ mode: 'off' });
+			expect(box().checked).toBe(false);
+		});
+
+		it('says when no post gets it: a region without English titles, or neither Topics nor Notices on', async () => {
+			await renderSection();
+			await send(section());
+			expect(within(buttons()).getByText(/^The button goes on Topics and Notices posts/)).toBeTruthy();
+
+			await send(section({}, { announcements: { mode: 'manual', modes: ['off', 'manual'], offered: false } }));
+			expect(within(buttons()).getByText(/^No post gets the button in this region/)).toBeTruthy();
+			expect(within(buttons()).queryByText(/^The button goes on Topics and Notices posts/)).toBeNull();
+		});
+
+		it('shows a moderator whether it is on, with no controls', async () => {
+			await renderSection();
+			await send(section({ notices: inNews() }, { canEdit: false, channels: [], roles: [] }));
+
+			expect(within(buttons()).getByText('On.')).toBeTruthy();
+			expect(within(buttons()).queryByRole('checkbox')).toBeNull();
 		});
 	});
 });

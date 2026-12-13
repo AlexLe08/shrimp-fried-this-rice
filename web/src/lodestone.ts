@@ -69,6 +69,17 @@ export interface LodestoneSection {
 	/** The server's roles but @everyone, highest first; empty read-only. */
 	roles: { id: string; name: string; mentionable: boolean }[];
 	events: MaintenanceEvents;
+	announcements: AnnouncementButton;
+}
+
+/** Whether a dated announcement carries a Create event button (C4; `auto` is C5's). */
+export type AnnouncementMode = 'off' | 'manual';
+
+export interface AnnouncementButton {
+	mode: AnnouncementMode;
+	modes: AnnouncementMode[];
+	/** False outside the English regions, whose titles the bot reads: no post gets the button there. */
+	offered: boolean;
 }
 
 /**
@@ -123,6 +134,15 @@ export function saveGeneral(
 }
 
 /** Maintenance events on or off, the kinds that get one and the server's data center, whole. */
+/** Whether dated announcements carry a Create event button. */
+export function saveAnnouncements(
+	guildId: string,
+	mode: AnnouncementMode,
+	fetchFn: typeof fetch = fetch,
+): Promise<LodestoneAnswer> {
+	return ask(fetchFn, `${lodestoneUrl(guildId)}/announcements`, postJson({ mode }));
+}
+
 export function saveEvents(
 	guildId: string,
 	change: { on: boolean; kinds: EventKind[]; dataCenter: string | null },
@@ -193,6 +213,18 @@ function isSubscription(value: unknown): value is NewsSubscription | null {
 const KINDS: readonly unknown[] = ['all-worlds', 'data-center', 'lodestone', 'companion', 'mog-station', 'other'];
 const isKinds = (value: unknown) => Array.isArray(value) && value.every((kind) => KINDS.includes(kind));
 
+const MODES: readonly unknown[] = ['off', 'manual'];
+
+function isAnnouncements(value: unknown): value is AnnouncementButton {
+	return (
+		isRecord(value) &&
+		MODES.includes(value['mode']) &&
+		Array.isArray(value['modes']) &&
+		value['modes'].every((mode) => MODES.includes(mode)) &&
+		typeof value['offered'] === 'boolean'
+	);
+}
+
 function isEvents(value: unknown): value is MaintenanceEvents {
 	return (
 		isRecord(value) &&
@@ -232,6 +264,7 @@ export function isLodestoneSection(body: unknown): body is LodestoneSection {
 				typeof role['name'] === 'string' &&
 				typeof role['mentionable'] === 'boolean',
 		) &&
-		isEvents(body['events'])
+		isEvents(body['events']) &&
+		isAnnouncements(body['announcements'])
 	);
 }
