@@ -114,7 +114,7 @@ Slash commands are registered **globally** (via `deploycommands`), so they're av
 
 ## Testing
 
-Tests are written with [Vitest](https://vitest.dev) and cover the entire codebase — persistence (`core/database.ts`, `reminders/storage.ts`, `ffxiv/recruit/storage.ts`, `minecraft/storage.ts` and `collections/storage.ts`), the scheduler with its due-reminder checks and the recruit follow-up check, the status embed builder, every event handler, and every command file.
+Tests are written with [Vitest](https://vitest.dev) and cover the entire codebase — persistence (`core/database.ts`, `reminders/storage.ts`, `ffxiv/recruit/storage.ts`, `minecraft/storage.ts` and `collections/storage.ts`), the scheduler with its due-reminder checks and the recruit follow-up check, the status embed builder, the Lodestone news client against real saved answers, every event handler, and every command file.
 
 ```bash
 npm test              # run once and exit
@@ -287,6 +287,9 @@ src/
       storage.ts          # the trial members' queries, row types and limits (settings, entries, due follow-ups)
       followUps.ts        # the scheduler's follow-up check — posts each due follow-up once, pausing a server whose posts fail
       followUpSettings.ts # the FFXIV page's follow-ups section, by /recruit config's rules and a channel the moderator can send in: the body read, why a save is refused, and what the section shows a moderator (decision 0030)
+    lodestone/
+      source.ts           # what the Lodestone poller reads news through: the locales, categories, a news item, and the NewsSource interface
+      lodestoneNews.ts    # the Lodestone News client: every category of a locale in one request, malformed items left out, one error type when it can't be read
   collections/            # the collection tracker: each server's collections of items, and which members have each
     commands/
       collection.ts       # /collection: its subcommand list, autocomplete (item, collection, category), and routing to a subcommand
@@ -495,6 +498,10 @@ test/
       followUpSettings.test.ts      # the follow-ups section's refusal of @everyone
       subcommands/
         registered.test.ts          # every file in src/ffxiv/recruit/subcommands/ is registered by /recruit
+    lodestone/
+      source.test.ts                # the locales and categories the bot accepts
+      lodestoneNews.test.ts         # the Lodestone News client against real answers saved in fixtures/: normalised items, the request, refusals, timeouts and malformed items
+      fixtures/                     # real Lodestone News and Atom answers saved for these tests, and where each came from
   collections/
     commands/
       collection.test.ts            # every /collection subcommand, its errors, and the autocomplete per option and subcommand

@@ -1,0 +1,117 @@
+import { CATEGORIES, isLocale, type LatestNews, type Locale, type NewsItem, type NewsSource } from './source.ts';
+
+// Lodestone News (lodestonenews.com), C0's choice of source: every category
+// for a locale in one request, refreshed every 10 minutes. Its terms ask for
+// non-commercial use and welcome attribution (the posts credit it, C2).
+
+const BASE_URL = 'https://lodestonenews.com/news/all';
+// The answer is about 50 kB, so 10 s is ample; a hung connection shouldn't
+// hold the poller's check (and every locale after it) for long.
+const TIMEOUT_MS = 10_000;
+// Names the bot, never its owner: no personal details go to outside services.
+export const USER_AGENT = 'shrimp-fried-this-rice (Discord bot)';
+
+/** The news API couldn't be read for a locale, and why; the poller logs it and tries again next time. */
+export class LodestoneNewsError extends Error {
+	readonly locale: string;
+	constructor(locale: string, reason: string, options?: ErrorOptions) {
+		super(`Lodestone News (${locale}): ${reason}`, options);
+		this.locale = locale;
+	}
+}
+
+function isHttps(value: unknown): value is string {
+	return typeof value === 'string' && URL.parse(value)?.protocol === 'https:';
+}
+
+function timeOf(value: unknown): number | null {
+	const ms = typeof value === 'string' ? Date.parse(value) : NaN;
+	return Number.isFinite(ms) ? ms : null;
+}
+
+function nonEmpty(value: unknown): value is string {
+	return typeof value === 'string' && value.trim() !== '';
+}
+
+/** One item, or null when it lacks what a post needs. */
+function normalise(raw: unknown): NewsItem | null {
+	if (typeof raw !== 'object' || raw === null) return null;
+	const item = raw as Record<string, unknown>;
+	const publishedAt = timeOf(item['time']);
+	if (!nonEmpty(item['id']) || !nonEmpty(item['title']) || !isHttps(item['url']) || publishedAt === null) return null;
+	const news: NewsItem = { id: item['id'], url: item['url'], title: item['title'], publishedAt };
+	if (nonEmpty(item['description'])) news.description = item['description'];
+	// An image that isn't https is dropped, not the item: the post reads fine without it.
+	if (isHttps(item['image'])) news.imageUrl = item['image'];
+	const start = timeOf(item['start']);
+	const end = timeOf(item['end']);
+	// Kept even when the end comes before the start (one `de` post does): C3's
+	// rules decide what such a window is worth, so hiding it here would hide why.
+	if (start !== null && end !== null) news.window = { start, end };
+	return news;
+}
+
+/** The news API's answer as categories of items, leaving out (and counting) malformed items. */
+function parse(locale: Locale, body: unknown): LatestNews {
+	if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+		throw new LodestoneNewsError(locale, 'the answer is not an object of categories');
+	}
+	const answer = body as Record<string, unknown>;
+	if (!CATEGORIES.some((category) => category in answer)) {
+		throw new LodestoneNewsError(locale, 'the answer has none of the categories');
+	}
+	let leftOut = 0;
+	const news = {} as LatestNews;
+	for (const category of CATEGORIES) {
+		const items = answer[category] ?? [];
+		if (!Array.isArray(items)) throw new LodestoneNewsError(locale, `"${category}" is not a list`);
+		news[category] = [];
+		for (const raw of items) {
+			const item = normalise(raw);
+			if (item) news[category].push(item);
+			else leftOut++;
+		}
+	}
+	if (leftOut > 0) {
+		console.warn(`Lodestone News (${locale}): left out ${leftOut} item(s) without an id, title, https URL or time`);
+	}
+	return news;
+}
+
+async function latest(locale: Locale, signal: AbortSignal): Promise<LatestNews> {
+	// Locales come from the database too, where the type doesn't reach.
+	if (!isLocale(locale)) throw new LodestoneNewsError(String(locale), 'not a Lodestone locale');
+	// setTimeout rather than AbortSignal.timeout, which fake timers can't advance.
+	const timeout = new AbortController();
+	const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS);
+	let text: string;
+	try {
+		const response = await fetch(`${BASE_URL}?locale=${locale}`, {
+			headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+			signal: AbortSignal.any([signal, timeout.signal]),
+		});
+		if (!response.ok) {
+			// Unread, it holds the connection until garbage collection.
+			await response.body?.cancel();
+			throw new LodestoneNewsError(locale, `HTTP ${response.status}`);
+		}
+		text = await response.text();
+	} catch (error) {
+		// The caller's own abort (shutdown) isn't the source failing: it goes back as it came.
+		if (signal.aborted) throw signal.reason;
+		if (error instanceof LodestoneNewsError) throw error;
+		const reason = timeout.signal.aborted ? `no answer within ${TIMEOUT_MS / 1000} s` : 'the request failed';
+		throw new LodestoneNewsError(locale, reason, { cause: error });
+	} finally {
+		clearTimeout(timer);
+	}
+	let body: unknown;
+	try {
+		body = JSON.parse(text);
+	} catch (error) {
+		throw new LodestoneNewsError(locale, 'the answer is not JSON', { cause: error });
+	}
+	return parse(locale, body);
+}
+
+export const lodestoneNews: NewsSource = { latest };
