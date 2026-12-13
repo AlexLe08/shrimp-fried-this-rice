@@ -13,7 +13,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   (`newsEvents.ts`), the left-out warning logged only when its count
   changes, and decision 0031 (proposed; the owner's Why in, its typos fixed, and
   maintenance events opt-in by kind, the owner's call, in its
-  Consequences and the plan's section table).
+  Consequences and the plan's section table; events stay in Lodestone,
+  not an automation, the owner's call).
   README, roadmap and plans updated; reviewed (refusals for the post
   skipped rather than paused, a locale change restarting subscriptions);
   the PR waits on the owner.
@@ -23,5 +24,4 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   entry (a live-updates topic on pause, re-checking the channel before
   each send). F2 whenever the owner has tried the follow-ups section live.
 - Open questions: which `/collectionadmin` subcommands go dashboard-only (the
-  roadmap's Later list); whether making events could later move to an
-  automation (recommended: no, C3 keeps them in Lodestone).
+  roadmap's Later list).

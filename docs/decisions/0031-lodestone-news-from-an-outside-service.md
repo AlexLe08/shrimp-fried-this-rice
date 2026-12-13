@@ -73,5 +73,13 @@ scheduled events (C3), as Track C's rules have it.
   center, the Lodestone, the companion app, the Mog Station, and so on).
   Every maintenance post is still sent, whichever kinds they choose, and
   a server already at 100 gets the post without its event.
+- Making those events stays in Lodestone, not in an automation
+  ([0028](0028-automations-as-a-typed-json-spec.md)): a follow-up post edits
+  its maintenance's event and one a human deleted is never made again,
+  state only Lodestone keeps, and a server gets events without setting
+  up automations. Automations hear of each post through `newsEvents.ts`
+  and may later start their own runs from it
+  ([0030](0030-an-ffxiv-page-with-lodestone-on-the-dashboard.md)), without taking
+  these events over.
 - Revisit if Lodestone News misses posts often (the Atom feed as a
   second source), changes its terms, or Square Enix offers an API.
