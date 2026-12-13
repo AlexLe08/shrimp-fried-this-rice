@@ -1,0 +1,60 @@
+import { EmbedBuilder, type MessageCreateOptions } from 'discord.js';
+import { discordTime, fitTo } from '../../core/discord.ts';
+import type { Category, NewsItem } from './source.ts';
+
+// Discord's embed limits: a longer title or description is refused, and the
+// post skipped in every server.
+const TITLE_MAX = 256;
+const DESCRIPTION_MAX = 4096;
+
+const LABELS: Record<Category, string> = {
+	topics: 'Topic',
+	notices: 'Notice',
+	maintenance: 'Maintenance',
+	updates: 'Update',
+	status: 'Status',
+	developers: "Developers' Blog",
+};
+
+// So a channel taking several categories can be read at a glance.
+const COLORS: Record<Category, number> = {
+	topics: 0x3b82f6,
+	notices: 0x6b7280,
+	maintenance: 0xf59e0b,
+	updates: 0x22c55e,
+	status: 0xef4444,
+	developers: 0xa855f7,
+};
+
+// The news API's terms welcome attribution (docs/plans/ffxiv-page.md, the
+// owner's calls on C0); the README links it, as a footer can't.
+const FOOTER = 'via Lodestone News';
+
+/** One post as it's sent: the role mention above the embed, as a mention inside an embed doesn't ping. */
+export function newsMessage(category: Category, item: NewsItem, mentionRoleId: string | null): MessageCreateOptions {
+	const embed = new EmbedBuilder()
+		.setAuthor({ name: `Lodestone · ${LABELS[category]}` })
+		.setTitle(fitTo(item.title, TITLE_MAX))
+		.setURL(item.url)
+		.setColor(COLORS[category])
+		.setFooter({ text: FOOTER })
+		.setTimestamp(item.publishedAt);
+	const lines: string[] = [];
+	// Shown in each member's own time zone, and first, so a long description
+	// cut to fit never cuts it. A window that doesn't end after it starts (one
+	// German post's) is left out rather than shown wrong: the post has the
+	// real times.
+	if (item.window && item.window.end > item.window.start) {
+		lines.push(`**When:** ${discordTime(item.window.start, 'f')} to ${discordTime(item.window.end, 'f')}`);
+	}
+	if (item.description) lines.push(item.description);
+	if (lines.length > 0) embed.setDescription(fitTo(lines.join('\n\n'), DESCRIPTION_MAX));
+	if (item.imageUrl) embed.setImage(item.imageUrl);
+
+	return {
+		...(mentionRoleId ? { content: `<@&${mentionRoleId}>` } : {}),
+		embeds: [embed],
+		// The chosen role is the only mention: a post's text is the Lodestone's, not the server's.
+		allowedMentions: { parse: [], roles: mentionRoleId ? [mentionRoleId] : [] },
+	};
+}

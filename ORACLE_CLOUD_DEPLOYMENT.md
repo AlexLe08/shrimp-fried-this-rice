@@ -158,7 +158,7 @@ npm start
 
 Confirm the bot shows online in Discord and responds to a test command (e.g. `/reminder list` or `/remindme`). Stop with **Ctrl+C** once confirmed — this is expected to take the bot offline, since section 7 below is what keeps it running permanently.
 
-**Firewall note:** no inbound firewall/security list changes are needed. The bot only makes outbound connections to Discord; nothing needs to connect into the VM.
+**Firewall note:** no inbound firewall/security list changes are needed. The bot only makes outbound connections (to Discord, and every 10 minutes to Lodestone News for Lodestone news, [decision 0031](docs/decisions/0031-lodestone-news-from-an-outside-service.md)); nothing needs to connect into the VM.
 
 ---
 

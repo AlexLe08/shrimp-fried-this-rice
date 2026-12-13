@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const reminderChecks = [{ name: 'Guild reminder', run: vi.fn() }];
 const recruitCheck = { name: 'Recruit follow-up', run: vi.fn() };
+const lodestoneCheck = { name: 'Lodestone news', run: vi.fn() };
 const automationCheck = { name: 'Automation runs', run: vi.fn() };
 const backupCheck = { name: 'Daily backup', run: vi.fn() };
 const offsiteCheck = { name: 'Off-VM backup', run: vi.fn() };
@@ -15,6 +16,9 @@ vi.mock('../../../src/reminders/dueReminders.ts', () => ({
 }));
 vi.mock('../../../src/ffxiv/recruit/followUps.ts', () => ({
 	recruitFollowUpCheck: vi.fn(() => recruitCheck),
+}));
+vi.mock('../../../src/ffxiv/lodestone/poller.ts', () => ({
+	lodestoneNewsCheck: vi.fn(() => lodestoneCheck),
 }));
 vi.mock('../../../src/automations/runner.ts', () => ({
 	automationRunCheck: vi.fn(() => automationCheck),
@@ -37,6 +41,7 @@ import readyEvent from '../../../src/core/events/ready.ts';
 import { startScheduler } from '../../../src/core/scheduler.ts';
 import { dueReminderChecks } from '../../../src/reminders/dueReminders.ts';
 import { recruitFollowUpCheck } from '../../../src/ffxiv/recruit/followUps.ts';
+import { lodestoneNewsCheck } from '../../../src/ffxiv/lodestone/poller.ts';
 import { automationRunCheck } from '../../../src/automations/runner.ts';
 import { backupDirectory, db } from '../../../src/core/database.ts';
 import { dailyBackupCheck } from '../../../src/core/backup.ts';
@@ -47,7 +52,7 @@ describe('ready event', () => {
 		vi.clearAllMocks();
 	});
 
-	it("logs the bot tag and starts the scheduler with the reminders', recruits' and automations' checks", () => {
+	it("logs the bot tag and starts the scheduler with the reminders', recruits', Lodestone's and automations' checks", () => {
 		const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 		const client = { user: { tag: 'TestBot#0000' } };
 
@@ -56,8 +61,9 @@ describe('ready event', () => {
 		expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('TestBot#0000'));
 		expect(dueReminderChecks).toHaveBeenCalledWith(client);
 		expect(recruitFollowUpCheck).toHaveBeenCalledWith(client);
+		expect(lodestoneNewsCheck).toHaveBeenCalledWith(client);
 		expect(automationRunCheck).toHaveBeenCalledWith(client);
-		expect(startScheduler).toHaveBeenCalledWith([...reminderChecks, recruitCheck, automationCheck]);
+		expect(startScheduler).toHaveBeenCalledWith([...reminderChecks, recruitCheck, lodestoneCheck, automationCheck]);
 		expect(dailyBackupCheck).not.toHaveBeenCalled();
 		expect(offsiteBackupCheckFromEnv).not.toHaveBeenCalled();
 		consoleSpy.mockRestore();
@@ -70,7 +76,13 @@ describe('ready event', () => {
 		readyEvent.execute({ user: { tag: 'TestBot#0000' } } as never);
 
 		expect(dailyBackupCheck).toHaveBeenCalledWith(db, '/srv/bot/backups');
-		expect(startScheduler).toHaveBeenCalledWith([...reminderChecks, recruitCheck, automationCheck, backupCheck]);
+		expect(startScheduler).toHaveBeenCalledWith([
+			...reminderChecks,
+			recruitCheck,
+			lodestoneCheck,
+			automationCheck,
+			backupCheck,
+		]);
 		consoleSpy.mockRestore();
 	});
 
@@ -87,6 +99,7 @@ describe('ready event', () => {
 		expect(startScheduler).toHaveBeenCalledWith([
 			...reminderChecks,
 			recruitCheck,
+			lodestoneCheck,
 			automationCheck,
 			backupCheck,
 			offsiteCheck,

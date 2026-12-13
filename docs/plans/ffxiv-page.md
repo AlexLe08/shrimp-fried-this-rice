@@ -205,7 +205,7 @@ Track C's Steps.** Its settings, by Track C's schema:
 | **Categories** | `/lodestone subscribe` / `unsubscribe` | Every category C0 confirms (topics, notices, maintenance, updates, status, developers; the owner's call) is offered, each off, or on with a channel and an optional role to ping. The channel is one the admin can send in (`core/postChannels.ts`, as the notices channel), and the role one they could ping, by `/recruit`'s rule. The section shows what the bot lacks in the channel: View Channel, Send Messages, and Embed Links (which `botCanPostIn` doesn't check, and the posts are embeds). |
 | **Paused categories** | Track C's "removes or disables that subscription and shows it in `/lodestone list`" | A category whose channel was deleted, or where Discord refused a post for good, is paused (`news_subscriptions.enabled = 0`), not deleted, and the section says why. Saving it with a channel resumes it, as for the follow-ups. |
 | **Region** | `/lodestone region` | The Lodestone locale (`na`, `eu`, …, as C0 confirms). |
-| **Maintenance events** | `/lodestone events` | Off, `all_worlds` (the recommended default once on), `game` or `everything`, and the server's data center if set. It warns when the bot lacks Create Events. |
+| **Maintenance events** | `/lodestone events` | Off by default. On, the admin ticks which kinds of maintenance get an event (All Worlds and emergencies, their data center, the Lodestone, the companion app, the Mog Station, …; the owner, 2026-12-12, in place of Track C's `all_worlds`, `game` and `everything`), All Worlds and emergencies ticked to start. Every maintenance post is sent whichever are ticked. It warns when the bot lacks Create Events. |
 | **Other announcements** | `/lodestone announcements` | `off`, `manual` or `auto` (C4 and C5). |
 | **Send a test post** | `/lodestone latest` | Posts the newest item of a category in its channel, to check the setup. It **pings no one** (no role mention, `allowedMentions` empty), isn't recorded in `news_deliveries`, and is limited to one per category a minute per server. |
 | **What's happened** | `/lodestone list`'s counts | How many automatic events were later corrected or deleted (C5's evidence for `auto`). |
@@ -312,6 +312,22 @@ and `docs/status.md`, and has a Deploys line.
 
    Includes Track C's record. Deploys: restarts the bot; no server
    subscribes until C2b.
+   **Done 2026-12-12**, with decision 0031 proposed. What it changed
+   from Track C's schema, all for C2's own rules: `news_subscriptions`
+   has `since` (posts that appeared after it, reset on resume) in place
+   of `created_at`, and `paused_reason`; `news_items` has `seen_after`
+   (the locale's previous read, NULL for posts recorded without posting)
+   and a new `news_locales` says when each locale was last read, so a
+   gap of more than a day records rather than posts; `news_deliveries`
+   has `locale` and `delivered_at` (for pruning); `news_events` and the
+   settings' `events_mode`, `data_center` and `announcement_events` are
+   left to C3 and C4, which add them with the code that reads them.
+   `setNewsLocale` restarts a server's subscriptions when the locale
+   changes. For C2b: tell `core/liveUpdates.ts` a topic when the poller
+   pauses one, and check before each send that the subscription still
+   posts to that channel, as the poller reads what's owed once per
+   locale and an admin's change mid-batch would otherwise post to the
+   old channel once.
 8. **C2b, the Lodestone section:** categories (paused ones included),
    region, the test post and the moderators' toggle on the FFXIV page,
    with its routes. Deploys: restarts the bot and publishes the site.

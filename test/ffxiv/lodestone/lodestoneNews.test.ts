@@ -1,7 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { LodestoneNewsError, USER_AGENT, lodestoneNews } from '../../../src/ffxiv/lodestone/lodestoneNews.ts';
+import {
+	LodestoneNewsError,
+	USER_AGENT,
+	__resetLeftOutForTests,
+	lodestoneNews,
+} from '../../../src/ffxiv/lodestone/lodestoneNews.ts';
 import { CATEGORIES, LOCALES, type Locale } from '../../../src/ffxiv/lodestone/source.ts';
 
 const FIXTURES = path.join(import.meta.dirname, 'fixtures');
@@ -28,6 +33,7 @@ beforeEach(() => {
 	fetchMock = vi.fn<typeof fetch>(async () => new Response(NA, { status: 200 }));
 	vi.stubGlobal('fetch', fetchMock);
 	warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	__resetLeftOutForTests();
 });
 
 afterEach(() => {
@@ -229,6 +235,28 @@ describe('items one at a time', () => {
 		expect(notices.map((item) => item.id)).toEqual(['abc', 'def']);
 		expect(warn).toHaveBeenCalledOnce();
 		expect(warn.mock.calls[0]![0]).toMatch(/^Lodestone News \(na\): left out 7 item/);
+	});
+
+	it('warns again only when the count left out changes', async () => {
+		const one = JSON.stringify({ notices: [good, { ...good, title: '' }] });
+		const two = JSON.stringify({ notices: [good, { ...good, title: '' }, { ...good, url: undefined }] });
+		answer(one);
+		await latest('na');
+		await latest('na');
+		expect(warn).toHaveBeenCalledOnce();
+		answer(two);
+		await latest('na');
+		expect(warn).toHaveBeenCalledTimes(2);
+		expect(warn.mock.calls[1]![0]).toMatch(/left out 2 item/);
+		// A clean answer, then the bad item back, is a change each time.
+		answer(JSON.stringify({ notices: [good] }));
+		await latest('na');
+		answer(one);
+		await latest('na');
+		expect(warn).toHaveBeenCalledTimes(3);
+		// Counted per locale.
+		await latest('eu');
+		expect(warn).toHaveBeenCalledTimes(4);
 	});
 
 	it('leaves out an item whose url is not https', async () => {

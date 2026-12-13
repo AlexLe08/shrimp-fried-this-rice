@@ -761,6 +761,8 @@ src/ffxiv/commands/lodestone.ts
 
 **Changed (2026-12-11):** [`ffxiv-page.md`](ffxiv-page.md) adds `news_subscriptions.enabled INTEGER NOT NULL DEFAULT 1` (a paused category, rather than deleting it) and `news_guild_settings.moderators_see INTEGER NOT NULL DEFAULT 0` (the moderators' read-only toggle) to C2's migration, and the settings are set on the FFXIV page, not by a command.
 
+**Built differently (2026-12-12, C2):** the tables as built, and why, are in [`ffxiv-page.md`](ffxiv-page.md)'s C2 entry and beside the migration in `src/core/database.ts`; `news_events` and the settings for events and announcements come with C3 and C4.
+
 One new migration appended to `MIGRATIONS`.
 
 ```sql

@@ -15,11 +15,22 @@ let dbPath: string;
 // collection tables, 8 who sees usernames on the collections page, 9 the
 // server's settings and roles (the bridges' allowed role becoming an admin
 // role), 10 automations, 11 what the automations keep of members, 12 runs'
-// depth, 13 dropping who sees usernames' tables (decision 0029).
-const LATEST_VERSION = 14;
+// depth, 13 dropping who sees usernames' tables (decision 0029), 14 the
+// Lodestone news tables.
+const LATEST_VERSION = 15;
+
+// Takes a database built at the latest back to before version 14.
+const BEFORE_LODESTONE = `
+	DROP TABLE news_guild_settings;
+	DROP TABLE news_subscriptions;
+	DROP TABLE news_locales;
+	DROP TABLE news_items;
+	DROP TABLE news_deliveries;
+`;
 
 // Takes a database built at the latest back to before version 11.
 const BEFORE_AUTOMATION_MEMBERS = `
+	${BEFORE_LODESTONE}
 	DROP TABLE automation_watched_roles;
 	DROP TABLE automation_role_holders;
 	DROP TABLE automation_pending_members;
@@ -528,6 +539,7 @@ describe('schema migrations', () => {
 		fresh.closeDatabase();
 		const db = new Database(dbPath);
 		db.exec(`
+			${BEFORE_LODESTONE}
 			CREATE TABLE collection_guild_settings (
 				guild_id TEXT PRIMARY KEY,
 				manage_server_sees_usernames INTEGER NOT NULL DEFAULT 0
@@ -579,7 +591,7 @@ describe('schema migrations', () => {
 		if (!created.ok) throw new Error('not created');
 		fresh.closeDatabase();
 		const db = new Database(dbPath);
-		db.exec('ALTER TABLE automation_runs DROP COLUMN depth;');
+		db.exec(`${BEFORE_LODESTONE} ALTER TABLE automation_runs DROP COLUMN depth;`);
 		db.prepare(
 			'INSERT INTO automation_runs (automation_id, guild_id, user_id, step, due_at, started_at) VALUES (?, ?, ?, 0, 5, 5)',
 		).run(created.value.id, 'g1', 'u2');
@@ -589,6 +601,27 @@ describe('schema migrations', () => {
 		const storage = await openStorage();
 		const after = await import('../../../src/automations/storage.ts');
 		expect(after.getMemberRuns('g1', 'u2').map((run) => run.depth)).toEqual([0]);
+		storage.closeDatabase();
+		expect(inspect().version).toBe(LATEST_VERSION);
+	});
+
+	it('takes a database at version 14 to the latest, adding the Lodestone tables and keeping the automations', async () => {
+		const fresh = await openStorage();
+		const collections = await import('../../../src/collections/storage.ts');
+		expect(collections.createCollection('g1', 'FF14 Mounts', 1).ok).toBe(true);
+		fresh.closeDatabase();
+		const db = new Database(dbPath);
+		db.exec(BEFORE_LODESTONE);
+		db.pragma('user_version = 14');
+		db.close();
+
+		const storage = await openStorage();
+		const after = await import('../../../src/collections/storage.ts');
+		const lodestone = await import('../../../src/ffxiv/lodestone/storage.ts');
+		expect(after.getCollections('g1')).toMatchObject([{ name: 'FF14 Mounts' }]);
+		lodestone.setNewsSubscription('g1', 'maintenance', { channelId: 'c1', mentionRoleId: null }, 5);
+		expect(lodestone.getNewsSubscriptions('g1')).toMatchObject([{ category: 'maintenance', since: 5, enabled: 1 }]);
+		expect(lodestone.getNewsSettings('g1')).toEqual({ guild_id: 'g1', locale: 'na', moderators_see: 0 });
 		storage.closeDatabase();
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});
