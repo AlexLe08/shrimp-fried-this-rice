@@ -1,4 +1,4 @@
-import { ChannelType, PermissionFlagsBits } from 'discord.js';
+import { ChannelType, PermissionFlagsBits, type MessageCreateOptions } from 'discord.js';
 
 // The channels a server's admin may point the bot at, for any feature that
 // posts there: the notices channel (decision 0025) and automations' posts
@@ -17,7 +17,7 @@ export interface PostChannelCandidate {
 	type: ChannelType;
 	permissionsFor?(member: object): ChannelPermissions | null;
 	/** Text and announcement channels have it. */
-	send?(options: { content: string; allowedMentions: { users: string[] } }): Promise<unknown>;
+	send?(options: MessageCreateOptions): Promise<unknown>;
 }
 
 /** What this uses of a server; discord.js's Guild fits it. */

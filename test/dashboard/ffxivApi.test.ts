@@ -1,11 +1,23 @@
-import { ChannelType, PermissionFlagsBits } from 'discord.js';
+import { ChannelType, PermissionFlagsBits, RESTJSONErrorCodes, type MessageCreateOptions } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/dashboard/app.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
-import { __resetForTests } from '../../src/core/database.ts';
+import { __resetForTests, db } from '../../src/core/database.ts';
+import { LiveStreams, SEND_DELAY_MS } from '../../src/dashboard/liveStreams.ts';
+import type { lodestonePage } from '../../src/ffxiv/lodestone/lodestoneSettings.ts';
+import type { LatestNews } from '../../src/ffxiv/lodestone/source.ts';
+import {
+	getNewsSettings,
+	getNewsSubscriptions,
+	pauseNewsSubscription,
+	setModeratorsSeeNews,
+	setNewsLocale,
+	setNewsSubscription,
+} from '../../src/ffxiv/lodestone/storage.ts';
 import { getRecruitSettings, pauseRecruitFollowUps, setRecruitSettings } from '../../src/ffxiv/recruit/storage.ts';
 import { setRoles } from '../settings/roles.ts';
+import { discordError } from '../mocks.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 
 const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
@@ -273,3 +285,473 @@ describe('trial member follow-ups, /api/servers/:guildId/ffxiv/follow-ups (decis
 		expect(getRecruitSettings('g1')).toBeUndefined();
 	});
 });
+
+describe('Lodestone news, /api/servers/:guildId/ffxiv/lodestone (decision 0030)', () => {
+	const lodestonePath = '/api/servers/g1/ffxiv/lodestone';
+	const view = PermissionFlagsBits.ViewChannel;
+	const send = PermissionFlagsBits.SendMessages;
+	const embed = PermissionFlagsBits.EmbedLinks;
+	const mentionEveryone = PermissionFlagsBits.MentionEveryone;
+	const NEWS = '200000000000000011';
+	const PLAIN = '200000000000000012';
+	const ANNOUNCE = '200000000000000013';
+	const READ_ONLY = '200000000000000014';
+	const STAFF = '200000000000000015';
+	const OFFICERS = '300000000000000011';
+	const QUIET = '300000000000000012';
+	const LATEST: LatestNews = {
+		topics: [
+			{ id: 't2', url: 'https://na.finalfantasyxiv.com/lodestone/topics/detail/t2', title: 'Newest', publishedAt: NOW },
+			{
+				id: 't1',
+				url: 'https://na.finalfantasyxiv.com/lodestone/topics/detail/t1',
+				title: 'Older',
+				publishedAt: NOW - 1,
+			},
+		],
+		notices: [],
+		maintenance: [],
+		updates: [],
+		status: [],
+		developers: [],
+	};
+
+	// u-admin and u-mod can post in #news, #plain and #announce (an
+	// announcement channel), only view #read-only, and post with Mention
+	// Everyone in #staff, which u-mod can't see. The bot can post embeds in
+	// #news, post without embeds in #plain, and nothing elsewhere. Officers
+	// allow anyone to mention them; Quiet doesn't. The poller has read NA only.
+	function lodestoneApp(
+		roles: Record<string, string[]> = { 'u-mod': ['r-mod'], 'u-admin': ['r-admin'] },
+		extra: { sendFails?: Record<string, Error>; now?: () => number } = {},
+	) {
+		const mods = {
+			[NEWS]: [view, send],
+			[PLAIN]: [view, send],
+			[ANNOUNCE]: [view, send],
+			[READ_ONLY]: [view],
+		};
+		const admins = { ...mods, [STAFF]: [view, send, mentionEveryone] };
+		const guild = fakeGuild(
+			'g1',
+			'Shrimp Hall',
+			{ 'u-owner': false, 'u-mod': false, 'u-admin': false, 'u-plain': false },
+			{ [NEWS]: 'news', [PLAIN]: 'plain', [ANNOUNCE]: 'announce', [READ_ONLY]: 'read-only', [STAFF]: 'staff' },
+			{
+				ownerId: 'u-owner',
+				roles,
+				serverRoles: {
+					[OFFICERS]: { name: 'Officers', mentionable: true },
+					[QUIET]: 'Quiet',
+					g1: '@everyone',
+				},
+				channelTypes: { [ANNOUNCE]: ChannelType.GuildAnnouncement },
+				botCan: { [NEWS]: [view, send, embed], [PLAIN]: [view, send] },
+				memberCan: { 'u-admin': admins, 'u-mod': mods },
+				...(extra.sendFails && { sendFails: extra.sendFails }),
+			},
+		);
+		const app = createApp({
+			auth,
+			client: fakeClient([guild]),
+			now: extra.now ?? (() => NOW),
+			lodestoneNews: (locale) => (locale === 'na' ? LATEST : undefined),
+		});
+		return { app, guild };
+	}
+
+	const turnOn = (category: string, channelId: string, mentionRoleId: string | null = null) => ({
+		category,
+		channelId,
+		mentionRoleId,
+	});
+	const pageIn = async (response: Response) => (await response.json()) as ReturnType<typeof lodestonePage>;
+	const sentWith = (guild: ReturnType<typeof lodestoneApp>['guild'], channelId: string) =>
+		(guild.channels.cache.get(channelId)!.send as unknown as { mock: { calls: [MessageCreateOptions][] } }).mock.calls;
+
+	it('gives an admin every category off, the region, the toggle, their channels with what the bot lacks, and the roles', async () => {
+		const response = await lodestoneApp().app.request(lodestonePath, { headers: signedIn('u-admin') });
+
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({
+			canEdit: true,
+			locale: 'na',
+			locales: ['na', 'eu', 'fr', 'de', 'jp'],
+			moderatorsSee: false,
+			categories: ['topics', 'notices', 'maintenance', 'updates', 'status', 'developers'].map((category) => ({
+				category,
+				subscription: null,
+			})),
+			channels: [
+				{ id: ANNOUNCE, name: 'announce', botMissing: ['ViewChannel', 'SendMessages', 'EmbedLinks'] },
+				{ id: NEWS, name: 'news', botMissing: [] },
+				{ id: PLAIN, name: 'plain', botMissing: ['EmbedLinks'] },
+				{ id: STAFF, name: 'staff', botMissing: ['ViewChannel', 'SendMessages', 'EmbedLinks'] },
+			],
+			roles: [
+				{ id: OFFICERS, name: 'Officers', mentionable: true },
+				{ id: QUIET, name: 'Quiet', mentionable: false },
+			],
+		});
+	});
+
+	it("answers 404 to a moderator until the admins' toggle is on, then the section read-only, a hidden channel unnamed", async () => {
+		const { app } = lodestoneApp();
+		setNewsSubscription('g1', 'topics', { channelId: NEWS, mentionRoleId: OFFICERS }, NOW);
+		setNewsSubscription('g1', 'notices', { channelId: STAFF, mentionRoleId: null }, NOW);
+		expect((await app.request(lodestonePath, { headers: signedIn('u-mod') })).status).toBe(404);
+
+		setModeratorsSeeNews('g1', true);
+		const response = await app.request(lodestonePath, { headers: signedIn('u-mod') });
+
+		expect(response.status).toBe(200);
+		const page = await pageIn(response);
+		expect(page).toMatchObject({ canEdit: false, moderatorsSee: true, channels: [], roles: [] });
+		expect(page.categories.slice(0, 2)).toEqual([
+			{
+				category: 'topics',
+				subscription: {
+					channel: { state: 'set', id: NEWS, name: 'news', botMissing: [] },
+					mentionRole: { id: OFFICERS, name: 'Officers' },
+					botCanPing: true,
+					paused: null,
+				},
+			},
+			{
+				category: 'notices',
+				subscription: { channel: { state: 'hidden' }, mentionRole: null, botCanPing: true, paused: null },
+			},
+		]);
+	});
+
+	it.each(['u-plain', 'u-mod'])('lets %s change nothing, even with the toggle on', async (userId) => {
+		setModeratorsSeeNews('g1', true);
+		const { app } = lodestoneApp();
+
+		for (const [path, body] of [
+			['/categories', turnOn('topics', NEWS)],
+			['/settings', { locale: 'eu', moderatorsSee: false }],
+			['/test', { category: 'topics' }],
+		] as const) {
+			expect((await app.request(`${lodestonePath}${path}`, post(userId, body))).status).toBe(404);
+		}
+		expect(getNewsSubscriptions('g1')).toEqual([]);
+		expect(getNewsSettings('g1')).toMatchObject({ locale: 'na', moderators_see: 1 });
+	});
+
+	it('turns a category on with its channel and role, answering as GET, and off again', async () => {
+		const { app } = lodestoneApp();
+
+		const on = await app.request(
+			`${lodestonePath}/categories`,
+			post('u-admin', turnOn('maintenance', PLAIN, OFFICERS)),
+		);
+
+		expect(on.status).toBe(200);
+		expect((await pageIn(on)).categories[2]).toEqual({
+			category: 'maintenance',
+			subscription: {
+				channel: { state: 'set', id: PLAIN, name: 'plain', botMissing: ['EmbedLinks'] },
+				mentionRole: { id: OFFICERS, name: 'Officers' },
+				botCanPing: true,
+				paused: null,
+			},
+		});
+		expect(getNewsSubscriptions('g1')).toMatchObject([
+			{ category: 'maintenance', channel_id: PLAIN, mention_role_id: OFFICERS, since: NOW, enabled: 1 },
+		]);
+
+		const off = await app.request(
+			`${lodestonePath}/categories`,
+			post('u-admin', { category: 'maintenance', channelId: null, mentionRoleId: null }),
+		);
+		expect((await pageIn(off)).categories[2]).toEqual({ category: 'maintenance', subscription: null });
+		expect(getNewsSubscriptions('g1')).toEqual([]);
+	});
+
+	it('takes an announcement channel, as the notices channel does', async () => {
+		const response = await lodestoneApp().app.request(
+			`${lodestonePath}/categories`,
+			post('u-admin', turnOn('topics', ANNOUNCE)),
+		);
+		expect(response.status).toBe(200);
+		expect(getNewsSubscriptions('g1')[0]?.channel_id).toBe(ANNOUNCE);
+	});
+
+	it('says why a category was paused, and resumes it from now when saved again', async () => {
+		setNewsSubscription('g1', 'topics', { channelId: NEWS, mentionRoleId: null }, NOW - 60_000);
+		pauseNewsSubscription('g1', 'topics', NEWS, 'missing-permissions');
+		const { app } = lodestoneApp();
+		const paused = await pageIn(await app.request(lodestonePath, { headers: signedIn('u-admin') }));
+		expect(paused.categories[0]!.subscription!.paused).toBe('missing-permissions');
+
+		const saved = await app.request(`${lodestonePath}/categories`, post('u-admin', turnOn('topics', NEWS)));
+
+		expect((await pageIn(saved)).categories[0]!.subscription!.paused).toBeNull();
+		expect(getNewsSubscriptions('g1')[0]).toMatchObject({ enabled: 1, paused_reason: null, since: NOW });
+	});
+
+	it("says a deleted channel is missing, and that the bot can't ping a role no one may mention", async () => {
+		setNewsSubscription('g1', 'topics', { channelId: '200000000000000099', mentionRoleId: null }, NOW);
+		setNewsSubscription('g1', 'notices', { channelId: NEWS, mentionRoleId: QUIET }, NOW);
+		setNewsSubscription('g1', 'updates', { channelId: NEWS, mentionRoleId: '300000000000000099' }, NOW);
+
+		const page = await pageIn(await lodestoneApp().app.request(lodestonePath, { headers: signedIn('u-admin') }));
+
+		expect(page.categories[0]!.subscription!.channel).toEqual({ state: 'missing' });
+		expect(page.categories[1]!.subscription).toMatchObject({
+			mentionRole: { id: QUIET, name: 'Quiet' },
+			botCanPing: false,
+		});
+		expect(page.categories[3]!.subscription).toMatchObject({
+			mentionRole: { id: '300000000000000099', name: null },
+			botCanPing: false,
+		});
+	});
+
+	it('takes a role no one may mention from an admin with Mention Everyone in the channel, and keeps it when another changes nothing', async () => {
+		const { app } = lodestoneApp();
+		expect(
+			(await app.request(`${lodestonePath}/categories`, post('u-admin', turnOn('topics', STAFF, QUIET)))).status,
+		).toBe(200);
+
+		// Here u-mod is an admin without Mention Everyone anywhere, yet may save the category as it is.
+		const other = lodestoneApp({ 'u-admin': ['r-admin'], 'u-mod': ['r-admin'] }).app;
+		setNewsSubscription('g1', 'topics', { channelId: NEWS, mentionRoleId: QUIET }, NOW);
+		expect(
+			(await other.request(`${lodestonePath}/categories`, post('u-mod', turnOn('topics', NEWS, QUIET)))).status,
+		).toBe(200);
+		const moved = await other.request(`${lodestonePath}/categories`, post('u-mod', turnOn('topics', PLAIN, QUIET)));
+		expect(moved.status).toBe(400);
+		expect(await moved.json()).toEqual({ error: 'role-not-pingable' });
+	});
+
+	it.each([
+		["a channel they can't send in", turnOn('topics', READ_ONLY), 'unusable-channel'],
+		["a channel the server doesn't have", turnOn('topics', '200000000000000099'), 'unusable-channel'],
+		["a role the server doesn't have", turnOn('topics', NEWS, '300000000000000099'), 'unknown-role'],
+		['@everyone', turnOn('topics', NEWS, 'g1'), 'invalid'],
+		['a role no one may mention, without Mention Everyone there', turnOn('topics', NEWS, QUIET), 'role-not-pingable'],
+	])('refuses %s, saving nothing', async (_, sent, error) => {
+		const response = await lodestoneApp().app.request(`${lodestonePath}/categories`, post('u-admin', sent));
+
+		expect(response.status).toBe(400);
+		expect(await response.json()).toEqual({ error });
+		expect(getNewsSubscriptions('g1')).toEqual([]);
+	});
+
+	it('refuses bodies that are not a category change, the settings or a test whole', async () => {
+		const { app } = lodestoneApp();
+
+		for (const [path, body] of [
+			['/categories', {}],
+			['/categories', turnOn('news', NEWS)],
+			['/categories', turnOn('topics', 'news')],
+			['/categories', { category: 'topics', channelId: null, mentionRoleId: OFFICERS }],
+			['/settings', { locale: 'us', moderatorsSee: false }],
+			['/settings', { locale: 'na' }],
+			['/settings', { locale: 'na', moderatorsSee: 1 }],
+			['/test', { category: 'everything' }],
+			['/test', 'not json'],
+		] as const) {
+			const response = await app.request(`${lodestonePath}${path}`, post('u-admin', body));
+			expect([path, response.status, await response.json()]).toEqual([path, 400, { error: 'invalid' }]);
+		}
+		expect(getNewsSubscriptions('g1')).toEqual([]);
+		expect(getNewsSettings('g1')).toMatchObject({ locale: 'na', moderators_see: 0 });
+	});
+
+	it("saves the region, restarting the categories from now, and the moderators' toggle", async () => {
+		setNewsSubscription('g1', 'topics', { channelId: NEWS, mentionRoleId: null }, NOW - 60_000);
+
+		const response = await lodestoneApp().app.request(
+			`${lodestonePath}/settings`,
+			post('u-admin', { locale: 'eu', moderatorsSee: true }),
+		);
+
+		expect(await response.json()).toMatchObject({ locale: 'eu', moderatorsSee: true });
+		expect(getNewsSettings('g1')).toMatchObject({ locale: 'eu', moderators_see: 1 });
+		expect(getNewsSubscriptions('g1')[0]?.since).toBe(NOW);
+	});
+
+	it('asks Discord afresh before a change, so an admin who lost the role within the 30 s answer is refused', async () => {
+		const roles: Record<string, string[]> = { 'u-admin': ['r-admin'] };
+		const { app } = lodestoneApp(roles);
+		expect((await app.request(lodestonePath, { headers: signedIn('u-admin') })).status).toBe(200);
+
+		roles['u-admin'] = [];
+		const response = await app.request(`${lodestonePath}/categories`, post('u-admin', turnOn('topics', NEWS)));
+
+		expect(response.status).toBe(404);
+		expect(getNewsSubscriptions('g1')).toEqual([]);
+	});
+
+	describe('the test post', () => {
+		it("sends the category's newest post to its channel, pinging no one, without recording it", async () => {
+			setNewsSubscription('g1', 'topics', { channelId: NEWS, mentionRoleId: OFFICERS }, NOW);
+			const { app, guild } = lodestoneApp();
+
+			const response = await app.request(`${lodestonePath}/test`, post('u-admin', { category: 'topics' }));
+
+			expect(response.status).toBe(200);
+			expect(await response.json()).toMatchObject({ sent: true, canEdit: true });
+			const [message] = sentWith(guild, NEWS)[0]!;
+			expect(message.content).toBeUndefined();
+			expect(message.allowedMentions).toEqual({ parse: [] });
+			expect((message.embeds![0] as { data: { title?: string } }).data.title).toBe('Newest');
+			expect(db.prepare('SELECT COUNT(*) AS n FROM news_deliveries').get()).toEqual({ n: 0 });
+		});
+
+		it('sends one a category a minute, saying how long to wait, and another category meanwhile', async () => {
+			setNewsSubscription('g1', 'topics', { channelId: NEWS, mentionRoleId: null }, NOW);
+			setNewsSubscription('g1', 'notices', { channelId: NEWS, mentionRoleId: null }, NOW);
+			let clock = NOW;
+			const { app, guild } = lodestoneApp(undefined, { now: () => clock });
+			const latest = LATEST.notices;
+			LATEST.notices = [{ ...LATEST.topics[0]!, id: 'n1', title: 'Notice' }];
+			try {
+				expect((await app.request(`${lodestonePath}/test`, post('u-admin', { category: 'topics' }))).status).toBe(200);
+				const again = await app.request(`${lodestonePath}/test`, post('u-admin', { category: 'topics' }));
+				expect(again.status).toBe(429);
+				expect(again.headers.get('Retry-After')).toBe('60');
+				expect(await again.json()).toEqual({ error: 'too-soon' });
+				expect((await app.request(`${lodestonePath}/test`, post('u-admin', { category: 'notices' }))).status).toBe(200);
+
+				clock += 60_000;
+				expect((await app.request(`${lodestonePath}/test`, post('u-admin', { category: 'topics' }))).status).toBe(200);
+				expect(sentWith(guild, NEWS)).toHaveLength(3);
+			} finally {
+				LATEST.notices = latest;
+			}
+		});
+
+		it.each([
+			['a category that is off', () => {}, 400, 'not-subscribed'],
+			[
+				"a channel the admin can't send in",
+				() => setNewsSubscription('g1', 'topics', { channelId: READ_ONLY, mentionRoleId: null }, NOW),
+				400,
+				'unusable-channel',
+			],
+			[
+				'a category the last read had nothing in',
+				() => setNewsSubscription('g1', 'status', { channelId: NEWS, mentionRoleId: null }, NOW),
+				409,
+				'no-news-yet',
+			],
+			[
+				"a region the poller hasn't read since the bot started",
+				() => {
+					setNewsLocale('g1', 'jp', NOW);
+					setNewsSubscription('g1', 'topics', { channelId: NEWS, mentionRoleId: null }, NOW);
+				},
+				409,
+				'no-news-yet',
+			],
+		])('refuses %s, sending nothing', async (_, arrange, status, error) => {
+			arrange();
+			const category = getNewsSubscriptions('g1')[0]?.category ?? 'topics';
+			const { app, guild } = lodestoneApp();
+
+			const response = await app.request(`${lodestonePath}/test`, post('u-admin', { category }));
+
+			expect(response.status).toBe(status);
+			expect(await response.json()).toEqual({ error });
+			expect(sentWith(guild, NEWS)).toHaveLength(0);
+		});
+
+		it('says Discord refused it, without pausing the category', async () => {
+			setNewsSubscription('g1', 'topics', { channelId: PLAIN, mentionRoleId: null }, NOW);
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const { app } = lodestoneApp(undefined, {
+				sendFails: { [PLAIN]: discordError(RESTJSONErrorCodes.MissingPermissions, 403) },
+			});
+
+			const response = await app.request(`${lodestonePath}/test`, post('u-admin', { category: 'topics' }));
+
+			expect(response.status).toBe(400);
+			expect(await response.json()).toEqual({ error: 'refused' });
+			expect(getNewsSubscriptions('g1')[0]?.enabled).toBe(1);
+		});
+	});
+
+	describe('live updates, /events (decision 0020)', () => {
+		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		});
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		const nextPage = async (events: ReturnType<typeof eventsOf>) => {
+			let event = await events.next();
+			while (event !== 'closed' && event.event === 'comment') event = await events.next();
+			return event;
+		};
+		const pageOf = (event: { event: string; data: string } | 'closed') => {
+			if (event === 'closed' || event.event !== 'page') throw new Error(`not a page: ${JSON.stringify(event)}`);
+			return JSON.parse(event.data) as { categories: { subscription: { paused: string | null } | null }[] };
+		};
+
+		it('sends the section as it opens, and again when the poller pauses a category', async () => {
+			setNewsSubscription('g1', 'topics', { channelId: NEWS, mentionRoleId: null }, NOW);
+			const { guild } = lodestoneApp();
+			const app = createApp({ auth, client: fakeClient([guild]), now: () => NOW, streams: new LiveStreams(() => 0.5) });
+			const events = eventsOf(await app.request(`${lodestonePath}/events`, { headers: signedIn('u-admin') }));
+			expect(pageOf(await nextPage(events)).categories[0]?.subscription?.paused).toBeNull();
+
+			pauseNewsSubscription('g1', 'topics', NEWS, 'channel-gone');
+			await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
+
+			expect(pageOf(await nextPage(events)).categories[0]?.subscription?.paused).toBe('channel-gone');
+			await events.cancel();
+		});
+
+		it("doesn't open for a moderator while the toggle is off, and ends one's stream when it's turned off", async () => {
+			const { guild } = lodestoneApp();
+			const app = createApp({ auth, client: fakeClient([guild]), now: () => NOW, streams: new LiveStreams(() => 0.5) });
+			expect((await app.request(`${lodestonePath}/events`, { headers: signedIn('u-mod') })).status).toBe(404);
+
+			setModeratorsSeeNews('g1', true);
+			const events = eventsOf(await app.request(`${lodestonePath}/events`, { headers: signedIn('u-mod') }));
+			await nextPage(events);
+
+			setModeratorsSeeNews('g1', false);
+			await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
+
+			expect(await nextPage(events)).toEqual({ event: 'end', data: JSON.stringify({ reason: 'not-found' }) });
+		});
+	});
+});
+
+/** A server-sent event stream read one event at a time (as automationsApi.test.ts reads them). */
+function eventsOf(response: Response) {
+	const reader = response.body!.getReader();
+	const decoder = new TextDecoder();
+	let buffer = '';
+	return {
+		async next(): Promise<{ event: string; data: string } | 'closed'> {
+			for (;;) {
+				const end = buffer.indexOf('\n\n');
+				if (end >= 0) {
+					const block = buffer.slice(0, end);
+					buffer = buffer.slice(end + 2);
+					if (block.startsWith(':')) return { event: 'comment', data: block.slice(1).trim() };
+					const event = { event: 'message', data: '' };
+					const data: string[] = [];
+					for (const line of block.split('\n')) {
+						const [field, ...rest] = line.split(': ');
+						if (field === 'event') event.event = rest.join(': ');
+						if (field === 'data') data.push(rest.join(': '));
+					}
+					event.data = data.join('\n');
+					return event;
+				}
+				const { value, done } = await reader.read();
+				if (done) return 'closed';
+				buffer += decoder.decode(value, { stream: true });
+			}
+		},
+		cancel: () => reader.cancel(),
+	};
+}

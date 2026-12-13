@@ -27,6 +27,7 @@ import {
 	updateBridgeSettings,
 } from '../../src/minecraft/storage.ts';
 import { addItem, createCollection, joinCollection } from '../../src/collections/storage.ts';
+import { setModeratorsSeeNews } from '../../src/ffxiv/lodestone/storage.ts';
 import { fakeClient, fakeGuild, type FakeGuildPeople } from './fakeGuilds.ts';
 import { fakePairing } from './fakePairing.ts';
 import type { BridgePairing, PairAnswer } from '../../src/minecraft/dashboardPairing.ts';
@@ -1986,27 +1987,37 @@ describe('route access', () => {
 	// duplicate and the edit renames it to itself; in the by-right walk it's
 	// Fox, so Kirin is added and Fox renamed to it.
 	const apiBody = (path: string, itemId = 1) =>
-		path.includes('/automations')
-			? path.endsWith('/enabled')
-				? JSON.stringify({ enabled: false })
-				: path.endsWith('/delete')
-					? '{}'
-					: JSON.stringify({ name: 'Welcome back', spec: WELCOME_SPEC })
-			: path.endsWith('/items')
-				? JSON.stringify({ name: 'Kirin', category: 'Trials' })
-				: path.endsWith('/items/edit')
-					? JSON.stringify({ item: itemId, name: 'Kirin' })
-					: path.endsWith('/items/remove')
-						? JSON.stringify({ items: [itemId] })
-						: path.endsWith('/collections') || path.endsWith('/rename')
-							? JSON.stringify({ name: 'Mounts' })
-							: path.endsWith('/settings')
-								? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
-								: path.endsWith('/notices-channel')
-									? JSON.stringify({ channelId: null })
-									: path.endsWith('/ffxiv/follow-ups')
-										? JSON.stringify({ channelId: '100000000000000001', pingRoleId: null, followUpDays: 30 })
-										: JSON.stringify({ obtained: [itemId], missing: [] });
+		path.includes('/ffxiv/lodestone/')
+			? lodestoneBody(path)
+			: path.includes('/automations')
+				? path.endsWith('/enabled')
+					? JSON.stringify({ enabled: false })
+					: path.endsWith('/delete')
+						? '{}'
+						: JSON.stringify({ name: 'Welcome back', spec: WELCOME_SPEC })
+				: path.endsWith('/items')
+					? JSON.stringify({ name: 'Kirin', category: 'Trials' })
+					: path.endsWith('/items/edit')
+						? JSON.stringify({ item: itemId, name: 'Kirin' })
+						: path.endsWith('/items/remove')
+							? JSON.stringify({ items: [itemId] })
+							: path.endsWith('/collections') || path.endsWith('/rename')
+								? JSON.stringify({ name: 'Mounts' })
+								: path.endsWith('/settings')
+									? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
+									: path.endsWith('/notices-channel')
+										? JSON.stringify({ channelId: null })
+										: path.endsWith('/ffxiv/follow-ups')
+											? JSON.stringify({ channelId: '100000000000000001', pingRoleId: null, followUpDays: 30 })
+											: JSON.stringify({ obtained: [itemId], missing: [] });
+	// A category turned off, the region and toggle as they are, and a test
+	// post of a category the server hasn't turned on.
+	const lodestoneBody = (path: string) =>
+		path.endsWith('/categories')
+			? JSON.stringify({ category: 'topics', channelId: null, mentionRoleId: null })
+			: path.endsWith('/settings')
+				? JSON.stringify({ locale: 'na', moderatorsSee: true })
+				: JSON.stringify({ category: 'topics' });
 	const json = (method: string, headers: Record<string, string> = {}, body = '{"obtained":[1],"missing":[]}') =>
 		method === 'GET'
 			? { method, headers }
@@ -2196,6 +2207,8 @@ describe('route access', () => {
 		'POST /api/servers/:guildId/automations/:automationId': 400,
 		// The follow-ups' channel isn't one of the fake server's; ffxivApi.test.ts saves one.
 		'POST /api/servers/:guildId/ffxiv/follow-ups': 400,
+		// The test post's category isn't turned on; ffxivApi.test.ts sends one.
+		'POST /api/servers/:guildId/ffxiv/lodestone/test': 400,
 		'POST /api/servers/:guildId/collections/:collectionId/members/entries': 400,
 		'POST /api/servers/:guildId/collections/:collectionId/members/remove': 400,
 	};
@@ -2252,12 +2265,17 @@ describe('route access', () => {
 			'POST /api/servers/:guildId/automations/:automationId': 400,
 			// Reached, not the guard's 404: the follow-ups' channel isn't the fake server's.
 			'POST /api/servers/:guildId/ffxiv/follow-ups': 400,
+			// Reached, not the guard's 404: the test post's category isn't turned on.
+			'POST /api/servers/:guildId/ffxiv/lodestone/test': 400,
 		};
 		const guarded = declared.filter((entry): entry is [string, keyof typeof levels] => entry[1] in levels);
 
 		it.each(guarded)('answers %s only to a user with its right (%s)', async (route, level) => {
 			setRoles('g1', { admin: ['r-mc'] });
 			setRoles('g1', { moderator: ['r-mod'] });
+			// The Lodestone section's moderators see it only with the admins'
+			// toggle on; ffxivApi.test.ts checks the 404 without it.
+			setModeratorsSeeNews('g1', true);
 			const bridge = testBridge({
 				now: NOW,
 				chat: { channelId: 'c1', webhookId: 'w1', token: 't' },
