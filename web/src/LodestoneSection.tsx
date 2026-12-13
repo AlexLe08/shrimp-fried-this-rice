@@ -332,9 +332,21 @@ export function LodestoneSection({
 		shownEvents.kinds.length !== savedEvents.kinds.length ||
 		shownEvents.kinds.some((kind) => !savedEvents.kinds.includes(kind));
 	// The bot takes the data-center kind only with a data center, as it means the server's own.
-	const eventsValid = !shownEvents.kinds.includes('data-center') || shownEvents.dataCenter !== null;
+	// Why the form can't be saved as it is: events on with nothing to make
+	// them for, or the data-center kind without a data center.
+	const eventsHint = !shownEvents.on
+		? null
+		: shownEvents.kinds.length === 0
+			? 'Tick at least one kind, or turn events off.'
+			: shownEvents.kinds.includes('data-center') && shownEvents.dataCenter === null
+				? 'Choose your data center to tick its kind.'
+				: null;
+	const editEvents = (next: { on: boolean; kinds: EventKind[]; dataCenter: string | null }) => {
+		setEvents(next);
+		setSaid(null);
+	};
 	const tick = (kind: EventKind, ticked: boolean) =>
-		setEvents({
+		editEvents({
 			...shownEvents,
 			kinds: ticked ? [...shownEvents.kinds, kind] : shownEvents.kinds.filter((other) => other !== kind),
 		});
@@ -343,7 +355,8 @@ export function LodestoneSection({
 		if (await act('events', () => saveEvents(guildId, shownEvents, fetchFn), 'Saved.')) setEvents(null);
 	};
 	const maintenanceOn = section.categories.some(
-		(entry) => entry.category === 'maintenance' && entry.subscription !== null,
+		// A paused one is sent nothing, so it makes no events either.
+		(entry) => entry.category === 'maintenance' && entry.subscription !== null && !entry.subscription.paused,
 	);
 
 	const saidFor = (about: About) => (
@@ -489,7 +502,7 @@ export function LodestoneSection({
 									},
 								]
 							: []),
-						...(section.events.botCanCreate === false
+						...(section.events.on && section.events.botCanCreate === false
 							? [
 									{
 										text: 'The bot lacks Create Events in this server: give it in Discord, or no event is made.',
@@ -513,7 +526,7 @@ export function LodestoneSection({
 							<input
 								type="checkbox"
 								checked={shownEvents.on}
-								onChange={(event) => setEvents({ ...shownEvents, on: event.target.checked })}
+								onChange={(event) => editEvents({ ...shownEvents, on: event.target.checked })}
 							/>{' '}
 							Make Discord events for maintenance
 						</label>
@@ -533,7 +546,7 @@ export function LodestoneSection({
 								Your data center{' '}
 								<select
 									value={shownEvents.dataCenter ?? ''}
-									onChange={(event) => setEvents({ ...shownEvents, dataCenter: event.target.value || null })}
+									onChange={(event) => editEvents({ ...shownEvents, dataCenter: event.target.value || null })}
 								>
 									<option value="">None chosen</option>
 									{section.events.dataCenters.map((name) => (
@@ -544,23 +557,31 @@ export function LodestoneSection({
 								</select>
 							</label>
 						</fieldset>
-						{!eventsValid && <p className="hint">Choose your data center to tick its kind.</p>}
-						<button type="submit" disabled={busy !== null || !eventsChanged || !eventsValid}>
+						<p id="lodestone-events-hint" className="hint" aria-live="polite">
+							{eventsHint ?? ''}
+						</p>
+						<button
+							type="submit"
+							aria-describedby="lodestone-events-hint"
+							disabled={busy !== null || !eventsChanged || eventsHint !== null}
+						>
 							{busy === 'events' ? 'Saving…' : 'Save events'}
 						</button>
 						{saidFor('events')}
 					</form>
 				) : (
 					<p>
-						{section.events.on
-							? `On, for: ${section.events.kinds
-									.map((kind) =>
-										kind === 'data-center' && section.events.dataCenter
-											? `the ${section.events.dataCenter} data center`
-											: KIND_LABELS[kind],
-									)
-									.join('; ')}.`
-							: 'Off.'}
+						{section.events.on && section.events.kinds.length === 0
+							? 'On, but for no kind of maintenance, so none gets an event.'
+							: section.events.on
+								? `On, for: ${section.events.kinds
+										.map((kind) =>
+											kind === 'data-center' && section.events.dataCenter
+												? `the ${section.events.dataCenter} data center`
+												: KIND_LABELS[kind],
+										)
+										.join('; ')}.`
+								: 'Off.'}
 					</p>
 				)}
 			</fieldset>

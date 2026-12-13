@@ -338,6 +338,39 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 			expect(within(events()).queryByText(/^The bot lacks Create Events/)).toBeNull();
 		});
 
+		it("keeps the kinds out of reach while events are off, and won't save them on with none ticked", async () => {
+			await renderSection();
+			await send(section());
+			const kinds = within(events()).getByRole<HTMLFieldSetElement>('group', { name: 'For these kinds' });
+			expect(kinds.disabled).toBe(true);
+
+			fireEvent.click(within(events()).getByRole('checkbox', { name: 'Make Discord events for maintenance' }));
+			expect(kinds.disabled).toBe(false);
+			fireEvent.click(
+				within(events()).getByRole('checkbox', { name: 'All Worlds, and emergencies naming no data center' }),
+			);
+
+			expect(within(events()).getByText('Tick at least one kind, or turn events off.')).toBeTruthy();
+			expect(within(events()).getByRole<HTMLButtonElement>('button', { name: 'Save events' }).disabled).toBe(true);
+		});
+
+		it('says a refused save beside the events, and warns of Create Events only once they are on', async () => {
+			await renderSection([{ status: 404, body: { error: 'not-found' } }]);
+			await send(section({}, { events: { ...EVENTS_OFF, botCanCreate: false } }));
+			expect(within(events()).queryByText(/^The bot lacks Create Events/)).toBeNull();
+
+			fireEvent.click(within(events()).getByRole('checkbox', { name: 'Make Discord events for maintenance' }));
+			fireEvent.click(within(events()).getByRole('button', { name: 'Save events' }));
+
+			expect(await within(events()).findByText(/^The bot couldn't check your permissions/)).toBeTruthy();
+		});
+
+		it('says a paused Maintenance makes no events', async () => {
+			await renderSection();
+			await send(section({ maintenance: inNews({ paused: 'channel-gone' }) }, { events: { ...EVENTS_OFF, on: true } }));
+			expect(within(events()).getByText(/turn on Maintenance above too\.$/)).toBeTruthy();
+		});
+
 		it('shows a moderator what is on, with no controls', async () => {
 			await renderSection();
 			await send(
@@ -358,6 +391,17 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 				),
 			).toBeTruthy();
 			expect(within(events()).queryByRole('checkbox')).toBeNull();
+		});
+
+		it('tells a moderator when events are off, or on for no kind', async () => {
+			await renderSection();
+			await send(section({}, { canEdit: false, channels: [], roles: [] }));
+			expect(within(events()).getByText('Off.')).toBeTruthy();
+
+			await send(
+				section({}, { canEdit: false, channels: [], roles: [], events: { ...EVENTS_OFF, on: true, kinds: [] } }),
+			);
+			expect(within(events()).getByText('On, but for no kind of maintenance, so none gets an event.')).toBeTruthy();
 		});
 	});
 });
