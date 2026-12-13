@@ -43,7 +43,7 @@ each new item to the servers following its category. For maintenance
 posts with usable times (`na` and `eu`), it creates and edits Discord
 scheduled events (C3), as Track C's rules have it.
 
-**Why:** TODO(Alex)
+**Why:** As a longtime FFXIV player, I've been wanting to post Lodestone maintenances as Discord event equivalents so that my members can easily be reminded of maintenance times from there rather than having to navigate to the Lodestone site to find it. A Discord event would simply show that there's a maintenance and when, not much detail is needed otherwise for such a notice.
 
 ## Consequences
 
@@ -63,6 +63,15 @@ scheduled events (C3), as Track C's rules have it.
   `https` links and well-formed items, and the posts allow no mention
   but the server's chosen role.
 - Scheduled events (C3) add Create Events to the invite permissions and
-  a table of events the bot made, and count against a server's 100.
+  a table of events the bot made, and take slots from a server's 100
+  scheduled or active events. Few, and briefly: an event stops counting
+  once its window ends, and NA's last 20 maintenance posts (2026-10-21 to
+  2026-12-08) never had more than three windows open at once, follow-ups
+  sharing their maintenance's event. They're opt-in too: off until an
+  admin turns them on in the FFXIV page's Lodestone section, where they
+  also choose which kinds of maintenance get one (All Worlds, their data
+  center, the Lodestone, the companion app, the Mog Station, and so on).
+  Every maintenance post is still sent, whichever kinds they choose, and
+  a server already at 100 gets the post without its event.
 - Revisit if Lodestone News misses posts often (the Atom feed as a
   second source), changes its terms, or Square Enix offers an API.
