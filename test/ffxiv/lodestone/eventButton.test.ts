@@ -443,8 +443,12 @@ describe('Fix times and Remove event, on a post whose event the bot made (auto)'
 		await onRemoveEventConfirm(again as unknown as ButtonInteraction);
 		expect(again.guild.scheduledEvents.delete).not.toHaveBeenCalled();
 		expect(again.editReply).toHaveBeenCalledWith(
-			expect.objectContaining({ content: "This post's event was removed." }),
+			expect.objectContaining({
+				content: "This post's event was removed. The post has its Create event button again.",
+			}),
 		);
+		// A press on the post's leftover buttons puts its Create event button back.
+		expect(again.channel.messages.edit).toHaveBeenCalledOnce();
 	});
 
 	it('refuses a confirmation from someone with only Create Events', async () => {

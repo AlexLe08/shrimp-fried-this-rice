@@ -363,7 +363,13 @@ async function autoEventOf(
 	const post = deliveredPost(guildId, messageId);
 	if (!post) return "The bot no longer has this post's details, so it can't change its event.";
 	const event = autoEventFor(guildId, post.locale, post.news_id);
-	if (!event) return "This post's event was removed.";
+	if (!event) {
+		// Removed, or deleted in Discord and marked as it went (decision
+		// 0033): the post still shows Fix times and Remove event, which have
+		// nothing left to change.
+		await giveBackCreateButton(interaction, messageId);
+		return "This post's event was removed. The post has its Create event button again.";
+	}
 	if (!askDiscord) return { guildId, post, event };
 	try {
 		await interaction.guild?.scheduledEvents.fetch(event.event_id);

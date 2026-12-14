@@ -12,6 +12,10 @@ import { GatewayIntentBits, Options, Partials, type ClientOptions } from 'discor
 // sends it with every server, and the member cache isn't limited.
 // Message Content and Server Members are privileged: an app without them
 // switched on in the Developer Portal is refused at login (gatewayClose.ts).
+// GuildScheduledEvents, not privileged, tells it of an event deleted in
+// Discord, so one the bot made from a Lodestone post is marked at once
+// (decision 0033); the partial brings a deletion for an event discord.js
+// hasn't cached, which the deletion's payload, the whole event, describes.
 //
 // No message is cached: by default discord.js keeps the last 200 of every
 // channel, which with these intents would hold recent chat from every server
@@ -24,7 +28,8 @@ export const clientOptions: ClientOptions = {
 		GatewayIntentBits.GuildMessages,
 		GatewayIntentBits.MessageContent,
 		GatewayIntentBits.GuildMembers,
+		GatewayIntentBits.GuildScheduledEvents,
 	],
-	partials: [Partials.GuildMember],
+	partials: [Partials.GuildMember, Partials.GuildScheduledEvent],
 	makeCache: Options.cacheWithLimits({ ...Options.DefaultMakeCacheSettings, MessageManager: 0 }),
 };
