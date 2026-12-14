@@ -7,8 +7,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-14 by claude
 - Issue: none
-- Branch: `claude/docs-threat-model-automations`, docs only, from the owner's weekly
-  status report (2026-12-07 to 12-14): decision 0034, the threat model and limits of 0028's automations, stacked on 0033's branch; Proposed, the Why left
+- Branch: `claude/docs-threat-model-lodestone`, docs only, from the owner's weekly
+  status report (2026-12-07 to 12-14): decision 0035, the threat model of the Lodestone sources, stacked on 0034's branch; Proposed, the Why left
   for the owner. The PR waits on the owner.
 - Done: #208, C5a (post bodies and their times from the Atom feeds),
   the last change on `main`.
@@ -19,4 +19,4 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   follow-ups section live.
 - Open questions: which
   `/collectionadmin` subcommands go dashboard-only (the roadmap's Later
-  list); decision 0033's residual risks and 0034's open questions.
+  list); decision 0033's residual risks, 0034's open questions, and which of 0035's gaps come before C5b.
