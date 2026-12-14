@@ -1,6 +1,6 @@
 # 0032: Announcement events from times read in the official Lodestone feed
 
-Status: Proposed · 2026-12-13
+Status: Accepted · 2026-12-14
 
 ## Context
 

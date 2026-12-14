@@ -2046,7 +2046,7 @@ Later item), not a follow-up.
   get the button (a region whose titles the bot doesn't read, neither
   Topics nor Notices on). Not tried live.
 - **Reading an announcement's times from its post** (2026-12-13, C5a of
-  [`plans/ffxiv-page.md`](plans/ffxiv-page.md), decision 0032 proposed).
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md), decision 0032 accepted).
   `ffxiv/lodestone/lodestoneFeed.ts` reads post bodies from Square
   Enix's own Atom feeds, without an XML parser, matched to the news by
   URL; `announcementTimes.ts` reads the one time, or the one range, an

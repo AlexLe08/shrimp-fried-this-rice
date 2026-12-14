@@ -412,7 +412,7 @@ and `docs/status.md`, and has a Deploys line.
    C5a, reading an announcement's times from its post (the Atom feed's
    reader and the times' reader, nothing calling them; restarts the
    bot), C5b, `auto` mode's bot side (restarts the bot), and C5c, its
-   switch on the page (publishes the site). Decision 0032 proposed in
+   switch on the page (publishes the site). Decision 0032 (accepted 2026-12-14) in
    C5a, for the second outside host and the reading rules. What C5a
    settled, from the NA and EU topics saved (a new EU fixture,
    2026-12-13):
