@@ -26,6 +26,7 @@ import type { LatestNews } from '../../../src/ffxiv/lodestone/source.ts';
 import {
 	autoEventCounts,
 	autoEventFor,
+	dismissNewsEvent,
 	recordDelivery,
 	recordLatestNews,
 	recordNewsEvent,
@@ -443,8 +444,70 @@ describe('Fix times and Remove event, on a post whose event the bot made (auto)'
 		await onRemoveEventConfirm(again as unknown as ButtonInteraction);
 		expect(again.guild.scheduledEvents.delete).not.toHaveBeenCalled();
 		expect(again.editReply).toHaveBeenCalledWith(
-			expect.objectContaining({ content: "This post's event was removed." }),
+			expect.objectContaining({
+				content: "This post's event was removed. The post has its Create event button again.",
+			}),
 		);
+		// A stale confirmation puts the button back again, harmlessly.
+		expectCreateButtonBack(again);
+	});
+
+	describe('once the event is gone (removed, or deleted in Discord and marked by the gateway)', () => {
+		beforeEach(() => {
+			dismissNewsEvent('g1', 'a1');
+		});
+
+		it("answers Fix times at once by putting the post's Create event button back, then says why", async () => {
+			const click = Object.assign(press(), { update: vi.fn(), followUp: vi.fn() });
+			await onFixEventButton(click as unknown as ButtonInteraction);
+			expect(click.showModal).not.toHaveBeenCalled();
+			// The press's own answer, on the post it came from: no second call to Discord first.
+			const update = click.update.mock.calls[0]![0] as {
+				components: { toJSON(): { components: { custom_id: string }[] } }[];
+			};
+			expect(update.components[0]!.toJSON().components[0]!.custom_id).toBe('lodestone-event');
+			expect(click.channel.messages.edit).not.toHaveBeenCalled();
+			expect(click.followUp).toHaveBeenCalledWith(
+				expect.objectContaining({
+					content: "This post's event was removed. The post has its Create event button again.",
+					flags: MessageFlags.Ephemeral,
+				}),
+			);
+		});
+
+		it.each([
+			['Remove event', (click: ReturnType<typeof press>) => onRemoveEventButton(click as unknown as ButtonInteraction)],
+			[
+				"Fix times's form",
+				(click: ReturnType<typeof press>) => onFixEventModal(click as unknown as ModalSubmitInteraction),
+			],
+		])('puts the button back from %s, already deferred', async (_, handle) => {
+			const click = press(`${FIX_EVENT_MODAL}msg1`);
+			await handle(click);
+			expectCreateButtonBack(click);
+			expect(editedWith(click)).toBe("This post's event was removed. The post has its Create event button again.");
+			expect(click.guild.scheduledEvents.edit).not.toHaveBeenCalled();
+		});
+
+		it('leaves the button off a post a member has since made another event for', async () => {
+			recordNewsEvent({
+				guild_id: 'g1',
+				event_id: 'm1',
+				locale: 'na',
+				news_id: 't1',
+				title_stem: 's',
+				starts_at: STARTS,
+				ends_at: ENDS,
+				created_at: NOW,
+				origin: 'manual',
+			});
+			const confirm = press(`${REMOVE_EVENT_CONFIRM}msg1`);
+			await onRemoveEventConfirm(confirm as unknown as ButtonInteraction);
+			expect(confirm.channel.messages.edit).not.toHaveBeenCalled();
+			expect(confirm.editReply).toHaveBeenCalledWith(
+				expect.objectContaining({ content: "This post's event was removed." }),
+			);
+		});
 	});
 
 	it('refuses a confirmation from someone with only Create Events', async () => {

@@ -514,6 +514,21 @@ export function moveNewsEvent(guildId: string, eventId: string, window: NewsWind
 	);
 }
 
+/**
+ * An event Discord says was deleted, marked only while it hadn't ended: a
+ * deletion after its end is Discord's housekeeping, not a member removing
+ * it, and mustn't count as removed on the FFXIV page.
+ */
+export function dismissDeletedNewsEvent(guildId: string, eventId: string, now: number): void {
+	const changed =
+		db
+			.prepare(
+				'UPDATE news_events SET dismissed = 1 WHERE guild_id = ? AND event_id = ? AND dismissed = 0 AND ends_at > ?',
+			)
+			.run(guildId, eventId, now).changes > 0;
+	told(guildId, changed, undefined);
+}
+
 export function dismissNewsEvent(guildId: string, eventId: string): void {
 	const changed =
 		db

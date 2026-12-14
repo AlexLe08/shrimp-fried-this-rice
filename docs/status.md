@@ -7,21 +7,22 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-14 by claude
 - Issue: none
-- Branch: `claude/feat-lodestone-auto-events`, C5b of
-  `docs/plans/ffxiv-page.md`: migration 17, `ffxiv/lodestone/autoEvents.ts`,
-  the poller asking the Atom feed once per feed per read, the Fix times
-  and Remove event buttons, the announcements route taking `auto` and
-  the section's `autoEvents` counts. README, roadmap and plan updated;
-  reviewed (Manage Events for Fix times and Remove event, one event per
-  post between the bot and a member's form, the counts' 90 days, the
-  auto path's failures tested). The PR waits on the owner.
-- Done: #208, C5a (reading an announcement's times from its post), the
-  last change on `main`.
+- Branch: `claude/feat-scheduled-events-intent`, based on
+  `claude/feat-lodestone-auto-events` (#209, C5b, not merged yet): the
+  Guild Scheduled Events intent with its partial (`core/clientOptions.ts`),
+  `ffxiv/events/guildScheduledEventDelete.ts` marking the bot's events
+  dismissed as they're deleted, and a post's leftover Fix times and
+  Remove event putting its Create event button back. Decision 0033,
+  the owner's Why, accepted. README, roadmap and plan updated.
+  Reviewed (Fix times answering within 3 s, no button back on a post
+  with a member's event, a deletion after the end not counted). The PR
+  is based on #209's branch.
+- Done: #208, C5a, the last change on `main`; #209, C5b, waits on the
+  owner.
 - Next: C5c, the `auto` switch and the counts on the FFXIV page, once
   C5b merges, branch `claude/feat-lodestone-auto-page`. The owner tries
   maintenance events and the buttons live on the dev server meanwhile.
   F2 whenever the owner has tried the follow-ups section live.
-- Open questions: whether to add the Guild Scheduled Events intent, so
-  events deleted in Discord are counted at once (the plan's C5b entry);
-  which `/collectionadmin` subcommands go dashboard-only (the roadmap's
-  Later list).
+- Open questions: which
+  `/collectionadmin` subcommands go dashboard-only (the roadmap's Later
+  list).
