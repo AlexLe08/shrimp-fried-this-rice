@@ -9,6 +9,7 @@ import {
 	lastRead,
 	lodestoneNewsCheck,
 	nextFetchAfter,
+	type BodySource,
 } from '../../../src/ffxiv/lodestone/poller.ts';
 import type { LatestNews, Locale, NewsItem, NewsSource } from '../../../src/ffxiv/lodestone/source.ts';
 import {
@@ -372,5 +373,143 @@ describe('Lodestone news check', () => {
 		answers.na = news({ topics: [{ ...item('p', START + 3), title: 'Crucible Rankings Season 3 Commences!' }] });
 		await advanceTo(12, 18);
 		expect(sent(channel)[2]!.components).toBeUndefined();
+	});
+});
+
+describe('automatic events from announcements (auto)', () => {
+	const LIVE = 'Letter from the Producer LIVE Part XCV Airs Friday, January 8!';
+	const LIVE_AT = Date.UTC(2027, 0, 8, 11, 0);
+	const BODY =
+		'Letter from the Producer LIVE Part XCV is scheduled to begin on Friday, January 8, 2027 at 3:00 a.m. (PST).';
+
+	// A server's channel, whose sent posts can be edited, and its events.
+	function server(id: string) {
+		const channel = createMockChannel();
+		const edit = vi.fn().mockResolvedValue({});
+		channel.send.mockResolvedValue({ id: `${id}-msg`, edit });
+		const create = vi.fn().mockResolvedValue({ id: `${id}-event` });
+		return { channel, edit, guild: { scheduledEvents: { create, edit: vi.fn() } } };
+	}
+
+	function bodiesOf(entries: Record<string, string>) {
+		return vi.fn<BodySource>(async () => new Map(Object.entries(entries)));
+	}
+
+	async function postLive(client: ReturnType<typeof newsClient>, bodies: BodySource) {
+		startScheduler([lodestoneNewsCheck(client, source, bodies)]);
+		await advanceTo(12, 1);
+		answers.na = news({ topics: [{ ...item('live'), title: LIVE }] });
+		await advanceTo(12, 8);
+	}
+
+	const liveKey = item('live').url;
+
+	it('makes the event from the times in the post, swapping its button for the event, Fix times and Remove event', async () => {
+		const g1 = server('g1');
+		const g2 = server('g2');
+		const g3 = server('g3');
+		for (const id of ['g1', 'g2', 'g3']) subscribe(id);
+		setAnnouncementEvents('g1', 'auto');
+		setAnnouncementEvents('g2', 'auto');
+		const client = newsClient(
+			{ channels: { 'g1-channel': g1.channel, 'g2-channel': g2.channel, 'g3-channel': g3.channel } },
+			{ g1: g1.guild, g2: g2.guild, g3: g3.guild },
+		);
+		const bodies = bodiesOf({ [liveKey]: BODY });
+		await postLive(client, bodies);
+
+		// Sent with the Create event button first, as in manual.
+		expect(sent(g1.channel)[0]!.components).toHaveLength(1);
+		expect(g1.guild.scheduledEvents.create).toHaveBeenCalledWith(
+			expect.objectContaining({
+				name: LIVE,
+				scheduledStartTime: LIVE_AT,
+				scheduledEndTime: LIVE_AT + 60 * 60_000,
+				description: expect.stringContaining('Made automatically from the times in this Lodestone post'),
+			}),
+		);
+		const row = (
+			g1.edit.mock.calls[0]![0] as { components: { toJSON(): { components: unknown[] } }[] }
+		).components[0]!.toJSON();
+		expect(row.components).toMatchObject([
+			{ label: 'Event', url: 'https://discord.com/events/g1/g1-event' },
+			{ label: 'Fix times', custom_id: 'lodestone-event-fix' },
+			{ label: 'Remove event', custom_id: 'lodestone-event-remove' },
+		]);
+		expect(
+			db.prepare("SELECT guild_id, event_id, starts_at FROM news_events WHERE origin = 'auto' ORDER BY guild_id").all(),
+		).toEqual([
+			{ guild_id: 'g1', event_id: 'g1-event', starts_at: LIVE_AT },
+			{ guild_id: 'g2', event_id: 'g2-event', starts_at: LIVE_AT },
+		]);
+		// One request for the topics feed, however many servers are in auto; none for g3, in manual.
+		expect(bodies).toHaveBeenCalledOnce();
+		expect(bodies).toHaveBeenCalledWith('na', 'topics', expect.any(AbortSignal));
+		expect(g3.guild.scheduledEvents.create).not.toHaveBeenCalled();
+		expect(g3.edit).not.toHaveBeenCalled();
+	});
+
+	it('asks no feed while no server is in auto, or for a post that looks undated', async () => {
+		const g1 = server('g1');
+		subscribe('g1');
+		const bodies = bodiesOf({});
+		startScheduler([
+			lodestoneNewsCheck(newsClient({ channels: { 'g1-channel': g1.channel } }, { g1: g1.guild }), source, bodies),
+		]);
+		await advanceTo(12, 1);
+		answers.na = news({ topics: [{ ...item('live'), title: LIVE }] });
+		await advanceTo(12, 8);
+		setAnnouncementEvents('g1', 'auto');
+		answers.na = news({ topics: [item('plain', START + 1), { ...item('live'), title: LIVE }] });
+		await advanceTo(12, 18);
+		expect(g1.channel.send).toHaveBeenCalledTimes(2);
+		expect(bodies).not.toHaveBeenCalled();
+	});
+
+	it('leaves the button where the times are unsure, the post is not in the feed, or the feed fails', async () => {
+		const g1 = server('g1');
+		subscribe('g1');
+		setAnnouncementEvents('g1', 'auto');
+		const client = newsClient({ channels: { 'g1-channel': g1.channel } }, { g1: g1.guild });
+		const bodies = vi
+			.fn<BodySource>()
+			.mockResolvedValueOnce(
+				new Map([
+					[
+						liveKey,
+						'Season 2 starts Friday, January 8, 2027 at 3:00 a.m. (PST) and ends Friday, January 8, 2027 at 5:00 a.m. (PST).',
+					],
+				]),
+			)
+			.mockResolvedValueOnce(new Map())
+			.mockRejectedValueOnce(new Error('HTTP 503'));
+		startScheduler([lodestoneNewsCheck(client, source, bodies)]);
+		await advanceTo(12, 1);
+		for (const [i, minutes] of [8, 18, 28].entries()) {
+			answers.na = news({ topics: [{ ...item(`live${i}`, START + i), url: liveKey, title: LIVE }] });
+			await advanceTo(12, minutes);
+		}
+		expect(g1.channel.send).toHaveBeenCalledTimes(3);
+		expect(bodies).toHaveBeenCalledTimes(3);
+		expect(g1.guild.scheduledEvents.create).not.toHaveBeenCalled();
+		expect(g1.edit).not.toHaveBeenCalled();
+		expect(console.error).toHaveBeenCalledWith(
+			'Lodestone: reading the feed for post bodies failed:',
+			expect.any(Error),
+		);
+	});
+
+	it('leaves the button when Discord refuses the event', async () => {
+		const g1 = server('g1');
+		g1.guild.scheduledEvents.create.mockRejectedValue(discordError(RESTJSONErrorCodes.MissingPermissions, 403));
+		subscribe('g1');
+		setAnnouncementEvents('g1', 'auto');
+		await postLive(
+			newsClient({ channels: { 'g1-channel': g1.channel } }, { g1: g1.guild }),
+			bodiesOf({ [liveKey]: BODY }),
+		);
+		expect(g1.guild.scheduledEvents.create).toHaveBeenCalledOnce();
+		expect(g1.edit).not.toHaveBeenCalled();
+		expect(db.prepare('SELECT COUNT(*) AS n FROM news_events').get()).toEqual({ n: 0 });
 	});
 });

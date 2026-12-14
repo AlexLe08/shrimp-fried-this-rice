@@ -56,3 +56,21 @@ export function parseZonedTime(text: string, zone: string): number | null {
 	const fits = [wall - before, wall - after].filter((at) => offsetAt(at, zone) === wall - at);
 	return fits.length > 0 ? Math.min(...fits) : wall - before;
 }
+
+/**
+ * An instant as `YYYY-MM-DD HH:MM` (24-hour) in `zone`, as `parseZonedTime`
+ * reads it back: so a form can open with an event's times already in it.
+ */
+export function formatZonedTime(at: number, zone: string): string {
+	const parts = new Intl.DateTimeFormat('en-US', {
+		timeZone: zone,
+		hourCycle: 'h23',
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit',
+		hour: '2-digit',
+		minute: '2-digit',
+	}).formatToParts(at);
+	const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+	return `${part('year')}-${part('month')}-${part('day')} ${part('hour')}:${part('minute')}`;
+}

@@ -2,11 +2,13 @@ import { RESTJSONErrorCodes, type MessageCreateOptions } from 'discord.js';
 import { isRefusedByDiscord } from '../../core/discord.ts';
 import type { ScheduledCheck } from '../../core/scheduler.ts';
 import { isDatedAnnouncement } from './announcements.ts';
+import { autoAnnouncementEvent, type PostedMessage } from './autoEvents.ts';
+import { feedOf, postBodies, postKey, type Feed } from './lodestoneFeed.ts';
 import { lodestoneNews } from './lodestoneNews.ts';
 import { maintenanceEvent, type EventsClient } from './maintenanceEvents.ts';
 import { newsMessage } from './newsEmbed.ts';
 import { notifyNewsPosted } from './newsEvents.ts';
-import type { LatestNews, Locale, NewsItem, NewsSource } from './source.ts';
+import type { Category, LatestNews, Locale, NewsItem, NewsSource } from './source.ts';
 import {
 	announcementModeOf,
 	getNewsSettings,
@@ -28,7 +30,7 @@ export interface NewsClient extends EventsClient {
 }
 
 interface Sendable {
-	send(options: MessageCreateOptions): Promise<{ id: string }>;
+	send(options: MessageCreateOptions): Promise<PostedMessage>;
 }
 
 interface NewsChannel {
@@ -53,7 +55,14 @@ export function nextFetchAfter(now: number): number {
  * minute; it reads only at its own times, starting with the first run after
  * the bot is ready, so posts that appeared during a restart are caught up.
  */
-export function lodestoneNewsCheck(client: NewsClient, source: NewsSource = lodestoneNews): ScheduledCheck {
+/** Where post bodies come from (C5b): Square Enix's Atom feeds, by post key; tests pass a fake. */
+export type BodySource = (locale: Locale, feed: Feed, signal: AbortSignal) => Promise<Map<string, string>>;
+
+export function lodestoneNewsCheck(
+	client: NewsClient,
+	source: NewsSource = lodestoneNews,
+	bodies: BodySource = postBodies,
+): ScheduledCheck {
 	let nextFetchAt = 0;
 	return {
 		name: 'Lodestone news',
@@ -62,7 +71,7 @@ export function lodestoneNewsCheck(client: NewsClient, source: NewsSource = lode
 			if (now < nextFetchAt) return;
 			// Set first: a failed read waits for the next time, not the next minute.
 			nextFetchAt = nextFetchAfter(now);
-			await pollNews(client, source, signal);
+			await pollNews(client, source, bodies, signal);
 		},
 	};
 }
@@ -83,7 +92,12 @@ export function __forgetReadsForTests(): void {
 	lastReads.clear();
 }
 
-async function pollNews(client: NewsClient, source: NewsSource, signal: AbortSignal): Promise<void> {
+async function pollNews(
+	client: NewsClient,
+	source: NewsSource,
+	bodies: BodySource,
+	signal: AbortSignal,
+): Promise<void> {
 	pruneNews(Date.now());
 	// One read per locale in use, never per server, then every server
 	// following it. One locale failing doesn't stop the others.
@@ -100,17 +114,42 @@ async function pollNews(client: NewsClient, source: NewsSource, signal: AbortSig
 		lastReads.set(locale, news);
 		recordLatestNews(locale, news, Date.now());
 		const byId = new Map(Object.values(news).flatMap((items) => items.map((item) => [item.id, item] as const)));
-		await deliver(client, locale, byId, signal);
+		await deliver(client, locale, byId, bodyLookup(bodies, locale, signal), signal);
 	}
 }
 
 // The pending posts, in order, one subscription at a time. A post owed but
 // no longer in the read (gone from the source's latest within the day) is
 // skipped; it ages out of the delivery window.
+/** A post's body, by its category and URL, or undefined when the feed hasn't it or can't be read. */
+type BodyLookup = (category: Category, url: string) => Promise<string | undefined>;
+
+// Asks a feed only when an `auto` server is owed a dated announcement, and
+// once a read however many servers are (decision 0032: at most two requests
+// per locale every 10 minutes, usually none). A feed that can't be read is
+// logged once and leaves those posts their button.
+function bodyLookup(bodies: BodySource, locale: Locale, signal: AbortSignal): BodyLookup {
+	const feeds = new Map<Feed, Promise<Map<string, string> | null>>();
+	return async (category, url) => {
+		const feed = feedOf(category);
+		if (!feed) return undefined;
+		let read = feeds.get(feed);
+		if (!read) {
+			read = bodies(locale, feed, signal).catch((error: unknown) => {
+				if (!signal.aborted) console.error('Lodestone: reading the feed for post bodies failed:', error);
+				return null;
+			});
+			feeds.set(feed, read);
+		}
+		return (await read)?.get(postKey(url));
+	};
+}
+
 async function deliver(
 	client: NewsClient,
 	locale: Locale,
 	byId: Map<string, NewsItem>,
+	bodyOf: BodyLookup,
 	signal: AbortSignal,
 ): Promise<void> {
 	// Subscriptions that failed this read: the rest of their posts wait, in order, for the next.
@@ -125,7 +164,7 @@ async function deliver(
 		// changed the subscription on the FFXIV page.
 		const delivery = stillOwed(locale, listed, Date.now());
 		if (!delivery) continue;
-		if (!(await post(client, locale, delivery, item))) stopped.add(key);
+		if (!(await post(client, locale, delivery, item, bodyOf))) stopped.add(key);
 	}
 }
 
@@ -142,19 +181,27 @@ const CHANNEL_REFUSALS = new Map<unknown, PauseReason>([
 ]);
 
 /** Sends one post and records it; false when the subscription's later posts should wait for the next read. */
-async function post(client: NewsClient, locale: Locale, delivery: PendingDelivery, item: NewsItem): Promise<boolean> {
-	let message: { id: string };
+async function post(
+	client: NewsClient,
+	locale: Locale,
+	delivery: PendingDelivery,
+	item: NewsItem,
+	bodyOf: BodyLookup,
+): Promise<boolean> {
+	let message: PostedMessage;
+	// The server's choice, read as the post goes: an admin may change it any time.
+	const mode = announcementModeOf(getNewsSettings(delivery.guild_id));
+	const dated = isDatedAnnouncement(locale, delivery.category, item.title);
 	try {
 		const channel = await client.channels.fetch(delivery.channel_id);
 		if (!channel || !channel.isSendable()) {
 			pause(delivery, 'channel-gone', `channel ${delivery.channel_id} not found or not sendable`);
 			return false;
 		}
-		// The server's choice, read as the post goes: an admin may change it any time.
-		const eventButton =
-			announcementModeOf(getNewsSettings(delivery.guild_id)) === 'manual' &&
-			isDatedAnnouncement(locale, delivery.category, item.title);
-		message = await channel.send(newsMessage(delivery.category, item, delivery.mention_role_id, eventButton));
+		// `auto` sends the button too: it stays wherever no event is made.
+		message = await channel.send(
+			newsMessage(delivery.category, item, delivery.mention_role_id, dated && mode !== 'off'),
+		);
 	} catch (error) {
 		console.error(`Failed to post Lodestone news (guild ${delivery.guild_id}, ${delivery.category}):`, error);
 		if (!isRefusedByDiscord(error)) {
@@ -190,6 +237,16 @@ async function post(client: NewsClient, locale: Locale, delivery: PendingDeliver
 	});
 	// After the post, which is sent whatever comes of its event (C3).
 	if (delivery.category === 'maintenance') await maintenanceEvent(client, delivery.guild_id, locale, item);
+	if (dated && mode === 'auto') {
+		await autoAnnouncementEvent(
+			client,
+			delivery.guild_id,
+			locale,
+			item,
+			message,
+			await bodyOf(delivery.category, item.url),
+		);
+	}
 	return true;
 }
 
