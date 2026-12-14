@@ -274,7 +274,7 @@ describe('the Create event form', () => {
 		await making;
 
 		expect(second.guild.scheduledEvents.create).not.toHaveBeenCalled();
-		expect(editedWith(second)).toMatch(/^Another member is making this post's event/);
+		expect(editedWith(second)).toMatch(/^This post's event is being made right now/);
 		expect(db.prepare('SELECT COUNT(*) AS n FROM news_events').get()).toEqual({ n: 1 });
 	});
 });
@@ -282,6 +282,8 @@ describe('the Create event form', () => {
 describe('Fix times and Remove event, on a post whose event the bot made (auto)', () => {
 	const STARTS = Date.UTC(2026, 11, 17, 9, 0);
 	const ENDS = STARTS + DEFAULT_LENGTH_MS;
+	// Changing an event someone else made, the bot's included, is Manage Events's in Discord.
+	const MANAGE = [PermissionFlagsBits.ManageEvents];
 
 	beforeEach(() => {
 		recordNewsEvent({
@@ -298,8 +300,9 @@ describe('Fix times and Remove event, on a post whose event the bot made (auto)'
 	});
 
 	// A press on the post, Fix times's form, or Remove event's confirmation (by `customId`).
-	function press(customId = 'lodestone-event-fix', permissions: bigint[] = CAN, messageId = 'msg1') {
-		const fields: Record<string, string> = { ...filled, start: '2026-12-17 02:00', end: '' };
+	function press(customId = 'lodestone-event-fix', permissions: bigint[] = MANAGE, messageId = 'msg1') {
+		// Fix times's form has no name field.
+		const fields: Record<string, string> = { start: '2026-12-17 02:00', end: '', zone: 'America/Los_Angeles' };
 		return {
 			customId,
 			fields: { getTextInputValue: (id: string) => fields[id] ?? '' },
@@ -311,7 +314,7 @@ describe('Fix times and Remove event, on a post whose event the bot made (auto)'
 			guild: {
 				id: 'g1',
 				scheduledEvents: {
-					fetch: vi.fn().mockResolvedValue({ name: 'Starlight (renamed)' }),
+					fetch: vi.fn().mockResolvedValue({}),
 					edit: vi.fn().mockResolvedValue({}),
 					delete: vi.fn().mockResolvedValue(undefined),
 				},
@@ -336,7 +339,7 @@ describe('Fix times and Remove event, on a post whose event the bot made (auto)'
 		expect(options.components[0]!.toJSON().components[0]!.custom_id).toBe('lodestone-event');
 	}
 
-	it("opens Fix times's form with the event's name and times in the post's zone", async () => {
+	it("opens Fix times's form with the event's times in the post's zone, and no name, at once", async () => {
 		const click = press();
 		await onFixEventButton(click as unknown as ButtonInteraction);
 		const modal = (click.showModal.mock.calls[0]![0] as { toJSON(): unknown }).toJSON() as {
@@ -345,35 +348,32 @@ describe('Fix times and Remove event, on a post whose event the bot made (auto)'
 		};
 		expect(modal.custom_id).toBe(`${FIX_EVENT_MODAL}msg1`);
 		expect(modal.components.map((row) => [row.components[0]!.custom_id, row.components[0]!.value])).toEqual([
-			['name', 'Starlight (renamed)'],
 			['start', '2026-12-17 01:00'],
 			['end', '2026-12-17 02:00'],
 			['zone', 'America/Los_Angeles'],
 		]);
+		// A form must be Discord's first answer, within 3 s: Discord isn't asked first.
+		expect(click.guild.scheduledEvents.fetch).not.toHaveBeenCalled();
 	});
 
 	it.each([
-		[
-			'someone without Create Events',
-			() => press(undefined, [PermissionFlagsBits.ManageEvents]),
-			/^You need Create Events/,
-		],
-		['a post the bot has forgotten', () => press(undefined, CAN, 'msg-old'), /no longer has this post's details/],
+		['someone with only Create Events', () => press(undefined, CAN), /^You need Manage Events/],
+		['a post the bot has forgotten', () => press(undefined, MANAGE, 'msg-old'), /no longer has this post's details/],
 	])('refuses %s either button', async (_, make, answer) => {
 		const click = make();
 		await onFixEventButton(click as unknown as ButtonInteraction);
 		await onRemoveEventButton(click as unknown as ButtonInteraction);
 		expect(click.showModal).not.toHaveBeenCalled();
-		expect(click.reply).toHaveBeenCalledTimes(2);
 		expect(repliedWith(click)).toMatch(answer);
+		expect(editedWith(click)).toMatch(answer);
 	});
 
 	it('finds an event deleted in Discord, counts it removed and puts the Create event button back', async () => {
-		const click = press();
+		const click = press('lodestone-event-remove');
 		click.guild.scheduledEvents.fetch.mockRejectedValue(gone());
-		await onFixEventButton(click as unknown as ButtonInteraction);
-		expect(click.showModal).not.toHaveBeenCalled();
-		expect(repliedWith(click)).toMatch(/was deleted in Discord/);
+		await onRemoveEventButton(click as unknown as ButtonInteraction);
+		expect(click.deferReply).toHaveBeenCalledOnce();
+		expect(editedWith(click)).toMatch(/was deleted in Discord/);
 		expect(autoEventCounts('g1')).toEqual({ made: 1, corrected: 0, removed: 1 });
 		expectCreateButtonBack(click);
 		// Then the Create event button opens its form for another.
@@ -382,12 +382,11 @@ describe('Fix times and Remove event, on a post whose event the bot made (auto)'
 		expect(create.showModal).toHaveBeenCalledOnce();
 	});
 
-	it('fixes the times as typed, saying so in the event, and counts it corrected', async () => {
+	it('fixes the times as typed, keeping the name, saying so in the event, and counts it corrected', async () => {
 		const submit = press(`${FIX_EVENT_MODAL}msg1`);
 		await onFixEventModal(submit as unknown as ModalSubmitInteraction);
 		const fixed = Date.UTC(2026, 11, 17, 10, 0);
 		expect(submit.guild.scheduledEvents.edit).toHaveBeenCalledWith('a1', {
-			name: 'Starlight Celebration',
 			scheduledStartTime: fixed,
 			scheduledEndTime: fixed + DEFAULT_LENGTH_MS,
 			description: expect.stringContaining('A member has since corrected its times.'),
@@ -399,8 +398,7 @@ describe('Fix times and Remove event, on a post whose event the bot made (auto)'
 
 	it('changes nothing for times it can’t read, or an event Discord says is gone', async () => {
 		const wrong = press(`${FIX_EVENT_MODAL}msg1`);
-		wrong.fields.getTextInputValue = (id: string) =>
-			(({ ...filled, start: 'soon' }) as Record<string, string>)[id] ?? '';
+		wrong.fields.getTextInputValue = (id: string) => (id === 'start' ? 'soon' : 'America/Los_Angeles');
 		await onFixEventModal(wrong as unknown as ModalSubmitInteraction);
 		expect(wrong.guild.scheduledEvents.edit).not.toHaveBeenCalled();
 		expect(editedWith(wrong)).toMatch(/^Nothing changed:\n- "soon" isn't a start/);
@@ -417,13 +415,12 @@ describe('Fix times and Remove event, on a post whose event the bot made (auto)'
 	it('asks before removing the event, only the presser seeing the question', async () => {
 		const click = press('lodestone-event-remove');
 		await onRemoveEventButton(click as unknown as ButtonInteraction);
-		const answer = click.reply.mock.calls[0]![0] as {
+		expect(click.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
+		const answer = click.editReply.mock.calls[0]![0] as {
 			content: string;
-			flags: number;
 			components: { toJSON(): { components: { custom_id: string }[] } }[];
 		};
 		expect(answer.content).toMatch(/^Remove this post's event \(https:\/\/discord\.com\/events\/g1\/a1\)\?/);
-		expect(answer.flags).toBe(MessageFlags.Ephemeral);
 		expect(answer.components[0]!.toJSON().components[0]!.custom_id).toBe(`${REMOVE_EVENT_CONFIRM}msg1`);
 		expect(click.guild.scheduledEvents.delete).not.toHaveBeenCalled();
 	});
@@ -448,6 +445,13 @@ describe('Fix times and Remove event, on a post whose event the bot made (auto)'
 		expect(again.editReply).toHaveBeenCalledWith(
 			expect.objectContaining({ content: "This post's event was removed." }),
 		);
+	});
+
+	it('refuses a confirmation from someone with only Create Events', async () => {
+		const confirm = press(`${REMOVE_EVENT_CONFIRM}msg1`, CAN);
+		await onRemoveEventConfirm(confirm as unknown as ButtonInteraction);
+		expect(confirm.guild.scheduledEvents.delete).not.toHaveBeenCalled();
+		expect(autoEventCounts('g1')).toEqual({ made: 1, corrected: 0, removed: 0 });
 	});
 
 	it('removes an event already deleted in Discord all the same', async () => {

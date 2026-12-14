@@ -461,7 +461,11 @@ export function correctNewsEvent(guildId: string, eventId: string, window: NewsW
 	told(guildId, changed, undefined);
 }
 
-/** How the server's `auto` events fared: made, later corrected by a member, and removed (or found deleted). */
+/**
+ * How the server's `auto` events fared: made, later corrected by a member,
+ * and removed (or found deleted). Over the events `pruneNews` keeps: those
+ * that ended within the last 90 days.
+ */
 export interface AutoEventCounts {
 	made: number;
 	corrected: number;

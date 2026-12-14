@@ -15,7 +15,7 @@ import {
 } from 'discord.js';
 import { fitTo, isRefusedByDiscord } from '../../core/discord.ts';
 import { formatZonedTime, isTimeZone, parseZonedTime } from '../../core/zonedTime.ts';
-import { autoEventDescription } from './autoEvents.ts';
+import { autoEventDescription, claimPostEvent } from './autoEvents.ts';
 import { titleStem } from './maintenance.ts';
 import { createEventRow } from './newsEmbed.ts';
 import type { Locale } from './source.ts';
@@ -76,6 +76,15 @@ function mayMakeEvents(interaction: ButtonInteraction | ModalSubmitInteraction):
 	return interaction.memberPermissions?.has(PermissionFlagsBits.CreateEvents) ?? false;
 }
 
+/**
+ * Who may fix or remove the bot's event: those Discord lets change an event
+ * someone else made (Manage Events; Create Events covers only one's own),
+ * so the buttons never let a member do what they couldn't in Discord.
+ */
+function mayManageEvents(interaction: ButtonInteraction | ModalSubmitInteraction): boolean {
+	return interaction.memberPermissions?.has(PermissionFlagsBits.ManageEvents) ?? false;
+}
+
 const eventLink = (guildId: string, eventId: string) => `https://discord.com/events/${guildId}/${eventId}`;
 
 /**
@@ -112,11 +121,6 @@ async function refusal(
 	return `This post already has an event: ${eventLink(guildId, made.event_id)}`;
 }
 
-// Posts whose event a form is making now: two members submitting at once
-// would each pass the check above before either event exists. One process,
-// so a set is enough.
-const making = new Set<string>();
-
 export async function onCreateEventButton(interaction: ButtonInteraction): Promise<void> {
 	const post = await refusal(interaction, interaction.message.id);
 	if (typeof post === 'string') {
@@ -136,7 +140,7 @@ export async function onCreateEventButton(interaction: ButtonInteraction): Promi
 function eventForm(
 	customId: string,
 	title: string,
-	values: { name: string; zone: string; start?: string; end?: string },
+	values: { name?: string; zone: string; start?: string; end?: string },
 ): ModalBuilder {
 	const input = (id: string, label: string, required: boolean, value: string | undefined, placeholder: string) => {
 		const field = new TextInputBuilder()
@@ -147,19 +151,26 @@ function eventForm(
 		if (placeholder) field.setPlaceholder(placeholder);
 		return new ActionRowBuilder<TextInputBuilder>().addComponents(value ? field.setValue(value) : field);
 	};
+	// Fix times has no name: it changes only what the bot read.
+	const name =
+		values.name === undefined
+			? []
+			: [
+					new ActionRowBuilder<TextInputBuilder>().addComponents(
+						new TextInputBuilder()
+							.setCustomId(FIELD.name)
+							.setLabel('Name')
+							.setStyle(TextInputStyle.Short)
+							.setRequired(true)
+							.setMaxLength(NAME_MAX)
+							.setValue(fitTo(values.name, NAME_MAX)),
+					),
+				];
 	return new ModalBuilder()
 		.setCustomId(customId)
 		.setTitle(title)
 		.addComponents(
-			new ActionRowBuilder<TextInputBuilder>().addComponents(
-				new TextInputBuilder()
-					.setCustomId(FIELD.name)
-					.setLabel('Name')
-					.setStyle(TextInputStyle.Short)
-					.setRequired(true)
-					.setMaxLength(NAME_MAX)
-					.setValue(fitTo(values.name, NAME_MAX)),
-			),
+			...name,
 			input(FIELD.start, 'Starts (YYYY-MM-DD HH:MM, 24-hour)', true, values.start, '2026-12-17 01:00'),
 			input(FIELD.end, 'Ends (blank: an hour after it starts)', false, values.end, '2027-01-06 23:59'),
 			input(FIELD.zone, "In the time zone (the post's own to start)", true, values.zone, ''),
@@ -211,16 +222,18 @@ export async function onCreateEventModal(interaction: ModalSubmitInteraction): P
 		await interaction.editReply({ content: post, allowedMentions: { parse: [] } });
 		return;
 	}
-	const key = `${interaction.guildId}:${post.locale}:${post.news_id}`;
-	if (making.has(key)) {
-		await interaction.editReply("Another member is making this post's event right now: no second one was made.");
+	// Two members submitting at once, or a member while the bot makes the
+	// post's `auto` event, would each pass the check above before either
+	// event exists.
+	const release = claimPostEvent(interaction.guildId ?? '', post.locale, post.news_id);
+	if (!release) {
+		await interaction.editReply("This post's event is being made right now: no second one was made.");
 		return;
 	}
-	making.add(key);
 	try {
 		await makeEvent(interaction, messageId, post);
 	} finally {
-		making.delete(key);
+		release();
 	}
 }
 
@@ -294,10 +307,11 @@ async function makeEvent(interaction: ModalSubmitInteraction, messageId: string,
 	}
 }
 
-function formTimes(interaction: ModalSubmitInteraction): EventTimes | string[] {
+/** The form's times; `name` stands in for a form without the field (Fix times's). */
+function formTimes(interaction: ModalSubmitInteraction, name?: string): EventTimes | string[] {
 	const field = (id: string) => interaction.fields.getTextInputValue(id);
 	return readEventForm(
-		{ name: field(FIELD.name), start: field(FIELD.start), end: field(FIELD.end), zone: field(FIELD.zone) },
+		{ name: name ?? field(FIELD.name), start: field(FIELD.start), end: field(FIELD.end), zone: field(FIELD.zone) },
 		Date.now(),
 	);
 }
@@ -313,8 +327,6 @@ interface AutoEvent {
 	guildId: string;
 	post: DeliveredPost;
 	event: NewsEvent;
-	/** As it is in Discord now, which a member may have renamed. */
-	name: string | undefined;
 }
 
 // Puts the Create event button back on the post, once its `auto` event is
@@ -333,23 +345,28 @@ async function giveBackCreateButton(interaction: ButtonInteraction | ModalSubmit
 /**
  * The `auto` event a Fix times or Remove event press is about, or why the
  * member can't change it: their permission, the post forgotten, the event
- * already removed, or deleted in Discord since (marked, and the post given
- * back its Create event button).
+ * already removed, or (when `askDiscord`) deleted in Discord since: marked,
+ * and the post given back its Create event button. Fix times's button
+ * doesn't ask, as a form must be Discord's first answer, within 3 s; its
+ * submit does.
  */
 async function autoEventOf(
 	interaction: ButtonInteraction | ModalSubmitInteraction,
 	messageId: string,
+	askDiscord: boolean,
 ): Promise<string | AutoEvent> {
 	if (!interaction.inGuild()) return 'Events are made in a server.';
-	if (!mayMakeEvents(interaction)) return "You need Create Events in this server to change this post's event.";
+	if (!mayManageEvents(interaction)) {
+		return "You need Manage Events in this server to change the bot's event: Discord asks it of anyone changing an event someone else made.";
+	}
 	const guildId = interaction.guildId;
 	const post = deliveredPost(guildId, messageId);
 	if (!post) return "The bot no longer has this post's details, so it can't change its event.";
 	const event = autoEventFor(guildId, post.locale, post.news_id);
 	if (!event) return "This post's event was removed.";
-	let name: string | undefined;
+	if (!askDiscord) return { guildId, post, event };
 	try {
-		name = (await interaction.guild?.scheduledEvents.fetch(event.event_id))?.name;
+		await interaction.guild?.scheduledEvents.fetch(event.event_id);
 	} catch (error) {
 		if (isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.UnknownGuildScheduledEvent) {
 			dismissNewsEvent(guildId, event.event_id);
@@ -358,22 +375,21 @@ async function autoEventOf(
 		}
 		// Discord didn't say it's gone: go on, and let the change itself fail if it is.
 	}
-	return { guildId, post, event, name };
+	return { guildId, post, event };
 }
 
 const ephemeral = (content: string) =>
 	({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }) as const;
 
 export async function onFixEventButton(interaction: ButtonInteraction): Promise<void> {
-	const found = await autoEventOf(interaction, interaction.message.id);
+	const found = await autoEventOf(interaction, interaction.message.id, false);
 	if (typeof found === 'string') {
 		await interaction.reply(ephemeral(found));
 		return;
 	}
 	const zone = POST_TIME_ZONES[found.post.locale];
 	await interaction.showModal(
-		eventForm(`${FIX_EVENT_MODAL}${interaction.message.id}`, "Fix this post's event", {
-			name: found.name ?? found.post.title,
+		eventForm(`${FIX_EVENT_MODAL}${interaction.message.id}`, "Fix the times of this post's event", {
 			zone,
 			start: formatZonedTime(found.event.starts_at, zone),
 			end: formatZonedTime(found.event.ends_at, zone),
@@ -385,12 +401,12 @@ export async function onFixEventModal(interaction: ModalSubmitInteraction): Prom
 	const messageId = interaction.customId.slice(FIX_EVENT_MODAL.length);
 	await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 	// Asked again: the form may have been open a while, and the event removed meanwhile.
-	const found = await autoEventOf(interaction, messageId);
+	const found = await autoEventOf(interaction, messageId, true);
 	if (typeof found === 'string') {
 		await interaction.editReply({ content: found, allowedMentions: { parse: [] } });
 		return;
 	}
-	const times = formTimes(interaction);
+	const times = formTimes(interaction, found.post.title);
 	if (Array.isArray(times)) {
 		await interaction.editReply({
 			content: `Nothing changed:\n${times.map((problem) => `- ${problem}`).join('\n')}\n\nPress Fix times again to fix it.`,
@@ -406,7 +422,6 @@ export async function onFixEventModal(interaction: ModalSubmitInteraction): Prom
 	const { event, post } = found;
 	try {
 		await guild.scheduledEvents.edit(event.event_id, {
-			name: fitTo(times.name, NAME_MAX),
 			scheduledStartTime: times.start,
 			scheduledEndTime: times.end,
 			description: autoEventDescription(post.url, times.endDefaulted, true),
@@ -436,15 +451,16 @@ export async function onFixEventModal(interaction: ModalSubmitInteraction): Prom
 // Removing deletes the event for the whole server, so the button asks first,
 // only the member who pressed it seeing the question.
 export async function onRemoveEventButton(interaction: ButtonInteraction): Promise<void> {
-	const found = await autoEventOf(interaction, interaction.message.id);
+	// Deferred first: asking Discord about the event may take longer than its 3 s.
+	await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+	const found = await autoEventOf(interaction, interaction.message.id, true);
 	if (typeof found === 'string') {
-		await interaction.reply(ephemeral(found));
+		await interaction.editReply({ content: found, allowedMentions: { parse: [] } });
 		return;
 	}
-	await interaction.reply({
-		...ephemeral(
-			`Remove this post's event (${eventLink(found.guildId, found.event.event_id)})? It's deleted for everyone, and the post gets its Create event button back.`,
-		),
+	await interaction.editReply({
+		allowedMentions: { parse: [] },
+		content: `Remove this post's event (${eventLink(found.guildId, found.event.event_id)})? It's deleted for everyone, and the post gets its Create event button back.`,
 		components: [
 			new ActionRowBuilder<ButtonBuilder>().addComponents(
 				new ButtonBuilder()
@@ -461,7 +477,7 @@ export async function onRemoveEventConfirm(interaction: ButtonInteraction): Prom
 	await interaction.deferUpdate();
 	const answer = (content: string) =>
 		interaction.editReply({ content, components: [], allowedMentions: { parse: [] } });
-	const found = await autoEventOf(interaction, messageId);
+	const found = await autoEventOf(interaction, messageId, true);
 	if (typeof found === 'string') {
 		await answer(found);
 		return;

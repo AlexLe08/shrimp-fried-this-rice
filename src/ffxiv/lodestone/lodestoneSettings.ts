@@ -221,6 +221,7 @@ export function lodestonePage(
 			 * The events `auto` made from posts' times (C5b), how many a member
 			 * corrected with Fix times, and how many were removed or found
 			 * deleted in Discord: Track C's evidence for staying on `auto`.
+			 * Over the last 90 days, as older events are pruned.
 			 */
 			autoEvents: counts,
 		},

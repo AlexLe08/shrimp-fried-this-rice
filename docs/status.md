@@ -11,8 +11,10 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `docs/plans/ffxiv-page.md`: migration 17, `ffxiv/lodestone/autoEvents.ts`,
   the poller asking the Atom feed once per feed per read, the Fix times
   and Remove event buttons, the announcements route taking `auto` and
-  the section's `autoEvents` counts. README, roadmap and plan updated.
-  Being reviewed; then the PR.
+  the section's `autoEvents` counts. README, roadmap and plan updated;
+  reviewed (Manage Events for Fix times and Remove event, one event per
+  post between the bot and a member's form, the counts' 90 days, the
+  auto path's failures tested). The PR waits on the owner.
 - Done: #208, C5a (reading an announcement's times from its post), the
   last change on `main`.
 - Next: C5c, the `auto` switch and the counts on the FFXIV page, once

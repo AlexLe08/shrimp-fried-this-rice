@@ -431,7 +431,12 @@ describe('Lodestone news, /api/servers/:guildId/ffxiv/lodestone (decision 0030)'
 			const off = await app.request(`${lodestonePath}/announcements`, post('u-admin', { mode: 'off' }));
 
 			expect(off.status).toBe(200);
-			expect((await pageIn(off)).announcements).toMatchObject({ mode: 'off', modes: ['off', 'manual', 'auto'] });
+			expect((await pageIn(off)).announcements).toEqual({
+				mode: 'off',
+				modes: ['off', 'manual', 'auto'],
+				offered: true,
+				autoEvents: { made: 0, corrected: 0, removed: 0 },
+			});
 			expect(getNewsSettings('g1').announcement_events).toBe('off');
 		});
 

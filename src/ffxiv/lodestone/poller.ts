@@ -50,14 +50,14 @@ export function nextFetchAfter(now: number): number {
 	return now - intoPeriod + FETCH_PERIOD_MS;
 }
 
+/** Where post bodies come from (C5b): Square Enix's Atom feeds, by post key; tests pass a fake. */
+export type BodySource = (locale: Locale, feed: Feed, signal: AbortSignal) => Promise<Map<string, string>>;
+
 /**
  * The Lodestone check for startScheduler. The scheduler runs it every
  * minute; it reads only at its own times, starting with the first run after
  * the bot is ready, so posts that appeared during a restart are caught up.
  */
-/** Where post bodies come from (C5b): Square Enix's Atom feeds, by post key; tests pass a fake. */
-export type BodySource = (locale: Locale, feed: Feed, signal: AbortSignal) => Promise<Map<string, string>>;
-
 export function lodestoneNewsCheck(
 	client: NewsClient,
 	source: NewsSource = lodestoneNews,
@@ -118,9 +118,6 @@ async function pollNews(
 	}
 }
 
-// The pending posts, in order, one subscription at a time. A post owed but
-// no longer in the read (gone from the source's latest within the day) is
-// skipped; it ages out of the delivery window.
 /** A post's body, by its category and URL, or undefined when the feed hasn't it or can't be read. */
 type BodyLookup = (category: Category, url: string) => Promise<string | undefined>;
 
@@ -145,6 +142,9 @@ function bodyLookup(bodies: BodySource, locale: Locale, signal: AbortSignal): Bo
 	};
 }
 
+// The pending posts, in order, one subscription at a time. A post owed but
+// no longer in the read (gone from the source's latest within the day) is
+// skipped; it ages out of the delivery window.
 async function deliver(
 	client: NewsClient,
 	locale: Locale,

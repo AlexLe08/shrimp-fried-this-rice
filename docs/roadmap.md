@@ -2062,9 +2062,11 @@ Later item), not a follow-up.
   until C5c's switch) gets its dated announcements' events made by the
   bot where the post states its times plainly, read from Square Enix's
   Atom feed once a read; the post then carries a link to the event,
-  **Fix times** and **Remove event** for members with Create Events.
+  **Fix times** and **Remove event** for members with Manage Events
+  (Discord's permission for changing an event someone else made).
   Anything short of that leaves the Create event button. The section's
-  data counts the events made, corrected and removed. Not tried live.
+  data counts the events made, corrected and removed over the last 90
+  days. Not tried live.
 
 ## Next up
 

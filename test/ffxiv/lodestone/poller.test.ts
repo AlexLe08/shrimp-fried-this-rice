@@ -3,6 +3,7 @@ import { RESTJSONErrorCodes, type MessageCreateOptions } from 'discord.js';
 import { __resetForTests, db } from '../../../src/core/database.ts';
 import { startScheduler, stopScheduler } from '../../../src/core/scheduler.ts';
 import { LodestoneNewsError } from '../../../src/ffxiv/lodestone/lodestoneNews.ts';
+import { claimPostEvent } from '../../../src/ffxiv/lodestone/autoEvents.ts';
 import { onNewsPosted } from '../../../src/ffxiv/lodestone/newsEvents.ts';
 import {
 	__forgetReadsForTests,
@@ -15,6 +16,7 @@ import type { LatestNews, Locale, NewsItem, NewsSource } from '../../../src/ffxi
 import {
 	getNewsSubscriptions,
 	removeNewsSubscription,
+	recordNewsEvent,
 	setAnnouncementEvents,
 	setNewsEvents,
 	setNewsLocale,
@@ -511,5 +513,97 @@ describe('automatic events from announcements (auto)', () => {
 		expect(g1.guild.scheduledEvents.create).toHaveBeenCalledOnce();
 		expect(g1.edit).not.toHaveBeenCalled();
 		expect(db.prepare('SELECT COUNT(*) AS n FROM news_events').get()).toEqual({ n: 0 });
+	});
+
+	it('never sends the post again, nor makes a second event, after the auto path fails', async () => {
+		const g1 = server('g1');
+		const g2 = server('g2');
+		// g1: the event is made but its buttons can't be put on; g2: Discord can't be reached.
+		g1.edit.mockRejectedValue(new Error('socket hang up'));
+		g2.guild.scheduledEvents.create.mockRejectedValue(new Error('fetch failed'));
+		subscribe('g1');
+		subscribe('g2');
+		setAnnouncementEvents('g1', 'auto');
+		setAnnouncementEvents('g2', 'auto');
+		const client = newsClient(
+			{ channels: { 'g1-channel': g1.channel, 'g2-channel': g2.channel } },
+			{ g1: g1.guild, g2: g2.guild },
+		);
+		await postLive(client, bodiesOf({ [liveKey]: BODY }));
+		await advanceTo(12, 18);
+
+		expect(g1.channel.send).toHaveBeenCalledOnce();
+		expect(g2.channel.send).toHaveBeenCalledOnce();
+		expect(g1.guild.scheduledEvents.create).toHaveBeenCalledOnce();
+		expect(g2.guild.scheduledEvents.create).toHaveBeenCalledOnce();
+		// g1's event stays recorded, so the Create event button left on its post links it.
+		expect(db.prepare("SELECT guild_id FROM news_events WHERE origin = 'auto'").all()).toEqual([{ guild_id: 'g1' }]);
+		expect(console.error).toHaveBeenCalledWith(
+			"Lodestone: couldn't put the event's buttons on message g1-msg:",
+			expect.any(Error),
+		);
+	});
+
+	it('makes no event for a post a member already made one for', async () => {
+		const g1 = server('g1');
+		subscribe('g1');
+		setAnnouncementEvents('g1', 'auto');
+		// As if a member pressed Create event while the feed was read.
+		const bodies = vi.fn<BodySource>(async () => {
+			recordNewsEvent({
+				guild_id: 'g1',
+				event_id: 'm1',
+				locale: 'na',
+				news_id: 'live',
+				title_stem: 's',
+				starts_at: LIVE_AT,
+				ends_at: LIVE_AT + 1,
+				created_at: Date.now(),
+				origin: 'manual',
+			});
+			return new Map([[liveKey, BODY]]);
+		});
+		await postLive(newsClient({ channels: { 'g1-channel': g1.channel } }, { g1: g1.guild }), bodies);
+		expect(g1.guild.scheduledEvents.create).not.toHaveBeenCalled();
+		expect(g1.edit).not.toHaveBeenCalled();
+	});
+
+	it("makes no event while a member's form is making the post's", async () => {
+		const g1 = server('g1');
+		subscribe('g1');
+		setAnnouncementEvents('g1', 'auto');
+		const release = claimPostEvent('g1', 'na', 'live');
+		await postLive(
+			newsClient({ channels: { 'g1-channel': g1.channel } }, { g1: g1.guild }),
+			bodiesOf({ [liveKey]: BODY }),
+		);
+		expect(g1.guild.scheduledEvents.create).not.toHaveBeenCalled();
+		release?.();
+		// Released, the claim can be taken again.
+		const again = claimPostEvent('g1', 'na', 'live');
+		expect(again).not.toBeNull();
+		again?.();
+	});
+
+	it('makes no event, and logs nothing, when shutdown stops the feed read', async () => {
+		const g1 = server('g1');
+		subscribe('g1');
+		setAnnouncementEvents('g1', 'auto');
+		const bodies = vi.fn<BodySource>(
+			(_locale, _feed, signal) =>
+				new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
+		);
+		startScheduler([
+			lodestoneNewsCheck(newsClient({ channels: { 'g1-channel': g1.channel } }, { g1: g1.guild }), source, bodies),
+		]);
+		await advanceTo(12, 1);
+		answers.na = news({ topics: [{ ...item('live'), title: LIVE }] });
+		await advanceTo(12, 8);
+		expect(bodies).toHaveBeenCalledOnce();
+
+		await stopScheduler();
+		expect(g1.channel.send).toHaveBeenCalledOnce();
+		expect(g1.guild.scheduledEvents.create).not.toHaveBeenCalled();
+		expect(console.error).not.toHaveBeenCalled();
 	});
 });
