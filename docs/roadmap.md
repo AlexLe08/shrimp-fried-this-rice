@@ -2078,7 +2078,7 @@ Later item), not a follow-up.
   read their answer as it streams and refuse it past 1 MiB
   (`core/readCapped.ts`); the Atom feed reader scans with `indexOf`
   rather than lazy regular expressions, which took quadratic time on
-  unclosed tags (a 1 MB hostile feed: minutes, the bot stalled; now under
+  unclosed tags (a 1 MB hostile feed: minutes, the bot stalled; now about
   50 ms); the times reader is unsure of a text over 50,000 characters.
   0036's other follow-ups (redirects, a host allowlist, a cap on new
   items per read) are still open.

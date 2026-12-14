@@ -169,6 +169,25 @@ describe('postBodies', () => {
 		await expect(pending).rejects.toThrow('shutting down');
 	});
 
+	it('gives up after 10 s on an answer that stalls after its headers', async () => {
+		vi.useFakeTimers();
+		fetchMock.mockImplementation(
+			async (_url, init) =>
+				new Response(
+					new ReadableStream({
+						start(controller) {
+							controller.enqueue(new TextEncoder().encode('<feed><entry>'));
+							init?.signal?.addEventListener('abort', () => controller.error(init.signal?.reason));
+						},
+					}),
+				),
+		);
+		const pending = postBodies('na', 'news', new AbortController().signal);
+		const outcome = expect(pending).rejects.toThrow('no answer within 10 s');
+		await vi.advanceTimersByTimeAsync(10_000);
+		await outcome;
+	});
+
 	it('refuses an answer over the cap, saying so', async () => {
 		fetchMock.mockResolvedValueOnce(new Response('x'.repeat(MAX_ANSWER_BYTES + 1), { status: 200 }));
 		await expect(postBodies('na', 'news', new AbortController().signal)).rejects.toThrow(
@@ -201,6 +220,16 @@ describe('the feed reader on hostile input', () => {
 		],
 		['many < with no >', () => htmlToText('<'.repeat(MB))],
 		['many tags begun, none ended', () => htmlToText('<a'.repeat(MB / 2))],
+		['many content openers in one entry', () => readFeed(`<entry>${'<content>'.repeat(MB / 9)}</entry>`)],
+		[
+			'many content openers closed at the end',
+			() => readFeed(`<entry>${'<content>'.repeat(MB / 9)}</content></entry>`),
+		],
+		['an unclosed title', () => readFeed(`<entry><title>${'x'.repeat(MB)}</entry>`)],
+		['nested entries', () => readFeed('<entry>'.repeat(MB / 14) + '</entry>'.repeat(MB / 16))],
+		['an unclosed comment', () => htmlToText(`<!--${'x'.repeat(MB)}`)],
+		['many closed scripts', () => htmlToText('<script>x</script>'.repeat(MB / 18))],
+		['a script closing tag without its >', () => htmlToText(`<script>${'</script'.repeat(MB / 8)}`)],
 		['unclosed scripts', () => htmlToText('<script>'.repeat(MB / 8))],
 		['a run of slashes', () => postKey(`https://x${'/'.repeat(MB)}x`)],
 	])('reads %s in linear time', (_, read) => {
@@ -217,5 +246,9 @@ describe('the feed reader on hostile input', () => {
 			{ url: 'https://x.test/a', title: '', body: 'A' },
 		]);
 		expect(postKey('https://x.test/a///')).toBe('https://x.test/a');
+		// Spaces of any kind around an attribute's =, as before.
+		expect(
+			readFeed('<entry><link\n\trel =\n"alternate"\thref=\t"https://x.test/b"/><content>B</content></entry>'),
+		).toEqual([{ url: 'https://x.test/b', title: '', body: 'B' }]);
 	});
 });

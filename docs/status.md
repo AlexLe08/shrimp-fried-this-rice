@@ -11,9 +11,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   decision 0036 (proposed in #212): both Lodestone clients' answers read
   as they stream and refused past 1 MiB (`core/readCapped.ts`), the Atom
   feed reader scanning in linear time, the times reader unsure of a text
-  over 50,000 characters. Tested, README and roadmap updated. Being
-  reviewed; then the PR. Do this before C5c, which lets any admin turn
-  `auto` on.
+  over 50,000 characters. Tested, README and roadmap updated; reviewed
+  (passed; its nits applied). The PR waits on the owner; merge it before
+  C5c, which lets any admin turn `auto` on.
 - Done: #209 (C5b) and #213 (the Guild Scheduled Events intent), the
   last changes on `main`.
 - Next: C5c, the `auto` switch and the counts on the FFXIV page, branch

@@ -20,7 +20,8 @@ export class TooLargeError extends Error {
 export async function readCapped(response: Response, maxBytes: number): Promise<string> {
 	const declared = Number(response.headers.get('content-length'));
 	if (Number.isFinite(declared) && declared > maxBytes) {
-		await response.body?.cancel();
+		// A cancel that fails mustn't hide why the answer was refused.
+		await response.body?.cancel().catch(() => {});
 		throw new TooLargeError(maxBytes);
 	}
 	if (!response.body) return '';
@@ -32,7 +33,7 @@ export async function readCapped(response: Response, maxBytes: number): Promise<
 		if (done) break;
 		size += value.byteLength;
 		if (size > maxBytes) {
-			await reader.cancel();
+			await reader.cancel().catch(() => {});
 			throw new TooLargeError(maxBytes);
 		}
 		chunks.push(value);

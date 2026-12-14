@@ -159,10 +159,10 @@ function attribute(tag: string, name: string): string | undefined {
 		at = found + name.length;
 		if (!/\s/.test(tag[found - 1] ?? '')) continue;
 		let i = at;
-		while (tag[i] === ' ') i++;
+		while (/\s/.test(tag[i] ?? '')) i++;
 		if (tag[i] !== '=') continue;
 		i++;
-		while (tag[i] === ' ') i++;
+		while (/\s/.test(tag[i] ?? '')) i++;
 		if (tag[i] !== '"') continue;
 		const end = tag.indexOf('"', i + 1);
 		return end === -1 ? undefined : decodeEntities(tag.slice(i + 1, end));

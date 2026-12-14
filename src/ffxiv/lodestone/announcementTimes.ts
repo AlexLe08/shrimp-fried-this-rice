@@ -81,8 +81,8 @@ const ENDS_BEFORE =
 	/\b(?:until|through|till|by|ends?|ended|ending|deadline|closes?|closing|concludes?)\s+(?:on\s+)?(?:at\s+)?(?:around\s+)?$/i;
 const END_HEADING = /\b(?:end|ends|ending|deadline|until|close|closes|closing)\b/i;
 const HEADING_MAX = 60;
-// How far before a date ENDS_BEFORE looks: its longest form, "deadline on at
-// around ", with room.
+// How far before a date ENDS_BEFORE looks: its longest form, "concludes on at
+// around ", 23 characters, with room.
 const ENDS_BEFORE_REACH = 40;
 // The longest text the reader takes: the longest body saved is about 8,800
 // characters. Longer isn't a real post, and some checks here grow faster than
