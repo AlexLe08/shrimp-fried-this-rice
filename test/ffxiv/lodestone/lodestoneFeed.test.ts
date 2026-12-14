@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { USER_AGENT } from '../../../src/ffxiv/lodestone/lodestoneNews.ts';
+import { MAX_ANSWER_BYTES, USER_AGENT } from '../../../src/ffxiv/lodestone/lodestoneNews.ts';
 import {
 	LodestoneFeedError,
 	feedOf,
@@ -167,5 +167,55 @@ describe('postBodies', () => {
 		const pending = postBodies('na', 'news', controller.signal);
 		controller.abort(new Error('shutting down'));
 		await expect(pending).rejects.toThrow('shutting down');
+	});
+
+	it('refuses an answer over the cap, saying so', async () => {
+		fetchMock.mockResolvedValueOnce(new Response('x'.repeat(MAX_ANSWER_BYTES + 1), { status: 200 }));
+		await expect(postBodies('na', 'news', new AbortController().signal)).rejects.toThrow(
+			`Lodestone feed (na news): the answer is larger than ${MAX_ANSWER_BYTES} bytes`,
+		);
+	});
+});
+
+// A hostile or broken feed, at the size cap. Each of these took quadratic
+// time before (decision 0036): minutes at this size, the whole bot stalled.
+// The limit is loose so a slow machine passes; a regression takes seconds.
+describe('the feed reader on hostile input', () => {
+	const MB = MAX_ANSWER_BYTES;
+	const quick = (read: () => unknown) => {
+		const started = performance.now();
+		read();
+		expect(performance.now() - started).toBeLessThan(1000);
+	};
+
+	it.each([
+		['unclosed entries', () => readFeed('<entry>'.repeat(MB / 7))],
+		[
+			'unclosed CDATA sections',
+			() => readFeed(`<entry><link href="x"/><content>${'<![CDATA['.repeat(MB / 9)}</content></entry>`),
+		],
+		['unclosed links', () => readFeed(`<entry>${'<link '.repeat(MB / 6)}</entry>`)],
+		[
+			'an attribute without its closing quote, many times',
+			() => readFeed(`<entry><link ${' href="x'.repeat(MB / 8)}></entry>`),
+		],
+		['many < with no >', () => htmlToText('<'.repeat(MB))],
+		['many tags begun, none ended', () => htmlToText('<a'.repeat(MB / 2))],
+		['unclosed scripts', () => htmlToText('<script>'.repeat(MB / 8))],
+		['a run of slashes', () => postKey(`https://x${'/'.repeat(MB)}x`)],
+	])('reads %s in linear time', (_, read) => {
+		quick(read);
+	});
+
+	it('reads what a missing closing tag leaves as a reader would', () => {
+		// A `<` with no `>` after it is text; a script never closed drops the rest.
+		expect(htmlToText('<p>a < b</p>c <')).toBe('a < b\nc <');
+		expect(htmlToText('<p>kept</p><script>dropped <p>too')).toBe('kept');
+		expect(htmlToText('<p>kept</p><SCRIPT>x()</Script ><p>after</p>')).toBe('kept\nafter');
+		// An entry never closed is left out; one closed before it is read.
+		expect(readFeed('<entry><link href="https://x.test/a"/><content>A</content></entry><entry><content>B')).toEqual([
+			{ url: 'https://x.test/a', title: '', body: 'A' },
+		]);
+		expect(postKey('https://x.test/a///')).toBe('https://x.test/a');
 	});
 });

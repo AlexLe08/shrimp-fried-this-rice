@@ -7,22 +7,20 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-14 by claude
 - Issue: none
-- Branch: `claude/feat-scheduled-events-intent`, based on
-  `claude/feat-lodestone-auto-events` (#209, C5b, not merged yet): the
-  Guild Scheduled Events intent with its partial (`core/clientOptions.ts`),
-  `ffxiv/events/guildScheduledEventDelete.ts` marking the bot's events
-  dismissed as they're deleted, and a post's leftover Fix times and
-  Remove event putting its Create event button back. Decision 0033,
-  the owner's Why, accepted. README, roadmap and plan updated.
-  Reviewed (Fix times answering within 3 s, no button back on a post
-  with a member's event, a deletion after the end not counted). The PR
-  is based on #209's branch.
-- Done: #208, C5a, the last change on `main`; #209, C5b, waits on the
-  owner.
-- Next: C5c, the `auto` switch and the counts on the FFXIV page, once
-  C5b merges, branch `claude/feat-lodestone-auto-page`. The owner tries
-  maintenance events and the buttons live on the dev server meanwhile.
-  F2 whenever the owner has tried the follow-ups section live.
-- Open questions: which
-  `/collectionadmin` subcommands go dashboard-only (the roadmap's Later
-  list).
+- Branch: `claude/fix-lodestone-feed-limits`, the first follow-up of
+  decision 0036 (proposed in #212): both Lodestone clients' answers read
+  as they stream and refused past 1 MiB (`core/readCapped.ts`), the Atom
+  feed reader scanning in linear time, the times reader unsure of a text
+  over 50,000 characters. Tested, README and roadmap updated. Being
+  reviewed; then the PR. Do this before C5c, which lets any admin turn
+  `auto` on.
+- Done: #209 (C5b) and #213 (the Guild Scheduled Events intent), the
+  last changes on `main`.
+- Next: C5c, the `auto` switch and the counts on the FFXIV page, branch
+  `claude/feat-lodestone-auto-page`, in a fresh session. Decision 0036's
+  other follow-ups (redirects, a host allowlist, a cap on new items per
+  read) after. #210 to #212 (threat models 0034 to 0036) wait on the
+  owner's Whys. F2 whenever the owner has tried the follow-ups section
+  live.
+- Open questions: which `/collectionadmin` subcommands go dashboard-only
+  (the roadmap's Later list).

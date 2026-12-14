@@ -1,3 +1,4 @@
+import { TooLargeError, readCapped } from '../../core/readCapped.ts';
 import { CATEGORIES, isLocale, type LatestNews, type Locale, type NewsItem, type NewsSource } from './source.ts';
 
 // Lodestone News (lodestonenews.com), C0's choice of source: every category
@@ -10,6 +11,11 @@ const BASE_URL = 'https://lodestonenews.com/news/all';
 const TIMEOUT_MS = 10_000;
 // Names the bot, never its owner: no personal details go to outside services.
 export const USER_AGENT = 'shrimp-fried-this-rice (Discord bot)';
+// The most either Lodestone source's answer may be (decision 0036). The
+// largest seen is Square Enix's topics feed, about 113 kB, and Lodestone
+// News's about 50 kB: room to grow ninefold, small enough that a source gone
+// wrong can't fill the bot's memory or hold its event loop long.
+export const MAX_ANSWER_BYTES = 1024 * 1024;
 
 /** The news API couldn't be read for a locale, and why; the poller logs it and tries again next time. */
 export class LodestoneNewsError extends Error {
@@ -101,11 +107,12 @@ async function latest(locale: Locale, signal: AbortSignal): Promise<LatestNews> 
 			await response.body?.cancel();
 			throw new LodestoneNewsError(locale, `HTTP ${response.status}`);
 		}
-		text = await response.text();
+		text = await readCapped(response, MAX_ANSWER_BYTES);
 	} catch (error) {
 		// The caller's own abort (shutdown) isn't the source failing: it goes back as it came.
 		if (signal.aborted) throw signal.reason;
 		if (error instanceof LodestoneNewsError) throw error;
+		if (error instanceof TooLargeError) throw new LodestoneNewsError(locale, error.message);
 		const reason = timeout.signal.aborted ? `no answer within ${TIMEOUT_MS / 1000} s` : 'the request failed';
 		throw new LodestoneNewsError(locale, reason, { cause: error });
 	} finally {
