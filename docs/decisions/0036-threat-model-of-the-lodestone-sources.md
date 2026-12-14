@@ -27,7 +27,7 @@ What the Lodestone sources send is untrusted: checked before it
 reaches Discord, as the threat model below has it, with the gaps it
 names fixed in follow-up PRs of their own, in the order the owner picks.
 
-**Why:** TODO(Alex)
+**Why:** Lodestone News is honest but run by one person and could change hands. The harm would land on members (frozen bot, repeated pings, misleading links). The fixes are cheap, so the size cap goes first, before C5c lets any admin turn `auto` on.
 
 ## Threat model
 

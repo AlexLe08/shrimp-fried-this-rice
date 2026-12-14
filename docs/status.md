@@ -9,7 +9,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Issue: none
 - Branch: `claude/docs-threat-model-lodestone`, docs only, from the owner's weekly
   status report (2026-12-07 to 12-14): decision 0036, the threat model of the Lodestone sources, stacked on 0035's branch; Proposed,
-  the Why left for the owner. The PR waits on the owner.
+  with the owner's Why (the size cap first, #215, before C5c). The PR
+  waits on the owner to accept it.
 - Done: #208, C5a, the last change on `main`; #209, C5b, waits on the
   owner.
 - Next: C5c, the `auto` switch and the counts on the FFXIV page, once
@@ -18,4 +19,5 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   F2 whenever the owner has tried the follow-ups section live.
 - Open questions: which
   `/collectionadmin` subcommands go dashboard-only (the roadmap's Later
-  list); decision 0035's open questions and which of 0036's gaps to fix now that C5b has merged.
+  list); the order of 0035's five follow-ups, none started, and of 0036's
+  gaps after the size cap (#215).
