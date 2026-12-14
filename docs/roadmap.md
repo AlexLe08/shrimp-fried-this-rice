@@ -2039,6 +2039,12 @@ Later item), not a follow-up.
   makes the event, links it and takes the button off. Routed by custom ID
   in `ffxiv/events/interactionCreate.ts`, so it answers after a restart.
   The page's switch comes with C4b. Not tried live.
+- **The Create event button's switch on the FFXIV page** (2026-12-13,
+  C4b of [`plans/ffxiv-page.md`](plans/ffxiv-page.md)). The Lodestone
+  section's Event buttons on announcements part: on or off for admins,
+  read-only for moderators the admins allow, saying when no post may
+  get the button (a region whose titles the bot doesn't read, neither
+  Topics nor Notices on). Not tried live.
 
 ## Next up
 
@@ -2180,10 +2186,10 @@ them ahead of items 5 and 6.
    minutes. C1, the source client, C2, the poller with its tables
    and posts, C2b, the Lodestone section's routes and its place on
    the FFXIV page, and C3a, maintenance events' bot side, are done (Done
-   above), and so is C3b, the events setting on the page, and C4a, the
-   Create event button's bot side. Next for Lodestone: C4b, its switch
-   on the page; the owner tries events and the button live on the dev
-   server (the plan's C3 entry lists what's unverified); then C5.
+   above), and so are C3b, the events setting on the page, and C4, the
+   Create event button and its switch. Next for Lodestone: the owner
+   tries events and the button live on the dev server (the plan's C3
+   entry lists what's unverified); then C5, `auto` mode.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),

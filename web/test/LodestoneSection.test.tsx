@@ -33,6 +33,7 @@ function section(subscriptions: Partial<Record<string, NewsSubscription>> = {}, 
 			{ id: '8', name: 'Quiet', mentionable: false },
 		],
 		events: EVENTS_OFF,
+		announcements: { mode: 'manual', modes: ['off', 'manual'], offered: true },
 		...rest,
 	};
 }
@@ -402,6 +403,100 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 				section({}, { canEdit: false, channels: [], roles: [], events: { ...EVENTS_OFF, on: true, kinds: [] } }),
 			);
 			expect(within(events()).getByText('On, but for no kind of maintenance, so none gets an event.')).toBeTruthy();
+		});
+	});
+
+	describe("announcements' Create event button (C4)", () => {
+		const buttons = () => group('Event buttons on announcements');
+		const box = () =>
+			within(buttons()).getByRole<HTMLInputElement>('checkbox', {
+				name: 'Put a Create event button on announcements that give a date',
+			});
+
+		it('turns the button off, saving the mode', async () => {
+			const { fetchFn } = await renderSection([
+				{ status: 200, body: section({}, { announcements: { mode: 'off', modes: ['off', 'manual'], offered: true } }) },
+			]);
+			await send(section({ topics: inNews() }));
+			const save = within(buttons()).getByRole<HTMLButtonElement>('button', { name: 'Save buttons' });
+			expect(box().checked).toBe(true);
+			expect(save.disabled).toBe(true);
+
+			fireEvent.click(box());
+			fireEvent.click(save);
+
+			expect(await within(buttons()).findByText('Saved.')).toBeTruthy();
+			expect(fetchFn.mock.calls.at(-1)![0]).toBe(`${URL}/announcements`);
+			expect(bodyOf(fetchFn)).toEqual({ mode: 'off' });
+			expect(box().checked).toBe(false);
+		});
+
+		it('says when no post gets it: a region without English titles, or neither Topics nor Notices on', async () => {
+			await renderSection();
+			await send(section());
+			expect(within(buttons()).getByText(/^The button goes on Topics and Notices posts/)).toBeTruthy();
+
+			await send(section({}, { announcements: { mode: 'manual', modes: ['off', 'manual'], offered: false } }));
+			expect(within(buttons()).getByText(/^No post gets the button in this region/)).toBeTruthy();
+			expect(within(buttons()).queryByText(/^The button goes on Topics and Notices posts/)).toBeNull();
+		});
+
+		it('shows a moderator whether it is on, with no controls', async () => {
+			await renderSection();
+			await send(section({ notices: inNews() }, { canEdit: false, channels: [], roles: [] }));
+
+			expect(within(buttons()).getByText('On.')).toBeTruthy();
+			expect(within(buttons()).queryByRole('checkbox')).toBeNull();
+		});
+
+		it('turns the button on, and says a refused save beside it', async () => {
+			const off = { mode: 'off', modes: ['off', 'manual'], offered: true };
+			const { fetchFn } = await renderSection([
+				{ status: 200, body: section({}, { announcements: { ...off, mode: 'manual' } }) },
+				{ status: 404, body: { error: 'not-found' } },
+			]);
+			await send(section({ topics: inNews() }, { announcements: off }));
+
+			fireEvent.click(box());
+			fireEvent.click(within(buttons()).getByRole('button', { name: 'Save buttons' }));
+			expect(await within(buttons()).findByText('Saved.')).toBeTruthy();
+			expect(bodyOf(fetchFn)).toEqual({ mode: 'manual' });
+
+			fireEvent.click(box());
+			fireEvent.click(within(buttons()).getByRole('button', { name: 'Save buttons' }));
+			expect(await within(buttons()).findByText(/^The bot couldn't check your permissions/)).toBeTruthy();
+		});
+
+		it('warns when the bot lacks Create Events, and not of Topics and Notices while the button is off or they are on', async () => {
+			await renderSection();
+			await send(section({ topics: inNews() }, { events: { ...EVENTS_OFF, botCanCreate: false } }));
+			expect(within(buttons()).getByText(/^The bot lacks Create Events/)).toBeTruthy();
+			expect(within(buttons()).queryByText(/^The button goes on Topics and Notices posts/)).toBeNull();
+
+			// A paused Notices posts nothing, so nothing carries the button.
+			await send(section({ notices: inNews({ paused: 'channel-gone' }) }));
+			expect(within(buttons()).getByText(/^The button goes on Topics and Notices posts/)).toBeTruthy();
+
+			await send(section({}, { announcements: { mode: 'off', modes: ['off', 'manual'], offered: true } }));
+			expect(within(buttons()).queryByText(/^The button goes on Topics and Notices posts/)).toBeNull();
+		});
+
+		it("shows a moderator it's off, and reads a mode it doesn't know as off without losing the section", async () => {
+			await renderSection();
+			await send(
+				section(
+					{},
+					{
+						canEdit: false,
+						channels: [],
+						roles: [],
+						announcements: { mode: 'auto', modes: ['off', 'manual', 'auto'], offered: true },
+					},
+				),
+			);
+
+			expect(within(buttons()).getByText('Off.')).toBeTruthy();
+			expect(screen.getByRole('heading', { name: 'Lodestone news' })).toBeTruthy();
 		});
 	});
 });

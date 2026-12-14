@@ -69,6 +69,22 @@ export interface LodestoneSection {
 	/** The server's roles but @everyone, highest first; empty read-only. */
 	roles: { id: string; name: string; mentionable: boolean }[];
 	events: MaintenanceEvents;
+	announcements: AnnouncementButton;
+}
+
+/** Whether a dated announcement carries a Create event button (C4; `auto` is C5's). */
+export type AnnouncementMode = 'off' | 'manual';
+
+export interface AnnouncementButton {
+	/**
+	 * Read loosely, as a string: a later bot may add a mode (C5's `auto`),
+	 * and a page built before it should still show the rest of the section,
+	 * reading an unknown mode as not the button.
+	 */
+	mode: string;
+	modes: string[];
+	/** False outside the English regions, whose titles the bot reads: no post gets the button there. */
+	offered: boolean;
 }
 
 /**
@@ -120,6 +136,15 @@ export function saveGeneral(
 	fetchFn: typeof fetch = fetch,
 ): Promise<LodestoneAnswer> {
 	return ask(fetchFn, `${lodestoneUrl(guildId)}/settings`, postJson(change));
+}
+
+/** Whether dated announcements carry a Create event button. */
+export function saveAnnouncements(
+	guildId: string,
+	mode: AnnouncementMode,
+	fetchFn: typeof fetch = fetch,
+): Promise<LodestoneAnswer> {
+	return ask(fetchFn, `${lodestoneUrl(guildId)}/announcements`, postJson({ mode }));
 }
 
 /** Maintenance events on or off, the kinds that get one and the server's data center, whole. */
@@ -193,6 +218,16 @@ function isSubscription(value: unknown): value is NewsSubscription | null {
 const KINDS: readonly unknown[] = ['all-worlds', 'data-center', 'lodestone', 'companion', 'mog-station', 'other'];
 const isKinds = (value: unknown) => Array.isArray(value) && value.every((kind) => KINDS.includes(kind));
 
+function isAnnouncements(value: unknown): value is AnnouncementButton {
+	return (
+		isRecord(value) &&
+		typeof value['mode'] === 'string' &&
+		Array.isArray(value['modes']) &&
+		value['modes'].every((mode) => typeof mode === 'string') &&
+		typeof value['offered'] === 'boolean'
+	);
+}
+
 function isEvents(value: unknown): value is MaintenanceEvents {
 	return (
 		isRecord(value) &&
@@ -232,6 +267,7 @@ export function isLodestoneSection(body: unknown): body is LodestoneSection {
 				typeof role['name'] === 'string' &&
 				typeof role['mentionable'] === 'boolean',
 		) &&
-		isEvents(body['events'])
+		isEvents(body['events']) &&
+		isAnnouncements(body['announcements'])
 	);
 }
