@@ -15,7 +15,7 @@ import { GatewayIntentBits, Options, Partials, type ClientOptions } from 'discor
 // GuildScheduledEvents, not privileged, tells it of an event deleted in
 // Discord, so one the bot made from a Lodestone post is marked at once
 // (decision 0033); the partial brings a deletion for an event discord.js
-// hasn't cached, which the deletion's payload, the whole event, describes.
+// hasn't cached, with its id and server, all the handler needs.
 //
 // No message is cached: by default discord.js keeps the last 200 of every
 // channel, which with these intents would hold recent chat from every server

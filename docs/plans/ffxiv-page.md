@@ -484,8 +484,9 @@ and `docs/status.md`, and has a Deploys line.
      Scheduled Events intent, so it isn't told. **Added after C5b**
      (the owner, 2026-12-14; decision 0033): the intent, not privileged,
      and `ffxiv/events/guildScheduledEventDelete.ts` mark an event the
-     bot made dismissed as it's deleted, maintenance ones too, and its
-     post's leftover buttons put the Create event button back;
+     bot made dismissed as it's deleted before its end, maintenance ones
+     too, and its post's leftover buttons put the Create event button
+     back, unless a member has since made it another event;
    - a Create event button left on a post (the swap failed) links the
      bot's event rather than make a second;
    - the section's data carries `announcements.autoEvents` (made,

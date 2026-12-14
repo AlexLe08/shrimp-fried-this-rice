@@ -32,15 +32,17 @@ Portal switch, no verification approval (checked 2026-12-14,
 Its payload is the whole event, its `id` and `guild_id` among it.
 discord.js emits `guildScheduledEventDelete` only for an event it has
 cached unless `Partials.GuildScheduledEvent` is on (checked in the
-installed discord.js, `src/client/actions/GuildScheduledEventDelete.js`);
-with the intent, each server's events are cached as it connects, and the
-partial covers any it hasn't.
+installed discord.js, `src/client/actions/GuildScheduledEventDelete.js`
+and `Action.js`), and then as a partial with only its `id` and server,
+which is all the bot needs; with the intent, each server's events are
+cached as it connects, and the partial covers any it hasn't.
 
 ## Decision
 
 The bot requests `GuildScheduledEvents` with `Partials.GuildScheduledEvent`,
 and `ffxiv/events/guildScheduledEventDelete.ts` marks the bot's event
-dismissed when Discord says it was deleted, whoever deleted it.
+dismissed when Discord says it was deleted before it ended, whoever
+deleted it.
 
 **Why:** TODO(Alex)
 
@@ -53,6 +55,15 @@ dismissed when Discord says it was deleted, whoever deleted it.
 - One deleted while the bot is down (a deploy's restart) is missed by
   the gateway, which doesn't replay; it's found as before, when a button
   or a follow-up next touches it.
+- A deletion after the event's end isn't counted: if Discord tidies
+  away finished events, that is no member removing one (not seen live;
+  a guard).
+- `guild.scheduledEvents.fetch(id)`, which the post's buttons use to
+  find an event deleted in Discord, now answers from discord.js's cache,
+  which the gateway keeps current, rather than asking Discord. It was
+  wrong before: an event the bot made since its last restart stayed in
+  the cache after a deletion in Discord, so the buttons never found it
+  gone.
 - No switch to turn on: the production and local-dev applications need
   nothing, and the deploy needs no step.
 - The bot now receives every server's event creates, updates and RSVPs,

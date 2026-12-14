@@ -14,7 +14,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   dismissed as they're deleted, and a post's leftover Fix times and
   Remove event putting its Create event button back. Decision 0033
   proposed (its Why for the owner). README, roadmap and plan updated.
-  Being reviewed; then the PR, based on #209's branch.
+  Reviewed (Fix times answering within 3 s, no button back on a post
+  with a member's event, a deletion after the end not counted). The PR
+  is based on #209's branch.
 - Done: #208, C5a, the last change on `main`; #209, C5b, waits on the
   owner.
 - Next: C5c, the `auto` switch and the counts on the FFXIV page, once
