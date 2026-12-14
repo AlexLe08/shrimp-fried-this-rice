@@ -30,14 +30,23 @@ export interface NewsEvent {
 	/** 1 once Discord said it's gone (a human deleted it): never made again. */
 	dismissed: number;
 	created_at: number;
-	/** A maintenance post's (C3), or one a moderator made from an announcement's button (C4). */
+	/**
+	 * A maintenance post's (C3), one a moderator made from an announcement's
+	 * button (C4), or one the bot made from the times in an announcement (C5).
+	 */
 	origin: EventOrigin;
+	/** 1 once a member fixed an `auto` event's times with the post's button. */
+	corrected: number;
 }
 
-export type EventOrigin = 'maintenance' | 'manual';
+export type EventOrigin = 'maintenance' | 'manual' | 'auto';
 
-/** Whether a post that looks like a dated announcement carries a Create event button (C4; `auto` is C5's). */
-export const ANNOUNCEMENT_MODES = ['off', 'manual'] as const;
+/**
+ * What a post that looks like a dated announcement gets: nothing, a Create
+ * event button (C4), or an event the bot makes from the times in the post,
+ * with the button where it can't (C5).
+ */
+export const ANNOUNCEMENT_MODES = ['off', 'manual', 'auto'] as const;
 export type AnnouncementMode = (typeof ANNOUNCEMENT_MODES)[number];
 
 /** A post the bot sent a server, by its message there: what a Create event button is about. */
@@ -131,7 +140,7 @@ export function announcementModeOf(settings: NewsGuildSettings): AnnouncementMod
 		: 'off';
 }
 
-/** Whether announcements that look dated carry a Create event button. */
+/** What announcements that look dated get: nothing, the Create event button, or an event read from the post. */
 export function setAnnouncementEvents(guildId: string, mode: AnnouncementMode): void {
 	const changed = getNewsSettings(guildId).announcement_events !== mode;
 	db.prepare(
@@ -418,15 +427,64 @@ export function eventFor(guildId: string, locale: Locale, stem: string, window: 
 
 /** The event a member made from this post's button, unless the button found it deleted in Discord since (`dismissed`). */
 export function manualEventFor(guildId: string, locale: Locale, newsId: string): NewsEvent | undefined {
+	return buttonEventFor(guildId, locale, newsId, 'manual');
+}
+
+/** The event the bot made from this post's times, unless it was removed or found deleted in Discord (`dismissed`). */
+export function autoEventFor(guildId: string, locale: Locale, newsId: string): NewsEvent | undefined {
+	return buttonEventFor(guildId, locale, newsId, 'auto');
+}
+
+function buttonEventFor(
+	guildId: string,
+	locale: Locale,
+	newsId: string,
+	origin: 'manual' | 'auto',
+): NewsEvent | undefined {
 	return db
 		.prepare(
 			`SELECT * FROM news_events
-			 WHERE guild_id = ? AND locale = ? AND news_id = ? AND origin = 'manual' AND dismissed = 0`,
+			 WHERE guild_id = ? AND locale = ? AND news_id = ? AND origin = ? AND dismissed = 0`,
 		)
-		.get(guildId, locale, newsId) as NewsEvent | undefined;
+		.get(guildId, locale, newsId, origin) as NewsEvent | undefined;
 }
 
-export function recordNewsEvent(event: Omit<NewsEvent, 'dismissed' | 'origin'> & { origin?: EventOrigin }): void {
+/**
+ * An `auto` event's times as a member fixed them: `corrected` for the
+ * page's counts, which tell how often the bot's readings were wrong.
+ */
+export function correctNewsEvent(guildId: string, eventId: string, window: NewsWindow): void {
+	const changed =
+		db
+			.prepare('UPDATE news_events SET starts_at = ?, ends_at = ?, corrected = 1 WHERE guild_id = ? AND event_id = ?')
+			.run(window.start, window.end, guildId, eventId).changes > 0;
+	told(guildId, changed, undefined);
+}
+
+/**
+ * How the server's `auto` events fared: made, later corrected by a member,
+ * and removed (or found deleted). Over the events `pruneNews` keeps: those
+ * that ended within the last 90 days.
+ */
+export interface AutoEventCounts {
+	made: number;
+	corrected: number;
+	removed: number;
+}
+
+export function autoEventCounts(guildId: string): AutoEventCounts {
+	const row = db
+		.prepare(
+			`SELECT COUNT(*) AS made, COALESCE(SUM(corrected), 0) AS corrected, COALESCE(SUM(dismissed), 0) AS removed
+			 FROM news_events WHERE guild_id = ? AND origin = 'auto'`,
+		)
+		.get(guildId) as AutoEventCounts;
+	return row;
+}
+
+export function recordNewsEvent(
+	event: Omit<NewsEvent, 'dismissed' | 'origin' | 'corrected'> & { origin?: EventOrigin },
+): void {
 	db.prepare(
 		`INSERT OR REPLACE INTO news_events
 		 (guild_id, event_id, locale, news_id, title_stem, starts_at, ends_at, dismissed, created_at, origin)
@@ -442,6 +500,8 @@ export function recordNewsEvent(event: Omit<NewsEvent, 'dismissed' | 'origin'> &
 		event.created_at,
 		event.origin ?? 'maintenance',
 	);
+	// The page counts `auto` events, and they're made outside its routes.
+	told(event.guild_id, event.origin === 'auto', undefined);
 }
 
 /** The event's window after a follow-up edited it, so the next follow-up matches it. */
@@ -455,5 +515,9 @@ export function moveNewsEvent(guildId: string, eventId: string, window: NewsWind
 }
 
 export function dismissNewsEvent(guildId: string, eventId: string): void {
-	db.prepare('UPDATE news_events SET dismissed = 1 WHERE guild_id = ? AND event_id = ?').run(guildId, eventId);
+	const changed =
+		db
+			.prepare('UPDATE news_events SET dismissed = 1 WHERE guild_id = ? AND event_id = ? AND dismissed = 0')
+			.run(guildId, eventId).changes > 0;
+	told(guildId, changed, undefined);
 }

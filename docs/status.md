@@ -7,22 +7,21 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-14 by claude
 - Issue: none
-- Branch: `claude/feat-lodestone-auto-announcements`, C5a of
-  `docs/plans/ffxiv-page.md` (C5 split in three there):
-  `src/ffxiv/lodestone/lodestoneFeed.ts` (post bodies from the Atom
-  feeds) and `announcementTimes.ts` (the times a body gives, or why
-  not), nothing calling them; tests against the fixtures, a new EU
-  topics one; decision 0032, the owner's Why, accepted; README,
-  roadmap and plan updated; reviewed (an offset zone, a deadline read
-  as a start, an edit note saying more, EU's reads now tested). The PR waits on
-  the owner.
-- Done: #207, C4b (the Create event button's switch on the page), the
+- Branch: `claude/feat-lodestone-auto-events`, C5b of
+  `docs/plans/ffxiv-page.md`: migration 17, `ffxiv/lodestone/autoEvents.ts`,
+  the poller asking the Atom feed once per feed per read, the Fix times
+  and Remove event buttons, the announcements route taking `auto` and
+  the section's `autoEvents` counts. README, roadmap and plan updated;
+  reviewed (Manage Events for Fix times and Remove event, one event per
+  post between the bot and a member's form, the counts' 90 days, the
+  auto path's failures tested). The PR waits on the owner.
+- Done: #208, C5a (reading an announcement's times from its post), the
   last change on `main`.
-- Next: C5b, `auto` mode's bot side, per the plan's C5b brief, branch
-  `claude/feat-lodestone-auto-events`, once C5a merges; then C5c, the
-  switch on the page. The owner tries maintenance events and the button
-  live on the dev server meanwhile. F2 whenever the owner has tried the
-  follow-ups section live.
-- Open questions: which
-  `/collectionadmin` subcommands go dashboard-only (the roadmap's Later
-  list).
+- Next: C5c, the `auto` switch and the counts on the FFXIV page, once
+  C5b merges, branch `claude/feat-lodestone-auto-page`. The owner tries
+  maintenance events and the buttons live on the dev server meanwhile.
+  F2 whenever the owner has tried the follow-ups section live.
+- Open questions: whether to add the Guild Scheduled Events intent, so
+  events deleted in Discord are counted at once (the plan's C5b entry);
+  which `/collectionadmin` subcommands go dashboard-only (the roadmap's
+  Later list).

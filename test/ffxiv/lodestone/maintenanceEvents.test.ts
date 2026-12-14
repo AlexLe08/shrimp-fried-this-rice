@@ -52,6 +52,7 @@ const existing = (rest: Partial<NewsEvent> = {}): NewsEvent => ({
 	dismissed: 0,
 	created_at: NOW - HOUR,
 	origin: 'maintenance',
+	corrected: 0,
 	...rest,
 });
 
@@ -207,6 +208,7 @@ describe('maintenanceEvent', () => {
 				dismissed: 0,
 				created_at: NOW,
 				origin: 'maintenance',
+				corrected: 0,
 			},
 		]);
 	});
