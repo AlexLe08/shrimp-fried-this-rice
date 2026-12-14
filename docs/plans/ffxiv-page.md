@@ -458,6 +458,41 @@ and `docs/status.md`, and has a Deploys line.
      (by the button or deleted in Discord), Track C's evidence for
      staying on `auto`.
 
+   **C5b done 2026-12-14** (migration 17), as the brief had it. What it
+   settled:
+   - the post carries the event's link beside Fix times and Remove
+     event; Remove event asks the presser first (an ephemeral question
+     with its own button), as it deletes the event for everyone;
+   - **Manage Events, not Create Events**, for Fix times and Remove
+     event (from review, checked against Discord's docs 2026-12-14):
+     Create Events lets a member change only events they made, and the
+     bot's is someone else's, so the brief's "as the button does" would
+     have let them do what Discord wouldn't;
+   - Fix times opens the button's form without its name (it changes
+     only what the bot read) and with the event's times in the post's
+     zone, at once, as a form must be Discord's first answer within
+     3 s; its submit checks the event is still there. The description
+     then says a member corrected it. A start that has passed is
+     refused there as for the button, so an event under way can't be
+     fixed, only removed; Remove event defers before asking Discord;
+   - the bot's event and a member's form reserve the post's event in
+     turn (`claimPostEvent`), and the bot makes none for a post that
+     has one, so a press while the feed is read never ends in two;
+   - an event deleted in Discord is counted removed when Fix times or
+     Remove event finds it gone (and the post gets its Create event
+     button back), not when it's deleted: the bot has no Guild
+     Scheduled Events intent, so it isn't told. Adding that intent (not
+     privileged) would count them at once, for maintenance events too;
+     a choice for the owner;
+   - a Create event button left on a post (the swap failed) links the
+     bot's event rather than make a second;
+   - the section's data carries `announcements.autoEvents` (made,
+     corrected, removed), over the events still kept: those that ended
+     within the last 90 days, as `pruneNews` drops older ones; the page
+     shows `auto` as off until C5c.
+   - **not verified live:** the event's link button, editing an event's
+     times, and deleting one.
+
 ## The owner's calls on C0 (2026-12-12)
 
 C0's findings are in Track C's Data source. The owner took each

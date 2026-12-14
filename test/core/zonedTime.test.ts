@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isTimeZone, parseZonedTime } from '../../src/core/zonedTime.ts';
+import { formatZonedTime, isTimeZone, parseZonedTime } from '../../src/core/zonedTime.ts';
 
 describe('parseZonedTime', () => {
 	it('reads a time in a zone, its offset as it is on that day', () => {
@@ -44,5 +44,16 @@ describe('parseZonedTime', () => {
 		expect(isTimeZone('Mars/Olympus')).toBe(false);
 		expect(isTimeZone('Europe/London')).toBe(true);
 		expect(parseZonedTime('2026-12-17 01:00', 'PST8PDT-nope')).toBeNull();
+	});
+});
+
+describe('formatZonedTime', () => {
+	it.each([
+		[Date.UTC(2026, 11, 17, 9, 0), 'America/Los_Angeles', '2026-12-17 01:00'],
+		[Date.UTC(2027, 6, 1, 23, 5), 'Europe/London', '2027-07-02 00:05'],
+		[Date.UTC(2027, 0, 1, 0, 0), 'UTC', '2027-01-01 00:00'],
+	])('writes %i in %s as parseZonedTime reads it back', (at, zone, text) => {
+		expect(formatZonedTime(at, zone)).toBe(text);
+		expect(parseZonedTime(text, zone)).toBe(at);
 	});
 });

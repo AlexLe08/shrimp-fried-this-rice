@@ -17,11 +17,17 @@ let dbPath: string;
 // role), 10 automations, 11 what the automations keep of members, 12 runs'
 // depth, 13 dropping who sees usernames' tables (decision 0029), 14 the
 // Lodestone news tables, 15 its maintenance events, 16 its announcements'
-// Create event button.
-const LATEST_VERSION = 17;
+// Create event button, 17 its events read from posts (`auto`).
+const LATEST_VERSION = 18;
+
+// Takes a database built at the latest back to before version 17.
+const BEFORE_AUTO = `
+	ALTER TABLE news_events DROP COLUMN corrected;
+`;
 
 // Takes a database built at the latest back to before version 16.
 const BEFORE_ANNOUNCEMENTS = `
+	${BEFORE_AUTO}
 	ALTER TABLE news_guild_settings DROP COLUMN announcement_events;
 	ALTER TABLE news_deliveries DROP COLUMN message_id;
 	ALTER TABLE news_events DROP COLUMN origin;
@@ -702,6 +708,27 @@ describe('schema migrations', () => {
 			{ news_id: 'n1', message_id: null },
 			{ news_id: 'n2', message_id: 'msg2' },
 		]);
+		storage.closeDatabase();
+		expect(inspect().version).toBe(LATEST_VERSION);
+	});
+
+	it("takes a database at version 17 to the latest, keeping the server's events uncorrected", async () => {
+		const fresh = await openStorage();
+		const before = await import('../../../src/ffxiv/lodestone/storage.ts');
+		const event = { guild_id: 'g1', event_id: 'e1', locale: 'na', news_id: 'm1', title_stem: 's' } as const;
+		before.recordNewsEvent({ ...event, starts_at: 10, ends_at: 20, created_at: 5, origin: 'manual' });
+		fresh.closeDatabase();
+		const db = new Database(dbPath);
+		db.exec(BEFORE_AUTO);
+		db.pragma('user_version = 17');
+		db.close();
+
+		const storage = await openStorage();
+		const lodestone = await import('../../../src/ffxiv/lodestone/storage.ts');
+		expect(lodestone.manualEventFor('g1', 'na', 'm1')).toMatchObject({ event_id: 'e1', corrected: 0 });
+		lodestone.recordNewsEvent({ ...event, event_id: 'e2', starts_at: 10, ends_at: 20, created_at: 6, origin: 'auto' });
+		lodestone.correctNewsEvent('g1', 'e2', { start: 11, end: 21 });
+		expect(lodestone.autoEventCounts('g1')).toEqual({ made: 1, corrected: 1, removed: 0 });
 		storage.closeDatabase();
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});
