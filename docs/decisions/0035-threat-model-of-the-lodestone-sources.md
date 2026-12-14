@@ -6,11 +6,11 @@ Status: Proposed · 2026-12-14
 
 [0031](0031-lodestone-news-from-an-outside-service.md) and
 [0032](0032-announcement-times-read-from-the-official-feed.md) were
-accepted this week (#199–#208) with their limits and revisit triggers,
+accepted this week (#199 to #208) with their limits and revisit triggers,
 but no threat model, though the Lodestone sources are the bot's first
 input from outside that no one in the server wrote: Lodestone News's
 JSON (C1, #200; read by the poller since C2, #201) and Square Enix's
-Atom feeds (C5a, #208; `postBodies` has no caller until C5b). Alex's
+Atom feeds (C5a, #208; `postBodies` has no caller until C5b). The owner's
 weekly status report for 2026-12-07 to 12-14 asked for one. Accepted
 records aren't rewritten (`docs/decisions/README.md`), so it's this
 companion.
