@@ -408,6 +408,56 @@ and `docs/status.md`, and has a Deploys line.
    (on or off; the section says when the region's titles aren't read or
    neither Topics nor Notices is on).
 
+   **C5 split (2026-12-13)** in three, each small enough to proofread:
+   C5a, reading an announcement's times from its post (the Atom feed's
+   reader and the times' reader, nothing calling them; restarts the
+   bot), C5b, `auto` mode's bot side (restarts the bot), and C5c, its
+   switch on the page (publishes the site). Decision 0032 (accepted 2026-12-14) in
+   C5a, for the second outside host and the reading rules. What C5a
+   settled, from the NA and EU topics saved (a new EU fixture,
+   2026-12-13):
+   - bodies come from `<content>` (the whole post; `<summary>` is cut
+     short), read with regular expressions, not a new dependency: the
+     feed is generated and flat, and an entry it can't read leaves its
+     post the button;
+   - many dated topics give no time in the post at all (the Starlight
+     Celebration links its special site), so they keep the button;
+   - the reader answers only for one time, or one "X to Y" range, each
+     with a date and year, a time and a zone it knows (fixed offsets as
+     labelled: PST is PST, even in summer); a second zone's time must
+     be the same moment, a weekday the date's, and any other date with
+     a year a time's own day; a time said to be an end or deadline
+     ("until …", or under an "End Date" heading) is never a start on
+     its own; a zone with an offset ("UTC+9") counts as none; an edit
+     note ("* Updated …") is left out, unless it says more than its date;
+     a time written before its date, or with a month abbreviated as
+     notices write them ("Dec. 8, 2026 8:00 p.m."), makes it unsure, so
+     notices keep the button for now;
+   - an event is made only for a start to come within 120 days (Track
+     C's horizon; the button's form allows a year), an hour long when
+     the post gives no end;
+   - it reads 5 of the 20 topics saved, the same moments in NA and EU.
+
+   **C5b brief**, the plan unless the owner says otherwise:
+   - the bodies are asked for only when a server in `auto` (na or eu)
+     is owed a post `isDatedAnnouncement` accepts, once per feed per
+     read, so at most two requests per locale every 10 minutes and
+     usually none;
+   - the post is sent with its Create event button as now; then, if the
+     times are read and `autoEventWindow` makes an event, the bot makes
+     it (the description says it was read from the post, automatically,
+     with the link) and swaps the button for **Fix times** and **Remove
+     event**; if anything fails, the button stays;
+   - migration 17: `news_events.corrected`, and `origin = 'auto'`;
+   - Fix times opens the button's form with the event's times and edits
+     the event (`corrected = 1`); Remove event asks to confirm, deletes
+     the event (`dismissed = 1`) and puts the Create event button back;
+     both check Create Events, as the button does;
+   - the announcements route accepts `auto`, and the section's body
+     carries the counts: events made automatically, corrected, removed
+     (by the button or deleted in Discord), Track C's evidence for
+     staying on `auto`.
+
 ## The owner's calls on C0 (2026-12-12)
 
 C0's findings are in Track C's Data source. The owner took each

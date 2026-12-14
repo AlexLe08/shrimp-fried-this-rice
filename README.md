@@ -303,6 +303,8 @@ src/
       maintenanceEvents.ts # the Discord scheduled event for a maintenance post a server was sent: made, edited by a follow-up, never remade once deleted, skipped by Track C's rules (decision 0031)
       announcements.ts    # whether a post looks like a dated announcement (topics and notices, English titles), for the Create event button
       eventButton.ts      # the Create event button and its form: who may use it (Create Events), the times read in the post's own time zone, the event made, recorded and linked, the button taken off
+      lodestoneFeed.ts    # post bodies from Square Enix's own Atom feeds, matched to the news by URL, read without an XML parser, for `auto` mode (C5; nothing calls it yet, decision 0032)
+      announcementTimes.ts # the one time or range an announcement's body gives, or why the bot isn't sure; and whether it makes an event now (C5; nothing calls it yet)
       newsEvents.ts       # tells listeners each post delivered (none yet: a lodestone_posted automation trigger later, decision 0030)
   collections/            # the collection tracker: each server's collections of items, and which members have each
     commands/
@@ -527,6 +529,8 @@ test/
       maintenanceEvents.test.ts     # each event rule (off, region, kind, window, under way, over, dismissed), and making, editing and dismissing an event, Discord's refusals logged
       announcements.test.ts         # which of the NA topics C0 saved look dated, notices, and the categories and regions without the button
       eventButton.test.ts           # the form read (zones, a blank end, each refusal), the button's refusals, the event made, recorded and linked, a second refused, Discord's refusals
+      lodestoneFeed.test.ts         # the Atom feeds read from the fixtures, matched to the news API's items by URL, the request, refusals and timeouts
+      announcementTimes.test.ts     # every NA and EU topic saved read or left to its button, and each rule (zones, weekdays, ranges, other dates, the horizon)
       newsEvents.test.ts            # the notifier: listeners told, one that throws logged
       fixtures/                     # real Lodestone News and Atom answers saved for these tests, and where each came from
   collections/

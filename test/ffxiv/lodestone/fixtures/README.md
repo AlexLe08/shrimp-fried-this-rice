@@ -17,3 +17,4 @@ reindented. Don't edit them to suit a test: save a new one instead.
 | `lodestone-atom-news-jp-2026-12-12.xml` | `https://jp.finalfantasyxiv.com/lodestone/news/news.xml` | The same in Japanese: maintenance bodies give their times in Japan time |
 | `lodestone-atom-news-fr-2026-12-12.xml` | `https://fr.finalfantasyxiv.com/lodestone/news/news.xml` | The same in French: times in Paris time |
 | `lodestone-atom-topics-na-2026-12-12.xml` | `https://na.finalfantasyxiv.com/lodestone/news/topics.xml` | The topics feed: each topic's whole body as HTML |
+| `lodestone-atom-topics-eu-2026-12-13.xml` | `https://eu.finalfantasyxiv.com/lodestone/news/topics.xml` | The same topics as NA's, saved for C5: dates written "Friday, 4 December 2026 at 11:00 (GMT) / 22:00 (AEDT)", one time given in two zones with its own date across midnight, and a zone without brackets |
