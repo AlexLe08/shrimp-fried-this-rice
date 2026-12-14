@@ -7,17 +7,20 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-13 by claude
 - Issue: none
-- Branch: `claude/feat-lodestone-announcements-page`, C4b of
-  `docs/plans/ffxiv-page.md`: the Event buttons on announcements part of
-  the Lodestone section in `/app` (`web/src/lodestone.ts`,
-  `web/src/LodestoneSection.tsx`, their tests), on C4a's route. README,
-  roadmap and plan updated; reviewed (the bot without Create Events warned
-  of, a mode from a later bot read as off rather than losing the section).
-  The PR waits on the owner.
-- Done: #206, C4a (the Create event button's bot side), the last change
-  on `main`.
-- Next: the owner tries maintenance events and the button live on the
-  dev server; then C5 (`auto` mode). F2 whenever the owner has tried the
+- Branch: `claude/feat-lodestone-auto-announcements`, C5a of
+  `docs/plans/ffxiv-page.md` (C5 split in three there):
+  `src/ffxiv/lodestone/lodestoneFeed.ts` (post bodies from the Atom
+  feeds) and `announcementTimes.ts` (the times a body gives, or why
+  not), nothing calling them; tests against the fixtures, a new EU
+  topics one; decision 0032 proposed (its Why for the owner); README,
+  roadmap and plan updated.
+- Done: #207, C4b (the Create event button's switch on the page), the
+  last change on `main`.
+- Next: C5b, `auto` mode's bot side, per the plan's C5b brief, branch
+  `claude/feat-lodestone-auto-events`, once C5a merges; then C5c, the
+  switch on the page. The owner tries maintenance events and the button
+  live on the dev server meanwhile. F2 whenever the owner has tried the
   follow-ups section live.
-- Open questions: which `/collectionadmin` subcommands go dashboard-only (the
-  roadmap's Later list).
+- Open questions: decision 0032's Why (the owner's); which
+  `/collectionadmin` subcommands go dashboard-only (the roadmap's Later
+  list).
