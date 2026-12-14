@@ -18,4 +18,4 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   F2 whenever the owner has tried the follow-ups section live.
 - Open questions: which
   `/collectionadmin` subcommands go dashboard-only (the roadmap's Later
-  list); decision 0034's residual risks, 0035's open questions, and which of 0036's gaps to fix now that C5b has merged.
+  list); decision 0035's open questions and which of 0036's gaps to fix now that C5b has merged.
