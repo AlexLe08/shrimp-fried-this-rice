@@ -19,6 +19,7 @@ import {
 	lodestoneTopic,
 	removeNewsSubscription,
 	setAnnouncementEvents,
+	autoEventCounts,
 	setNewsEvents,
 	setNewsGeneral,
 	setNewsSubscription,
@@ -111,7 +112,14 @@ function registerLodestoneRoutes(app: Hono<Env>, options: FfxivRouteOptions): vo
 	const testPosts = createRateLimiter(TEST_POSTS_PER_MINUTE, MINUTE_MS, now);
 
 	const pageOf = (guild: DashboardGuild, viewer: DashboardMember, canEdit: boolean) =>
-		lodestonePage(guild, viewer, getNewsSettings(guild.id), getNewsSubscriptions(guild.id), canEdit);
+		lodestonePage(
+			guild,
+			viewer,
+			getNewsSettings(guild.id),
+			getNewsSubscriptions(guild.id),
+			autoEventCounts(guild.id),
+			canEdit,
+		);
 	// A change checks with Discord (decision 0012), then fetches the admin for
 	// their permissions in the channel, which the rights don't keep.
 	const adminAfresh = async (c: Context<Env>) => {
@@ -128,10 +136,11 @@ function registerLodestoneRoutes(app: Hono<Env>, options: FfxivRouteOptions): vo
 		// closed the database.
 		const settings = getNewsSettings(server.id);
 		const subscriptions = getNewsSubscriptions(server.id);
+		const counts = autoEventCounts(server.id);
 		if (!server.admin && settings.moderators_see !== 1) return notFound(c);
 		const viewer = guild && (await freshMember(guild, c.get('session').user_id));
 		if (!guild || !viewer) return notFound(c);
-		return c.json(lodestonePage(guild, viewer, settings, subscriptions, server.admin));
+		return c.json(lodestonePage(guild, viewer, settings, subscriptions, counts, server.admin));
 	});
 
 	// The section's live updates (decision 0020): a pause by the poller, or
@@ -231,8 +240,9 @@ function registerLodestoneRoutes(app: Hono<Env>, options: FfxivRouteOptions): vo
 		return c.json(pageOf(found.guild, found.admin, true));
 	});
 
-	// Other announcements (C4): whether one that looks dated carries a Create
-	// event button. Only on new posts: the button on posts already sent stays.
+	// Other announcements: whether one that looks dated gets nothing, a Create
+	// event button (C4), or an event read from the post (`auto`, C5b). Only on
+	// new posts: posts already sent keep what they have.
 	app.post('/api/servers/:guildId/ffxiv/lodestone/announcements', requireAdmin, settingsLimit, async (c) => {
 		const body = await jsonBody(c);
 		if (body === undefined) return notJson(c);

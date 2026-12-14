@@ -8,9 +8,11 @@ import { LiveStreams, SEND_DELAY_MS } from '../../src/dashboard/liveStreams.ts';
 import type { lodestonePage } from '../../src/ffxiv/lodestone/lodestoneSettings.ts';
 import type { LatestNews } from '../../src/ffxiv/lodestone/source.ts';
 import {
+	correctNewsEvent,
 	getNewsSettings,
 	getNewsSubscriptions,
 	pauseNewsSubscription,
+	recordNewsEvent,
 	setNewsGeneral,
 	setNewsLocale,
 	setNewsSubscription,
@@ -413,7 +415,12 @@ describe('Lodestone news, /api/servers/:guildId/ffxiv/lodestone (decision 0030)'
 					'Meteor',
 				],
 			},
-			announcements: { mode: 'manual', modes: ['off', 'manual'], offered: true },
+			announcements: {
+				mode: 'manual',
+				modes: ['off', 'manual', 'auto'],
+				offered: true,
+				autoEvents: { made: 0, corrected: 0, removed: 0 },
+			},
 		});
 	});
 
@@ -424,11 +431,36 @@ describe('Lodestone news, /api/servers/:guildId/ffxiv/lodestone (decision 0030)'
 			const off = await app.request(`${lodestonePath}/announcements`, post('u-admin', { mode: 'off' }));
 
 			expect(off.status).toBe(200);
-			expect((await pageIn(off)).announcements).toEqual({ mode: 'off', modes: ['off', 'manual'], offered: true });
+			expect((await pageIn(off)).announcements).toMatchObject({ mode: 'off', modes: ['off', 'manual', 'auto'] });
 			expect(getNewsSettings('g1').announcement_events).toBe('off');
 		});
 
-		it.each([{ mode: 'auto' }, { mode: true }, {}])('refuses %j, saving nothing', async (body) => {
+		it('turns on auto, and counts the events it made, corrected and removed (C5b)', async () => {
+			const event = {
+				guild_id: 'g1',
+				locale: 'na',
+				title_stem: 's',
+				starts_at: NOW + 1,
+				ends_at: NOW + 2,
+				created_at: NOW,
+			} as const;
+			recordNewsEvent({ ...event, event_id: 'a1', news_id: 't1', origin: 'auto' });
+			recordNewsEvent({ ...event, event_id: 'a2', news_id: 't2', origin: 'auto' });
+			recordNewsEvent({ ...event, event_id: 'm1', news_id: 't3', origin: 'manual' });
+			correctNewsEvent('g1', 'a1', { start: NOW + 3, end: NOW + 4 });
+			const { app } = lodestoneApp();
+
+			const auto = await app.request(`${lodestonePath}/announcements`, post('u-admin', { mode: 'auto' }));
+
+			expect(auto.status).toBe(200);
+			expect((await pageIn(auto)).announcements).toMatchObject({
+				mode: 'auto',
+				autoEvents: { made: 2, corrected: 1, removed: 0 },
+			});
+			expect(getNewsSettings('g1').announcement_events).toBe('auto');
+		});
+
+		it.each([{ mode: 'later' }, { mode: true }, {}])('refuses %j, saving nothing', async (body) => {
 			const response = await lodestoneApp().app.request(`${lodestonePath}/announcements`, post('u-admin', body));
 			expect(response.status).toBe(400);
 			expect(getNewsSettings('g1').announcement_events).toBe('manual');
