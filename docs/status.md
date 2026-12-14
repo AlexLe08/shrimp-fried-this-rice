@@ -9,7 +9,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Issue: none
 - Branch: `claude/docs-threat-model-server-tiers`, docs only, from the owner's weekly
   status report (2026-12-07 to 12-14): decision 0034, the threat model and limits of 0025's tiers; Proposed,
-  the Why left for the owner. The PR waits on the owner.
+  with the owner's Why. The PR waits on the owner to accept it.
 - Done: #208, C5a, the last change on `main`; #209, C5b, waits on the
   owner.
 - Next: C5c, the `auto` switch and the counts on the FFXIV page, once
@@ -18,4 +18,4 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   F2 whenever the owner has tried the follow-ups section live.
 - Open questions: which
   `/collectionadmin` subcommands go dashboard-only (the roadmap's Later
-  list); decision 0034's residual risks.
+  list).

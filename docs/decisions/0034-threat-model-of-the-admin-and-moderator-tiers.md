@@ -27,7 +27,7 @@ The tiers keep 0025's design. The threats below are mitigated as the
 table says, and its residual risks are accepted until a trigger under
 Consequences fires.
 
-**Why:** TODO(Alex)
+**Why:** The bot follows Discord's permissions and doesn't add its own. For a small Discord bot, server owners and their admin teams should be responsible for who they trust having the allowed roles, and which roles are meant to be allowed. A stolen login for up to 7 days or stale reads for 30–90 s are short and bounded, and acceptable for a few servers.
 
 ## Threat model
 
