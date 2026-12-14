@@ -74,6 +74,12 @@ describe('readFeed', () => {
 		]);
 	});
 
+	it('reads text mixed with several CDATA sections', () => {
+		const xml =
+			'<entry><link href="https://x.test/a"/><content>&lt;p&gt;One&lt;/p&gt;<![CDATA[<p>two &amp; </p>]]><![CDATA[<p>three</p>]]></content></entry>';
+		expect(readFeed(xml)[0]?.body).toBe('One\ntwo &\nthree');
+	});
+
 	it('reads nothing from something that is not a feed', () => {
 		expect(readFeed('<html><body>Not found</body></html>')).toEqual([]);
 	});
@@ -84,6 +90,12 @@ describe('htmlToText', () => {
 		expect(
 			htmlToText('<p>One<br>two</p><ul><li>a&nbsp; b</li><li>&#8212;</li></ul><script>x()</script><b>end</b>'),
 		).toBe('One\ntwo\na b\n—\nend');
+	});
+
+	it('puts table cells on their own lines', () => {
+		expect(htmlToText('<table><tr><th>Start</th><td>December 4, 2026</td></tr></table>')).toBe(
+			'Start\nDecember 4, 2026',
+		);
 	});
 });
 

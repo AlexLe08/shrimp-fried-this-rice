@@ -93,6 +93,17 @@ describe('readAnnouncementTimes on real posts', () => {
 		]);
 	});
 
+	it('reads the same posts in EU, leaving the rest their button', () => {
+		const read = EU_TOPICS.filter((entry) => 'times' in readAnnouncementTimes(entry.body)).map((entry) => entry.title);
+		expect(read).toEqual([
+			'Join us for Duty Commenced on 16 December!',
+			'FANTASIAN Neo Dimension Collaboration Items Return!',
+			'Letter from the Producer LIVE Part XCIV Airs Friday, 4 December!',
+			'Letter from the Producer LIVE Part XCIV Set for 4 December',
+			'New Optional Items Available!',
+		]);
+	});
+
 	it('leaves notices\' abbreviated dates alone ("Dec. 8, 2026 8:00 p.m. and … (PST)")', () => {
 		expect(reading(NA_NEWS, 'Ceremony of Eternal Bonding Reservation Restrictions')).toEqual({ unsure: 'stray-time' });
 	});
@@ -156,6 +167,47 @@ describe('readAnnouncementTimes rules', () => {
 			read('Part one: December 1, 2026 at 3:00 a.m. (PST)\nPart two: December 2, 2026 at 3:00 a.m. (PST)'),
 		).toEqual({
 			unsure: 'several-times',
+		});
+	});
+
+	it('reads no zone from a bare zone with an offset ("UTC+9", "GMT-8")', () => {
+		expect(read('December 4, 2026 at 20:00 UTC+9')).toEqual({ unsure: 'time-without-zone' });
+		expect(read('December 4, 2026 at 20:00 GMT-8')).toEqual({ unsure: 'time-without-zone' });
+		expect(read('December 4, 2026 at 20:00 (UTC+9)')).toEqual({ unsure: 'time-without-zone' });
+	});
+
+	it('is unsure of a time that is only an end or a deadline', () => {
+		expect(read('Available until Tuesday, January 5, 2027 at 7:59 a.m. (PST).')).toEqual({ unsure: 'end-only' });
+		expect(read('Season 1 Ranking Period End Date\nMonday, November 30, 2026 at 8:59 p.m. (PST)')).toEqual({
+			unsure: 'end-only',
+		});
+		// The same moment said as a start elsewhere is fine, as "New Optional Items" has it.
+		expect(
+			read(
+				'Starting Monday, November 16, 2026 at around 12:00 a.m. (PST).\nAfter maintenance ends on Monday, November 16, 2026 at around 12:00 a.m. (PST).',
+			),
+		).toEqual({ times: { start: at('2026-11-16T08:00:00Z'), end: null } });
+	});
+
+	it("leaves out an edit note's own date, and is unsure of a note that says more", () => {
+		const event = 'Friday, December 4, 2026 at 3:00 a.m. (PST)';
+		const start = { times: { start: at('2026-12-04T11:00:00Z'), end: null } };
+		expect(read(`${event}\n* Updated on Tuesday, December 1, 2026.`)).toEqual(start);
+		expect(read(`${event}\nLast updated Tuesday, December 1, 2026 at 7:00 p.m. (PST)`)).toEqual(start);
+		expect(
+			read(`${event}\n* Updated Tuesday, December 1, 2026: moved to Saturday, December 5, 2026 at 3:00 a.m. (PST)`),
+		).toEqual({ unsure: 'edit-note' });
+		expect(read(`${event}\n* Updated Tuesday, December 1, 2026: the broadcast has moved.`)).toEqual({
+			unsure: 'edit-note',
+		});
+	});
+
+	it('is unsure of two ranges that disagree, and reads one said twice', () => {
+		const a = 'Tuesday, December 1, 2026 at 3:00 a.m. (PST)';
+		const b = 'Friday, December 4, 2026 at 3:00 a.m. (PST)';
+		expect(read(`${a} to ${b}\n${b} to ${a}`)).toEqual({ unsure: 'several-times' });
+		expect(read(`From ${a} to ${b}\n${a} to ${b}`)).toEqual({
+			times: { start: at('2026-12-01T11:00:00Z'), end: at('2026-12-04T11:00:00Z') },
 		});
 	});
 

@@ -55,10 +55,13 @@ function decodeEntities(text: string): string {
 	});
 }
 
-// An element's text as XML gives it: escaped once, or in a CDATA section.
+// An element's text as XML gives it: escaped once, in CDATA sections, or
+// both; each section is escaped first, so the whole is decoded once.
 function xmlText(raw: string): string {
-	const cdata = /^\s*<!\[CDATA\[([\s\S]*)\]\]>\s*$/.exec(raw);
-	return cdata ? (cdata[1] ?? '') : decodeEntities(raw);
+	const escaped = raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_whole, text: string) =>
+		text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+	);
+	return decodeEntities(escaped);
 }
 
 /** A post's HTML as plain text: tags dropped, a line break for each block, spaces collapsed. */
@@ -66,7 +69,7 @@ export function htmlToText(html: string): string {
 	const text = html
 		.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '')
 		.replace(/<br\b[^>]*>/gi, '\n')
-		.replace(/<\/?(p|div|li|ul|ol|h[1-6]|tr|table|blockquote)\b[^>]*>/gi, '\n')
+		.replace(/<\/?(p|div|li|ul|ol|h[1-6]|tr|td|th|table|blockquote|dt|dd|dl|section|hr)\b[^>]*>/gi, '\n')
 		.replace(/<[^>]*>/g, '');
 	return decodeEntities(text)
 		.split('\n')

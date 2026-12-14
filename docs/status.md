@@ -13,7 +13,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   feeds) and `announcementTimes.ts` (the times a body gives, or why
   not), nothing calling them; tests against the fixtures, a new EU
   topics one; decision 0032 proposed (its Why for the owner); README,
-  roadmap and plan updated.
+  roadmap and plan updated; reviewed (an offset zone, a deadline read
+  as a start, an edit note saying more, EU's reads now tested). The PR
+  waits on the owner.
 - Done: #207, C4b (the Create event button's switch on the page), the
   last change on `main`.
 - Next: C5b, `auto` mode's bot side, per the plan's C5b brief, branch

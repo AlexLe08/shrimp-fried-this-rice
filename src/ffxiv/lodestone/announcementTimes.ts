@@ -60,9 +60,10 @@ const DATE = new RegExp(
 );
 // "3:00 a.m. (PST)", "11:00 (GMT)", "8:00 GMT", "3 p.m.": the zone in
 // brackets or not. Without a colon, only with a.m. or p.m., so a date's day
-// isn't read as a time.
+// isn't read as a time. A bare zone followed by an offset ("UTC+9") isn't
+// taken as the plain zone: the time is then read as having none.
 const TIME =
-	/\b(\d{1,2})(?::(\d{2}))?(?:\s*([aApP])\.?[mM]\.?(?![a-zA-Z]))?(?:\s*\(([A-Za-z]{2,5})\)|\s+([A-Z]{2,5})\b)?/g;
+	/\b(\d{1,2})(?::(\d{2}))?(?:\s*([aApP])\.?[mM]\.?(?![a-zA-Z]))?(?:\s*\(([A-Za-z]{2,5})\)|\s+([A-Z]{2,5})\b(?![+\-−]\d))?/g;
 
 // What may stand between a date and its time, between one zone's time and
 // the next, and between a range's ends.
@@ -70,8 +71,16 @@ const DATE_TO_TIME = /^,?\s+(?:at\s+)?(?:around\s+)?$/i;
 const ALTERNATE = /^\s*\/\s*$/;
 const RANGE = /^\s*(?:to|until|through|till|–|—|-|~)\s*$/i;
 // An edit note ("* Updated Wednesday, November 25, 2026 at 7:00 p.m.
-// (PST)") is about the post, not the announcement.
-const EDIT_NOTE = /^\W*updated\b/i;
+// (PST)") is about the post, not the announcement: its own date is left
+// out, and anything more on its line makes the reader unsure.
+const EDIT_NOTE = /^\W*(?:last\s+|this\s+(?:post|page)\s+was\s+)?updated\b/i;
+// A time that says when something ends or is due ("available until …",
+// "ends on …"), or one under a heading saying so ("Season 1 Ranking Period
+// End Date"), isn't a start: an event made at a deadline would be wrong.
+const ENDS_BEFORE =
+	/\b(?:until|through|till|by|ends?|ended|ending|deadline|closes?|closing|concludes?)\s+(?:on\s+)?(?:at\s+)?(?:around\s+)?$/i;
+const END_HEADING = /\b(?:end|ends|ending|deadline|until|close|closes|closing)\b/i;
+const HEADING_MAX = 60;
 
 interface DateToken {
 	kind: 'date';
@@ -104,7 +113,9 @@ export type UnsureReason =
 	| 'zones-disagree'
 	| 'wrong-weekday'
 	| 'no-such-date'
-	| 'no-such-time';
+	| 'no-such-time'
+	| 'end-only'
+	| 'edit-note';
 
 /** One time or one range the body gives, in ms since the epoch; `end` null when it gives only a start. */
 export interface AnnouncedTimes {
@@ -173,6 +184,8 @@ interface Mention {
 	index: number;
 	end: number;
 	dates: DateToken[];
+	/** Said to be when something ends or is due, so never a start on its own. */
+	endish: boolean;
 }
 
 // A date and its time, then any more zones' times for the same moment, each
@@ -193,7 +206,13 @@ function mentionsIn(line: string): { mentions: Mention[]; dates: DateToken[]; ti
 			i++;
 			continue;
 		}
-		const mention: Mention = { at: instant(date, time), index: date.index, end: time.end, dates: [date] };
+		const mention: Mention = {
+			at: instant(date, time),
+			index: date.index,
+			end: time.end,
+			dates: [date],
+			endish: ENDS_BEFORE.test(line.slice(0, date.index)),
+		};
 		used.add(date).add(time);
 		i += 2;
 		let last: Token = time;
@@ -229,6 +248,16 @@ function mentionsIn(line: string): { mentions: Mention[]; dates: DateToken[]; ti
 
 const dayOf = (date: DateToken) => `${date.year}-${date.month}-${date.day}`;
 
+// An edit note's own date (and time) is left out; a note that says more
+// ("Updated …: the broadcast has moved to …") may be the change itself,
+// so the bot can't tell which time stands.
+function editNote(line: string, found: { mentions: Mention[]; dates: DateToken[] }): void {
+	const own = [...found.mentions, ...found.dates];
+	if (own.length > 1) throw new Unsure('edit-note');
+	const [first] = own;
+	if (first && /\w/.test(line.slice(first.end))) throw new Unsure('edit-note');
+}
+
 /**
  * The time, or the range, the announcement's text gives, or why the bot
  * shouldn't trust its reading: no time, more than one, a time it can't tie
@@ -239,29 +268,43 @@ export function readAnnouncementTimes(text: string): TimesReading {
 	try {
 		const mentions: Mention[] = [];
 		const otherDates: DateToken[] = [];
-		let range: [number, number] | null = null;
+		const ranges: [Mention, Mention][] = [];
+		let previous = '';
 		for (const line of text.split('\n')) {
-			if (EDIT_NOTE.test(line)) continue;
 			const found = mentionsIn(line);
+			if (EDIT_NOTE.test(line)) {
+				editNote(line, found);
+				continue;
+			}
+			const heading = previous.length <= HEADING_MAX && END_HEADING.test(previous);
 			found.mentions.forEach((mention, i) => {
+				if (i === 0 && heading && !/\w/.test(line.slice(0, mention.index))) mention.endish = true;
 				const before = found.mentions[i - 1];
-				if (before && RANGE.test(line.slice(before.end, mention.index))) range ??= [before.at, mention.at];
+				if (before && RANGE.test(line.slice(before.end, mention.index))) ranges.push([before, mention]);
 			});
 			mentions.push(...found.mentions);
 			otherDates.push(...found.dates);
+			previous = line;
 		}
 		if (mentions.length === 0) return { unsure: 'no-times' };
 		// A date with no time ("the event runs until January 5, 2027") may
 		// be the end, or another event: unless it's a time's own day.
 		const days = new Set(mentions.flatMap((mention) => mention.dates.map(dayOf)));
 		if (otherDates.some((date) => !days.has(dayOf(date)))) return { unsure: 'other-date' };
+		// A start must be said to be one somewhere, not only as an end.
+		const startable = (at: number) => mentions.some((mention) => mention.at === at && !mention.endish);
 		const distinct = [...new Set(mentions.map((mention) => mention.at))];
-		if (distinct.length === 1) return { times: { start: distinct[0] as number, end: null } };
-		const [start, end] = range ?? [];
-		if (distinct.length === 2 && start !== undefined && end !== undefined && start !== end) {
-			return { times: { start, end } };
+		if (distinct.length === 1) {
+			const start = distinct[0] as number;
+			return startable(start) ? { times: { start, end: null } } : { unsure: 'end-only' };
 		}
-		return { unsure: 'several-times' };
+		const [range, ...more] = ranges;
+		// Two ranges that disagree ("A to B", then "B to A") leave the bot unsure which.
+		if (distinct.length !== 2 || !range || more.some(([a, b]) => a.at !== range[0].at || b.at !== range[1].at)) {
+			return { unsure: 'several-times' };
+		}
+		const [start, end] = range;
+		return startable(start.at) ? { times: { start: start.at, end: end.at } } : { unsure: 'end-only' };
 	} catch (error) {
 		if (error instanceof Unsure) return { unsure: error.reason };
 		throw error;

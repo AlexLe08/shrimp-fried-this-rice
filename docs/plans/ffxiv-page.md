@@ -426,7 +426,10 @@ and `docs/status.md`, and has a Deploys line.
      with a date and year, a time and a zone it knows (fixed offsets as
      labelled: PST is PST, even in summer); a second zone's time must
      be the same moment, a weekday the date's, and any other date with
-     a year a time's own day; an edit note ("* Updated …") is left out;
+     a year a time's own day; a time said to be an end or deadline
+     ("until …", or under an "End Date" heading) is never a start on
+     its own; a zone with an offset ("UTC+9") counts as none; an edit
+     note ("* Updated …") is left out, unless it says more than its date;
      a time written before its date, or with a month abbreviated as
      notices write them ("Dec. 8, 2026 8:00 p.m."), makes it unsure, so
      notices keep the button for now;
