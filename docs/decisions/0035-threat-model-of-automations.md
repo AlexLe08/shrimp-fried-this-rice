@@ -20,11 +20,39 @@ merged. Nothing here changes code.
 
 ## Decision
 
-Automations are judged against the threat model and limits below,
-which add to 0028 without superseding it; the gaps listed as open questions
-under Consequences stay as they are until the owner decides each.
+Automations are judged against the threat model below, which adds to
+0028 without superseding it. The table describes the code as merged;
+these five changes close the rows they name, each in a follow-up PR of
+its own, in the order the owner picks (none is made here):
 
-**Why:** TODO(Alex)
+1. **A run re-checks its author.** Before a role step, the runner
+   checks that the admin who saved the automation could still give or
+   take its roles (`canManageRole`), not only Discord's hierarchy for
+   the bot. If they no longer can (demoted, left the server), the
+   automation pauses, as a Discord refusal does, for an admin to
+   resume, which checks the spec against that admin. Closes "Role
+   escalation"'s demoted-admin gap.
+2. **Steps refuse dangerous roles.** A role step can't give or take a
+   role carrying Administrator, Manage Roles or Manage Server, or one of
+   0025's admin or moderator roles, whoever saves it and wherever the
+   role sits in the hierarchy. A role's permissions and the tiers can
+   change after saving, so this is checked on save, on switching on,
+   and before each role step.
+3. **Switching on refuses every problem.** The `/enabled` route refuses
+   whatever `problemWithServer` finds, not only `role-not-yours`, and
+   checks channels as a save does. Closes the gap where a lower admin
+   resumes a higher admin's automation that a deleted role paused.
+4. **A cap per server.** At most 20 runs started a minute in a server,
+   across all its automations, past which runs are dropped and logged
+   as today. It replaces the per-automation cap of 30, which a lower
+   per-server cap makes moot.
+5. **Fewer automations, fewer switched on.** At most 20 automations a
+   server (down from 25, `MAX_AUTOMATIONS_PER_GUILD`), of which at most
+   10 switched on; the rest stay saved and off, without having to be
+   deleted. A server already past either limit keeps what it has but
+   can't add or switch on another until it's under.
+
+**Why:** An automation shouldn't let an admin do through the bot what they couldn't do by hand. As the bot grows past servers of friends, a lower admin resuming a higher admin's automation is the case that breaks that. Therefore, a run should re-check that the admin who saved it could still give its roles. Steps should also refuse roles with Administrator, Manage Roles, Manage Server, and 0025's admin and moderator roles beyond Discord's hierarchy. Switching an automation on should refuse every problem `problemWithServer` finds, and check channels too. Due to risk of raids, there should be a cap of at most 20 automation runs a minute per server. A limit of 20 automations per server should be set, but only 10 can be active, the rest should remain off without needing deletion.
 
 ## Threat model
 
@@ -61,10 +89,22 @@ hierarchy, which binds the bot like any member.
   names up to 100 characters; 0 to 10 conditions; 1 to 10 steps, at
   most 3 posts, ending in one that does something; 1 to 10 roles a
   list; waits of whole minutes, a year in all; messages up to 2000
-  characters (`spec.ts`).
-- 30 runs started per automation a minute; past that they're dropped,
-  not queued: in a raid, members past the cap miss a join role and
-  aren't tried again. A chain of automations stops at depth 3.
+  characters (`spec.ts`). After the follow-ups: 20 automations a
+  server, 10 of them switched on.
+- Runs past the cap are dropped, not queued: in a raid, members past it
+  miss a join role and aren't tried again. At 20 a minute for a whole
+  server rather than 30 for each automation, an ordinary burst of joins
+  (an event, a link shared elsewhere) can reach it too. A chain of
+  automations stops at depth 3.
+- After the follow-ups, an automation depends on its author: once they
+  lose the rights to its roles, it pauses until another admin resumes
+  it, and so takes on that admin's rights. Who saved it becomes
+  something the page should show.
+- Roles carrying Administrator, Manage Roles or Manage Server, and
+  0025's admin and moderator roles, can't be automated at all, even by
+  the owner: a server that hands out a moderator role on joining, or on
+  another role, does it by hand. A role that gains one of those
+  permissions later pauses the automations that use it.
 - One process on one VM. The scheduler polls every 60 s, so a wait ends
   at the first poll after it's due, later in a backlog of more than 100
   due runs. The cap's windows and the bot-change notes live in that
@@ -73,20 +113,16 @@ hierarchy, which binds the bot like any member.
   limits queued by discord.js, its hierarchy refusing what the bot
   can't do. A refusal pauses the automation for an admin to resume;
   network errors retry a minute later.
-- The guards mirror Discord's (role hierarchy, Manage Roles, channel
-  view) rather than adding a list of their own; `findLoop`, the depth
-  guard and the rate cap are this bot's own.
-- Open questions for the owner, none changed here: should a run
-  re-check that the admin who saved it could still give its roles;
-  should steps refuse roles with dangerous permissions (Administrator,
-  Manage Roles, Manage Server) or 0025's admin and moderator roles,
-  beyond Discord's hierarchy; should switching on refuse every problem `problemWithServer` finds, not only `role-not-yours`, and check channels too;
-  should there be a cap per server as well as per automation.
+- The guards mostly mirror Discord's (role hierarchy, Manage Roles,
+  channel view). The list of dangerous roles, `findLoop`, the depth
+  guard and the rate cap are this bot's own, so each needs its own
+  tests, and none follows a change in Discord by itself.
 - Revisit when: a trigger or step beyond 0028's member ones is planned
   (command or message triggers, DMs, timeouts, kicks), each adding its
   row above; the bot is invited to servers whose owners the owner
   doesn't know; a server grows well past the ~2000 members 0027
-  assumed, or a raid drops runs a server needed; a second process,
+  assumed, or a raid or an ordinary burst drops runs a server needed;
+  a server's normal use hits the 20 or 10 limit; a second process,
   sharding or another host; the audit log is read to tell other bots
   apart; Discord's verification threshold puts the intent under
   review; or an automation gives or keeps a role it shouldn't have.
