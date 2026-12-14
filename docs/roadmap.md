@@ -2068,7 +2068,7 @@ Later item), not a follow-up.
   data counts the events made, corrected and removed over the last 90
   days. Not tried live.
 - **Events deleted in Discord marked at once** (2026-12-14, after C5b of
-  [`plans/ffxiv-page.md`](plans/ffxiv-page.md), decision 0033 proposed).
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md), decision 0033 accepted).
   The bot requests the Guild Scheduled Events intent (not privileged),
   and an event it made from a Lodestone post that's deleted in Discord
   is marked dismissed as it goes: an `auto` one counts as removed at

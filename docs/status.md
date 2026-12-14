@@ -12,8 +12,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   Guild Scheduled Events intent with its partial (`core/clientOptions.ts`),
   `ffxiv/events/guildScheduledEventDelete.ts` marking the bot's events
   dismissed as they're deleted, and a post's leftover Fix times and
-  Remove event putting its Create event button back. Decision 0033
-  proposed (its Why for the owner). README, roadmap and plan updated.
+  Remove event putting its Create event button back. Decision 0033,
+  the owner's Why, accepted. README, roadmap and plan updated.
   Reviewed (Fix times answering within 3 s, no button back on a post
   with a member's event, a deletion after the end not counted). The PR
   is based on #209's branch.
@@ -23,6 +23,6 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   C5b merges, branch `claude/feat-lodestone-auto-page`. The owner tries
   maintenance events and the buttons live on the dev server meanwhile.
   F2 whenever the owner has tried the follow-ups section live.
-- Open questions: decision 0033's Why (the owner's); which
+- Open questions: which
   `/collectionadmin` subcommands go dashboard-only (the roadmap's Later
   list).

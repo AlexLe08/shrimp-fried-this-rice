@@ -1,6 +1,6 @@
 # 0033: The bot requests the Guild Scheduled Events intent, for deleted events
 
-Status: Proposed · 2026-12-14
+Status: Accepted · 2026-12-14
 
 ## Context
 
@@ -44,7 +44,7 @@ and `ffxiv/events/guildScheduledEventDelete.ts` marks the bot's event
 dismissed when Discord says it was deleted before it ended, whoever
 deleted it.
 
-**Why:** TODO(Alex)
+**Why:** Simple solution for this feature. Consequences are acceptable for this scope. Deleted events should count as removed when they're deleted, not when someone next presses a button, since those counts decide whether auto stays on.
 
 ## Consequences
 
