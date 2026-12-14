@@ -32,6 +32,32 @@ const FOOTER = 'via Lodestone News';
 
 /** The Create event button's ID: fixed, as the post it's on says which news it's about (C4). */
 export const CREATE_EVENT_BUTTON = 'lodestone-event';
+/** The buttons on a post whose event the bot made from its times (C5), fixed for the same reason. */
+export const FIX_EVENT_BUTTON = 'lodestone-event-fix';
+export const REMOVE_EVENT_BUTTON = 'lodestone-event-remove';
+
+/** The Create event button's row: on a dated announcement, and back on one whose `auto` event was removed. */
+export function createEventRow(): ActionRowBuilder<ButtonBuilder> {
+	return new ActionRowBuilder<ButtonBuilder>().addComponents(
+		new ButtonBuilder().setCustomId(CREATE_EVENT_BUTTON).setLabel('Create event').setStyle(ButtonStyle.Secondary),
+	);
+}
+
+/**
+ * The row on a post whose event the bot made from the times it read (C5):
+ * a link to the event, and Fix times and Remove event for members who may
+ * make events, as a reading can be wrong.
+ */
+export function autoEventRow(guildId: string, eventId: string): ActionRowBuilder<ButtonBuilder> {
+	return new ActionRowBuilder<ButtonBuilder>().addComponents(
+		new ButtonBuilder()
+			.setStyle(ButtonStyle.Link)
+			.setLabel('Event')
+			.setURL(`https://discord.com/events/${guildId}/${eventId}`),
+		new ButtonBuilder().setCustomId(FIX_EVENT_BUTTON).setLabel('Fix times').setStyle(ButtonStyle.Secondary),
+		new ButtonBuilder().setCustomId(REMOVE_EVENT_BUTTON).setLabel('Remove event').setStyle(ButtonStyle.Secondary),
+	);
+}
 
 /**
  * One post as it's sent: the role mention above the embed, as a mention
@@ -68,12 +94,6 @@ export function newsMessage(
 		embeds: [embed],
 		// The chosen role is the only mention: a post's text is the Lodestone's, not the server's.
 		allowedMentions: { parse: [], roles: mentionRoleId ? [mentionRoleId] : [] },
-		...(eventButton && {
-			components: [
-				new ActionRowBuilder<ButtonBuilder>().addComponents(
-					new ButtonBuilder().setCustomId(CREATE_EVENT_BUTTON).setLabel('Create event').setStyle(ButtonStyle.Secondary),
-				),
-			],
-		}),
+		...(eventButton && { components: [createEventRow()] }),
 	};
 }

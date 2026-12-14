@@ -441,6 +441,11 @@ const MIGRATIONS = [
 	`ALTER TABLE news_guild_settings ADD COLUMN announcement_events TEXT NOT NULL DEFAULT 'manual';
 	ALTER TABLE news_deliveries ADD COLUMN message_id TEXT;
 	ALTER TABLE news_events ADD COLUMN origin TEXT NOT NULL DEFAULT 'maintenance';`,
+	// Lodestone announcements' `auto` mode (C5b; decision 0032): an event the
+	// bot made from the times in a post is origin 'auto', and corrected = 1
+	// once a member fixed its times with the post's button, so the FFXIV page
+	// can count how often a reading was wrong (dismissed counts removals).
+	`ALTER TABLE news_events ADD COLUMN corrected INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 const schemaVersion = db.pragma('user_version', { simple: true }) as number;

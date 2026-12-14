@@ -12,6 +12,10 @@ import {
 	eventFor,
 	getNewsSettings,
 	manualEventFor,
+	autoEventFor,
+	autoEventCounts,
+	correctNewsEvent,
+	dismissNewsEvent,
 	getNewsSubscriptions,
 	localesInUse,
 	lodestoneTopic,
@@ -180,7 +184,8 @@ describe('settings and subscriptions', () => {
 		setAnnouncementEvents('g1', 'off');
 		expect(announcementModeOf(getNewsSettings('g1'))).toBe('off');
 		expect(changeCount(lodestoneTopic('g1')) - before).toBe(1);
-		expect(announcementModeOf({ ...DEFAULTS, locale: 'na', announcement_events: 'auto' })).toBe('off');
+		expect(announcementModeOf({ ...DEFAULTS, locale: 'na', announcement_events: 'later' })).toBe('off');
+		expect(announcementModeOf({ ...DEFAULTS, locale: 'na', announcement_events: 'auto' })).toBe('auto');
 	});
 });
 
@@ -318,5 +323,34 @@ describe('what the poller has seen', () => {
 		expect(manualEventFor('g1', 'na', 't')).toMatchObject({ event_id: 'e1', origin: 'manual' });
 		// A maintenance follow-up never edits a moderator's event.
 		expect(eventFor('g1', 'na', 'post t', { start: T, end: T + MINUTE })).toBeUndefined();
+	});
+
+	it("counts the server's auto events made, corrected and removed, telling its open pages", () => {
+		const event = { guild_id: 'g1', locale: 'na', title_stem: 'x', starts_at: T, ends_at: T + MINUTE } as const;
+		const changes = () => changeCount(lodestoneTopic('g1'));
+		expect(autoEventCounts('g1')).toEqual({ made: 0, corrected: 0, removed: 0 });
+
+		let before = changes();
+		recordNewsEvent({ ...event, event_id: 'a1', news_id: 't1', created_at: T, origin: 'auto' });
+		recordNewsEvent({ ...event, event_id: 'a2', news_id: 't2', created_at: T, origin: 'auto' });
+		recordNewsEvent({ ...event, event_id: 'm1', news_id: 't3', created_at: T, origin: 'manual' });
+		recordNewsEvent({ ...event, event_id: 'x1', news_id: 'm', created_at: T });
+		expect(changes() - before).toBe(2);
+		expect(autoEventFor('g1', 'na', 't1')).toMatchObject({ event_id: 'a1', corrected: 0 });
+		expect(autoEventFor('g1', 'na', 't3')).toBeUndefined();
+
+		before = changes();
+		correctNewsEvent('g1', 'a1', { start: T + MINUTE, end: T + 2 * MINUTE });
+		expect(autoEventFor('g1', 'na', 't1')).toMatchObject({
+			starts_at: T + MINUTE,
+			ends_at: T + 2 * MINUTE,
+			corrected: 1,
+		});
+		dismissNewsEvent('g1', 'a2');
+		dismissNewsEvent('g1', 'a2');
+		expect(changes() - before).toBe(2);
+		expect(autoEventFor('g1', 'na', 't2')).toBeUndefined();
+		expect(autoEventCounts('g1')).toEqual({ made: 2, corrected: 1, removed: 1 });
+		expect(autoEventCounts('g2')).toEqual({ made: 0, corrected: 0, removed: 0 });
 	});
 });
