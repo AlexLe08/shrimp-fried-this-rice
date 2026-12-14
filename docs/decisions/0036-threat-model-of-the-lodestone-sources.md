@@ -10,7 +10,8 @@ accepted this week (#199 to #208) with their limits and revisit triggers,
 but no threat model, though the Lodestone sources are the bot's first
 input from outside that no one in the server wrote: Lodestone News's
 JSON (C1, #200; read by the poller since C2, #201) and Square Enix's
-Atom feeds (C5a, #208; `postBodies` has no caller until C5b). The owner's
+Atom feeds (C5a, #208; read by the poller in `auto` mode since C5b,
+#209). The owner's
 weekly status report for 2026-12-07 to 12-14 asked for one. Accepted
 records aren't rewritten (`docs/decisions/README.md`), so it's this
 companion.
@@ -61,7 +62,7 @@ checks in `lodestoneNews.ts`, and the regular-expression readers
 | A slow or hung source | 10 s timeout over headers and body (`TIMEOUT_MS`, both clients), joined with the scheduler's abort; the scheduler skips a check still running (`core/scheduler.ts`) | None found |
 | A huge answer | None: `response.text()` keeps whatever arrives in 10 s | Memory, and parse time below. The saved fixtures are about 49 kB (JSON) and 113 kB (topics feed) |
 | Malformed JSON or items | `JSON.parse` in a `try`; `parse()` needs an object of category lists; `normalise()` drops items without an id, title, `https` URL or time, and logs the count | No cap on items per category or on field lengths before the embed's `fitTo`; a future-dated item is accepted |
-| ReDoS in the feed reader | No pattern nests quantifiers or repeats overlapping alternatives, so no exponential backtracking. `announcementTimes.ts` runs per line on text whose spaces `htmlToText` collapsed | Quadratic worst cases: a lazy `[\s\S]*?` with no closing tag (`<entry`, CDATA, `<script`), `<[^>]*>` over many `<` with no `>`, `postKey`'s `/\/+$/` over a long run of `/`. Synchronous, after the timeout is cleared, on an uncapped body: a hostile feed could stall the whole process. Not live until C5b |
+| ReDoS in the feed reader | No pattern nests quantifiers or repeats overlapping alternatives, so no exponential backtracking. `announcementTimes.ts` runs per line on text whose spaces `htmlToText` collapsed | Quadratic worst cases: a lazy `[\s\S]*?` with no closing tag (`<entry`, CDATA, `<script`), `<[^>]*>` over many `<` with no `>`, `postKey`'s `/\/+$/` over a long run of `/`. Synchronous, after the timeout is cleared, on an uncapped body: a hostile feed could stall the whole process. Live since C5b (#209), for servers in `auto` mode |
 | `@everyone` or mass pings | `allowedMentions: { parse: [], roles: [chosen] }` (`newsEmbed.ts`); `@everyone` refused as the role (`categoryRefusal`, `role.id === guild.id`); the role pingable by the admin (`canPing`); the test post sends `parse: []` | The chosen role is pinged once per post, so a flood pings it each time |
 | A flood of posts | Posts deduplicated by id; nothing older than 7 days recorded, nothing caught up after a gap over a day (`storage.ts` `NEWS_MAX_AGE_MS`, `CATCH_UP_LIMIT_MS`) | No cap on new items per read: a source sending many new, or rotating, ids has each posted in every subscribed channel, slowed only by Discord's rate limits |
 | Filling a server's events | Opt-in (`events_on`), `na`/`eu` only, a sane window, the kinds ticked, Discord's 100; one a human deleted never made again (`planMaintenanceEvent`) | Many fake maintenance posts with distinct titles could take every slot until they end, leaving none for real ones |
@@ -77,7 +78,7 @@ checks in `lodestoneNews.ts`, and the regular-expression readers
   rather than everything; link and image hosts checked against the
   Lodestone's (`*.finalfantasyxiv.com`, which every fixture URL is on);
   `redirect: 'error'` or a check of the final URL. The size cap should
-  land before C5b calls `postBodies`.
+  come first, as C5b (#209) made the feed reader live.
 - A host allowlist trades one failure for another: if the Lodestone
   moves domain, its posts would be left out (and logged) until the
   list is updated, rather than posted with links no one checked.
@@ -85,6 +86,6 @@ checks in `lodestoneNews.ts`, and the regular-expression readers
   table, and a new reader of outside text says where its regular
   expressions can backtrack.
 - Revisit when Lodestone News changes owner, domain or terms; when a
-  second outside source is added, or C5b puts the feed reader live;
+  second outside source is added;
   when any URL a user types is fetched (a custom feed, say); or when an
   incident shows a row above was wrong.
