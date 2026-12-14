@@ -50,7 +50,7 @@ date, a time and a zone it knows, nothing in the post contradicts it,
 and the start is to come within 120 days; otherwise the post keeps its
 Create event button.
 
-**Why:** TODO(Alex)
+**Why:** Having the source be Square Enix's official Atom feed is assuring. Using regular expressions over a new dependency since this usage only lives with this Lodestone feature. If this bot ever grows to include more features that need parsing capabilities, then it could be worth evaluating use of an XML parser or another appropriate option. For announcements besides maintenance posts, checking that the body only gives one time or range is an acceptable scope at this time of development.
 
 ## Consequences
 
