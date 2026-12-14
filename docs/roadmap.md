@@ -2045,6 +2045,17 @@ Later item), not a follow-up.
   read-only for moderators the admins allow, saying when no post may
   get the button (a region whose titles the bot doesn't read, neither
   Topics nor Notices on). Not tried live.
+- **Reading an announcement's times from its post** (2026-12-13, C5a of
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md), decision 0032 proposed).
+  `ffxiv/lodestone/lodestoneFeed.ts` reads post bodies from Square
+  Enix's own Atom feeds, without an XML parser, matched to the news by
+  URL; `announcementTimes.ts` reads the one time, or the one range, an
+  English body gives, each with a date, time and zone, and is unsure of
+  anything else (several times, a time before its date, zones or a
+  weekday that disagree, an unknown zone, another dated day). Of the 20
+  NA and EU topics saved, it reads 5, the same in both regions; the rest
+  keep their button. Tested against the fixtures, a new EU one among
+  them. Nothing calls them yet: `auto` mode is C5b.
 
 ## Next up
 
@@ -2189,7 +2200,10 @@ them ahead of items 5 and 6.
    above), and so are C3b, the events setting on the page, and C4, the
    Create event button and its switch. Next for Lodestone: the owner
    tries events and the button live on the dev server (the plan's C3
-   entry lists what's unverified); then C5, `auto` mode.
+   entry lists what's unverified). C5, `auto` mode, is split in three:
+   C5a, reading an announcement's times from its post, is done (Done
+   above); next are C5b, `auto` mode's bot side, and C5c, its switch on
+   the page.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),
