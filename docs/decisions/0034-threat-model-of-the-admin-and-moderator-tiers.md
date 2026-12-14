@@ -1,4 +1,4 @@
-# 0033: Threat model and limits of the admin and moderator tiers
+# 0034: Threat model and limits of the admin and moderator tiers
 
 Status: Proposed · 2026-12-14
 
@@ -77,7 +77,7 @@ test.
 | A route missing from `ROUTE_ACCESS` | "declares the access of every route the app serves" and "by right" (`test/dashboard/servers.test.ts`) fail on an undeclared route or a wrong level | The test checks the guard, not a handler's own fresh check: a write that skips it passes |
 | A role deleted or renamed | Tiers hold role ids, so a rename changes nothing; `GuildRoleDelete` removes it (`src/settings/events/roleDelete.ts`); the page hides and drops a role the server no longer has (`roleSettingsOf`) | A deleted role's id stays in the table if it went while the bot was down; it grants nothing, as no member can hold it |
 | Manage Server counting as admin | Off by default; only `changeAdmins` turns it on (`setManageServerIsAdmin`, route above) | Once on, every Manage Server holder is an admin, a choice the server makes knowingly |
-| An automation outliving its author | `canManageRole` (`src/dashboard/automationsApi.ts`): a role step only for a role the admin could give in Discord, checked at save and, partly, when switched on (see [0034](0034-threat-model-of-automations.md)) | The runner doesn't re-check the author (`created_by` is stored only, `src/automations/storage.ts`): a removed admin's automations run on with the bot's permissions until an admin switches them off |
+| An automation outliving its author | `canManageRole` (`src/dashboard/automationsApi.ts`): a role step only for a role the admin could give in Discord, checked at save and, partly, when switched on (see [0035](0035-threat-model-of-automations.md)) | The runner doesn't re-check the author (`created_by` is stored only, `src/automations/storage.ts`): a removed admin's automations run on with the bot's permissions until an admin switches them off |
 | Bot's notices pointed where the admin can't post | `adminMayChoose` with a fresh fetch of the admin (`app.ts`, `src/core/postChannels.ts`) | None found |
 | Denial of service through fresh checks | 60 requests a minute per visitor address (`CF-Connecting-IP`), 30 per account, a login gate (`rateLimit.ts`, `loginGate.ts`) | Each fresh check is a Discord call in the queue reminders share; many accounts can still add load (0012) |
 

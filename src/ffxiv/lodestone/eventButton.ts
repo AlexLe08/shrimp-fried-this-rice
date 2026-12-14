@@ -329,6 +329,11 @@ interface AutoEvent {
 	event: NewsEvent;
 }
 
+/** The post's `auto` event is gone: the post gets its Create event button back, and the member is told why. */
+interface Gone {
+	gone: string;
+}
+
 // Puts the Create event button back on the post, once its `auto` event is
 // gone, so a member can make one by hand. Edited by ID: a member's press
 // may come from the confirmation, not the post.
@@ -343,18 +348,20 @@ async function giveBackCreateButton(interaction: ButtonInteraction | ModalSubmit
 }
 
 /**
- * The `auto` event a Fix times or Remove event press is about, or why the
- * member can't change it: their permission, the post forgotten, the event
- * already removed, or (when `askDiscord`) deleted in Discord since: marked,
- * and the post given back its Create event button. Fix times's button
- * doesn't ask, as a form must be Discord's first answer, within 3 s; its
- * submit does.
+ * The `auto` event a Fix times or Remove event press is about, why the
+ * member can't change it (their permission, the post forgotten), or that
+ * it's gone: removed, marked deleted by the gateway (decision 0033), or,
+ * when `askDiscord`, found deleted now. A gone event's post still shows
+ * Fix times and Remove event, so the caller gives it back its Create event
+ * button, unless a member has made it another event since. Fix times's
+ * button doesn't ask Discord, as a form must be its first answer, within
+ * 3 s; its submit does.
  */
 async function autoEventOf(
 	interaction: ButtonInteraction | ModalSubmitInteraction,
 	messageId: string,
 	askDiscord: boolean,
-): Promise<string | AutoEvent> {
+): Promise<string | AutoEvent | Gone> {
 	if (!interaction.inGuild()) return 'Events are made in a server.';
 	if (!mayManageEvents(interaction)) {
 		return "You need Manage Events in this server to change the bot's event: Discord asks it of anyone changing an event someone else made.";
@@ -363,15 +370,19 @@ async function autoEventOf(
 	const post = deliveredPost(guildId, messageId);
 	if (!post) return "The bot no longer has this post's details, so it can't change its event.";
 	const event = autoEventFor(guildId, post.locale, post.news_id);
-	if (!event) return "This post's event was removed.";
+	if (!event) {
+		// A stale confirmation or form, after a member made the post another
+		// event with the button given back: its button stays off.
+		if (manualEventFor(guildId, post.locale, post.news_id)) return "This post's event was removed.";
+		return { gone: "This post's event was removed. The post has its Create event button again." };
+	}
 	if (!askDiscord) return { guildId, post, event };
 	try {
 		await interaction.guild?.scheduledEvents.fetch(event.event_id);
 	} catch (error) {
 		if (isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.UnknownGuildScheduledEvent) {
 			dismissNewsEvent(guildId, event.event_id);
-			await giveBackCreateButton(interaction, messageId);
-			return "This post's event was deleted in Discord. The post has its Create event button again.";
+			return { gone: "This post's event was deleted in Discord. The post has its Create event button again." };
 		}
 		// Discord didn't say it's gone: go on, and let the change itself fail if it is.
 	}
@@ -381,10 +392,32 @@ async function autoEventOf(
 const ephemeral = (content: string) =>
 	({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }) as const;
 
+/** For a press already deferred: the post given back its button, then the member told. */
+async function settle(
+	interaction: ButtonInteraction | ModalSubmitInteraction,
+	messageId: string,
+	found: string | Gone,
+	answer: (content: string) => Promise<unknown>,
+): Promise<void> {
+	if (typeof found === 'string') {
+		await answer(found);
+		return;
+	}
+	await giveBackCreateButton(interaction, messageId);
+	await answer(found.gone);
+}
+
 export async function onFixEventButton(interaction: ButtonInteraction): Promise<void> {
 	const found = await autoEventOf(interaction, interaction.message.id, false);
 	if (typeof found === 'string') {
 		await interaction.reply(ephemeral(found));
+		return;
+	}
+	if ('gone' in found) {
+		// The press is on the post: updating it answers Discord at once,
+		// within its 3 s, and puts the button back in the same call.
+		await interaction.update({ components: [createEventRow()] });
+		await interaction.followUp(ephemeral(found.gone));
 		return;
 	}
 	const zone = POST_TIME_ZONES[found.post.locale];
@@ -402,8 +435,10 @@ export async function onFixEventModal(interaction: ModalSubmitInteraction): Prom
 	await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 	// Asked again: the form may have been open a while, and the event removed meanwhile.
 	const found = await autoEventOf(interaction, messageId, true);
-	if (typeof found === 'string') {
-		await interaction.editReply({ content: found, allowedMentions: { parse: [] } });
+	if (typeof found === 'string' || 'gone' in found) {
+		await settle(interaction, messageId, found, (content) =>
+			interaction.editReply({ content, allowedMentions: { parse: [] } }),
+		);
 		return;
 	}
 	const times = formTimes(interaction, found.post.title);
@@ -454,8 +489,10 @@ export async function onRemoveEventButton(interaction: ButtonInteraction): Promi
 	// Deferred first: asking Discord about the event may take longer than its 3 s.
 	await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 	const found = await autoEventOf(interaction, interaction.message.id, true);
-	if (typeof found === 'string') {
-		await interaction.editReply({ content: found, allowedMentions: { parse: [] } });
+	if (typeof found === 'string' || 'gone' in found) {
+		await settle(interaction, interaction.message.id, found, (content) =>
+			interaction.editReply({ content, allowedMentions: { parse: [] } }),
+		);
 		return;
 	}
 	await interaction.editReply({
@@ -478,8 +515,8 @@ export async function onRemoveEventConfirm(interaction: ButtonInteraction): Prom
 	const answer = (content: string) =>
 		interaction.editReply({ content, components: [], allowedMentions: { parse: [] } });
 	const found = await autoEventOf(interaction, messageId, true);
-	if (typeof found === 'string') {
-		await answer(found);
+	if (typeof found === 'string' || 'gone' in found) {
+		await settle(interaction, messageId, found, answer);
 		return;
 	}
 	const { guildId } = found;
