@@ -10,13 +10,12 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Branch: `claude/docs-threat-model-lodestone`, docs only, from the owner's weekly
   status report (2026-12-07 to 12-14): decision 0035, the threat model of the Lodestone sources, stacked on 0034's branch; Proposed, the Why left
   for the owner. The PR waits on the owner.
-- Done: #208, C5a (post bodies and their times from the Atom feeds),
-  the last change on `main`.
-- Next: C5b, `auto` mode's bot side, per the plan's C5b brief, branch
-  `claude/feat-lodestone-auto-events`, now C5a has merged; then C5c, the
-  switch on the page. The owner tries maintenance events and the button
-  live on the dev server meanwhile. F2 whenever the owner has tried the
-  follow-ups section live.
-- Open questions: which
-  `/collectionadmin` subcommands go dashboard-only (the roadmap's Later
-  list); decision 0033's residual risks, 0034's open questions, and which of 0035's gaps come before C5b.
+- Done: #209, C5b (`auto` mode's bot side), the last change on `main`.
+- Next: C5c, the `auto` switch and the counts on the FFXIV page, now
+  C5b has merged, branch `claude/feat-lodestone-auto-page`. The owner tries
+  maintenance events and the buttons live on the dev server meanwhile.
+  F2 whenever the owner has tried the follow-ups section live.
+- Open questions: whether to add the Guild Scheduled Events intent, so
+  events deleted in Discord are counted at once (the plan's C5b entry);
+  which `/collectionadmin` subcommands go dashboard-only (the roadmap's
+  Later list); decision 0033's residual risks, 0034's open questions, and which of 0035's gaps to fix now that C5b has merged.

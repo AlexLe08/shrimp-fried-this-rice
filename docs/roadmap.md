@@ -2056,6 +2056,17 @@ Later item), not a follow-up.
   NA and EU topics saved, it reads 5, the same in both regions; the rest
   keep their button. Tested against the fixtures, a new EU one among
   them. Nothing calls them yet: `auto` mode is C5b.
+- **`auto` mode for dated Lodestone announcements, the bot's side**
+  (2026-12-14, C5b of [`plans/ffxiv-page.md`](plans/ffxiv-page.md)).
+  Migration 17. A server in `auto` (set through the announcements route
+  until C5c's switch) gets its dated announcements' events made by the
+  bot where the post states its times plainly, read from Square Enix's
+  Atom feed once a read; the post then carries a link to the event,
+  **Fix times** and **Remove event** for members with Manage Events
+  (Discord's permission for changing an event someone else made).
+  Anything short of that leaves the Create event button. The section's
+  data counts the events made, corrected and removed over the last 90
+  days. Not tried live.
 
 ## Next up
 
@@ -2201,9 +2212,9 @@ them ahead of items 5 and 6.
    Create event button and its switch. Next for Lodestone: the owner
    tries events and the button live on the dev server (the plan's C3
    entry lists what's unverified). C5, `auto` mode, is split in three:
-   C5a, reading an announcement's times from its post, is done (Done
-   above); next are C5b, `auto` mode's bot side, and C5c, its switch on
-   the page.
+   C5a, reading an announcement's times from its post, and C5b, `auto`
+   mode's bot side, are done (Done above); next is C5c, its switch and
+   counts on the page.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),

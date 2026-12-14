@@ -23,6 +23,7 @@ import {
 	announcementModeOf,
 	eventKindsOf,
 	type AnnouncementMode,
+	type AutoEventCounts,
 	type NewsGuildSettings,
 	type NewsSubscription,
 } from './storage.ts';
@@ -166,6 +167,7 @@ export function lodestonePage(
 	viewer: object,
 	settings: NewsGuildSettings,
 	subscriptions: NewsSubscription[],
+	counts: AutoEventCounts,
 	canEdit: boolean,
 ) {
 	const byCategory = new Map(subscriptions.map((s) => [s.category, s]));
@@ -215,6 +217,13 @@ export function lodestonePage(
 			modes: ANNOUNCEMENT_MODES,
 			/** False outside `na` and `eu`, whose English titles the bot reads; no post gets the button there. */
 			offered: ENGLISH_LOCALES.includes(settings.locale),
+			/**
+			 * The events `auto` made from posts' times (C5b), how many a member
+			 * corrected with Fix times, and how many were removed or found
+			 * deleted in Discord: Track C's evidence for staying on `auto`.
+			 * Over the last 90 days, as older events are pruned.
+			 */
+			autoEvents: counts,
 		},
 		categories,
 		channels: canEdit ? channelChoices(guild, viewer) : [],
