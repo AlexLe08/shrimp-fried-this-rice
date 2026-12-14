@@ -1,4 +1,4 @@
-# 0035: Threat model of the Lodestone sources
+# 0036: Threat model of the Lodestone sources
 
 Status: Proposed · 2026-12-14
 
