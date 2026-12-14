@@ -1,5 +1,7 @@
 import {
 	ActionRowBuilder,
+	ButtonBuilder,
+	ButtonStyle,
 	GuildScheduledEventEntityType,
 	GuildScheduledEventPrivacyLevel,
 	MessageFlags,
@@ -12,10 +14,21 @@ import {
 	type ModalSubmitInteraction,
 } from 'discord.js';
 import { fitTo, isRefusedByDiscord } from '../../core/discord.ts';
-import { isTimeZone, parseZonedTime } from '../../core/zonedTime.ts';
+import { formatZonedTime, isTimeZone, parseZonedTime } from '../../core/zonedTime.ts';
+import { autoEventDescription } from './autoEvents.ts';
 import { titleStem } from './maintenance.ts';
+import { createEventRow } from './newsEmbed.ts';
 import type { Locale } from './source.ts';
-import { deliveredPost, dismissNewsEvent, manualEventFor, recordNewsEvent, type DeliveredPost } from './storage.ts';
+import {
+	autoEventFor,
+	correctNewsEvent,
+	deliveredPost,
+	dismissNewsEvent,
+	manualEventFor,
+	recordNewsEvent,
+	type DeliveredPost,
+	type NewsEvent,
+} from './storage.ts';
 
 // The Create event button on a dated announcement (C4; Track C's `manual`
 // mode): a member who may make events in the server opens a form with the
@@ -80,7 +93,11 @@ async function refusal(
 	if (!mayMakeEvents(interaction)) return 'You need Create Events in this server to make an event from a post.';
 	const post = deliveredPost(interaction.guildId, messageId);
 	if (!post) return "The bot no longer has this post's details, so it can't make an event from it.";
-	const made = manualEventFor(interaction.guildId, post.locale, post.news_id);
+	// The bot's own event counts too: an `auto` post keeps this button when
+	// swapping it for Fix times and Remove event failed.
+	const made =
+		manualEventFor(interaction.guildId, post.locale, post.news_id) ??
+		autoEventFor(interaction.guildId, post.locale, post.news_id);
 	if (!made) return post;
 	const guildId = interaction.guildId;
 	try {
@@ -106,34 +123,47 @@ export async function onCreateEventButton(interaction: ButtonInteraction): Promi
 		await interaction.reply({ content: post, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 		return;
 	}
-	const input = (id: string, label: string, style: TextInputStyle, required: boolean) =>
-		new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setRequired(required);
-	const modal = new ModalBuilder()
-		.setCustomId(`${CREATE_EVENT_MODAL}${interaction.message.id}`)
-		.setTitle('Create an event from this post')
+	await interaction.showModal(
+		eventForm(`${CREATE_EVENT_MODAL}${interaction.message.id}`, 'Create an event from this post', {
+			name: post.title,
+			zone: POST_TIME_ZONES[post.locale],
+		}),
+	);
+}
+
+// The times are typed: Discord's forms have no date picker. Create event's
+// opens with the post's title and zone; Fix times's with the event as it is.
+function eventForm(
+	customId: string,
+	title: string,
+	values: { name: string; zone: string; start?: string; end?: string },
+): ModalBuilder {
+	const input = (id: string, label: string, required: boolean, value: string | undefined, placeholder: string) => {
+		const field = new TextInputBuilder()
+			.setCustomId(id)
+			.setLabel(label)
+			.setStyle(TextInputStyle.Short)
+			.setRequired(required);
+		if (placeholder) field.setPlaceholder(placeholder);
+		return new ActionRowBuilder<TextInputBuilder>().addComponents(value ? field.setValue(value) : field);
+	};
+	return new ModalBuilder()
+		.setCustomId(customId)
+		.setTitle(title)
 		.addComponents(
 			new ActionRowBuilder<TextInputBuilder>().addComponents(
-				input(FIELD.name, 'Name', TextInputStyle.Short, true)
+				new TextInputBuilder()
+					.setCustomId(FIELD.name)
+					.setLabel('Name')
+					.setStyle(TextInputStyle.Short)
+					.setRequired(true)
 					.setMaxLength(NAME_MAX)
-					.setValue(fitTo(post.title, NAME_MAX)),
+					.setValue(fitTo(values.name, NAME_MAX)),
 			),
-			new ActionRowBuilder<TextInputBuilder>().addComponents(
-				input(FIELD.start, 'Starts (YYYY-MM-DD HH:MM, 24-hour)', TextInputStyle.Short, true).setPlaceholder(
-					'2026-12-17 01:00',
-				),
-			),
-			new ActionRowBuilder<TextInputBuilder>().addComponents(
-				input(FIELD.end, 'Ends (blank: an hour after it starts)', TextInputStyle.Short, false).setPlaceholder(
-					'2027-01-06 23:59',
-				),
-			),
-			new ActionRowBuilder<TextInputBuilder>().addComponents(
-				input(FIELD.zone, "In the time zone (the post's own to start)", TextInputStyle.Short, true).setValue(
-					POST_TIME_ZONES[post.locale],
-				),
-			),
+			input(FIELD.start, 'Starts (YYYY-MM-DD HH:MM, 24-hour)', true, values.start, '2026-12-17 01:00'),
+			input(FIELD.end, 'Ends (blank: an hour after it starts)', false, values.end, '2027-01-06 23:59'),
+			input(FIELD.zone, "In the time zone (the post's own to start)", true, values.zone, ''),
 		);
-	await interaction.showModal(modal);
 }
 
 export interface EventTimes {
@@ -195,11 +225,7 @@ export async function onCreateEventModal(interaction: ModalSubmitInteraction): P
 }
 
 async function makeEvent(interaction: ModalSubmitInteraction, messageId: string, post: DeliveredPost): Promise<void> {
-	const field = (id: string) => interaction.fields.getTextInputValue(id);
-	const times = readEventForm(
-		{ name: field(FIELD.name), start: field(FIELD.start), end: field(FIELD.end), zone: field(FIELD.zone) },
-		Date.now(),
-	);
+	const times = formTimes(interaction);
 	if (Array.isArray(times)) {
 		await interaction.editReply({
 			content: `No event made:\n${times.map((problem) => `- ${problem}`).join('\n')}\n\nPress Create event again to fix it.`,
@@ -266,4 +292,193 @@ async function makeEvent(interaction: ModalSubmitInteraction, messageId: string,
 			console.error(`Lodestone: couldn't take the Create event button off message ${messageId}:`, error);
 		}
 	}
+}
+
+function formTimes(interaction: ModalSubmitInteraction): EventTimes | string[] {
+	const field = (id: string) => interaction.fields.getTextInputValue(id);
+	return readEventForm(
+		{ name: field(FIELD.name), start: field(FIELD.start), end: field(FIELD.end), zone: field(FIELD.zone) },
+		Date.now(),
+	);
+}
+
+// --- Fix times and Remove event, on a post whose event the bot made from its times (C5b) ---
+
+/** Fix times's form, followed by the post's message. */
+export const FIX_EVENT_MODAL = 'lodestone-event-fix:';
+/** Remove event's confirmation button, followed by the post's message. */
+export const REMOVE_EVENT_CONFIRM = 'lodestone-event-remove-confirm:';
+
+interface AutoEvent {
+	guildId: string;
+	post: DeliveredPost;
+	event: NewsEvent;
+	/** As it is in Discord now, which a member may have renamed. */
+	name: string | undefined;
+}
+
+// Puts the Create event button back on the post, once its `auto` event is
+// gone, so a member can make one by hand. Edited by ID: a member's press
+// may come from the confirmation, not the post.
+async function giveBackCreateButton(interaction: ButtonInteraction | ModalSubmitInteraction, messageId: string) {
+	try {
+		const channel = interaction.channel;
+		if (!channel || !('messages' in channel)) throw new Error('the channel is not cached');
+		await channel.messages.edit(messageId, { components: [createEventRow()] });
+	} catch (error) {
+		console.error(`Lodestone: couldn't put the Create event button back on message ${messageId}:`, error);
+	}
+}
+
+/**
+ * The `auto` event a Fix times or Remove event press is about, or why the
+ * member can't change it: their permission, the post forgotten, the event
+ * already removed, or deleted in Discord since (marked, and the post given
+ * back its Create event button).
+ */
+async function autoEventOf(
+	interaction: ButtonInteraction | ModalSubmitInteraction,
+	messageId: string,
+): Promise<string | AutoEvent> {
+	if (!interaction.inGuild()) return 'Events are made in a server.';
+	if (!mayMakeEvents(interaction)) return "You need Create Events in this server to change this post's event.";
+	const guildId = interaction.guildId;
+	const post = deliveredPost(guildId, messageId);
+	if (!post) return "The bot no longer has this post's details, so it can't change its event.";
+	const event = autoEventFor(guildId, post.locale, post.news_id);
+	if (!event) return "This post's event was removed.";
+	let name: string | undefined;
+	try {
+		name = (await interaction.guild?.scheduledEvents.fetch(event.event_id))?.name;
+	} catch (error) {
+		if (isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.UnknownGuildScheduledEvent) {
+			dismissNewsEvent(guildId, event.event_id);
+			await giveBackCreateButton(interaction, messageId);
+			return "This post's event was deleted in Discord. The post has its Create event button again.";
+		}
+		// Discord didn't say it's gone: go on, and let the change itself fail if it is.
+	}
+	return { guildId, post, event, name };
+}
+
+const ephemeral = (content: string) =>
+	({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }) as const;
+
+export async function onFixEventButton(interaction: ButtonInteraction): Promise<void> {
+	const found = await autoEventOf(interaction, interaction.message.id);
+	if (typeof found === 'string') {
+		await interaction.reply(ephemeral(found));
+		return;
+	}
+	const zone = POST_TIME_ZONES[found.post.locale];
+	await interaction.showModal(
+		eventForm(`${FIX_EVENT_MODAL}${interaction.message.id}`, "Fix this post's event", {
+			name: found.name ?? found.post.title,
+			zone,
+			start: formatZonedTime(found.event.starts_at, zone),
+			end: formatZonedTime(found.event.ends_at, zone),
+		}),
+	);
+}
+
+export async function onFixEventModal(interaction: ModalSubmitInteraction): Promise<void> {
+	const messageId = interaction.customId.slice(FIX_EVENT_MODAL.length);
+	await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+	// Asked again: the form may have been open a while, and the event removed meanwhile.
+	const found = await autoEventOf(interaction, messageId);
+	if (typeof found === 'string') {
+		await interaction.editReply({ content: found, allowedMentions: { parse: [] } });
+		return;
+	}
+	const times = formTimes(interaction);
+	if (Array.isArray(times)) {
+		await interaction.editReply({
+			content: `Nothing changed:\n${times.map((problem) => `- ${problem}`).join('\n')}\n\nPress Fix times again to fix it.`,
+			allowedMentions: { parse: [] },
+		});
+		return;
+	}
+	const { guild } = interaction;
+	if (!guild) {
+		await interaction.editReply("Nothing changed: the bot couldn't find this server. Try again in a moment.");
+		return;
+	}
+	const { event, post } = found;
+	try {
+		await guild.scheduledEvents.edit(event.event_id, {
+			name: fitTo(times.name, NAME_MAX),
+			scheduledStartTime: times.start,
+			scheduledEndTime: times.end,
+			description: autoEventDescription(post.url, times.endDefaulted, true),
+		});
+	} catch (error) {
+		if (isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.UnknownGuildScheduledEvent) {
+			dismissNewsEvent(guild.id, event.event_id);
+			await giveBackCreateButton(interaction, messageId);
+			await interaction.editReply(
+				"Nothing changed: this post's event was deleted in Discord. The post has its Create event button again.",
+			);
+			return;
+		}
+		console.error(`Lodestone: fixing event ${event.event_id} failed (guild ${guild.id}):`, error);
+		await interaction.editReply(
+			isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.MissingPermissions
+				? 'Nothing changed: the bot lacks Create Events in this server.'
+				: "Nothing changed: Discord refused it or didn't answer. Try again in a moment.",
+		);
+		return;
+	}
+	// Counted on the FFXIV page: how often the bot's reading needed fixing.
+	correctNewsEvent(guild.id, event.event_id, { start: times.start, end: times.end });
+	await interaction.editReply(`Fixed the event's times: ${eventLink(guild.id, event.event_id)}`);
+}
+
+// Removing deletes the event for the whole server, so the button asks first,
+// only the member who pressed it seeing the question.
+export async function onRemoveEventButton(interaction: ButtonInteraction): Promise<void> {
+	const found = await autoEventOf(interaction, interaction.message.id);
+	if (typeof found === 'string') {
+		await interaction.reply(ephemeral(found));
+		return;
+	}
+	await interaction.reply({
+		...ephemeral(
+			`Remove this post's event (${eventLink(found.guildId, found.event.event_id)})? It's deleted for everyone, and the post gets its Create event button back.`,
+		),
+		components: [
+			new ActionRowBuilder<ButtonBuilder>().addComponents(
+				new ButtonBuilder()
+					.setCustomId(`${REMOVE_EVENT_CONFIRM}${interaction.message.id}`)
+					.setLabel('Remove the event')
+					.setStyle(ButtonStyle.Danger),
+			),
+		],
+	});
+}
+
+export async function onRemoveEventConfirm(interaction: ButtonInteraction): Promise<void> {
+	const messageId = interaction.customId.slice(REMOVE_EVENT_CONFIRM.length);
+	await interaction.deferUpdate();
+	const answer = (content: string) =>
+		interaction.editReply({ content, components: [], allowedMentions: { parse: [] } });
+	const found = await autoEventOf(interaction, messageId);
+	if (typeof found === 'string') {
+		await answer(found);
+		return;
+	}
+	const { guildId } = found;
+	try {
+		await interaction.guild?.scheduledEvents.delete(found.event.event_id);
+	} catch (error) {
+		// Already gone is what was asked for.
+		if (!(isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.UnknownGuildScheduledEvent)) {
+			console.error(`Lodestone: removing event ${found.event.event_id} failed (guild ${guildId}):`, error);
+			await answer("The event wasn't removed: Discord refused it or didn't answer. Try again in a moment.");
+			return;
+		}
+	}
+	// Counted on the FFXIV page, and never made again from this post.
+	dismissNewsEvent(guildId, found.event.event_id);
+	await giveBackCreateButton(interaction, messageId);
+	await answer('Removed the event. The post has its Create event button again.');
 }

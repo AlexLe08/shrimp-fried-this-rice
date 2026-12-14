@@ -11,9 +11,10 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `docs/plans/ffxiv-page.md` (its C5b brief): migration 17
   (`news_events.corrected`, origin `auto`), `ffxiv/lodestone/autoEvents.ts`
   and the poller asking the Atom feed once per feed per read when an
-  `auto` server is owed a dated announcement, done and tested. Still to
-  do: the Fix times and Remove event buttons (`eventButton.ts`, routing),
-  the route accepting `auto` and the section's counts, docs, review, PR.
+  `auto` server is owed a dated announcement, and the Fix times and
+  Remove event buttons (`eventButton.ts`, routed in
+  `ffxiv/events/interactionCreate.ts`), done and tested. Still to do: the
+  route accepting `auto` and the section's counts, docs, review, PR.
 - Done: #208, C5a (reading an announcement's times from its post), the
   last change on `main`.
 - Next: finish C5b as above; then C5c, the switch and counts on the

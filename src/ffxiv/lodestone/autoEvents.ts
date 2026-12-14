@@ -29,12 +29,17 @@ export interface PostedMessage {
 	edit(options: MessageEditOptions): Promise<unknown>;
 }
 
-/** What the event says, so members know the bot read the times itself and where to check them. */
-export function autoEventDescription(url: string, endDefaulted: boolean): string {
+/**
+ * What the event says, so members know the bot read the times itself and
+ * where to check them; once a member fixed them (`corrected`), that instead.
+ */
+export function autoEventDescription(url: string, endDefaulted: boolean, corrected = false): string {
 	return fitTo(
 		[
 			`Made automatically from the times in this Lodestone post: ${url}`,
-			'The bot read them itself, so check the post if anything looks off.',
+			corrected
+				? 'A member has since corrected its times.'
+				: 'The bot read them itself, so check the post if anything looks off.',
 			...(endDefaulted ? ['The post gives no end, so this event lasts an hour.'] : []),
 		].join('\n\n'),
 		DESCRIPTION_MAX,
