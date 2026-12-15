@@ -60,6 +60,17 @@ export function autoEventRow(guildId: string, eventId: string): ActionRowBuilder
 }
 
 /**
+ * A summary with no masked link left in it (decision 0036): every `[` is
+ * escaped, and every backslash first, so one the source wrote can't undo the
+ * escape. Only these: discord.js's `escapeMarkdown` misses a second link on a
+ * line, and its other escapes would put a backslash inside a bare URL,
+ * breaking the link. A bare URL shows where it leads, so it stays a link.
+ */
+export function withoutMaskedLinks(text: string): string {
+	return text.replaceAll('\\', '\\\\').replaceAll('[', '\\[');
+}
+
+/**
  * One post as it's sent: the role mention above the embed, as a mention
  * inside an embed doesn't ping, and a Create event button when `eventButton`
  * (a dated announcement, where the server keeps the button on).
@@ -85,7 +96,9 @@ export function newsMessage(
 	if (item.window && item.window.end > item.window.start) {
 		lines.push(`**When:** ${discordTime(item.window.start, 'f')} to ${discordTime(item.window.end, 'f')}`);
 	}
-	if (item.description) lines.push(item.description);
+	// The Lodestone writes plain text, so `[text](link)` in a summary would be
+	// a source hiding where a link leads.
+	if (item.description) lines.push(withoutMaskedLinks(item.description));
 	if (lines.length > 0) embed.setDescription(fitTo(lines.join('\n\n'), DESCRIPTION_MAX));
 	if (item.imageUrl) embed.setImage(item.imageUrl);
 
