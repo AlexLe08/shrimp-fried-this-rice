@@ -22,7 +22,7 @@ merged. Nothing here changes code.
 
 Automations are judged against the threat model below, which adds to
 0028 without superseding it. The table describes the code as merged;
-these five changes close the rows they name, each in a follow-up PR of
+these six changes close the rows they name, each in a follow-up PR of
 its own, in the order the owner picks (none is made here):
 
 1. **A run re-checks its author.** Before a role step, the runner
@@ -45,10 +45,32 @@ its own, in the order the owner picks (none is made here):
 4. **A cap per server.** At most 20 runs started a minute in a server,
    across all its automations. Runs past it are queued, not dropped as
    today: stored like any run (a row in `automation_runs`) and started
-   in a later minute with room, oldest first, so every member is
-   reached in the end. It replaces the per-automation cap of 30, which a
-   lower per-server cap makes moot.
-5. **Fewer automations, fewer switched on.** At most 20 automations a
+   in a later minute with room, oldest first. A run still queued 30
+   minutes after its trigger is dropped, and the server's moderators
+   are told, so a person does by hand what the automation didn't (a
+   `wait` step's time doesn't count: only the time spent queued). It
+   replaces the per-automation cap of 30, which a lower per-server cap
+   makes moot.
+5. **Dropped runs alert the moderators.** The bot posts the alert in a
+   staff alerts channel, a new server setting that admins choose on
+   the settings page, beside the notices channel. The notices channel
+   isn't used, as it tells members about their own data (decision
+   0024) and may be one they all read. The alert:
+   - pings 0025's moderator roles, and no one else
+     (`allowedMentions` with those roles only; the members it names
+     are shown, not pinged);
+   - says which automation, the members it didn't reach, and what its
+     remaining steps would have done (the roles to give or take, the
+     posts), as a call to do those by hand;
+   - links to the automation on `/app`;
+   - is one message per automation per poll, whatever the number of
+     runs dropped, naming members until Discord's 2000 characters run
+     out and then "and N more".
+
+   With no alerts channel set, or one the bot can't post in, the alert
+   is logged and the automations page shows the dropped runs' count,
+   with a prompt to choose the channel.
+6. **Fewer automations, fewer switched on.** At most 20 automations a
    server (down from 25, `MAX_AUTOMATIONS_PER_GUILD`), of which at most
    10 switched on; the rest stay saved and off, without having to be
    deleted. A server already past either limit keeps what it has but
@@ -93,16 +115,24 @@ hierarchy, which binds the bot like any member.
   list; waits of whole minutes, a year in all; messages up to 2000
   characters (`spec.ts`). After the follow-ups: 20 automations a
   server, 10 of them switched on.
-- Runs past the cap wait instead of being lost: no member misses a
-  join role, but each waits behind the queue, about a minute for every
-  20 runs ahead of them. A raid of 1000 joins makes the last real member
-  who joins after it wait about 50 minutes; raiders who are kicked or
-  banned leave the queue with them (`forgetMember`). At 20 a minute for
+- Runs past the cap wait, about a minute for every 20 runs ahead of
+  them, for up to 30 minutes: at most about 600 runs a server, after
+  which the oldest are dropped and the moderators alerted. So in a raid
+  of 1000 joins, about 400 runs are dropped and a real member who joins
+  then is handled by a moderator, not the bot; raiders kicked or banned
+  first leave the queue with them (`forgetMember`). At 20 a minute for
   a whole server, an ordinary burst of joins (an event, a link shared
-  elsewhere) can queue too. The queue has no limit of its own: it lives
-  in `bot.db`, so it survives a restart, and its size is bounded only by
-  the server's members and automations. A chain of automations stops at
-  depth 3.
+  elsewhere) can queue too, though rarely for 30 minutes. The queue
+  lives in `bot.db`, so it survives a restart; time spent down counts
+  towards the 30 minutes, so a long outage drops what it held. A chain
+  of automations stops at depth 3.
+- The alert is how a dropped run is recovered: it works only if an
+  admin chose a staff alerts channel and the moderator roles are set
+  and can be pinged there (Mention Everyone for the bot, or the roles
+  mentionable). Otherwise the dropped runs reach a person only through
+  the automations page or the logs. One alert per automation a poll
+  keeps a raid to at most 10 messages a minute in that channel, one
+  for each automation switched on.
 - After the follow-ups, an automation depends on its author: once they
   lose the rights to its roles, it pauses until another admin resumes
   it, and so takes on that admin's rights. Who saved it becomes
@@ -128,9 +158,8 @@ hierarchy, which binds the bot like any member.
   (command or message triggers, DMs, timeouts, kicks), each adding its
   row above; the bot is invited to servers whose owners the owner
   doesn't know; a server grows well past the ~2000 members 0027
-  assumed, or a raid or an ordinary burst queues runs longer than a
-  server will wait;
-  a server's normal use hits the 20 or 10 limit; a second process,
+  assumed; runs are dropped and alerted outside a raid, or alerts go
+  unanswered; a server's normal use hits the 20 or 10 limit; a second process,
   sharding or another host; the audit log is read to tell other bots
   apart; Discord's verification threshold puts the intent under
   review; or an automation gives or keeps a role it shouldn't have.
