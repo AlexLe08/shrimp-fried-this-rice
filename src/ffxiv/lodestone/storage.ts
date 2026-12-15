@@ -102,8 +102,11 @@ export const NEWS_MAX_AGE_MS = 7 * DAY_MS;
 // source gone wrong (many new or rotating ids) posts a few rather than every
 // one in every subscribed channel, and makes no events from the rest. The
 // busiest day seen was 5 in a category (C0's and 2026-12-15's lists, about
-// 140 lists of 20), and 3 within one read.
-export const MAX_NEWS_PER_DAY = 10;
+// 140 lists of 20, no outage among them), and 3 within one read. 20 is one
+// whole list, so a real burst in one read (an outage's status updates, a
+// maintenance's follow-ups) is never cut, and the last posts of a day are
+// held only past four times the busiest day seen.
+export const MAX_NEWS_PER_DAY = 20;
 // How long items and deliveries are kept, well past both windows above.
 export const KEEP_MS = 90 * DAY_MS;
 

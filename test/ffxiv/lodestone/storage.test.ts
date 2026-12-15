@@ -227,30 +227,31 @@ describe('what the poller has seen', () => {
 		afterEach(() => warn.mockRestore());
 
 		it('counts only the oldest as news past the cap in one read, saying so', () => {
-			expect(MAX_NEWS_PER_DAY).toBe(10);
-			expect(recordLatestNews('na', news({ topics: posts('t', 12).reverse() }), T)).toBe(10);
-			expect(pendingDeliveries('na', T).map((d) => d.news_id)).toEqual(posts('t', 10).map((p) => p.id));
+			expect(MAX_NEWS_PER_DAY).toBe(20);
+			expect(recordLatestNews('na', news({ topics: posts('t', 22).reverse() }), T)).toBe(20);
+			expect(pendingDeliveries('na', T).map((d) => d.news_id)).toEqual(posts('t', 20).map((p) => p.id));
 			expect(warn).toHaveBeenCalledExactlyOnceWith(
-				'Lodestone (na): over 10 posts a day in a category; recorded without posting: 2 topics',
+				'Lodestone (na): over 20 posts a day in a category; recorded without posting: 2 topics',
 			);
 			// Held for good: known now, so never news on a later read.
-			expect(recordLatestNews('na', news({ topics: posts('t', 12) }), T + 10 * MINUTE)).toBe(0);
+			expect(recordLatestNews('na', news({ topics: posts('t', 22) }), T + 10 * MINUTE)).toBe(0);
 		});
 
 		it('counts the day across reads, per category, and has room again a day later', () => {
-			recordLatestNews('na', news({ topics: posts('a', 8) }), T);
+			recordLatestNews('na', news({ topics: posts('a', 18) }), T);
 			expect(recordLatestNews('na', news({ topics: posts('b', 5), notices: posts('n', 5) }), T + 10 * MINUTE)).toBe(7);
 			expect(warn).toHaveBeenCalledExactlyOnceWith(
-				'Lodestone (na): over 10 posts a day in a category; recorded without posting: 3 topics',
+				'Lodestone (na): over 20 posts a day in a category; recorded without posting: 3 topics',
 			);
 			const nextDay = T + 24 * 60 * MINUTE;
 			recordLatestNews('na', news(), nextDay - 10 * MINUTE);
-			expect(recordLatestNews('na', news({ topics: posts('c', 3, nextDay) }), nextDay)).toBe(3);
+			// The window slides: a's 18 have left it, b's 2 (seen 10 minutes later) haven't.
+			expect(recordLatestNews('na', news({ topics: posts('c', 19, nextDay) }), nextDay)).toBe(18);
 		});
 
 		it("doesn't count what a first read records toward the cap", () => {
 			recordLatestNews('eu', news({ topics: posts('old', 20) }), T);
-			expect(recordLatestNews('eu', news({ topics: posts('new', 10) }), T + 10 * MINUTE)).toBe(10);
+			expect(recordLatestNews('eu', news({ topics: posts('new', 20) }), T + 10 * MINUTE)).toBe(20);
 			expect(warn).not.toHaveBeenCalled();
 		});
 	});

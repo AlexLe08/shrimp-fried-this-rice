@@ -8,7 +8,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Updated: 2026-12-15 by claude
 - Issue: none
 - Branch: `claude/fix-lodestone-news-cap`, stacked on
-  `claude/fix-lodestone-link-hosts` (#220, itself on #219): at most 10
+  `claude/fix-lodestone-link-hosts` (#220, itself on #219): at most 20
   posts a day count as news per category of a locale, the rest recorded
   without posting (decision 0036's last follow-up), with tests, the
   README's Design notes and the roadmap. Restarts the bot.
@@ -22,4 +22,4 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   follow-ups section live.
 - Open questions: which `/collectionadmin` subcommands go dashboard-only
   (the roadmap's Later list); the order of 0035's six follow-ups; whether
-  10 a day is the right cap (the owner's call).
+  20 a day is the right cap (the owner's call).
