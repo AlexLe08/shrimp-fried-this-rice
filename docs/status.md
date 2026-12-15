@@ -5,15 +5,14 @@ The agent that just worked replaces the fields below in every commit
 (see "Handoff between agents" in [`AGENTS.md`](../AGENTS.md)); Git keeps
 the history. Plans live in [`roadmap.md`](roadmap.md).
 
-- Updated: 2026-12-14 by claude
+- Updated: 2026-12-15 by claude
 - Issue: none
-- Branch: `claude/feat-lodestone-auto-page`, C5c of
-  `docs/plans/ffxiv-page.md`: the Lodestone section's Events from
-  announcements part offering Off, the Create event button and Automatic
-  (`web/src/LodestoneSection.tsx`, `web/src/lodestone.ts`), with
-  Automatic's recent counts. Tested; README, roadmap and
-  plan updated; reviewed (the counts' wording, the README's Design
-  notes, a named Save). The PR publishes the site only.
+- Branch: `claude/docs-pr-sizing-and-habits`, docs and the reviewer
+  agent only: PRs sized by what can ship (cut by behaviour, not into a
+  bot's side and a page's side), a Threat model before security-relevant
+  code, limits and a Revisit when line in every record, the reviewer
+  checking all three and naming deep-read candidates; decision 0037,
+  Proposed, the Why left for the owner. The PR waits on the owner.
 - Done: #215 (the Lodestone sources' answers capped, the feed read in
   linear time), the last change on `main`.
 - Next: the owner tries maintenance events, the buttons and Automatic

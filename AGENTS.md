@@ -30,6 +30,16 @@ the workflow, indexed in its `README.md`.
   in the PR that changes course, and say so in the PR.
 - Never write a record's **Why**: draft Context and Consequences from the
   history and leave the Why as `TODO(Alex)` for the owner.
+- A change that touches who may do what (the tiers, sign-in, sessions),
+  a route reachable from the internet, secrets, the bot's Discord
+  permissions, or input from outside the bot (a third-party feed or API)
+  has a record with a filled **Threat model** section before or with its
+  first code PR, as 0034 to 0036 do. It names the standard tools it
+  relies on (Discord's OAuth and permissions, TLS, `allowedMentions`)
+  and every custom piece ([decision 0037](docs/decisions/0037-prs-sized-by-what-can-ship.md)).
+- Every new record says in its Consequences what the design can't do or
+  how far it scales (in-memory state means one process), and ends with a
+  **Revisit when** line naming concrete triggers.
 
 ## Commands
 
@@ -228,6 +238,19 @@ the workflow, indexed in its `README.md`.
   is a series of them, each passing the checks. When one PR needs
   another that hasn't merged, base it on that branch and say so; GitHub
   retargets it to `main` when the first merges.
+- Size PRs by what can ship
+  ([decision 0037](docs/decisions/0037-prs-sized-by-what-can-ship.md)):
+  a PR is one behaviour a user or the owner can see work once it
+  deploys, roughly 200 to 400 changed lines of code and tests (not
+  fixtures, lockfiles or Markdown). Cut a feature into thinner
+  behaviours, each with its bot side and its page together (one route
+  and its section, one button and what it does), not into a "bot's
+  side" and a "page's side" that only work together. Split by layer only
+  when the first part is useful on its own (a command, a migration
+  another PR needs) and say so in the plan. Over 400 lines, the plan
+  says why the behaviour can't be thinner. Each PR is a deploy the owner
+  approves, so two PRs that only ship together cost two approvals for
+  one change.
 - Merging deploys: the `deploy` job runs after `test` on every push to
   `main`, waits for the owner's approval (the `production` environment),
   then on the VM resets to `origin/main` and, unless nothing outside

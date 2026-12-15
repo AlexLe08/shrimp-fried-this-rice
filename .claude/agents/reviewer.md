@@ -38,6 +38,19 @@ both connect to Discord.
    - Correctness: bugs, edge cases, races between the scheduler and
      commands, and shutdown (nothing touches the database after it
      closes).
+   - Size (AGENTS.md, Workflow; decision 0037): the diff's changed lines
+     of code and tests, not counting fixtures, lockfiles or Markdown. Over
+     400 without a reason in the plan is should-fix; a branch that only
+     works with another unmerged one (a bot's side whose page comes
+     later, a page waiting on its routes) is should-fix unless the plan
+     says why the first part ships alone.
+   - Threat model (AGENTS.md, Decision records): a diff touching the
+     tiers, sign-in, a route, secrets, the bot's permissions or outside
+     input links a record with a filled Threat model, and the diff keeps
+     to it. A new threat the record doesn't name is a finding.
+   - Records: a new or changed record's Consequences name its limits and
+     end with a Revisit when line; its Why is the owner's or
+     `TODO(Alex)`.
    - Docs: README sections (Status, Features, Design notes, Commands,
      Project Structure, Testing, Production Deployment) that now need an
      edit, and `docs/roadmap.md`: the branch's Done entry, and its Next up
@@ -46,3 +59,7 @@ both connect to Discord.
 4. Report each finding as `path:line`, severity (blocker, should-fix,
    nit), the AGENTS.md section or reason, and a suggested fix. Then what
    you checked, what you didn't, and a verdict: pass or changes needed.
+   Last, one line: **Deep-read candidate: yes** or **no**, and why. Yes
+   for a diff the threat-model check covers or one whose failure would
+   reach every server; the owner reads one or two such PRs a week line
+   by line.
