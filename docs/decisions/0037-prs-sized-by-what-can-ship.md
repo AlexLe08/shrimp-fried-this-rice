@@ -52,7 +52,8 @@ security-relevant change carries a Threat model before or with its
 first code PR, and every new record names its limits and a Revisit when
 line. The reviewer checks all three and names deep-read candidates.
 
-**Why:** TODO(Alex)
+**Why:** As part of an ongoing feedback loop I set for myself with assistance from Claude, this proposal is the result of evaluating my workweek and striving to improve myself as a senior engineer by helping enforce senior habits I may be missing from my workflow. This repo specifically ran into a noticable issue of an unclarified metric where agents say "Keep PRs small, one
+change each; a large change is a series of them."
 
 ## Consequences
 
