@@ -13,8 +13,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   code, limits and a Revisit when line in every record, the reviewer
   checking all three and naming deep-read candidates; decision 0037,
   Proposed, the Why left for the owner. The PR waits on the owner.
-- Done: #215 (the Lodestone sources' answers capped, the feed read in
-  linear time), the last change on `main`.
+- Done: #217, C5c (Automatic events from announcements on the FFXIV
+  page), the last change on `main`.
 - Next: the owner tries maintenance events, the buttons and Automatic
   live on the dev server. Then decision 0036's other gaps (redirects, a
   host allowlist, a cap on new items per read), 0035's follow-ups, or

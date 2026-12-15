@@ -11,13 +11,13 @@ small, or along which line to cut.
 
 From 2026-12-07 to 12-14, 59 of the owner's PRs merged here. Their
 median was 567 changed lines; 20 were over 1,000 and 12 fell between
-200 and 400. The plans split most features in two "each small enough to
-proofread" (`docs/plans/ffxiv-page.md`, the F1, C2b, C3, C4 and C5
-splits; B8c to B8g in `minecraft-ff14-features.md`), always by layer: the
-bot's side, then the page's side. The halves stayed large and merged
+200 and 400. The plans split most features in two or three "each small
+enough to proofread" (`docs/plans/ffxiv-page.md`, the F1, C2b, C3, C4
+and C5 splits; B8c to B8g in `minecraft-ff14-features.md`), mostly by
+layer: the bot's side, then the page's side. The halves stayed large and merged
 close together:
 
-| Bot's side | Page's side | Lines (each) | Merged apart |
+| Bot's side | Page's side | Changed lines, docs included (each) | Merged apart |
 | --- | --- | --- | --- |
 | #153 | #154 | 1,020 / 872 | 1 h 8 min |
 | #158 | #160 | 615 / 994 | 12 min |
@@ -39,13 +39,13 @@ up a real gap (switching an automation on could skip the role check)
 and a missing size cap (fixed in #215). Only 0026, 0031 and 0032 of
 0024 to 0032 said when to revisit them. The template asked for neither.
 
-quick-start-repo's AGENTS.md proposes the same habits for every project
-(its decision 0006, in quick-start-repo#5).
+quick-start-repo proposes the same habits for every project (its
+decision 0006, in quick-start-repo#5, not merged yet).
 
 ## Decision
 
-A PR is one behaviour that can be seen working once it deploys,
-roughly 200 to 400 changed lines of code and tests, cut by behaviour
+A PR is one behaviour that can be seen working once it deploys, at
+most about 400 changed lines of code and tests, cut by behaviour
 (its bot side and page together) rather than by layer. A record for a
 security-relevant change carries a Threat model before or with its
 first code PR, and every new record names its limits and a Revisit when
@@ -65,6 +65,9 @@ line. The reviewer checks all three and names deep-read candidates.
 - The reviewer reports size, a missing Threat model and missing limits
   as findings, which can slow a PR the plan didn't size.
 - The line count is a guide, not a check: nothing in CI enforces it.
+- When this record is accepted, 0001's status becomes superseded in
+  part by 0037 (how small a PR is, and where to cut one), with its
+  index row; 0001's "more deploy approvals" no longer follows.
 - Revisit when: a week's PRs still run mostly over 400 lines, thin
   slices leave the page and the bot out of step in production, or the
-  owner adopts different numbers in quick-start-repo's Workload line.
+  owner adopts different numbers in quick-start-repo's habit 4.

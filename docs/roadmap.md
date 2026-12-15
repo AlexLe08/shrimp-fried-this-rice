@@ -2089,6 +2089,13 @@ Later item), not a follow-up.
   allow, and shows Automatic's recent events made, corrected and removed
   (those to come, or ended in the last 90 days). With it, Track C's steps are all done; its C-later
   remains. Not tried live.
+- **PRs sized by what can ship** (2026-12-15, decision 0037, proposed).
+  From the weekly status report for 2026-12-07 to 12-14: AGENTS.md
+  sizes PRs by behaviour rather than by layer (at most about 400
+  changed lines of code and tests), asks for a Threat model before
+  security-relevant code and limits with a Revisit when line in every
+  record; the record template has both, and the reviewer checks them
+  and names deep-read candidates. No runtime change.
 
 ## Next up
 

@@ -30,14 +30,18 @@ the workflow, indexed in its `README.md`.
   in the PR that changes course, and say so in the PR.
 - Never write a record's **Why**: draft Context and Consequences from the
   history and leave the Why as `TODO(Alex)` for the owner.
-- A change that touches who may do what (the tiers, sign-in, sessions),
-  a route reachable from the internet, secrets, the bot's Discord
-  permissions, or input from outside the bot (a third-party feed or API)
-  has a record with a filled **Threat model** section before or with its
-  first code PR, as 0034 to 0036 do. It names the standard tools it
-  relies on (Discord's OAuth and permissions, TLS, `allowedMentions`)
-  and every custom piece ([decision 0037](docs/decisions/0037-prs-sized-by-what-can-ship.md)).
-- Every new record says in its Consequences what the design can't do or
+- Proposed with [decision 0037](docs/decisions/0037-prs-sized-by-what-can-ship.md),
+  in force once the owner accepts it: a change that adds or widens who
+  may do what (the tiers, sign-in, sessions, a new kind of route or
+  guard), secrets or cryptography (the backups' encryption), the bot's
+  Discord permissions or intents, or input from outside the bot (a
+  third-party feed or API) links a record whose **Threat model** covers
+  it (0034 to 0036 cover the tiers, automations and the Lodestone
+  sources) or adds one, before or with its first code PR. It names the
+  standard tools it relies on (Discord's OAuth and permissions, TLS,
+  `allowedMentions`) and every custom piece. A threat a record doesn't
+  name goes in a new record, since an accepted one isn't rewritten.
+- Also with 0037: every new record says in its Consequences what the design can't do or
   how far it scales (in-memory state means one process), and ends with a
   **Revisit when** line naming concrete triggers.
 
@@ -239,10 +243,13 @@ the workflow, indexed in its `README.md`.
   another that hasn't merged, base it on that branch and say so; GitHub
   retargets it to `main` when the first merges.
 - Size PRs by what can ship
-  ([decision 0037](docs/decisions/0037-prs-sized-by-what-can-ship.md)):
-  a PR is one behaviour a user or the owner can see work once it
-  deploys, roughly 200 to 400 changed lines of code and tests (not
-  fixtures, lockfiles or Markdown). Cut a feature into thinner
+  ([decision 0037](docs/decisions/0037-prs-sized-by-what-can-ship.md),
+  in force once the owner accepts it): a PR is one behaviour a user or
+  the owner can see work once it deploys, at most about 400 changed
+  lines of code and tests (not fixtures, lockfiles or Markdown). A fix
+  stays as small as it is; don't pad it or bundle unrelated fixes to
+  reach a size, and don't split one change into tiny PRs that only make
+  sense together. Cut a feature into thinner
   behaviours, each with its bot side and its page together (one route
   and its section, one button and what it does), not into a "bot's
   side" and a "page's side" that only work together. Split by layer only
@@ -250,7 +257,8 @@ the workflow, indexed in its `README.md`.
   another PR needs) and say so in the plan. Over 400 lines, the plan
   says why the behaviour can't be thinner. Each PR is a deploy the owner
   approves, so two PRs that only ship together cost two approvals for
-  one change.
+  one change. A PR stacked on another (above) is fine when its base
+  ships on its own.
 - Merging deploys: the `deploy` job runs after `test` on every push to
   `main`, waits for the owner's approval (the `production` environment),
   then on the VM resets to `origin/main` and, unless nothing outside
