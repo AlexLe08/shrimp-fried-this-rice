@@ -11,8 +11,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `docs/plans/ffxiv-page.md`: the Lodestone section's Events from
   announcements part offering Off, the Create event button and Automatic
   (`web/src/LodestoneSection.tsx`, `web/src/lodestone.ts`), with
-  Automatic's counts over the last 90 days. Tested; README, roadmap and
-  plan updated. Being reviewed; then the PR (publishes the site only).
+  Automatic's recent counts. Tested; README, roadmap and
+  plan updated; reviewed (the counts' wording, the README's Design
+  notes, a named Save). The PR publishes the site only.
 - Done: #215 (the Lodestone sources' answers capped, the feed read in
   linear time), the last change on `main`.
 - Next: the owner tries maintenance events, the buttons and Automatic

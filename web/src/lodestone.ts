@@ -80,7 +80,7 @@ export interface LodestoneSection {
 export const ANNOUNCEMENT_MODES = ['off', 'manual', 'auto'] as const;
 export type AnnouncementMode = (typeof ANNOUNCEMENT_MODES)[number];
 
-/** How the server's `auto` events fared over the last 90 days (older ones are pruned). */
+/** How the server's recent `auto` events fared: those to come and those ended in the last 90 days (older ones are pruned). */
 export interface AutoEventCounts {
 	made: number;
 	/** Fixed by a member with the post's Fix times. */

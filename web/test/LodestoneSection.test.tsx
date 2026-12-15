@@ -413,7 +413,8 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 		const OFF = /^Off: post them as news/;
 		const BUTTON = /^Create event button: a member types the times/;
 		const AUTO = /^Automatic: the bot makes the event/;
-		const save = () => within(part()).getByRole<HTMLButtonElement>('button', { name: 'Save' });
+		const save = () =>
+			within(part()).getByRole<HTMLButtonElement>('button', { name: 'Save events from announcements' });
 
 		it('chooses Automatic, saving the mode, from the button', async () => {
 			const { fetchFn } = await renderSection([
@@ -447,6 +448,25 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 			fireEvent.click(choice(BUTTON));
 			fireEvent.click(save());
 			expect(await within(part()).findByText(/^The bot couldn't check your permissions/)).toBeTruthy();
+			expect(bodyOf(fetchFn)).toEqual({ mode: 'manual' });
+		});
+
+		it('saves the button, and offers only the modes the bot takes', async () => {
+			const { fetchFn } = await renderSection([
+				{ status: 200, body: section({}, { announcements: { mode: 'manual', modes: MODES, offered: true } }) },
+			]);
+			await send(section({ topics: inNews() }, { announcements: { mode: 'off', modes: MODES, offered: true } }));
+			fireEvent.click(choice(BUTTON));
+			fireEvent.click(save());
+			expect(await within(part()).findByText('Saved.')).toBeTruthy();
+			expect(bodyOf(fetchFn)).toEqual({ mode: 'manual' });
+
+			// A bot from before Automatic: the page doesn't offer what it would refuse.
+			await send(
+				section({ topics: inNews() }, { announcements: { mode: 'off', modes: ['off', 'manual'], offered: true } }),
+			);
+			expect(within(part()).getAllByRole('radio')).toHaveLength(2);
+			expect(within(part()).queryByRole('radio', { name: AUTO })).toBeNull();
 		});
 
 		it('says when no post gets an event: a region without English posts, or neither Topics nor Notices on', async () => {
@@ -496,7 +516,7 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 			);
 			expect(
 				within(part()).getByText(
-					'In the last 90 days: 4 events made automatically, 1 corrected with Fix times, 1 removed.',
+					'Recently (events to come, or ended in the last 90 days): 4 events made automatically, 1 corrected with Fix times, 1 removed.',
 				),
 			).toBeTruthy();
 
@@ -507,7 +527,7 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 					{ announcements: { mode: 'auto', modes: MODES, offered: true, autoEvents: none } },
 				),
 			);
-			expect(within(part()).getByText('No event made automatically in the last 90 days.')).toBeTruthy();
+			expect(within(part()).getByText('No recent event made automatically.')).toBeTruthy();
 
 			// Switched back to the button, the counts stay while there are any, and go when there are none.
 			await send(
@@ -516,14 +536,18 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 					{ announcements: { mode: 'manual', modes: MODES, offered: true, autoEvents: { ...counts, made: 1 } } },
 				),
 			);
-			expect(within(part()).getByText(/^In the last 90 days: 1 event made automatically/)).toBeTruthy();
+			expect(
+				within(part()).getByText(
+					/^Recently \(events to come, or ended in the last 90 days\): 1 event made automatically/,
+				),
+			).toBeTruthy();
 			await send(
 				section(
 					{ topics: inNews() },
 					{ announcements: { mode: 'manual', modes: MODES, offered: true, autoEvents: none } },
 				),
 			);
-			expect(within(part()).queryByText(/90 days/)).toBeNull();
+			expect(within(part()).queryByText(/made automatically/)).toBeNull();
 		});
 
 		it('shows a moderator the mode and the counts, with no controls', async () => {
@@ -546,8 +570,20 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 			);
 
 			expect(within(part()).getByText('Automatic, the Create event button where the bot is unsure.')).toBeTruthy();
-			expect(within(part()).getByText(/^In the last 90 days: 2 events made automatically/)).toBeTruthy();
+			expect(
+				within(part()).getByText(
+					/^Recently \(events to come, or ended in the last 90 days\): 2 events made automatically/,
+				),
+			).toBeTruthy();
 			expect(within(part()).queryByRole('radio')).toBeNull();
+
+			await send(
+				section(
+					{ notices: inNews() },
+					{ canEdit: false, channels: [], roles: [], announcements: { mode: 'manual', modes: MODES, offered: true } },
+				),
+			);
+			expect(within(part()).getByText('The Create event button.')).toBeTruthy();
 		});
 
 		it("reads a mode it doesn't know as off, and a bot without counts, without losing the section", async () => {
@@ -565,7 +601,7 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 			);
 
 			expect(within(part()).getByText('Off.')).toBeTruthy();
-			expect(within(part()).queryByText(/90 days/)).toBeNull();
+			expect(within(part()).queryByText(/made automatically/)).toBeNull();
 			expect(screen.getByRole('heading', { name: 'Lodestone news' })).toBeTruthy();
 		});
 	});

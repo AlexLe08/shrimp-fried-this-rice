@@ -627,8 +627,8 @@ export function LodestoneSection({
 					With the Create event button, a member who may create events in the server presses it, types the times from
 					the post, and the bot makes the event. Automatic, the bot makes the event itself where the post states one
 					time or one range plainly, with its date and time zone, says in the event it read them itself, and puts{' '}
-					<strong>Fix times</strong> and <strong>Remove event</strong> on the post for members with Manage Events; where
-					it isn't sure, the post gets the button. Only new posts change when this does.
+					<strong>Fix times</strong> and <strong>Remove event</strong> on the post, which members with Manage Events can
+					use; where it isn't sure, the post gets the button. Only new posts change when this does.
 				</p>
 				<Lines
 					lines={[
@@ -661,39 +661,46 @@ export function LodestoneSection({
 				/>
 				{section.canEdit ? (
 					<form onSubmit={(event) => void saveMode(event)}>
-						<ul className="choices">
-							{ANNOUNCEMENT_MODES.map((choice) => (
-								<li key={choice}>
-									<label>
-										<input
-											type="radio"
-											name="announcement-mode"
-											value={choice}
-											checked={shownMode === choice}
-											onChange={() => {
-												setMode(choice);
-												setSaid(null);
-											}}
-										/>{' '}
-										{MODES[choice].label}
-									</label>
-								</li>
-							))}
-						</ul>
+						<fieldset>
+							<legend>What a dated announcement gets</legend>
+							<ul className="choices">
+								{/* Only the modes the bot says it takes: a page newer than the bot offers none it would refuse. */}
+								{ANNOUNCEMENT_MODES.filter((choice) => section.announcements.modes.includes(choice)).map((choice) => (
+									<li key={choice}>
+										<label>
+											<input
+												type="radio"
+												name="announcement-mode"
+												value={choice}
+												checked={shownMode === choice}
+												onChange={() => {
+													setMode(choice);
+													setSaid(null);
+												}}
+											/>{' '}
+											{MODES[choice].label}
+										</label>
+									</li>
+								))}
+							</ul>
+						</fieldset>
 						<button type="submit" disabled={busy !== null || shownMode === savedMode}>
-							{busy === 'announcements' ? 'Saving…' : 'Save'}
+							{busy === 'announcements' ? 'Saving…' : 'Save events from announcements'}
 						</button>
 						{saidFor('announcements')}
 					</form>
 				) : (
 					<p>{MODES[savedMode].shown}</p>
 				)}
-				{/* Track C's evidence for staying on Automatic: shown once there's any, whatever the mode now. */}
+				{/*
+					Track C's evidence for staying on Automatic: shown once there's any, whatever the mode now. The bot
+					keeps an event until 90 days after it ends, so the counts are of those to come and those ended since.
+				*/}
 				{counts && (savedMode === 'auto' || counts.made > 0) && (
 					<p>
 						{counts.made === 0
-							? 'No event made automatically in the last 90 days.'
-							: `In the last 90 days: ${plural(counts.made, 'event')} made automatically, ${counts.corrected} corrected with Fix times, ${counts.removed} removed.`}
+							? 'No recent event made automatically.'
+							: `Recently (events to come, or ended in the last 90 days): ${plural(counts.made, 'event')} made automatically, ${counts.corrected} corrected with Fix times, ${counts.removed} removed.`}
 					</p>
 				)}
 			</fieldset>

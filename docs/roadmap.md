@@ -2086,8 +2086,8 @@ Later item), not a follow-up.
   C5c of [`plans/ffxiv-page.md`](plans/ffxiv-page.md)). The Lodestone
   section's Events from announcements part offers Off, the Create event
   button, or Automatic, for admins, read-only for moderators the admins
-  allow, and shows Automatic's events made, corrected and removed over
-  the last 90 days. With it, Track C's steps are all done; its C-later
+  allow, and shows Automatic's recent events made, corrected and removed
+  (those to come, or ended in the last 90 days). With it, Track C's steps are all done; its C-later
   remains. Not tried live.
 
 ## Next up
