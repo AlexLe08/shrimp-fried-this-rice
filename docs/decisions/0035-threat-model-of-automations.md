@@ -43,9 +43,11 @@ its own, in the order the owner picks (none is made here):
    checks channels as a save does. Closes the gap where a lower admin
    resumes a higher admin's automation that a deleted role paused.
 4. **A cap per server.** At most 20 runs started a minute in a server,
-   across all its automations, past which runs are dropped and logged
-   as today. It replaces the per-automation cap of 30, which a lower
-   per-server cap makes moot.
+   across all its automations. Runs past it are queued, not dropped as
+   today: stored like any run (a row in `automation_runs`) and started
+   in a later minute with room, oldest first, so every member is
+   reached in the end. It replaces the per-automation cap of 30, which a
+   lower per-server cap makes moot.
 5. **Fewer automations, fewer switched on.** At most 20 automations a
    server (down from 25, `MAX_AUTOMATIONS_PER_GUILD`), of which at most
    10 switched on; the rest stay saved and off, without having to be
@@ -91,11 +93,16 @@ hierarchy, which binds the bot like any member.
   list; waits of whole minutes, a year in all; messages up to 2000
   characters (`spec.ts`). After the follow-ups: 20 automations a
   server, 10 of them switched on.
-- Runs past the cap are dropped, not queued: in a raid, members past it
-  miss a join role and aren't tried again. At 20 a minute for a whole
-  server rather than 30 for each automation, an ordinary burst of joins
-  (an event, a link shared elsewhere) can reach it too. A chain of
-  automations stops at depth 3.
+- Runs past the cap wait instead of being lost: no member misses a
+  join role, but each waits behind the queue, about a minute for every
+  20 runs ahead of them. A raid of 1000 joins makes the last real member
+  who joins after it wait about 50 minutes; raiders who are kicked or
+  banned leave the queue with them (`forgetMember`). At 20 a minute for
+  a whole server, an ordinary burst of joins (an event, a link shared
+  elsewhere) can queue too. The queue has no limit of its own: it lives
+  in `bot.db`, so it survives a restart, and its size is bounded only by
+  the server's members and automations. A chain of automations stops at
+  depth 3.
 - After the follow-ups, an automation depends on its author: once they
   lose the rights to its roles, it pauses until another admin resumes
   it, and so takes on that admin's rights. Who saved it becomes
@@ -121,7 +128,8 @@ hierarchy, which binds the bot like any member.
   (command or message triggers, DMs, timeouts, kicks), each adding its
   row above; the bot is invited to servers whose owners the owner
   doesn't know; a server grows well past the ~2000 members 0027
-  assumed, or a raid or an ordinary burst drops runs a server needed;
+  assumed, or a raid or an ordinary burst queues runs longer than a
+  server will wait;
   a server's normal use hits the 20 or 10 limit; a second process,
   sharding or another host; the audit log is read to tell other bots
   apart; Discord's verification threshold puts the intent under
