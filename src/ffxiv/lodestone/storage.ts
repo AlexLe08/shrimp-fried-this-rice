@@ -97,6 +97,16 @@ export const DELIVERY_WINDOW_MS = DAY_MS;
 // A post published longer ago than this is never news, even if the bot
 // hasn't a row for it (pruned, while the slow developers' blog still lists it).
 export const NEWS_MAX_AGE_MS = 7 * DAY_MS;
+// The most posts in one category of a locale that count as news in a day
+// (decision 0036): past it, the rest are recorded without posting, so a
+// source gone wrong (many new or rotating ids) posts a few rather than every
+// one in every subscribed channel, and makes no events from the rest. The
+// busiest day seen was 5 in a category (C0's and 2026-12-15's lists, about
+// 140 lists of 20, no outage among them), and 3 within one read. 20 is one
+// whole list, so a real burst in one read (an outage's status updates, a
+// maintenance's follow-ups) is never cut, and the last posts of a day are
+// held only past four times the busiest day seen.
+export const MAX_NEWS_PER_DAY = 20;
 // How long items and deliveries are kept, well past both windows above.
 export const KEEP_MS = 90 * DAY_MS;
 
@@ -303,29 +313,59 @@ const insertItem = db.prepare(
 	 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 
+const newsToday = db.prepare(
+	`SELECT COUNT(*) AS count FROM news_items
+	 WHERE locale = ? AND category = ? AND seen_after IS NOT NULL AND first_seen_at > ?`,
+);
+
 /**
  * Records a locale's latest posts as seen, and returns how many are news:
- * new since the locale was last read, within the catch-up limit. On the
- * bot's first read of a locale, or after a longer gap, what's there is
- * recorded without counting as news, so nothing old is posted.
+ * new since the locale was last read, within the catch-up limit, and within
+ * `MAX_NEWS_PER_DAY` for their category, oldest first. On the bot's first
+ * read of a locale, or after a longer gap, what's there is recorded without
+ * counting as news, so nothing old is posted; so is what's past the cap.
  */
 export function recordLatestNews(locale: Locale, news: LatestNews, now: number): number {
-	return db.transaction(() => {
+	const held: string[] = [];
+	const fresh = db.transaction(() => {
 		const previous = (lastFetch.get(locale) as { fetched_at: number } | undefined)?.fetched_at;
 		const seenAfter = previous !== undefined && now - previous <= CATCH_UP_LIMIT_MS ? previous : null;
 		let fresh = 0;
 		for (const category of CATEGORIES) {
-			for (const item of news[category]) {
+			let room = MAX_NEWS_PER_DAY - (newsToday.get(locale, category, now - DAY_MS) as { count: number }).count;
+			let over = 0;
+			const oldestFirst = news[category].toSorted((a, b) => a.publishedAt - b.publishedAt || a.id.localeCompare(b.id));
+			for (const item of oldestFirst) {
 				if (knownItem.get(locale, item.id)) continue;
 				// Not recorded either: it's skipped again each read, which costs a lookup.
 				if (item.publishedAt < now - NEWS_MAX_AGE_MS) continue;
-				insertItem.run(locale, item.id, category, item.title, item.url, item.publishedAt, now, seenAfter);
-				if (seenAfter !== null) fresh++;
+				const isNews = seenAfter !== null && room > 0;
+				insertItem.run(
+					locale,
+					item.id,
+					category,
+					item.title,
+					item.url,
+					item.publishedAt,
+					now,
+					isNews ? seenAfter : null,
+				);
+				if (isNews) {
+					fresh++;
+					room--;
+				} else if (seenAfter !== null) over++;
 			}
+			if (over > 0) held.push(`${over} ${category}`);
 		}
 		saveFetch.run(locale, now);
 		return fresh;
 	})();
+	if (held.length > 0) {
+		console.warn(
+			`Lodestone (${locale}): over ${MAX_NEWS_PER_DAY} posts a day in a category; recorded without posting: ${held.join(', ')}`,
+		);
+	}
+	return fresh;
 }
 
 const OWED = `SELECT s.guild_id, s.category, s.channel_id, s.mention_role_id, i.id AS news_id

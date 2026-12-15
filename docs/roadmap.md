@@ -2120,6 +2120,21 @@ Later item), not a follow-up.
   Posts recorded before this deploy aren't checked again when the
   Create event button reads them back. 0036's cap on new items per read
   is still open.
+- **A cap on Lodestone news a day** (2026-12-15, the last follow-up
+  decision 0036 lists). `recordLatestNews` counts at most
+  `MAX_NEWS_PER_DAY` (20) posts a day as news in each category of a
+  locale, oldest first, over a rolling day of what it has counted; the
+  rest are recorded without posting, so they're never posted or made
+  events, and a warning names how many. The busiest day seen was 5 in a
+  category, and 3 in one read (about 140 lists of 20, C0's and
+  2026-12-15's, no outage among them); 20, one whole list, rather than
+  10 (from review), so a real burst in one read, such as an outage's
+  "resolved" or a maintenance's extension, is never the post held. Per
+  locale, not per server. This narrows 0036's events row rather than
+  closing it: a source still could make up to 20 maintenance events a
+  day in a server with events on, reaching Discord's 100 within days
+  if their windows haven't ended. With it, the follow-ups 0036 lists
+  are all done.
 
 ## Next up
 
@@ -2268,9 +2283,9 @@ them ahead of items 5 and 6.
    on. C5, `auto` mode, is done in three parts (C5a, C5b and C5c, Done
    above), and with it Track C's steps. The owner saw posts arrive
    live (2026-12-15); events, the button and Automatic are still to
-   try. Decision 0036's redirects are refused and links kept to the
-   Lodestone's hosts (Done above); its cap on new items per read and
-   Track C's C-later are what's left for Lodestone.
+   try. Decision 0036's follow-ups are done (redirects refused, links
+   kept to the Lodestone's hosts, a cap on news a day; Done above), so
+   Track C's C-later is what's left for Lodestone.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),

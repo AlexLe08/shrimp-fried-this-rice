@@ -7,16 +7,17 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-15 by claude
 - Issue: none
-- Branch: `claude/fix-lodestone-link-hosts` (#220): Lodestone posts linking off
-  `finalfantasyxiv.com` left out, images elsewhere dropped, summaries'
-  Markdown escaped (decision 0036's host allowlist), with tests, the
-  README's Design notes and the roadmap. Restarts the bot.
-- Done: #219 (the Lodestone sources' redirects refused), the last
-  change on `main`.
-- Next: 0036's last gap, a cap on new items (and events) per read. Then
-  Track C's C-later (an event cover image from the post's image; the
-  times reader's guess pre-filling the button's form). The owner still
-  tries maintenance events, the buttons and Automatic live. F2 whenever
-  the owner has tried the follow-ups section live.
+- Branch: `claude/fix-lodestone-news-cap` (#221): at most 20 posts a
+  day count as news per category of a locale, the rest recorded without
+  posting (decision 0036's last follow-up), with tests, the README's
+  Design notes and the roadmap. Restarts the bot.
+- Done: #220 (Lodestone links and images kept to the Lodestone's
+  hosts), the last change on `main`, after #219 (redirects refused).
+- Next: Track C's C-later, each its own PR: an event cover image from
+  the post's image, then the times reader's guess pre-filling the
+  Create event button's form. The owner still tries maintenance events,
+  the buttons and Automatic live. F2 whenever the owner has tried the
+  follow-ups section live.
 - Open questions: which `/collectionadmin` subcommands go dashboard-only
-  (the roadmap's Later list); the order of 0035's six follow-ups.
+  (the roadmap's Later list); the order of 0035's six follow-ups; whether
+  20 a day is the right cap (the owner's call).
