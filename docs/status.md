@@ -8,13 +8,13 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Updated: 2026-12-15 by claude
 - Issue: none
 - Branch: `claude/fix-lodestone-news-cap`, stacked on
-  `claude/fix-lodestone-link-hosts` (#220, itself on #219): at most 20
+  `claude/fix-lodestone-link-hosts` (#220): at most 20
   posts a day count as news per category of a locale, the rest recorded
   without posting (decision 0036's last follow-up), with tests, the
   README's Design notes and the roadmap. Restarts the bot.
-- Done: #218, decision 0037, the last change on `main`; #219 (redirects
-  refused) and #220 (links kept to the Lodestone's hosts) wait on the
-  owner.
+- Done: #219 (the Lodestone sources' redirects refused), the last
+  change on `main`; #220 (links kept to the Lodestone's hosts) waits on
+  the owner.
 - Next: Track C's C-later, each its own PR: an event cover image from
   the post's image, then the times reader's guess pre-filling the
   Create event button's form. The owner still tries maintenance events,
