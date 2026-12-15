@@ -72,19 +72,42 @@ export interface LodestoneSection {
 	announcements: AnnouncementButton;
 }
 
-/** Whether a dated announcement carries a Create event button (C4; `auto` is C5's). */
-export type AnnouncementMode = 'off' | 'manual';
+/**
+ * What a dated announcement gets: nothing, a Create event button (C4), or
+ * an event the bot makes from the times in the post, the button where it
+ * can't (`auto`, C5; decision 0032).
+ */
+export const ANNOUNCEMENT_MODES = ['off', 'manual', 'auto'] as const;
+export type AnnouncementMode = (typeof ANNOUNCEMENT_MODES)[number];
+
+/** How the server's `auto` events fared over the last 90 days (older ones are pruned). */
+export interface AutoEventCounts {
+	made: number;
+	/** Fixed by a member with the post's Fix times. */
+	corrected: number;
+	/** Removed with Remove event, or deleted in Discord. */
+	removed: number;
+}
 
 export interface AnnouncementButton {
 	/**
-	 * Read loosely, as a string: a later bot may add a mode (C5's `auto`),
-	 * and a page built before it should still show the rest of the section,
-	 * reading an unknown mode as not the button.
+	 * Read loosely, as a string: a later bot may add a mode, and a page
+	 * built before it should still show the rest of the section, reading an
+	 * unknown mode as off (`announcementModeOf`), as the bot does.
 	 */
 	mode: string;
 	modes: string[];
 	/** False outside the English regions, whose titles the bot reads: no post gets the button there. */
 	offered: boolean;
+	/** From C5b on; absent from a bot before it. */
+	autoEvents?: AutoEventCounts;
+}
+
+/** The mode as the page shows it: one it doesn't know (a later bot's) as off, as the bot reads it. */
+export function announcementModeOf(announcements: AnnouncementButton): AnnouncementMode {
+	return (ANNOUNCEMENT_MODES as readonly string[]).includes(announcements.mode)
+		? (announcements.mode as AnnouncementMode)
+		: 'off';
 }
 
 /**
@@ -138,7 +161,7 @@ export function saveGeneral(
 	return ask(fetchFn, `${lodestoneUrl(guildId)}/settings`, postJson(change));
 }
 
-/** Whether dated announcements carry a Create event button. */
+/** What dated announcements get: nothing, the Create event button, or events read from the post. */
 export function saveAnnouncements(
 	guildId: string,
 	mode: AnnouncementMode,
@@ -218,13 +241,20 @@ function isSubscription(value: unknown): value is NewsSubscription | null {
 const KINDS: readonly unknown[] = ['all-worlds', 'data-center', 'lodestone', 'companion', 'mog-station', 'other'];
 const isKinds = (value: unknown) => Array.isArray(value) && value.every((kind) => KINDS.includes(kind));
 
+const isCount = (value: unknown) => Number.isInteger(value) && (value as number) >= 0;
+
+function isAutoEventCounts(value: unknown): value is AutoEventCounts {
+	return isRecord(value) && isCount(value['made']) && isCount(value['corrected']) && isCount(value['removed']);
+}
+
 function isAnnouncements(value: unknown): value is AnnouncementButton {
 	return (
 		isRecord(value) &&
 		typeof value['mode'] === 'string' &&
 		Array.isArray(value['modes']) &&
 		value['modes'].every((mode) => typeof mode === 'string') &&
-		typeof value['offered'] === 'boolean'
+		typeof value['offered'] === 'boolean' &&
+		(value['autoEvents'] === undefined || isAutoEventCounts(value['autoEvents']))
 	);
 }
 
