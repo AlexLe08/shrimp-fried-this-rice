@@ -7,16 +7,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-14 by claude
 - Issue: none
-- Branch: `claude/feat-scheduled-events-intent`, based on
-  `claude/feat-lodestone-auto-events` (#209, C5b, not merged yet): the
-  Guild Scheduled Events intent with its partial (`core/clientOptions.ts`),
-  `ffxiv/events/guildScheduledEventDelete.ts` marking the bot's events
-  dismissed as they're deleted, and a post's leftover Fix times and
-  Remove event putting its Create event button back. Decision 0033,
-  the owner's Why, accepted. README, roadmap and plan updated.
-  Reviewed (Fix times answering within 3 s, no button back on a post
-  with a member's event, a deletion after the end not counted). The PR
-  is based on #209's branch.
+- Branch: `claude/docs-threat-model-server-tiers`, docs only, from the owner's weekly
+  status report (2026-12-07 to 12-14): decision 0034, the threat model and limits of 0025's tiers; Accepted
+  by the owner on 2026-12-14. The PR waits on the owner to merge it.
 - Done: #208, C5a, the last change on `main`; #209, C5b, waits on the
   owner.
 - Next: C5c, the `auto` switch and the counts on the FFXIV page, once
