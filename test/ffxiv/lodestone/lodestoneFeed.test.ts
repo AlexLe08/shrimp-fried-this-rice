@@ -127,8 +127,19 @@ describe('postBodies', () => {
 		const [url, init] = fetchMock.mock.calls[0] ?? [];
 		expect(url).toBe('https://eu.finalfantasyxiv.com/lodestone/news/topics.xml');
 		expect(new Headers(init?.headers).get('User-Agent')).toBe(USER_AGENT);
+		expect(init?.redirect).toBe('manual');
 		controller.abort();
 		expect(init?.signal?.aborted).toBe(true);
+	});
+
+	it('refuses a redirect, naming where it led, without following it (decision 0036)', async () => {
+		fetchMock.mockResolvedValueOnce(
+			new Response('', { status: 307, headers: { Location: 'https://elsewhere.example/feed.xml' } }),
+		);
+		await expect(postBodies('na', 'topics', new AbortController().signal)).rejects.toThrow(
+			"Lodestone feed (na topics): redirected (HTTP 307) to elsewhere.example, which isn't followed",
+		);
+		expect(fetchMock).toHaveBeenCalledOnce();
 	});
 
 	it('never asks for a locale it does not know', async () => {
