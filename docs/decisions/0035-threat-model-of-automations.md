@@ -1,6 +1,6 @@
 # 0035: Threat model and limits of automations
 
-Status: Proposed · 2026-12-14
+Status: Accepted · 2026-12-14
 
 ## Context
 
