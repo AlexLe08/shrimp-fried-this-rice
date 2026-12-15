@@ -38,7 +38,7 @@ both connect to Discord.
    - Correctness: bugs, edge cases, races between the scheduler and
      commands, and shutdown (nothing touches the database after it
      closes).
-   - Size (AGENTS.md, Workflow; decision 0037, once accepted): count the
+   - Size (AGENTS.md, Workflow; decision 0037): count the
      changed lines of production code with
      `git diff --numstat origin/main...HEAD -- . ':!*.md' ':!**/package-lock.json' ':!**/fixtures/**' ':!test/**' ':!web/test/**' ':!**/*.test.*'`.
      Tests don't count, but a test far longer than the behaviour it
@@ -48,7 +48,7 @@ both connect to Discord.
      with another unmerged one (a bot's side whose page comes later, a
      page waiting on its routes), unless the task or plan says why the
      first part ships alone.
-   - Threat model (AGENTS.md, Decision records; 0037, once accepted): a
+   - Threat model (AGENTS.md, Decision records; 0037): a
      diff that adds or widens who may do what, secrets or cryptography,
      the bot's permissions or intents, or outside input links a record
      whose Threat model covers it, and the diff keeps to it. A threat no

@@ -12,7 +12,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   bot's side and a page's side), a Threat model before security-relevant
   code, limits and a Revisit when line in every record, the reviewer
   checking all three and naming deep-read candidates; decision 0037,
-  Proposed, the Why left for the owner. The PR waits on the owner.
+  accepted with the owner's Why. The PR waits on the owner to merge it.
 - Done: #217, C5c (Automatic events from announcements on the FFXIV
   page), the last change on `main`.
 - Next: the owner tries maintenance events, the buttons and Automatic

@@ -2089,7 +2089,7 @@ Later item), not a follow-up.
   allow, and shows Automatic's recent events made, corrected and removed
   (those to come, or ended in the last 90 days). With it, Track C's steps are all done; its C-later
   remains. Not tried live.
-- **PRs sized by what can ship** (2026-12-15, decision 0037, proposed).
+- **PRs sized by what can ship** (2026-12-15, decision 0037).
   From the weekly status report for 2026-12-07 to 12-14: AGENTS.md
   sizes PRs by behaviour rather than by layer (at most about 600
   changed lines of production code; tests and docs not counted), asks for a Threat model before

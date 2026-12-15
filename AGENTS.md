@@ -30,8 +30,8 @@ the workflow, indexed in its `README.md`.
   in the PR that changes course, and say so in the PR.
 - Never write a record's **Why**: draft Context and Consequences from the
   history and leave the Why as `TODO(Alex)` for the owner.
-- Proposed with [decision 0037](docs/decisions/0037-prs-sized-by-what-can-ship.md),
-  in force once the owner accepts it: a change that adds or widens who
+- From [decision 0037](docs/decisions/0037-prs-sized-by-what-can-ship.md):
+  a change that adds or widens who
   may do what (the tiers, sign-in, sessions, a new kind of route or
   guard), secrets or cryptography (the backups' encryption), the bot's
   Discord permissions or intents, or input from outside the bot (a
@@ -41,7 +41,7 @@ the workflow, indexed in its `README.md`.
   standard tools it relies on (Discord's OAuth and permissions, TLS,
   `allowedMentions`) and every custom piece. A threat a record doesn't
   name goes in a new record, since an accepted one isn't rewritten.
-- Also with 0037: every new record says in its Consequences what the design can't do or
+- Also from 0037: every new record says in its Consequences what the design can't do or
   how far it scales (in-memory state means one process), and ends with a
   **Revisit when** line naming concrete triggers.
 
@@ -243,8 +243,8 @@ the workflow, indexed in its `README.md`.
   another that hasn't merged, base it on that branch and say so; GitHub
   retargets it to `main` when the first merges.
 - Size PRs by what can ship
-  ([decision 0037](docs/decisions/0037-prs-sized-by-what-can-ship.md),
-  in force once the owner accepts it): a PR is one behaviour a user or
+  ([decision 0037](docs/decisions/0037-prs-sized-by-what-can-ship.md)):
+  a PR is one behaviour a user or
   the owner can see work once it deploys, at most about 600 changed
   lines of production code (`src/`, `web/src/`, scripts and config).
   Tests, Markdown, fixtures, snapshots and lockfiles don't count: tests

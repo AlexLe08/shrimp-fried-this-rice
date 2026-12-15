@@ -1,6 +1,6 @@
 # 0037: PRs sized by what can ship, and threat models and limits in every record
 
-Status: Proposed · 2026-12-15
+Status: Accepted · 2026-12-15
 
 ## Context
 
@@ -79,9 +79,8 @@ line. The reviewer checks all three and names deep-read candidates.
 - The reviewer reports size, a missing Threat model and missing limits
   as findings, which can slow a PR the plan didn't size.
 - The line count is a guide, not a check: nothing in CI enforces it.
-- When this record is accepted, 0001's status becomes superseded in
-  part by 0037 (how small a PR is, and where to cut one), with its
-  index row; 0001's "more deploy approvals" no longer follows.
+- It supersedes 0001 in part (how small a PR is, and where to cut
+  one); 0001's "more deploy approvals" no longer follows.
 - Revisit when: a week's PRs still run mostly over 600 lines of code,
   tests or docs grow out of proportion to the code they cover, thin
   slices leave the page and the bot out of step in production, or the
