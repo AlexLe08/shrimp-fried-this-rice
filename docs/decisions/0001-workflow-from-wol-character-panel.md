@@ -1,6 +1,6 @@
 # 0001: Work the way wol-character-panel does
 
-Status: Accepted · 2026-11-19; superseded in part by 0026 (agents' branch names)
+Status: Accepted · 2026-11-19; superseded in part by 0026 (agents' branch names) and by [0037](0037-prs-sized-by-what-can-ship.md) (how small a PR is, and where to cut one)
 
 ## Context
 

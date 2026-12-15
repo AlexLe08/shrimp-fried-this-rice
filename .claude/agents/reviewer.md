@@ -38,6 +38,25 @@ both connect to Discord.
    - Correctness: bugs, edge cases, races between the scheduler and
      commands, and shutdown (nothing touches the database after it
      closes).
+   - Size (AGENTS.md, Workflow; decision 0037): count the
+     changed lines of production code with
+     `git diff --numstat origin/main...HEAD -- . ':!*.md' ':!**/package-lock.json' ':!**/fixtures/**' ':!test/**' ':!web/test/**' ':!**/*.test.*'`.
+     Tests don't count, but a test far longer than the behaviour it
+     covers, or behaviour with none, is still a Tests finding. Over 600
+     without a reason in the task or its plan
+     (`docs/plans/*.md`) is should-fix; so is a branch that only works
+     with another unmerged one (a bot's side whose page comes later, a
+     page waiting on its routes), unless the task or plan says why the
+     first part ships alone.
+   - Threat model (AGENTS.md, Decision records; 0037): a
+     diff that adds or widens who may do what, secrets or cryptography,
+     the bot's permissions or intents, or outside input links a record
+     whose Threat model covers it, and the diff keeps to it. A threat no
+     record names is should-fix: a new record, or a section in the record
+     the branch proposes.
+   - Records: a new or changed record's Consequences name its limits and
+     end with a Revisit when line; its Why is the owner's or
+     `TODO(Alex)`.
    - Docs: README sections (Status, Features, Design notes, Commands,
      Project Structure, Testing, Production Deployment) that now need an
      edit, and `docs/roadmap.md`: the branch's Done entry, and its Next up
@@ -46,3 +65,9 @@ both connect to Discord.
 4. Report each finding as `path:line`, severity (blocker, should-fix,
    nit), the AGENTS.md section or reason, and a suggested fix. Then what
    you checked, what you didn't, and a verdict: pass or changes needed.
+   Last, one line: **Deep-read candidate: yes** or **no**, and why. Yes
+   for a diff the threat-model check covers, one over 600 lines of
+     production code, or one that changes the
+   scheduler, startup or shutdown, `core/database.ts` or a migration, the
+   deploy path, or `ROUTE_ACCESS` and its guards; the owner reads one or
+   two such PRs a week line by line.

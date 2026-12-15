@@ -25,7 +25,7 @@ and Design notes sections; the history behind them is in
 
 | Record | Decision | Status |
 | --- | --- | --- |
-| [0001](0001-workflow-from-wol-character-panel.md) | Work the way wol-character-panel does: worktrees, small squash-merged PRs, a reviewer pass | Accepted · 2026-11-19; superseded in part by 0026 (agents' branch names) |
+| [0001](0001-workflow-from-wol-character-panel.md) | Work the way wol-character-panel does: worktrees, small squash-merged PRs, a reviewer pass | Accepted · 2026-11-19; superseded in part by 0026 (agents' branch names) and 0037 (how small a PR is, and where to cut one) |
 | [0002](0002-schema-migrations-with-user-version.md) | Schema migrations in `storage.ts`, versioned by SQLite's `user_version`, applied on startup | Accepted · 2026-11-19 |
 | [0003](0003-pre-release-schema-resets.md) | Before the bot has users, a breaking schema change may reset the database instead of migrating | Accepted · 2026-11-19 |
 | [0004](0004-feature-storage-modules.md) | `core/database.ts` opens SQLite and owns the schema; each area's storage module queries it | Accepted · 2026-11-20 |
@@ -61,3 +61,4 @@ and Design notes sections; the history behind them is in
 | [0034](0034-threat-model-of-the-admin-and-moderator-tiers.md) | Threat model and limits of 0025's admin and moderator tiers: what they defend against, the residual risks accepted (Manage Roles holders, the 30 s answer, one process), and when to revisit | Accepted · 2026-12-14 |
 | [0035](0035-threat-model-of-automations.md) | Threat model and limits of 0028's automations: role escalation through the bot, loops and floods, specs, member data and restarts, six follow-ups the owner chose (author re-checks, no dangerous roles, a queued cap per server with moderator alerts for dropped runs, fewer automations), and when to revisit | Accepted · 2026-12-14 |
 | [0036](0036-threat-model-of-the-lodestone-sources.md) | Threat model of 0031's and 0032's Lodestone sources, the bot's first outside input: what is checked before it reaches Discord, and the gaps to fix (answer size, items per read, link hosts, redirects) | Accepted · 2026-12-14 |
+| [0037](0037-prs-sized-by-what-can-ship.md) | A PR is one behaviour that can be seen working once deployed, at most about 600 changed lines of production code (tests and docs not counted), cut by behaviour (bot side and page together) not by layer; security-relevant records carry a Threat model, every record its limits and a Revisit when line; the reviewer checks all three | Accepted · 2026-12-15 |
