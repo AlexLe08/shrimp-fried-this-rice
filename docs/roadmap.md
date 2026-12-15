@@ -2082,6 +2082,13 @@ Later item), not a follow-up.
   50 ms); the times reader is unsure of a text over 50,000 characters.
   0036's other follow-ups (redirects, a host allowlist, a cap on new
   items per read) are still open.
+- **Automatic events from announcements on the FFXIV page** (2026-12-14,
+  C5c of [`plans/ffxiv-page.md`](plans/ffxiv-page.md)). The Lodestone
+  section's Events from announcements part offers Off, the Create event
+  button, or Automatic, for admins, read-only for moderators the admins
+  allow, and shows Automatic's events made, corrected and removed over
+  the last 90 days. With it, Track C's steps are all done; its C-later
+  remains. Not tried live.
 
 ## Next up
 
@@ -2226,10 +2233,11 @@ them ahead of items 5 and 6.
    above), and so are C3b, the events setting on the page, and C4, the
    Create event button and its switch. Next for Lodestone: the owner
    tries events and the button live on the dev server (the plan's C3
-   entry lists what's unverified). C5, `auto` mode, is split in three:
-   C5a, reading an announcement's times from its post, and C5b, `auto`
-   mode's bot side, are done (Done above); next is C5c, its switch and
-   counts on the page.
+   entry lists what's unverified), and Automatic once a server has it
+   on. C5, `auto` mode, is done in three parts (C5a, C5b and C5c, Done
+   above), and with it Track C's steps; decision 0036's other gaps
+   (redirects, a host allowlist, a cap on new items per read) and Track
+   C's C-later are what's left for Lodestone.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),
