@@ -52,8 +52,7 @@ security-relevant change carries a Threat model before or with its
 first code PR, and every new record names its limits and a Revisit when
 line. The reviewer checks all three and names deep-read candidates.
 
-**Why:** As part of an ongoing feedback loop I set for myself with assistance from Claude, this proposal is the result of evaluating my workweek and striving to improve myself as a senior engineer by helping enforce senior habits I may be missing from my workflow. This repo specifically ran into a noticable issue of an unclarified metric where agents say "Keep PRs small, one
-change each; a large change is a series of them."
+**Why:** As part of an ongoing feedback loop I set for myself with assistance from Claude, this proposal is the result of evaluating my workweek and striving to improve myself as a senior engineer by helping enforce senior habits I may be missing from my workflow. This repo ran into a noticeable issue of an unclarified metric where AGENTS.md says "Keep PRs small, one change each; a large change is a series of them." Agents review long diffs well, and counting tests and docs line changes would penalises well-tested work when the criteria flags solely off length. The threat models also found the automation switch-on gap and the uncapped feed size after agent reviews had passed both. Another issue specifically with this repo at this time is that PR halves that only ship together end up costing two deploy approvals for one change, due to the split between dashboard and bot that was set up.
 
 ## Consequences
 
