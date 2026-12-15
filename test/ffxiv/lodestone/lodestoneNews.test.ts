@@ -6,6 +6,7 @@ import {
 	MAX_ANSWER_BYTES,
 	USER_AGENT,
 	__resetLeftOutForTests,
+	isLodestoneUrl,
 	lodestoneNews,
 } from '../../../src/ffxiv/lodestone/lodestoneNews.ts';
 import { CATEGORIES, LOCALES, type Locale } from '../../../src/ffxiv/lodestone/source.ts';
@@ -314,6 +315,32 @@ describe('items one at a time', () => {
 		expect(notices[0]!.url).toBe(good.url);
 	});
 
+	it('leaves out an item linking off the Lodestone, counting it in the warning (decision 0036)', async () => {
+		answer(
+			JSON.stringify({
+				notices: [
+					good,
+					{ ...good, id: 'x1', url: 'https://elsewhere.example/lodestone/news/detail/abc' },
+					{ ...good, id: 'x2', url: 'https://finalfantasyxiv.com.elsewhere.example/news' },
+					{ ...good, id: 'x3', title: '' },
+				],
+			}),
+		);
+		const { notices } = await latest('eu');
+		expect(notices.map((item) => item.id)).toEqual(['abc']);
+		expect(warn).toHaveBeenCalledOnce();
+		expect(warn.mock.calls[0]![0]).toBe(
+			'Lodestone News (eu): left out 3 item(s) without an id, title, https URL or time, or linking off finalfantasyxiv.com (2 of them)',
+		);
+	});
+
+	it('drops an image off the Lodestone and keeps the item', async () => {
+		answer(JSON.stringify({ topics: [{ ...good, image: 'https://elsewhere.example/t/abc.jpg' }] }));
+		const [topic] = (await latest()).topics;
+		expect(topic?.id).toBe('abc');
+		expect(topic).not.toHaveProperty('imageUrl');
+	});
+
 	it('drops an image that is not https and keeps the item', async () => {
 		answer(
 			JSON.stringify({ topics: [{ ...good, image: 'http://img.finalfantasyxiv.com/t/abc.jpg', description: 'Hi' }] }),
@@ -352,5 +379,30 @@ describe('items one at a time', () => {
 		expect(maintenance.filter((item) => item.window)).toHaveLength(19);
 		const early = maintenance.find((item) => item.id === 'bcf25fc592bcf43c2191071e16eff9669ae805c1');
 		expect(early!.window).toEqual({ start: Date.UTC(2026, 10, 9, 11), end: Date.UTC(2026, 10, 9, 9, 45) });
+	});
+});
+
+describe('isLodestoneUrl', () => {
+	it.each([
+		'https://na.finalfantasyxiv.com/lodestone/news/detail/abc',
+		'https://img.finalfantasyxiv.com/t/abc.png',
+		'https://finalfantasyxiv.com/',
+		'https://NA.FinalFantasyXIV.com/lodestone',
+	])('accepts %s', (url) => {
+		expect(isLodestoneUrl(url)).toBe(true);
+	});
+
+	it.each([
+		'http://na.finalfantasyxiv.com/lodestone',
+		'https://finalfantasyxiv.com.elsewhere.example/',
+		'https://elsewherefinalfantasyxiv.com/',
+		'https://na.finalfantasyxiv.com@elsewhere.example/',
+		'https://elsewhere.example/#.finalfantasyxiv.com',
+		'https://na.finalfantasyxiv.com:8443/lodestone',
+		'not a url',
+		42,
+		undefined,
+	])('refuses %s', (url) => {
+		expect(isLodestoneUrl(url)).toBe(false);
 	});
 });

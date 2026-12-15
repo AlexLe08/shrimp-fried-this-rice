@@ -1,4 +1,12 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type MessageCreateOptions } from 'discord.js';
+import {
+	ActionRowBuilder,
+	ButtonBuilder,
+	ButtonStyle,
+	EmbedBuilder,
+	escapeMarkdown,
+	type EscapeMarkdownOptions,
+	type MessageCreateOptions,
+} from 'discord.js';
 import { discordTime, fitTo } from '../../core/discord.ts';
 import type { Category, NewsItem } from './source.ts';
 
@@ -59,6 +67,13 @@ export function autoEventRow(guildId: string, eventId: string): ActionRowBuilder
 	);
 }
 
+const MARKDOWN_ESCAPES: EscapeMarkdownOptions = {
+	maskedLink: true,
+	heading: true,
+	bulletedList: true,
+	numberedList: true,
+};
+
 /**
  * One post as it's sent: the role mention above the embed, as a mention
  * inside an embed doesn't ping, and a Create event button when `eventButton`
@@ -85,7 +100,10 @@ export function newsMessage(
 	if (item.window && item.window.end > item.window.start) {
 		lines.push(`**When:** ${discordTime(item.window.start, 'f')} to ${discordTime(item.window.end, 'f')}`);
 	}
-	if (item.description) lines.push(item.description);
+	// Escaped, masked links among it all: the Lodestone writes plain text, so
+	// `[text](link)` in a summary would be a source hiding where a link leads
+	// (decision 0036).
+	if (item.description) lines.push(escapeMarkdown(item.description, MARKDOWN_ESCAPES));
 	if (lines.length > 0) embed.setDescription(fitTo(lines.join('\n\n'), DESCRIPTION_MAX));
 	if (item.imageUrl) embed.setImage(item.imageUrl);
 

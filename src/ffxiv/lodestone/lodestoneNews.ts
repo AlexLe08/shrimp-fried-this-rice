@@ -37,8 +37,19 @@ export function refusalOf(response: Response): string {
 	return `redirected (HTTP ${response.status})${host ? ` to ${host}` : ''}, which isn't followed`;
 }
 
-function isHttps(value: unknown): value is string {
-	return typeof value === 'string' && URL.parse(value)?.protocol === 'https:';
+// Where every post and image the Lodestone publishes lives (each locale's
+// site and `img.`, checked 2026-12-15). Links and images elsewhere are left
+// out (decision 0036): they reach members as the post's link, its image and
+// an event's location. If the Lodestone moves domain, its posts are left out
+// and the warning below counts them until this is updated.
+const LODESTONE_DOMAIN = 'finalfantasyxiv.com';
+
+/** An https URL on the Lodestone's own domain, on the default port. */
+export function isLodestoneUrl(value: unknown): value is string {
+	if (typeof value !== 'string') return false;
+	const url = URL.parse(value);
+	if (url?.protocol !== 'https:' || url.port !== '') return false;
+	return url.hostname === LODESTONE_DOMAIN || url.hostname.endsWith(`.${LODESTONE_DOMAIN}`);
 }
 
 function timeOf(value: unknown): number | null {
@@ -50,16 +61,19 @@ function nonEmpty(value: unknown): value is string {
 	return typeof value === 'string' && value.trim() !== '';
 }
 
-/** One item, or null when it lacks what a post needs. */
-function normalise(raw: unknown): NewsItem | null {
-	if (typeof raw !== 'object' || raw === null) return null;
+/** One item, or why it's left out: it lacks what a post needs, or links off the Lodestone. */
+function normalise(raw: unknown): NewsItem | 'malformed' | 'elsewhere' {
+	if (typeof raw !== 'object' || raw === null) return 'malformed';
 	const item = raw as Record<string, unknown>;
 	const publishedAt = timeOf(item['time']);
-	if (!nonEmpty(item['id']) || !nonEmpty(item['title']) || !isHttps(item['url']) || publishedAt === null) return null;
+	if (!nonEmpty(item['id']) || !nonEmpty(item['title']) || typeof item['url'] !== 'string' || publishedAt === null) {
+		return 'malformed';
+	}
+	if (!isLodestoneUrl(item['url'])) return URL.parse(item['url'])?.protocol === 'https:' ? 'elsewhere' : 'malformed';
 	const news: NewsItem = { id: item['id'], url: item['url'], title: item['title'], publishedAt };
 	if (nonEmpty(item['description'])) news.description = item['description'];
-	// An image that isn't https is dropped, not the item: the post reads fine without it.
-	if (isHttps(item['image'])) news.imageUrl = item['image'];
+	// An image elsewhere is dropped, not the item: the post reads fine without it.
+	if (isLodestoneUrl(item['image'])) news.imageUrl = item['image'];
 	const start = timeOf(item['start']);
 	const end = timeOf(item['end']);
 	// Kept even when the end comes before the start (one `de` post does): C3's
@@ -81,6 +95,7 @@ function parse(locale: Locale, body: unknown): LatestNews {
 		throw new LodestoneNewsError(locale, 'the answer has none of the categories');
 	}
 	let leftOut = 0;
+	let elsewhere = 0;
 	const news = {} as LatestNews;
 	for (const category of CATEGORIES) {
 		const items = answer[category] ?? [];
@@ -88,14 +103,20 @@ function parse(locale: Locale, body: unknown): LatestNews {
 		news[category] = [];
 		for (const raw of items) {
 			const item = normalise(raw);
-			if (item) news[category].push(item);
-			else leftOut++;
+			if (typeof item === 'object') news[category].push(item);
+			else {
+				leftOut++;
+				if (item === 'elsewhere') elsewhere++;
+			}
 		}
 	}
 	// Logged when the count changes, not on every read: a bad item stays in
 	// the answer until it ages out, which would log it every 10 minutes.
 	if (leftOut > 0 && leftOut !== lastLeftOut.get(locale)) {
-		console.warn(`Lodestone News (${locale}): left out ${leftOut} item(s) without an id, title, https URL or time`);
+		console.warn(
+			`Lodestone News (${locale}): left out ${leftOut} item(s) without an id, title, https URL or time,` +
+				` or linking off ${LODESTONE_DOMAIN} (${elsewhere} of them)`,
+		);
 	}
 	lastLeftOut.set(locale, leftOut);
 	return news;

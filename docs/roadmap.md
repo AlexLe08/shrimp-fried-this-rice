@@ -2106,6 +2106,17 @@ Later item), not a follow-up.
   locales' news and NA's and EU's feeds), and Node 24 hands back the
   3xx itself under `manual` (checked against a local server). 0036's
   host allowlist and cap on new items per read are still open.
+- **Lodestone links and images kept to the Lodestone's own hosts**
+  (2026-12-15, a follow-up decision 0036 lists). A post whose link isn't
+  an `https` URL on `finalfantasyxiv.com` or a subdomain (default port)
+  is left out, counted in the left-out warning apart from malformed
+  ones; an image elsewhere is dropped, the post kept; a summary's
+  Markdown is escaped (masked links, headings and lists among it), so a
+  link can't hide where it leads. Every live link (600) and image was on
+  those hosts, and escaping changed none of the 200 live summaries
+  (checked 2026-12-15). Events take their location and link from the
+  post, so they're covered too. 0036's cap on new items per read is
+  still open.
 
 ## Next up
 
@@ -2254,9 +2265,9 @@ them ahead of items 5 and 6.
    on. C5, `auto` mode, is done in three parts (C5a, C5b and C5c, Done
    above), and with it Track C's steps. The owner saw posts arrive
    live (2026-12-15); events, the button and Automatic are still to
-   try. Decision 0036's redirects are refused (Done above); its other
-   gaps (a host allowlist, a cap on new items per read) and Track C's
-   C-later are what's left for Lodestone.
+   try. Decision 0036's redirects are refused and links kept to the
+   Lodestone's hosts (Done above); its cap on new items per read and
+   Track C's C-later are what's left for Lodestone.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),

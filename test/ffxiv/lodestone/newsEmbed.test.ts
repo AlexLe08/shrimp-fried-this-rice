@@ -41,6 +41,13 @@ describe('newsMessage', () => {
 		expect(embed.color).toEqual(expect.any(Number));
 	});
 
+	it("escapes a summary's Markdown, so a masked link shows where it leads (decision 0036)", () => {
+		const masked = { ...topic, description: 'Read [the patch notes](https://elsewhere.example/login) now.\n# Big' };
+		expect(embedOf(newsMessage('topics', masked, null)).description).toBe(
+			'Read \\[the patch notes](https://elsewhere.example/login) now.\n\\# Big',
+		);
+	});
+
 	it('pings no one without a role', () => {
 		const message = newsMessage('topics', topic, null);
 		expect(message.content).toBeUndefined();
