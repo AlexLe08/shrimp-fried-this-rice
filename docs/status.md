@@ -8,9 +8,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Updated: 2026-12-14 by claude
 - Issue: none
 - Branch: `claude/docs-threat-model-lodestone`, docs only, from the owner's weekly
-  status report (2026-12-07 to 12-14): decision 0036, the threat model of the Lodestone sources, stacked on 0035's branch; Proposed,
-  with the owner's Why (the size cap first, #215, before C5c). The PR
-  waits on the owner to accept it.
+  status report (2026-12-07 to 12-14): decision 0036, the threat model of the Lodestone sources, stacked on 0035's branch; Accepted
+  by the owner on 2026-12-14 (the size cap first, #215, before C5c). The
+  PR waits on the owner to merge it.
 - Done: #208, C5a, the last change on `main`; #209, C5b, waits on the
   owner.
 - Next: C5c, the `auto` switch and the counts on the FFXIV page, once
