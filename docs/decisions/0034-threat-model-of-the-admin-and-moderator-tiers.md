@@ -1,6 +1,6 @@
 # 0034: Threat model and limits of the admin and moderator tiers
 
-Status: Proposed · 2026-12-14
+Status: Accepted · 2026-12-14
 
 ## Context
 
