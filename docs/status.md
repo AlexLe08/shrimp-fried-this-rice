@@ -8,8 +8,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Updated: 2026-12-14 by claude
 - Issue: none
 - Branch: `claude/docs-threat-model-server-tiers`, docs only, from the owner's weekly
-  status report (2026-12-07 to 12-14): decision 0034, the threat model and limits of 0025's tiers; Proposed,
-  with the owner's Why. The PR waits on the owner to accept it.
+  status report (2026-12-07 to 12-14): decision 0034, the threat model and limits of 0025's tiers; Accepted
+  by the owner on 2026-12-14. The PR waits on the owner to merge it.
 - Done: #208, C5a, the last change on `main`; #209, C5b, waits on the
   owner.
 - Next: C5c, the `auto` switch and the counts on the FFXIV page, once
