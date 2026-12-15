@@ -19,5 +19,5 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   F2 whenever the owner has tried the follow-ups section live.
 - Open questions: which
   `/collectionadmin` subcommands go dashboard-only (the roadmap's Later
-  list); the order of 0035's five follow-ups, none started, and of 0036's
+  list); the order of 0035's six follow-ups, none started, and of 0036's
   gaps after the size cap (#215).
