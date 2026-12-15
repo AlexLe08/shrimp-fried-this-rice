@@ -160,6 +160,17 @@ describe('refusals', () => {
 		expect(fetchMock).toHaveBeenCalledOnce();
 	});
 
+	it("names the request's own host for a relative Location", async () => {
+		fetchMock.mockImplementation(async () => {
+			const response = new Response('', { status: 302, headers: { Location: '/elsewhere' } });
+			Object.defineProperty(response, 'url', { value: 'https://lodestonenews.com/news/all?locale=eu' });
+			return response;
+		});
+		await expect(latest('eu')).rejects.toThrow(
+			new LodestoneNewsError('eu', "redirected (HTTP 302) to lodestonenews.com, which isn't followed"),
+		);
+	});
+
 	it('refuses a redirect without a Location it can read', async () => {
 		answer('', { status: 301 });
 		await expect(latest('eu')).rejects.toThrow(
