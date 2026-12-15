@@ -45,7 +45,8 @@ decision 0006, in quick-start-repo#5, not merged yet).
 ## Decision
 
 A PR is one behaviour that can be seen working once it deploys, at
-most about 400 changed lines of code and tests, cut by behaviour
+most about 600 changed lines of production code (tests, docs, fixtures
+and lockfiles not counted), cut by behaviour
 (its bot side and page together) rather than by layer. A record for a
 security-relevant change carries a Threat model before or with its
 first code PR, and every new record names its limits and a Revisit when
@@ -56,8 +57,21 @@ line. The reviewer checks all three and names deep-read candidates.
 ## Consequences
 
 - Plans cut features thinner: one route and its section, one button
-  and what it does. Some behaviours will still pass 400 lines (a
-  migration with its storage and tests); the plan says why.
+  and what it does. Some behaviours will still pass 600 lines of code
+  (a migration with its storage); the plan says why, and the reviewer
+  marks the PR for the owner's deep read.
+- Counting code only, measured on the 43 PRs from 2026-12-08 to 12-14
+  that changed code (#153 left out, as the local clone can't measure
+  it): code was 47% of changed lines, tests 45% and Markdown 8%; a
+  median PR changed 411 lines of code, 307 of tests and 47 of docs, and
+  40 of the 43 changed 600 lines of code or fewer. A total that counts
+  tests would make a well-tested PR look bigger than a thinly tested
+  one, and docs are too small a share to move the count either way.
+- The cap is for the owner's review and each deploy, not the reviewer
+  agent's: agents read long diffs, but this week's agent reviews passed
+  the automation switch-on gap and the uncapped feed size that the
+  threat models found (0035, 0036), and each merge is a production
+  deploy the owner approves and may have to roll back.
 - Fewer PRs that only ship together, so fewer deploy approvals per
   change, and each merged PR leaves the bot and the site agreeing.
 - A layer split stays possible when the first part is useful alone,
@@ -68,6 +82,7 @@ line. The reviewer checks all three and names deep-read candidates.
 - When this record is accepted, 0001's status becomes superseded in
   part by 0037 (how small a PR is, and where to cut one), with its
   index row; 0001's "more deploy approvals" no longer follows.
-- Revisit when: a week's PRs still run mostly over 400 lines, thin
+- Revisit when: a week's PRs still run mostly over 600 lines of code,
+  tests or docs grow out of proportion to the code they cover, thin
   slices leave the page and the bot out of step in production, or the
   owner adopts different numbers in quick-start-repo's habit 4.

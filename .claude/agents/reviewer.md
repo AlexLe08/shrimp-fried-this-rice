@@ -39,9 +39,11 @@ both connect to Discord.
      commands, and shutdown (nothing touches the database after it
      closes).
    - Size (AGENTS.md, Workflow; decision 0037, once accepted): count the
-     changed lines of code and tests with
-     `git diff --numstat origin/main...HEAD -- . ':!*.md' ':!**/package-lock.json' ':!**/fixtures/**'`.
-     Over 400 without a reason in the task or its plan
+     changed lines of production code with
+     `git diff --numstat origin/main...HEAD -- . ':!*.md' ':!**/package-lock.json' ':!**/fixtures/**' ':!test/**' ':!web/test/**' ':!**/*.test.*'`.
+     Tests don't count, but a test far longer than the behaviour it
+     covers, or behaviour with none, is still a Tests finding. Over 600
+     without a reason in the task or its plan
      (`docs/plans/*.md`) is should-fix; so is a branch that only works
      with another unmerged one (a bot's side whose page comes later, a
      page waiting on its routes), unless the task or plan says why the
@@ -64,7 +66,8 @@ both connect to Discord.
    nit), the AGENTS.md section or reason, and a suggested fix. Then what
    you checked, what you didn't, and a verdict: pass or changes needed.
    Last, one line: **Deep-read candidate: yes** or **no**, and why. Yes
-   for a diff the threat-model check covers, or one that changes the
+   for a diff the threat-model check covers, one over 600 lines of
+     production code, or one that changes the
    scheduler, startup or shutdown, `core/database.ts` or a migration, the
    deploy path, or `ROUTE_ACCESS` and its guards; the owner reads one or
    two such PRs a week line by line.

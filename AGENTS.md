@@ -245,8 +245,11 @@ the workflow, indexed in its `README.md`.
 - Size PRs by what can ship
   ([decision 0037](docs/decisions/0037-prs-sized-by-what-can-ship.md),
   in force once the owner accepts it): a PR is one behaviour a user or
-  the owner can see work once it deploys, at most about 400 changed
-  lines of code and tests (not fixtures, lockfiles or Markdown). A fix
+  the owner can see work once it deploys, at most about 600 changed
+  lines of production code (`src/`, `web/src/`, scripts and config).
+  Tests, Markdown, fixtures, snapshots and lockfiles don't count: tests
+  are as long as the behaviour needs, and a PR isn't cut thinner to
+  test less. A fix
   stays as small as it is; don't pad it or bundle unrelated fixes to
   reach a size, and don't split one change into tiny PRs that only make
   sense together. Cut a feature into thinner
@@ -254,8 +257,9 @@ the workflow, indexed in its `README.md`.
   and its section, one button and what it does), not into a "bot's
   side" and a "page's side" that only work together. Split by layer only
   when the first part is useful on its own (a command, a migration
-  another PR needs) and say so in the plan. Over 400 lines, the plan
-  says why the behaviour can't be thinner. Each PR is a deploy the owner
+  another PR needs) and say so in the plan. Over 600 lines of code,
+  the plan says why the behaviour can't be thinner, and the reviewer
+  marks the PR a deep-read candidate. Each PR is a deploy the owner
   approves, so two PRs that only ship together cost two approvals for
   one change. A PR stacked on another (above) is fine when its base
   ships on its own.
