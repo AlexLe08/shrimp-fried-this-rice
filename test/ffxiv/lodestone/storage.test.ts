@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { __resetForTests, db } from '../../../src/core/database.ts';
 import { changeCount } from '../../../src/core/liveUpdates.ts';
 import type { LatestNews, NewsItem } from '../../../src/ffxiv/lodestone/source.ts';
@@ -6,6 +6,7 @@ import {
 	CATCH_UP_LIMIT_MS,
 	DELIVERY_WINDOW_MS,
 	KEEP_MS,
+	MAX_NEWS_PER_DAY,
 	NEWS_MAX_AGE_MS,
 	announcementModeOf,
 	deliveredPost,
@@ -212,6 +213,46 @@ describe('what the poller has seen', () => {
 		]);
 		recordDelivery('g1', 'na', 'b', later, null);
 		expect(pendingDeliveries('na', later)).toEqual([]);
+	});
+
+	describe('the cap on news a day (decision 0036)', () => {
+		const posts = (prefix: string, count: number, from = T) =>
+			Array.from({ length: count }, (_, i) => item(`${prefix}${String(i).padStart(2, '0')}`, from + i * MINUTE));
+		let warn: MockInstance<typeof console.warn>;
+		beforeEach(() => {
+			warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			recordLatestNews('na', news(), T - 10 * MINUTE);
+			subscribe('g1', 'topics', T - 20 * MINUTE);
+		});
+		afterEach(() => warn.mockRestore());
+
+		it('counts only the oldest as news past the cap in one read, saying so', () => {
+			expect(MAX_NEWS_PER_DAY).toBe(10);
+			expect(recordLatestNews('na', news({ topics: posts('t', 12).reverse() }), T)).toBe(10);
+			expect(pendingDeliveries('na', T).map((d) => d.news_id)).toEqual(posts('t', 10).map((p) => p.id));
+			expect(warn).toHaveBeenCalledExactlyOnceWith(
+				'Lodestone (na): over 10 posts a day in a category; recorded without posting: 2 topics',
+			);
+			// Held for good: known now, so never news on a later read.
+			expect(recordLatestNews('na', news({ topics: posts('t', 12) }), T + 10 * MINUTE)).toBe(0);
+		});
+
+		it('counts the day across reads, per category, and has room again a day later', () => {
+			recordLatestNews('na', news({ topics: posts('a', 8) }), T);
+			expect(recordLatestNews('na', news({ topics: posts('b', 5), notices: posts('n', 5) }), T + 10 * MINUTE)).toBe(7);
+			expect(warn).toHaveBeenCalledExactlyOnceWith(
+				'Lodestone (na): over 10 posts a day in a category; recorded without posting: 3 topics',
+			);
+			const nextDay = T + 24 * 60 * MINUTE;
+			recordLatestNews('na', news(), nextDay - 10 * MINUTE);
+			expect(recordLatestNews('na', news({ topics: posts('c', 3, nextDay) }), nextDay)).toBe(3);
+		});
+
+		it("doesn't count what a first read records toward the cap", () => {
+			recordLatestNews('eu', news({ topics: posts('old', 20) }), T);
+			expect(recordLatestNews('eu', news({ topics: posts('new', 10) }), T + 10 * MINUTE)).toBe(10);
+			expect(warn).not.toHaveBeenCalled();
+		});
 	});
 
 	it('reads one listed post again as it is owed now: its channel and role, or not at all', () => {
