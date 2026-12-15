@@ -65,6 +65,11 @@ describe('the request', () => {
 		controller.abort();
 		expect(signal.aborted).toBe(true);
 	});
+
+	it('asks fetch not to follow redirects (decision 0036)', async () => {
+		await latest();
+		expect(fetchMock.mock.calls[0]![1]!.redirect).toBe('manual');
+	});
 });
 
 describe('NA normalised', () => {
@@ -145,6 +150,21 @@ describe('refusals', () => {
 		const error = await latest('eu').catch((thrown: unknown) => thrown);
 		expect(error).toBeInstanceOf(LodestoneNewsError);
 		expect(error).toMatchObject({ locale: 'eu', message: `Lodestone News (eu): HTTP ${status}` });
+	});
+
+	it('refuses a redirect, naming where it led, without following it (decision 0036)', async () => {
+		answer('', { status: 302, headers: { Location: 'http://169.254.169.254/latest/meta-data/' } });
+		await expect(latest('eu')).rejects.toThrow(
+			new LodestoneNewsError('eu', "redirected (HTTP 302) to 169.254.169.254, which isn't followed"),
+		);
+		expect(fetchMock).toHaveBeenCalledOnce();
+	});
+
+	it('refuses a redirect without a Location it can read', async () => {
+		answer('', { status: 301 });
+		await expect(latest('eu')).rejects.toThrow(
+			new LodestoneNewsError('eu', "redirected (HTTP 301), which isn't followed"),
+		);
 	});
 
 	it.each([

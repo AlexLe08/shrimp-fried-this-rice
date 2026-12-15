@@ -1,5 +1,5 @@
 import { TooLargeError, readCapped } from '../../core/readCapped.ts';
-import { MAX_ANSWER_BYTES, USER_AGENT } from './lodestoneNews.ts';
+import { MAX_ANSWER_BYTES, USER_AGENT, refusalOf } from './lodestoneNews.ts';
 import { isLocale, type Category, type Locale } from './source.ts';
 
 // The bodies of Lodestone posts, which Lodestone News doesn't give (C0), from
@@ -259,11 +259,12 @@ export async function postBodies(locale: Locale, feed: Feed, signal: AbortSignal
 	try {
 		const response = await fetch(feedUrl(locale, feed), {
 			headers: { 'User-Agent': USER_AGENT, Accept: 'application/atom+xml, application/xml' },
+			redirect: 'manual',
 			signal: AbortSignal.any([signal, timeout.signal]),
 		});
 		if (!response.ok) {
 			await response.body?.cancel();
-			throw new LodestoneFeedError(locale, feed, `HTTP ${response.status}`);
+			throw new LodestoneFeedError(locale, feed, refusalOf(response));
 		}
 		xml = await readCapped(response, MAX_ANSWER_BYTES);
 	} catch (error) {

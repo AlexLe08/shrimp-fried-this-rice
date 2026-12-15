@@ -7,19 +7,18 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-15 by claude
 - Issue: none
-- Branch: `claude/docs-pr-sizing-and-habits`, docs and the reviewer
-  agent only: PRs sized by what can ship (cut by behaviour, not into a
-  bot's side and a page's side), a Threat model before security-relevant
-  code, limits and a Revisit when line in every record, the reviewer
-  checking all three and naming deep-read candidates; decision 0037,
-  accepted with the owner's Why. The PR waits on the owner to merge it.
-- Done: #217, C5c (Automatic events from announcements on the FFXIV
-  page), the last change on `main`.
-- Next: the owner tries maintenance events, the buttons and Automatic
-  live on the dev server. Then decision 0036's other gaps (redirects, a
-  host allowlist, a cap on new items per read), 0035's follow-ups, or
-  Track C's C-later, in the owner's order. F2 whenever the owner has
-  tried the follow-ups section live.
+- Branch: `claude/fix-lodestone-redirects`: both Lodestone clients
+  refuse a redirect rather than follow it (decision 0036's redirects
+  follow-up), with tests, the README's Design notes and the roadmap;
+  the owner's live check of Lodestone posts recorded. Restarts the bot.
+- Done: #218, decision 0037 (PRs sized by what can ship), the last
+  change on `main`.
+- Next: 0036's other two gaps, each its own PR: link and image hosts
+  checked against `*.finalfantasyxiv.com`, then a cap on new items (and
+  events) per read. Then Track C's C-later (an event cover image from
+  the post's image; the times reader's guess pre-filling the button's
+  form). The owner still tries maintenance events, the buttons and
+  Automatic live. F2 whenever the owner has tried the follow-ups
+  section live.
 - Open questions: which `/collectionadmin` subcommands go dashboard-only
-  (the roadmap's Later list); the order of 0035's six follow-ups and of
-  0036's remaining gaps.
+  (the roadmap's Later list); the order of 0035's six follow-ups.

@@ -1995,7 +1995,8 @@ Later item), not a follow-up.
   one refused for itself is skipped; other failures are tried at the
   next read for a day; shutdown finishes the send under way.
   The client's left-out warning now logs only when its count changes.
-  Not tried live: nothing subscribes until C2b.
+  Not tried live: nothing subscribes until C2b. **Tried live** (the
+  owner, 2026-12-15): posts reach the dev server's channels as intended.
 - **The Lodestone section's routes** (2026-12-13, C2b1 of
   [`plans/ffxiv-page.md`](plans/ffxiv-page.md); decision 0031 accepted).
   Under `/api/servers/:guildId/ffxiv/lodestone`: the admins turn a
@@ -2096,6 +2097,15 @@ Later item), not a follow-up.
   security-relevant code and limits with a Revisit when line in every
   record; the record template has both, and the reviewer checks them
   and names deep-read candidates. No runtime change.
+- **The Lodestone sources' redirects refused** (2026-12-15, a follow-up
+  decision 0036 lists). Both clients ask `fetch` not to follow a
+  redirect (`redirect: 'manual'`) and refuse a 3xx like any other
+  answer that isn't ok, naming the host it pointed to, so neither
+  source can send the bot to another host, the VM's own included.
+  Neither source redirects today (checked 2026-12-15, all five
+  locales' news and NA's and EU's feeds), and Node 24 hands back the
+  3xx itself under `manual` (checked against a local server). 0036's
+  host allowlist and cap on new items per read are still open.
 
 ## Next up
 
@@ -2242,9 +2252,11 @@ them ahead of items 5 and 6.
    tries events and the button live on the dev server (the plan's C3
    entry lists what's unverified), and Automatic once a server has it
    on. C5, `auto` mode, is done in three parts (C5a, C5b and C5c, Done
-   above), and with it Track C's steps; decision 0036's other gaps
-   (redirects, a host allowlist, a cap on new items per read) and Track
-   C's C-later are what's left for Lodestone.
+   above), and with it Track C's steps. The owner saw posts arrive
+   live (2026-12-15); events, the button and Automatic are still to
+   try. Decision 0036's redirects are refused (Done above); its other
+   gaps (a host allowlist, a cap on new items per read) and Track C's
+   C-later are what's left for Lodestone.
 5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),
