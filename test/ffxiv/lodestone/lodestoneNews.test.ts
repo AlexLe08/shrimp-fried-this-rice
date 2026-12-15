@@ -3,6 +3,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
 	LodestoneNewsError,
+	MAX_ANSWER_BYTES,
 	USER_AGENT,
 	__resetLeftOutForTests,
 	lodestoneNews,
@@ -162,6 +163,13 @@ describe('refusals', () => {
 		fetchMock.mockRejectedValue(cause);
 		const error = await latest('fr').catch((thrown: unknown) => thrown);
 		expect(error).toMatchObject({ message: 'Lodestone News (fr): the request failed', locale: 'fr', cause });
+	});
+
+	it('refuses an answer over the size cap, naming the locale (decision 0036)', async () => {
+		answer(`[${' '.repeat(MAX_ANSWER_BYTES)}]`);
+		await expect(latest('eu')).rejects.toThrow(
+			new LodestoneNewsError('eu', `the answer is larger than ${MAX_ANSWER_BYTES} bytes`),
+		);
 	});
 
 	it('gives up after 10 s without an answer', async () => {

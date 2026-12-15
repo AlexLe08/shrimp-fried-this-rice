@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	AUTO_DEFAULT_LENGTH_MS,
 	AUTO_MAX_AHEAD_MS,
+	MAX_TEXT_LENGTH,
 	autoEventWindow,
 	readAnnouncementTimes,
 	type TimesReading,
@@ -209,6 +210,16 @@ describe('readAnnouncementTimes rules', () => {
 		expect(read(`From ${a} to ${b}\n${a} to ${b}`)).toEqual({
 			times: { start: at('2026-12-01T11:00:00Z'), end: at('2026-12-04T11:00:00Z') },
 		});
+	});
+
+	it('is unsure of text longer than any post, and quick on the longest it reads (decision 0036)', () => {
+		expect(read('x'.repeat(MAX_TEXT_LENGTH + 1))).toEqual({ unsure: 'too-long' });
+		// One line packed with dates and times: the checks that look back or
+		// across stay bounded, so even this, the worst it takes, is quick.
+		const packed = 'until Tuesday, December 1, 2026 at 3:00 a.m. (PST) '.repeat(MAX_TEXT_LENGTH / 52);
+		const started = performance.now();
+		expect(read(packed.slice(0, MAX_TEXT_LENGTH))).toHaveProperty('unsure');
+		expect(performance.now() - started).toBeLessThan(1000);
 	});
 
 	it('finds no times in no text', () => {

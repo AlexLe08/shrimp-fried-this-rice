@@ -2073,6 +2073,15 @@ Later item), not a follow-up.
   and an event it made from a Lodestone post that's deleted in Discord
   is marked dismissed as it goes: an `auto` one counts as removed at
   once, and a maintenance one is never made again. Not tried live.
+- **The Lodestone sources' answers capped and read in linear time**
+  (2026-12-14, the first follow-up decision 0036 lists). Both clients
+  read their answer as it streams and refuse it past 1 MiB
+  (`core/readCapped.ts`); the Atom feed reader scans with `indexOf`
+  rather than lazy regular expressions, which took quadratic time on
+  unclosed tags (a 1 MB hostile feed: minutes, the bot stalled; now about
+  50 ms); the times reader is unsure of a text over 50,000 characters.
+  0036's other follow-ups (redirects, a host allowlist, a cap on new
+  items per read) are still open.
 
 ## Next up
 
