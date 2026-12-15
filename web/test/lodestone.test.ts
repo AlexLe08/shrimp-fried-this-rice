@@ -31,7 +31,7 @@ const SECTION: LodestoneSection = {
 	],
 	channels: [{ id: '1', name: 'news', botMissing: null }],
 	roles: [{ id: '9', name: 'Officers', mentionable: true }],
-	announcements: { mode: 'manual', modes: ['off', 'manual'], offered: true },
+	announcements: { mode: 'manual', modes: ['off', 'manual', 'auto'], offered: true },
 	events: {
 		on: false,
 		kinds: ['all-worlds'],
@@ -49,12 +49,18 @@ const answering = (status: number, body: unknown) =>
 	);
 
 describe('isLodestoneSection', () => {
-	it('reads the section, a test post answer included, and an announcements mode from a later bot', () => {
+	it('reads the section, a test post answer included, an announcements mode from a later bot, and the auto counts', () => {
 		expect(isLodestoneSection(SECTION)).toBe(true);
 		expect(
 			isLodestoneSection({
 				...SECTION,
-				announcements: { mode: 'auto', modes: ['off', 'manual', 'auto'], offered: true },
+				announcements: { mode: 'later', modes: ['off', 'manual', 'auto', 'later'], offered: true },
+			}),
+		).toBe(true);
+		expect(
+			isLodestoneSection({
+				...SECTION,
+				announcements: { ...SECTION.announcements, autoEvents: { made: 3, corrected: 1, removed: 0 } },
 			}),
 		).toBe(true);
 		expect(isLodestoneSection({ sent: true, ...SECTION })).toBe(true);
@@ -74,6 +80,14 @@ describe('isLodestoneSection', () => {
 		['no events', { ...SECTION, events: undefined }],
 		['no announcements', { ...SECTION, announcements: undefined }],
 		['an announcements mode not text', { ...SECTION, announcements: { ...SECTION.announcements, mode: 1 } }],
+		[
+			'auto counts not whole numbers',
+			{ ...SECTION, announcements: { ...SECTION.announcements, autoEvents: { made: 1.5, corrected: 0, removed: 0 } } },
+		],
+		[
+			'auto counts missing one',
+			{ ...SECTION, announcements: { ...SECTION.announcements, autoEvents: { made: 1, corrected: 0 } } },
+		],
 		['an unknown event kind', { ...SECTION, events: { ...SECTION.events, kinds: ['housing'] } }],
 	])('refuses %s', (_, body) => {
 		expect(isLodestoneSection(body)).toBe(false);

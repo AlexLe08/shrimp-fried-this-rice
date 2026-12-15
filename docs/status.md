@@ -7,22 +7,20 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-14 by claude
 - Issue: none
-- Branch: `claude/fix-lodestone-feed-limits`, the first follow-up of
-  decision 0036 (the size cap): both Lodestone clients' answers read as
-  they stream and refused past 1 MiB (`core/readCapped.ts`), the Atom
-  feed reader scanning in linear time, the times reader unsure of a text
-  over 50,000 characters. Tested, README and roadmap updated; reviewed
-  (passed; its nits applied); `main` merged in after #210 to #212. The
-  PR (#215) waits on the owner; merge it before C5c, which lets any
-  admin turn `auto` on.
-- Done: #210 to #212 (decisions 0034 to 0036, the threat models), the
-  last changes on `main`, after #209 (C5b) and #213 (the Guild Scheduled
-  Events intent).
-- Next: C5c, the `auto` switch and the counts on the FFXIV page, branch
-  `claude/feat-lodestone-auto-page`, in a fresh session. The owner tries
-  maintenance events and the buttons live on the dev server meanwhile.
-  F2 whenever the owner has tried the follow-ups section live.
+- Branch: `claude/feat-lodestone-auto-page`, C5c of
+  `docs/plans/ffxiv-page.md`: the Lodestone section's Events from
+  announcements part offering Off, the Create event button and Automatic
+  (`web/src/LodestoneSection.tsx`, `web/src/lodestone.ts`), with
+  Automatic's recent counts. Tested; README, roadmap and
+  plan updated; reviewed (the counts' wording, the README's Design
+  notes, a named Save). The PR publishes the site only.
+- Done: #215 (the Lodestone sources' answers capped, the feed read in
+  linear time), the last change on `main`.
+- Next: the owner tries maintenance events, the buttons and Automatic
+  live on the dev server. Then decision 0036's other gaps (redirects, a
+  host allowlist, a cap on new items per read), 0035's follow-ups, or
+  Track C's C-later, in the owner's order. F2 whenever the owner has
+  tried the follow-ups section live.
 - Open questions: which `/collectionadmin` subcommands go dashboard-only
-  (the roadmap's Later list); the order of 0035's six follow-ups, none
-  started, and of 0036's gaps after the size cap (redirects, a host
-  allowlist, a cap on new items per read).
+  (the roadmap's Later list); the order of 0035's six follow-ups and of
+  0036's remaining gaps.

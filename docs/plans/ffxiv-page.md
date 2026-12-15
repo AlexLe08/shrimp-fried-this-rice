@@ -496,6 +496,15 @@ and `docs/status.md`, and has a Deploys line.
    - **not verified live:** the event's link button, editing an event's
      times, and deleting one.
 
+   **C5c done 2026-12-14**: the section's Events from announcements part
+   offers Off, the Create event button and Automatic as three choices
+   (one Save), the problems it names applying to both the button and
+   Automatic, and shows Automatic's recent counts (events to come, or
+   ended in the last 90 days) once
+   there are any, or while Automatic is chosen; moderators the admins
+   allow see the mode and the counts. A mode from a later bot reads as
+   Off, and a bot without counts shows none.
+
 ## The owner's calls on C0 (2026-12-12)
 
 C0's findings are in Track C's Data source. The owner took each

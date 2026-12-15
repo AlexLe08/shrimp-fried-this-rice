@@ -33,7 +33,7 @@ function section(subscriptions: Partial<Record<string, NewsSubscription>> = {}, 
 			{ id: '8', name: 'Quiet', mentionable: false },
 		],
 		events: EVENTS_OFF,
-		announcements: { mode: 'manual', modes: ['off', 'manual'], offered: true },
+		announcements: { mode: 'manual', modes: ['off', 'manual', 'auto'], offered: true },
 		...rest,
 	};
 }
@@ -406,82 +406,187 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 		});
 	});
 
-	describe("announcements' Create event button (C4)", () => {
-		const buttons = () => group('Event buttons on announcements');
-		const box = () =>
-			within(buttons()).getByRole<HTMLInputElement>('checkbox', {
-				name: 'Put a Create event button on announcements that give a date',
-			});
+	describe('events from announcements (C4 and C5)', () => {
+		const part = () => group('Events from announcements');
+		const MODES = ['off', 'manual', 'auto'];
+		const choice = (name: RegExp) => within(part()).getByRole<HTMLInputElement>('radio', { name });
+		const OFF = /^Off: post them as news/;
+		const BUTTON = /^Create event button: a member types the times/;
+		const AUTO = /^Automatic: the bot makes the event/;
+		const save = () =>
+			within(part()).getByRole<HTMLButtonElement>('button', { name: 'Save events from announcements' });
 
-		it('turns the button off, saving the mode', async () => {
+		it('chooses Automatic, saving the mode, from the button', async () => {
 			const { fetchFn } = await renderSection([
-				{ status: 200, body: section({}, { announcements: { mode: 'off', modes: ['off', 'manual'], offered: true } }) },
+				{ status: 200, body: section({}, { announcements: { mode: 'auto', modes: MODES, offered: true } }) },
 			]);
 			await send(section({ topics: inNews() }));
-			const save = within(buttons()).getByRole<HTMLButtonElement>('button', { name: 'Save buttons' });
-			expect(box().checked).toBe(true);
-			expect(save.disabled).toBe(true);
+			expect(choice(BUTTON).checked).toBe(true);
+			expect(save().disabled).toBe(true);
 
-			fireEvent.click(box());
-			fireEvent.click(save);
+			fireEvent.click(choice(AUTO));
+			fireEvent.click(save());
 
-			expect(await within(buttons()).findByText('Saved.')).toBeTruthy();
+			expect(await within(part()).findByText('Saved.')).toBeTruthy();
 			expect(fetchFn.mock.calls.at(-1)![0]).toBe(`${URL}/announcements`);
-			expect(bodyOf(fetchFn)).toEqual({ mode: 'off' });
-			expect(box().checked).toBe(false);
+			expect(bodyOf(fetchFn)).toEqual({ mode: 'auto' });
+			expect(choice(AUTO).checked).toBe(true);
 		});
 
-		it('says when no post gets it: a region without English titles, or neither Topics nor Notices on', async () => {
-			await renderSection();
-			await send(section());
-			expect(within(buttons()).getByText(/^The button goes on Topics and Notices posts/)).toBeTruthy();
-
-			await send(section({}, { announcements: { mode: 'manual', modes: ['off', 'manual'], offered: false } }));
-			expect(within(buttons()).getByText(/^No post gets the button in this region/)).toBeTruthy();
-			expect(within(buttons()).queryByText(/^The button goes on Topics and Notices posts/)).toBeNull();
-		});
-
-		it('shows a moderator whether it is on, with no controls', async () => {
-			await renderSection();
-			await send(section({ notices: inNews() }, { canEdit: false, channels: [], roles: [] }));
-
-			expect(within(buttons()).getByText('On.')).toBeTruthy();
-			expect(within(buttons()).queryByRole('checkbox')).toBeNull();
-		});
-
-		it('turns the button on, and says a refused save beside it', async () => {
-			const off = { mode: 'off', modes: ['off', 'manual'], offered: true };
+		it('turns them off, and says a refused save beside it', async () => {
 			const { fetchFn } = await renderSection([
-				{ status: 200, body: section({}, { announcements: { ...off, mode: 'manual' } }) },
+				{ status: 200, body: section({}, { announcements: { mode: 'off', modes: MODES, offered: true } }) },
 				{ status: 404, body: { error: 'not-found' } },
 			]);
-			await send(section({ topics: inNews() }, { announcements: off }));
+			await send(section({ topics: inNews() }));
 
-			fireEvent.click(box());
-			fireEvent.click(within(buttons()).getByRole('button', { name: 'Save buttons' }));
-			expect(await within(buttons()).findByText('Saved.')).toBeTruthy();
+			fireEvent.click(choice(OFF));
+			fireEvent.click(save());
+			expect(await within(part()).findByText('Saved.')).toBeTruthy();
+			expect(bodyOf(fetchFn)).toEqual({ mode: 'off' });
+
+			fireEvent.click(choice(BUTTON));
+			fireEvent.click(save());
+			expect(await within(part()).findByText(/^The bot couldn't check your permissions/)).toBeTruthy();
+			expect(bodyOf(fetchFn)).toEqual({ mode: 'manual' });
+		});
+
+		it('saves the button, and offers only the modes the bot takes', async () => {
+			const { fetchFn } = await renderSection([
+				{ status: 200, body: section({}, { announcements: { mode: 'manual', modes: MODES, offered: true } }) },
+			]);
+			await send(section({ topics: inNews() }, { announcements: { mode: 'off', modes: MODES, offered: true } }));
+			fireEvent.click(choice(BUTTON));
+			fireEvent.click(save());
+			expect(await within(part()).findByText('Saved.')).toBeTruthy();
 			expect(bodyOf(fetchFn)).toEqual({ mode: 'manual' });
 
-			fireEvent.click(box());
-			fireEvent.click(within(buttons()).getByRole('button', { name: 'Save buttons' }));
-			expect(await within(buttons()).findByText(/^The bot couldn't check your permissions/)).toBeTruthy();
+			// A bot from before Automatic: the page doesn't offer what it would refuse.
+			await send(
+				section({ topics: inNews() }, { announcements: { mode: 'off', modes: ['off', 'manual'], offered: true } }),
+			);
+			expect(within(part()).getAllByRole('radio')).toHaveLength(2);
+			expect(within(part()).queryByRole('radio', { name: AUTO })).toBeNull();
 		});
 
-		it('warns when the bot lacks Create Events, and not of Topics and Notices while the button is off or they are on', async () => {
+		it('says when no post gets an event: a region without English posts, or neither Topics nor Notices on', async () => {
+			await renderSection();
+			await send(section());
+			expect(within(part()).getByText(/^Events and the button come from Topics and Notices posts/)).toBeTruthy();
+
+			await send(section({}, { announcements: { mode: 'auto', modes: MODES, offered: false } }));
+			expect(within(part()).getByText(/^No post gets an event or the button in this region/)).toBeTruthy();
+			expect(within(part()).queryByText(/^Events and the button come from Topics and Notices posts/)).toBeNull();
+		});
+
+		it('warns when the bot lacks Create Events, in either mode, and of Topics and Notices only while one is on', async () => {
 			await renderSection();
 			await send(section({ topics: inNews() }, { events: { ...EVENTS_OFF, botCanCreate: false } }));
-			expect(within(buttons()).getByText(/^The bot lacks Create Events/)).toBeTruthy();
-			expect(within(buttons()).queryByText(/^The button goes on Topics and Notices posts/)).toBeNull();
+			expect(within(part()).getByText(/^The bot lacks Create Events/)).toBeTruthy();
+			expect(within(part()).queryByText(/^Events and the button come from/)).toBeNull();
 
-			// A paused Notices posts nothing, so nothing carries the button.
+			await send(
+				section(
+					{ topics: inNews() },
+					{
+						events: { ...EVENTS_OFF, botCanCreate: false },
+						announcements: { mode: 'auto', modes: MODES, offered: true },
+					},
+				),
+			);
+			expect(within(part()).getByText(/^The bot lacks Create Events/)).toBeTruthy();
+
+			// A paused Notices posts nothing, so nothing gets an event.
 			await send(section({ notices: inNews({ paused: 'channel-gone' }) }));
-			expect(within(buttons()).getByText(/^The button goes on Topics and Notices posts/)).toBeTruthy();
+			expect(within(part()).getByText(/^Events and the button come from/)).toBeTruthy();
 
-			await send(section({}, { announcements: { mode: 'off', modes: ['off', 'manual'], offered: true } }));
-			expect(within(buttons()).queryByText(/^The button goes on Topics and Notices posts/)).toBeNull();
+			await send(section({}, { announcements: { mode: 'off', modes: MODES, offered: true } }));
+			expect(within(part()).queryByText(/^Events and the button come from/)).toBeNull();
+			expect(within(part()).queryByText(/^The bot lacks Create Events/)).toBeNull();
 		});
 
-		it("shows a moderator it's off, and reads a mode it doesn't know as off without losing the section", async () => {
+		it("counts Automatic's events over the last 90 days, and says when there are none yet", async () => {
+			await renderSection();
+			const counts = { made: 4, corrected: 1, removed: 1 };
+			await send(
+				section(
+					{ topics: inNews() },
+					{ announcements: { mode: 'auto', modes: MODES, offered: true, autoEvents: counts } },
+				),
+			);
+			expect(
+				within(part()).getByText(
+					'Recently (events to come, or ended in the last 90 days): 4 events made automatically, 1 corrected with Fix times, 1 removed.',
+				),
+			).toBeTruthy();
+
+			const none = { made: 0, corrected: 0, removed: 0 };
+			await send(
+				section(
+					{ topics: inNews() },
+					{ announcements: { mode: 'auto', modes: MODES, offered: true, autoEvents: none } },
+				),
+			);
+			expect(within(part()).getByText('No recent event made automatically.')).toBeTruthy();
+
+			// Switched back to the button, the counts stay while there are any, and go when there are none.
+			await send(
+				section(
+					{ topics: inNews() },
+					{ announcements: { mode: 'manual', modes: MODES, offered: true, autoEvents: { ...counts, made: 1 } } },
+				),
+			);
+			expect(
+				within(part()).getByText(
+					/^Recently \(events to come, or ended in the last 90 days\): 1 event made automatically/,
+				),
+			).toBeTruthy();
+			await send(
+				section(
+					{ topics: inNews() },
+					{ announcements: { mode: 'manual', modes: MODES, offered: true, autoEvents: none } },
+				),
+			);
+			expect(within(part()).queryByText(/made automatically/)).toBeNull();
+		});
+
+		it('shows a moderator the mode and the counts, with no controls', async () => {
+			await renderSection();
+			await send(
+				section(
+					{ notices: inNews() },
+					{
+						canEdit: false,
+						channels: [],
+						roles: [],
+						announcements: {
+							mode: 'auto',
+							modes: MODES,
+							offered: true,
+							autoEvents: { made: 2, corrected: 0, removed: 1 },
+						},
+					},
+				),
+			);
+
+			expect(within(part()).getByText('Automatic, the Create event button where the bot is unsure.')).toBeTruthy();
+			expect(
+				within(part()).getByText(
+					/^Recently \(events to come, or ended in the last 90 days\): 2 events made automatically/,
+				),
+			).toBeTruthy();
+			expect(within(part()).queryByRole('radio')).toBeNull();
+
+			await send(
+				section(
+					{ notices: inNews() },
+					{ canEdit: false, channels: [], roles: [], announcements: { mode: 'manual', modes: MODES, offered: true } },
+				),
+			);
+			expect(within(part()).getByText('The Create event button.')).toBeTruthy();
+		});
+
+		it("reads a mode it doesn't know as off, and a bot without counts, without losing the section", async () => {
 			await renderSection();
 			await send(
 				section(
@@ -490,12 +595,13 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 						canEdit: false,
 						channels: [],
 						roles: [],
-						announcements: { mode: 'auto', modes: ['off', 'manual', 'auto'], offered: true },
+						announcements: { mode: 'later', modes: [...MODES, 'later'], offered: true },
 					},
 				),
 			);
 
-			expect(within(buttons()).getByText('Off.')).toBeTruthy();
+			expect(within(part()).getByText('Off.')).toBeTruthy();
+			expect(within(part()).queryByText(/made automatically/)).toBeNull();
 			expect(screen.getByRole('heading', { name: 'Lodestone news' })).toBeTruthy();
 		});
 	});

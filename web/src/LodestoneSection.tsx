@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
 import {
+	ANNOUNCEMENT_MODES,
+	announcementModeOf,
 	loadLodestone,
 	lodestoneUrl,
 	saveCategory,
@@ -8,6 +10,7 @@ import {
 	saveEvents,
 	saveGeneral,
 	sendTestPost,
+	type AnnouncementMode,
 	type BotPermission,
 	type Category,
 	type EventKind,
@@ -17,6 +20,20 @@ import {
 	type NewsSubscription,
 	type PauseReason,
 } from './lodestone.ts';
+
+// Each mode as the section offers it, and as a moderator reads it.
+const MODES: Record<AnnouncementMode, { label: string; shown: string }> = {
+	off: { label: 'Off: post them as news, nothing more', shown: 'Off.' },
+	manual: { label: 'Create event button: a member types the times', shown: 'The Create event button.' },
+	auto: {
+		label: 'Automatic: the bot makes the event where the post states its times plainly, the button elsewhere',
+		shown: 'Automatic, the Create event button where the bot is unsure.',
+	},
+};
+
+function plural(count: number, unit: string): string {
+	return `${count} ${unit}${count === 1 ? '' : 's'}`;
+}
 
 const LABELS: Record<Category, string> = {
 	topics: 'Topics',
@@ -202,7 +219,7 @@ export function LodestoneSection({
 	const [status, setStatus] = useState<LiveStatus>('connecting');
 	const [drafts, setDrafts] = useState<Partial<Record<Category, Draft>>>({});
 	const [general, setGeneral] = useState<{ locale: string; moderatorsSee: boolean } | null>(null);
-	const [buttonOn, setButtonOn] = useState<boolean | null>(null);
+	const [mode, setMode] = useState<AnnouncementMode | null>(null);
 	const [events, setEvents] = useState<{ on: boolean; kinds: EventKind[]; dataCenter: string | null } | null>(null);
 	const [busy, setBusy] = useState<About | null>(null);
 	const [said, setSaid] = useState<Said>(null);
@@ -356,13 +373,13 @@ export function LodestoneSection({
 		event.preventDefault();
 		if (await act('events', () => saveEvents(guildId, shownEvents, fetchFn), 'Saved.')) setEvents(null);
 	};
-	const savedButtonOn = section.announcements.mode === 'manual';
-	const shownButtonOn = buttonOn ?? savedButtonOn;
-	const saveButton = async (event: FormEvent) => {
+	const savedMode = announcementModeOf(section.announcements);
+	const shownMode = mode ?? savedMode;
+	const saveMode = async (event: FormEvent) => {
 		event.preventDefault();
-		const mode = shownButtonOn ? 'manual' : 'off';
-		if (await act('announcements', () => saveAnnouncements(guildId, mode, fetchFn), 'Saved.')) setButtonOn(null);
+		if (await act('announcements', () => saveAnnouncements(guildId, shownMode, fetchFn), 'Saved.')) setMode(null);
 	};
+	const counts = section.announcements.autoEvents;
 	// The button goes on topics and notices only.
 	const announcementsOn = section.categories.some(
 		(entry) =>
@@ -604,35 +621,38 @@ export function LodestoneSection({
 			</fieldset>
 
 			<fieldset aria-labelledby="lodestone-announcements">
-				<legend id="lodestone-announcements">Event buttons on announcements</legend>
+				<legend id="lodestone-announcements">Events from announcements</legend>
 				<p>
-					A topic or notice that gives a date (a season, a seasonal event, a live letter) carries a Create event button.
-					A member who may create events in the server presses it, types the times from the post, and the bot makes the
-					event. Only new posts change when this does.
+					A topic or notice that gives a date (a season, a seasonal event, a live letter) can become a Discord event.
+					With the Create event button, a member who may create events in the server presses it, types the times from
+					the post, and the bot makes the event. Automatic, the bot makes the event itself where the post states one
+					time or one range plainly, with its date and time zone, says in the event it read them itself, and puts{' '}
+					<strong>Fix times</strong> and <strong>Remove event</strong> on the post, which members with Manage Events can
+					use; where it isn't sure, the post gets the button. Only new posts change when this does.
 				</p>
 				<Lines
 					lines={[
 						...(!section.announcements.offered
 							? [
 									{
-										text: 'No post gets the button in this region: the bot reads English titles only (North America and Europe).',
+										text: 'No post gets an event or the button in this region: the bot reads English posts only (North America and Europe).',
 										problem: true,
 									},
 								]
 							: []),
-						...(section.announcements.mode === 'manual' && section.announcements.offered && !announcementsOn
+						...(savedMode !== 'off' && section.announcements.offered && !announcementsOn
 							? [
 									{
-										text: 'The button goes on Topics and Notices posts: turn on one of them above for it to appear.',
+										text: 'Events and the button come from Topics and Notices posts: turn on one of them above for them to appear.',
 										problem: true,
 									},
 								]
 							: []),
-						// The bot makes the event: without Create Events, every press fails at the end.
-						...(section.announcements.mode === 'manual' && section.events.botCanCreate === false
+						// The bot makes the event either way: without Create Events, none is made.
+						...(savedMode !== 'off' && section.events.botCanCreate === false
 							? [
 									{
-										text: 'The bot lacks Create Events in this server: give it in Discord, or a press of the button makes no event.',
+										text: 'The bot lacks Create Events in this server: give it in Discord, or no event is made.',
 										problem: true,
 									},
 								]
@@ -640,25 +660,48 @@ export function LodestoneSection({
 					]}
 				/>
 				{section.canEdit ? (
-					<form onSubmit={(event) => void saveButton(event)}>
-						<label>
-							<input
-								type="checkbox"
-								checked={shownButtonOn}
-								onChange={(event) => {
-									setButtonOn(event.target.checked);
-									setSaid(null);
-								}}
-							/>{' '}
-							Put a Create event button on announcements that give a date
-						</label>
-						<button type="submit" disabled={busy !== null || shownButtonOn === savedButtonOn}>
-							{busy === 'announcements' ? 'Saving…' : 'Save buttons'}
+					<form onSubmit={(event) => void saveMode(event)}>
+						<fieldset>
+							<legend>What a dated announcement gets</legend>
+							<ul className="choices">
+								{/* Only the modes the bot says it takes: a page newer than the bot offers none it would refuse. */}
+								{ANNOUNCEMENT_MODES.filter((choice) => section.announcements.modes.includes(choice)).map((choice) => (
+									<li key={choice}>
+										<label>
+											<input
+												type="radio"
+												name="announcement-mode"
+												value={choice}
+												checked={shownMode === choice}
+												onChange={() => {
+													setMode(choice);
+													setSaid(null);
+												}}
+											/>{' '}
+											{MODES[choice].label}
+										</label>
+									</li>
+								))}
+							</ul>
+						</fieldset>
+						<button type="submit" disabled={busy !== null || shownMode === savedMode}>
+							{busy === 'announcements' ? 'Saving…' : 'Save events from announcements'}
 						</button>
 						{saidFor('announcements')}
 					</form>
 				) : (
-					<p>{section.announcements.mode === 'manual' ? 'On.' : 'Off.'}</p>
+					<p>{MODES[savedMode].shown}</p>
+				)}
+				{/*
+					Track C's evidence for staying on Automatic: shown once there's any, whatever the mode now. The bot
+					keeps an event until 90 days after it ends, so the counts are of those to come and those ended since.
+				*/}
+				{counts && (savedMode === 'auto' || counts.made > 0) && (
+					<p>
+						{counts.made === 0
+							? 'No recent event made automatically.'
+							: `Recently (events to come, or ended in the last 90 days): ${plural(counts.made, 'event')} made automatically, ${counts.corrected} corrected with Fix times, ${counts.removed} removed.`}
+					</p>
 				)}
 			</fieldset>
 		</section>
