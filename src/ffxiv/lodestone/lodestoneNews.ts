@@ -44,11 +44,15 @@ export function refusalOf(response: Response): string {
 // and the warning below counts them until this is updated.
 const LODESTONE_DOMAIN = 'finalfantasyxiv.com';
 
-/** An https URL on the Lodestone's own domain, on the default port. */
+/** An https URL on the Lodestone's own domain, on the default port, written as the parser reads it. */
 export function isLodestoneUrl(value: unknown): value is string {
 	if (typeof value !== 'string') return false;
 	const url = URL.parse(value);
-	if (url?.protocol !== 'https:' || url.port !== '') return false;
+	// The string as given is what goes out (embeds, events' descriptions), so
+	// it must be the one checked: the parser drops tabs and newlines and reads
+	// `\` as `/`, which a source could use to slip text past the host check.
+	// Every live link was already canonical (checked 2026-12-15).
+	if (url?.href !== value || url.protocol !== 'https:' || url.port !== '') return false;
 	return url.hostname === LODESTONE_DOMAIN || url.hostname.endsWith(`.${LODESTONE_DOMAIN}`);
 }
 
@@ -82,8 +86,8 @@ function normalise(raw: unknown): NewsItem | 'malformed' | 'elsewhere' {
 	return news;
 }
 
-// How many items each locale's last answer left out.
-const lastLeftOut = new Map<Locale, number>();
+// How many items each locale's last answer left out, and how many of those linked elsewhere.
+const lastLeftOut = new Map<Locale, string>();
 
 /** The news API's answer as categories of items, leaving out (and counting) malformed items. */
 function parse(locale: Locale, body: unknown): LatestNews {
@@ -112,13 +116,14 @@ function parse(locale: Locale, body: unknown): LatestNews {
 	}
 	// Logged when the count changes, not on every read: a bad item stays in
 	// the answer until it ages out, which would log it every 10 minutes.
-	if (leftOut > 0 && leftOut !== lastLeftOut.get(locale)) {
+	const counts = `${leftOut}/${elsewhere}`;
+	if (leftOut > 0 && counts !== lastLeftOut.get(locale)) {
 		console.warn(
 			`Lodestone News (${locale}): left out ${leftOut} item(s) without an id, title, https URL or time,` +
 				` or linking off ${LODESTONE_DOMAIN} (${elsewhere} of them)`,
 		);
 	}
-	lastLeftOut.set(locale, leftOut);
+	lastLeftOut.set(locale, counts);
 	return news;
 }
 

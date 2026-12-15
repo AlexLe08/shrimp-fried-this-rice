@@ -334,6 +334,17 @@ describe('items one at a time', () => {
 		);
 	});
 
+	it('warns again when how many linked elsewhere changes, though the total does not', async () => {
+		const malformed = { ...good, id: 'm', title: '' };
+		const elsewhere = { ...good, id: 'e', url: 'https://elsewhere.example/x' };
+		answer(JSON.stringify({ notices: [good, malformed] }));
+		await latest('na');
+		answer(JSON.stringify({ notices: [good, elsewhere] }));
+		await latest('na');
+		expect(warn).toHaveBeenCalledTimes(2);
+		expect(warn.mock.calls[1]![0]).toMatch(/\(1 of them\)$/);
+	});
+
 	it('drops an image off the Lodestone and keeps the item', async () => {
 		answer(JSON.stringify({ topics: [{ ...good, image: 'https://elsewhere.example/t/abc.jpg' }] }));
 		const [topic] = (await latest()).topics;
@@ -387,7 +398,6 @@ describe('isLodestoneUrl', () => {
 		'https://na.finalfantasyxiv.com/lodestone/news/detail/abc',
 		'https://img.finalfantasyxiv.com/t/abc.png',
 		'https://finalfantasyxiv.com/',
-		'https://NA.FinalFantasyXIV.com/lodestone',
 	])('accepts %s', (url) => {
 		expect(isLodestoneUrl(url)).toBe(true);
 	});
@@ -399,6 +409,11 @@ describe('isLodestoneUrl', () => {
 		'https://na.finalfantasyxiv.com@elsewhere.example/',
 		'https://elsewhere.example/#.finalfantasyxiv.com',
 		'https://na.finalfantasyxiv.com:8443/lodestone',
+		'https://NA.FinalFantasyXIV.com/lodestone',
+		'https://na.final\tfantasyxiv.com/x',
+		' https://na.finalfantasyxiv.com/x',
+		'https://na.finalfantasyxiv.com/x\n[y](https://elsewhere.example)',
+		'https://na.finalfantasyxiv.com\\@elsewhere.example/',
 		'not a url',
 		42,
 		undefined,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { APIEmbed } from 'discord.js';
-import { CREATE_EVENT_BUTTON, newsMessage } from '../../../src/ffxiv/lodestone/newsEmbed.ts';
+import { CREATE_EVENT_BUTTON, newsMessage, withoutMaskedLinks } from '../../../src/ffxiv/lodestone/newsEmbed.ts';
 import type { NewsItem } from '../../../src/ffxiv/lodestone/source.ts';
 
 const PUBLISHED = Date.UTC(2026, 11, 8, 8, 40);
@@ -41,10 +41,10 @@ describe('newsMessage', () => {
 		expect(embed.color).toEqual(expect.any(Number));
 	});
 
-	it("escapes a summary's Markdown, so a masked link shows where it leads (decision 0036)", () => {
-		const masked = { ...topic, description: 'Read [the patch notes](https://elsewhere.example/login) now.\n# Big' };
+	it('leaves no masked link in a summary, so it shows where it leads (decision 0036)', () => {
+		const masked = { ...topic, description: 'Read [the patch notes](https://elsewhere.example/login) now.' };
 		expect(embedOf(newsMessage('topics', masked, null)).description).toBe(
-			'Read \\[the patch notes](https://elsewhere.example/login) now.\n\\# Big',
+			'Read \\[the patch notes](https://elsewhere.example/login) now.',
 		);
 	});
 
@@ -92,5 +92,29 @@ describe('newsMessage', () => {
 		expect(row!.toJSON()).toMatchObject({
 			components: [{ custom_id: CREATE_EVENT_BUTTON, label: 'Create event' }],
 		});
+	});
+});
+
+describe('withoutMaskedLinks', () => {
+	it.each([
+		[
+			'two links on a line',
+			'[a](https://x.example) then [b](https://y.example)',
+			'\\[a](https://x.example) then \\[b](https://y.example)',
+		],
+		[
+			'a link after a bracketed word',
+			'See [note] and [b](https://y.example).',
+			'See \\[note] and \\[b](https://y.example).',
+		],
+		['link text across a line', '[Click\nhere](https://y.example)', '\\[Click\nhere](https://y.example)'],
+		['a backslash the source wrote before it', '\\[b](https://y.example)', '\\\\\\[b](https://y.example)'],
+	])('escapes %s', (_what, text, escaped) => {
+		expect(withoutMaskedLinks(text)).toBe(escaped);
+	});
+
+	it('leaves plain text and a bare URL as they are', () => {
+		const text = 'Patch 7.5 notes: https://na.finalfantasyxiv.com/a_b*c — *new* items | more';
+		expect(withoutMaskedLinks(text)).toBe(text);
 	});
 });

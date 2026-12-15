@@ -1,12 +1,4 @@
-import {
-	ActionRowBuilder,
-	ButtonBuilder,
-	ButtonStyle,
-	EmbedBuilder,
-	escapeMarkdown,
-	type EscapeMarkdownOptions,
-	type MessageCreateOptions,
-} from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type MessageCreateOptions } from 'discord.js';
 import { discordTime, fitTo } from '../../core/discord.ts';
 import type { Category, NewsItem } from './source.ts';
 
@@ -67,12 +59,16 @@ export function autoEventRow(guildId: string, eventId: string): ActionRowBuilder
 	);
 }
 
-const MARKDOWN_ESCAPES: EscapeMarkdownOptions = {
-	maskedLink: true,
-	heading: true,
-	bulletedList: true,
-	numberedList: true,
-};
+/**
+ * A summary with no masked link left in it (decision 0036): every `[` is
+ * escaped, and every backslash first, so one the source wrote can't undo the
+ * escape. Only these: discord.js's `escapeMarkdown` misses a second link on a
+ * line, and its other escapes would put a backslash inside a bare URL,
+ * breaking the link. A bare URL shows where it leads, so it stays a link.
+ */
+export function withoutMaskedLinks(text: string): string {
+	return text.replaceAll('\\', '\\\\').replaceAll('[', '\\[');
+}
 
 /**
  * One post as it's sent: the role mention above the embed, as a mention
@@ -100,10 +96,9 @@ export function newsMessage(
 	if (item.window && item.window.end > item.window.start) {
 		lines.push(`**When:** ${discordTime(item.window.start, 'f')} to ${discordTime(item.window.end, 'f')}`);
 	}
-	// Escaped, masked links among it all: the Lodestone writes plain text, so
-	// `[text](link)` in a summary would be a source hiding where a link leads
-	// (decision 0036).
-	if (item.description) lines.push(escapeMarkdown(item.description, MARKDOWN_ESCAPES));
+	// The Lodestone writes plain text, so `[text](link)` in a summary would be
+	// a source hiding where a link leads.
+	if (item.description) lines.push(withoutMaskedLinks(item.description));
 	if (lines.length > 0) embed.setDescription(fitTo(lines.join('\n\n'), DESCRIPTION_MAX));
 	if (item.imageUrl) embed.setImage(item.imageUrl);
 
