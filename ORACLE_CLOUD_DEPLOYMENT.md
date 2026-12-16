@@ -477,6 +477,53 @@ The dashboard's new pages are a React app in `web/`, served at `https://shrimp-f
 
 ---
 
+## 15. The development hostname: trying a branch end to end (on your own machine)
+
+`https://shrimp-dev.alexle.dev` shows a branch's dashboard, the `/app` site and the bot's own pages, through Cloudflare as production does, before the PR merges: sign-in, live updates, a phone ([decision 0038](docs/decisions/0038-remaining-pages-and-bare-address-in-app.md), item 9). Nothing of it is on the VM. A Cloudflare Tunnel from your machine ends at `vite preview` on `127.0.0.1:4173`, which serves the built site under `/app` and passes every path the bot serves (`web/botPaths.ts`) on to the **local-dev** application's bot on `DASHBOARD_PORT`. It runs only while you're testing, with no Cloudflare Access in front: its Free plan asks for payment details. Between tests the hostname answers Cloudflare's error page.
+
+The tunnel is a locally managed one, made with `cloudflared` on your machine rather than in Zero Trust's dashboard. Cloudflare's docs say these "are intended for specific scenarios such as local development, testing" ([local management](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/), read 2026-12-16). The commands below are from [Create a locally-managed tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/create-local-tunnel/) and [Configuration file](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/configuration-file/), read the same day. These steps haven't been followed yet. **If any step asks for a payment method, stop there** (decision 0038): the docs don't mention one for this path, but they don't rule it out.
+
+### One-time setup
+
+1. **Install `cloudflared`:** `brew install cloudflared`.
+2. **Log in:** `cloudflared tunnel login` opens a browser. Choose `alexle.dev`. It writes `~/.cloudflared/cert.pem`, which can create and delete tunnels and DNS records for the zone, so treat it like a password. It's needed to create and delete the tunnel and route its name, not to run it. You can delete it after step 4 and log in again when you next need it.
+3. **Create the tunnel:** `cloudflared tunnel create shrimp-dev`. Note the tunnel's UUID and the credentials file it names (`~/.cloudflared/<UUID>.json`). That file authenticates the tunnel: anyone with it can answer for the hostname, so it's a secret like `.env`, kept outside the repository. Then `cloudflared tunnel list` shows it.
+4. **Point the name at it:** `cloudflared tunnel route dns shrimp-dev shrimp-dev.alexle.dev`. This adds a CNAME to `<UUID>.cfargotunnel.com` in the zone's DNS. The name is one level under `alexle.dev`, which Universal SSL's certificate covers (a deeper name wouldn't get one). To use another name, change `DEV_HOSTNAME` in `web/vite.config.ts` too.
+5. **The tunnel's settings:** `~/.cloudflared/config.yml` (`cloudflared` reads it from there by default):
+
+   ```yaml
+   tunnel: <UUID>
+   credentials-file: /Users/<you>/.cloudflared/<UUID>.json
+   ingress:
+     - hostname: shrimp-dev.alexle.dev
+       service: http://127.0.0.1:4173
+     - service: http_status:404
+   ```
+
+   Write `127.0.0.1`, not `localhost`, as in section 12. The last rule answers anything else with a 404; Cloudflare requires a catch-all rule. Check the file with `cloudflared tunnel ingress validate`.
+6. **Sign-in:** in the [Developer Portal](https://discord.com/developers/applications), the **local-dev** application (never production's) → OAuth2 → Redirects → Add Redirect: `https://shrimp-dev.alexle.dev/auth/callback`, then Save Changes. Keep `http://127.0.0.1:8787/auth/callback` beside it.
+
+### Each time you try a branch
+
+1. **Point login at the hostname.** In the main checkout's `.env`, set `DASHBOARD_URL=https://shrimp-dev.alexle.dev`, then copy `.env` into the branch's worktree: `scripts/setup-worktree.sh` copied it once, when the worktree was made. With `DASHBOARD_PORT` and `DISCORD_CLIENT_SECRET` set as in the README's Local Setup, login works only on the address `DASHBOARD_URL` names. Set it back to `http://127.0.0.1:8787` for plain local work.
+2. **In the branch's worktree, start three things**, each in its own terminal:
+
+   ```bash
+   npm run dev                       # the local-dev bot (its token, never production's)
+   npm --prefix web run preview      # builds web/, serves it on 127.0.0.1:4173
+   cloudflared tunnel run shrimp-dev
+   ```
+
+   `preview` stops at once if port 4173 is taken. It reads `DASHBOARD_PORT` from the shell, 8787 if unset; set it there if `.env` uses another port.
+3. **Check:** `curl -s https://shrimp-dev.alexle.dev/health; echo` answers `ok`. Then open `https://shrimp-dev.alexle.dev/app` and sign in. A request for another hostname that reaches the preview server gets Vite's 403 ("Blocked request"), even on the bot's paths.
+4. **Afterwards, stop the tunnel first** (Ctrl-C), then the preview and the bot, so nothing answers for the name between tests. The preview serves the build made when it started: after changing `web/`, restart it.
+
+**What it doesn't try:** what only production has. `vite preview` doesn't apply `web/public/_headers`, so `/app`'s pages run there without their Content-Security-Policy. Cloudflare's Worker routes, the bare address's Redirect Rule and the deploy itself aren't tried either. The bot sees each request's `Host` as `127.0.0.1:8787`, as it does through the dev server (Vite's proxy rewrites it), where production's tunnel sends the public name; the bot reads `DASHBOARD_URL`, not `Host`.
+
+**Removing it:** stop the tunnel, then `cloudflared tunnel delete shrimp-dev` (this needs `cert.pem`, step 2). Delete the `shrimp-dev` CNAME in Cloudflare's DNS records; the docs don't say whether deleting the tunnel removes it. Remove the redirect from the local-dev application, and delete `~/.cloudflared/<UUID>.json`.
+
+---
+
 ## Quick reference: common commands
 
 | Task | Command |

@@ -155,7 +155,9 @@ Hono pages until then).
   through Hono's `html` helper). It also covers P0b's hostname: what it
   exposes and who can reach it.
 - **P0b. A development hostname**, before anything changes on the
-  dashboard. A second name under `alexle.dev`, with its own Cloudflare
+  dashboard. Done (2026-12-16): decision 0038's item 9 settled the
+  questions below; a locally managed tunnel to `vite preview`, set up as
+  in `ORACLE_CLOUD_DEPLOYMENT.md`, section 15. A second name under `alexle.dev`, with its own Cloudflare
   Tunnel to the owner's machine running the local-dev application's bot
   and the site, so a branch can be tried end to end (sign-in, `/app`,
   live updates through Cloudflare, a phone) before it merges. Mostly the
