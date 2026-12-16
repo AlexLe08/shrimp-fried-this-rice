@@ -57,7 +57,7 @@ What the code does today, read on `main` at e9f3b3e:
 - Pairing and regenerating answer with the helper's config, its secret
   included, in the POST's HTML; a one-time form token
   (`formTokens.ts`: 30 minutes, at most 10,000 in memory, keyed to the
-  form, the server, the user and the bridge) is used up before either
+  form, the server, the user, and for regenerating the bridge) is used up before either
   does anything, so a reload or a double click can't pair twice.
 - Get a code redirects to `?code=<one-time id>` (`shownCodes`), so a
   refresh doesn't show the code again; 5 codes per account per 10
@@ -70,9 +70,11 @@ What the code does today, read on `main` at e9f3b3e:
   connect-src 'self'; img-src 'self'; base-uri 'none'; form-action
   'self'; frame-ancestors 'none'`, `nosniff`, `Referrer-Policy:
   same-origin`.
-- `/app` routes in the browser (`web/src/routes.ts`, `navigate`): going
-  from one page to another doesn't load a new document, so the policy
-  of the first page loaded stays in force.
+- Every move between `/app` pages loads a new document: links are plain
+  `<a href>` (`ServerNav.tsx`), code moves with `window.location`
+  (`CatalogPage.tsx`, `CollectionsListPage.tsx`), and `App.tsx` reads
+  the path once, with no `history.pushState`. So each page runs under
+  the `_headers` policy of its own path.
 - `messagePage` answers login's errors (not set up, cancelled, expired,
   too many, failed), the 429 outside `/api/`, the 413 of a form's body
   limit, the 404 of the not-found helper outside `/api/`, and "Pairing
@@ -108,19 +110,29 @@ under Sources.
    its data.
 5. **The bot keeps one minimal message page** (`messagePage` and nothing
    else of `pages.ts`) for what isn't `/app`'s to show: login's errors,
-   which happen on the bot's own `/login` and `/auth/callback`; a 429 or
-   a 404 outside `/api/`; and "Pairing unavailable" until P6. A 429 or
+   which happen on the bot's own `/login` and `/auth/callback`; a 429
+   outside `/api/`; and "Pairing unavailable" until P6. (Its 404 goes
+   with the last `/servers/...` route; an unknown path keeps Hono's
+   plain `404 Not Found`.) A 429 or
    a 413 can't be a redirect, and a login error before any session has
    nowhere better to go. Its policy stays `default-src 'none'`.
-6. **One image policy for all of `/app`.** P4 (My Minecraft accounts)
-   adds `https://cdn.discordapp.com` and `https://mc-heads.net` to
-   `img-src` in `_headers`' `/app` and `/app/*` entries, and the page
-   keeps the owner's call of 2026-11-30 itself: no skin preview is
-   rendered until the member asks for previews. A narrower entry for the
-   accounts path alone was weighed and rejected: as `/app` routes in the
-   browser, the policy is the first page's, so a member who reached My
-   Minecraft accounts from the sidebar would see no pictures, and one who
-   opened it first would keep its wider policy on every page after.
+6. **Outside images only on the page that shows them.** P4 (My
+   Minecraft accounts) adds an entry to `_headers` for
+   `/app/servers/:guildId/minecraft/accounts` alone, after `/app/*`,
+   that first removes the inherited policy (`! Content-Security-Policy`)
+   and then sets the same policy with `https://cdn.discordapp.com` and
+   `https://mc-heads.net` added to `img-src`; every other `/app` page
+   keeps `img-src 'self'`. Without the `!`, Cloudflare would join the
+   two policies with a comma and the browser would enforce both, so the
+   stricter one would still block the pictures (Sources). The page keeps
+   the owner's call of 2026-11-30 itself: no skin preview is rendered
+   until the member asks, as the Hono page's policy did by adding
+   mc-heads.net only on `?skins=show`. A web test checks the accounts
+   entry's policy is `/app/*`'s apart from `img-src`, so the two can't
+   drift. One wide policy for all of `/app` was weighed: one entry, but
+   any page could then load from both hosts. A later page showing
+   Discord pictures (P8's links, if they do) gets its own entry the
+   same way.
 7. **A config shown once stays guarded on the server.** Pairing and
    regenerating become a `GET` that issues a one-time token (the
    existing `formTokens`, keyed as now) and a `POST` that sends it and
@@ -137,12 +149,14 @@ under Sources.
    directly under `alexle.dev` (such as `shrimp-dev.alexle.dev`, the
    owner's choice), on its own Cloudflare Tunnel from the owner's
    machine to Vite serving the site, which passes the bot's paths
-   (`/health`, `/api`, `/login`, `/auth/`, `/logout`, `/minecraft/` and
-   `/` exactly) to the local-dev application's bot. It runs only while
+   (`/health`, `/api`, `/login`, `/auth/`, `/logout`, `/minecraft/`,
+   `/pictures/generated/`, `/` exactly, and `/servers` until its last
+   page moves: every path the bot still serves) to the local-dev
+   application's bot. It runs only while
    the owner is testing, and serves a build through `vite preview`
    rather than the dev server, with `preview.allowedHosts` naming that
    one hostname. No Cloudflare Access in front of it: its Free plan asks
-   for payment details at sign-up (Sources), which CLAUDE.md rules out.
+   for payment details at sign-up (Sources), which AGENTS.md's Hard constraints rule out.
    The production application never gains its redirect.
 
 **Why:** TODO(Alex)
@@ -184,8 +198,8 @@ rate limiters, and each new route's field-by-field answer.
 | A sibling host under `alexle.dev` (P0b's) attacks production | Both checks need the exact production origin, which a sibling's `Origin` isn't, and `Sec-Fetch-Site` is `same-site` from it, not `same-origin`; `__Host-` cookies can't be set or overwritten from another host; `frame-ancestors 'none'` | `SameSite=Lax` cookies are sent on same-site requests, so a write route that skipped the `Origin` check would be reachable from the sibling; covered by the check being one middleware, not per route |
 | A config shown once, replayed or shown twice | Decision 7: a one-time token used up on the server before pairing or regenerating; `no-store`; held in page memory only, never in a URL, so not in history, logs or a `Referer` | Anyone at the member's unlocked browser while the page is open; the same today |
 | A link code seen by someone else | In the `POST`'s answer only, `no-store`, not in a URL; 5 per account per 10 minutes; 10 minutes' life | As above |
-| Script injection on an `/app` page | React escapes text; no `dangerouslySetInnerHTML` in `web/src`; `script-src 'self'`, no inline | A bug that renders a URL a user chose as an `<img>` could now load from Discord's CDN or mc-heads.net (decision 6), not from any host |
-| Third parties learn who opens a page | Discord's CDN only for members' own pictures; mc-heads.net only after the member asks for previews (decision 6, the owner's call of 2026-11-30); `Referrer-Policy: same-origin`, so neither learns the page's address | The widened `img-src` applies to every `/app` page, so the asking is enforced by the page's code, not the policy as today |
+| Script injection on an `/app` page | React escapes text; no `dangerouslySetInnerHTML` in `web/src`; `script-src 'self'`, no inline | A bug that renders a URL a user chose as an `<img>` on the accounts page could load from Discord's CDN or mc-heads.net (decision 6); elsewhere only from `'self'` |
+| Third parties learn who opens a page | Discord's CDN only for members' own pictures; mc-heads.net only after the member asks for previews (decision 6, the owner's call of 2026-11-30); `Referrer-Policy: same-origin`, so neither learns the page's address | On the accounts page the policy allows mc-heads.net from the start, so the asking is enforced by the page's code, not the policy as the Hono page's was; other pages allow neither host. The accounts entry depends on every page loading its own document: a client-side router would break it |
 | The bare address's rule catches more than `/` | Decision 3: an exact path match on the dashboard's hostname (`http.host eq "…" and http.request.uri.path eq "/"`), written out in P2's steps; the owner checks `/login`, `/health` and a helper's poll after adding it | The rule lives in Cloudflare's settings, not the repository, so no PR reviews it. A query string on `/` is dropped (the rule's default), which nothing uses |
 | The development hostname as a way in | Decision 9: up only while testing; `vite preview` of built files, not the dev server, whose advisories (about fifteen file reads or `fs.deny` bypasses since 2025, and one remote code execution in 2026-11, most affecting a dev server exposed to the network, which a tunnel does) would reach the owner's machine; `preview.allowedHosts` names the one hostname; the local-dev application's token and database only, never production's | With no Access in front, anyone who finds the name while it's up reaches the dev bot's dashboard; it still needs a Discord login to the dev application and shows only servers that application is in. Vite's preview server "is not designed for" production (Sources) and isn't hardened like a real one; kept updated, and down between tests. The name isn't secret: Universal SSL's wildcard keeps it out of Certificate Transparency logs, but its DNS record can be found |
 | A page missing after a port's deploy | None: the deploy restarts the bot before it publishes the site (0019), so the old address is gone before the new page is there | Minutes per port, longer if the publish fails; accepted by the owner while pre-release (2026-12-15) |
@@ -235,9 +249,11 @@ rate limiters, and each new route's field-by-field answer.
 - Revisit when: the bot is published widely or has real users (no
   redirects from old addresses, and minutes without a page, were
   accepted while pre-release); a page needs an image host or script
-  source beyond decision 6's; Cloudflare's free plan drops Redirect
-  Rules or Tunnels, or asks for a payment method (or Access's Free
-  plan stops asking for one); the development hostname needs to stay up unattended, or anyone but the owner tries
+  source beyond decision 6's, or a client-side router is added (each
+  page would no longer get its own path's policy); Cloudflare's free
+  plan drops Redirect Rules or Tunnels, or asks for a payment method
+  (or Access's Free plan stops asking for one); the development
+  hostname needs to stay up unattended, or anyone but the owner tries
   it; or an `/app` page needs to work without the bot's data (an
   offline mode beyond 0019's).
 
