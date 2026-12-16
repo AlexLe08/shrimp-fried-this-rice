@@ -7,21 +7,18 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-15 by claude
 - Issue: none
-- Branch: `claude/docs-dashboard-react-port-plan`: the plan for moving
-  the dashboard's remaining Hono pages (landing, server list, reminders,
-  Minecraft) and its bare address to `/app`, agreed with the owner
-  (`docs/plans/dashboard-pages-to-app.md`), in the roadmap's Next up as
-  item 5, with a Risks section for P0 and each port (PR #223). Docs
-  only.
-- Done: #221 (a cap of 20 Lodestone news posts a day per category), the
-  last change on `main`.
-- Next: P0 of that plan, the decision record with its threat model
-  (decision 0037), then P0b, a development hostname, then P1, the
-  style system. Track C's C-later (an
-  event cover image, the Create event form pre-filled) is still open.
-  The owner still tries maintenance events, the buttons and Automatic
-  live, and F2 waits on the follow-ups section being tried live.
-- Open questions: the free plan's number of Cloudflare Redirect Rules
-  (for P0); how login's error pages work once the Hono pages go (P2);
-  which `/collectionadmin` subcommands go dashboard-only; the order of
-  0035's six follow-ups; whether 20 a day is the right Lodestone cap.
+- Branch: `claude/docs-dashboard-pages-to-app-record`: P0 of
+  [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
+  decision 0038 (proposed) with its threat model: the remaining Hono
+  pages and the bare address move to `/app`, and P0b's development
+  hostname. Docs only; deploys nothing.
+- Done: #223 (the plan), the last change on `main`.
+- Next: the owner writes 0038's Why and accepts it (then 0009's and
+  0019's statuses say "superseded in part by 0038"). P0b and P1 change
+  no route and needn't wait for it; P0b first checks a second tunnel
+  asks for no payment details. Track C's C-later can go alongside.
+- Open questions: in 0038, no Cloudflare Access for the development
+  hostname, as Zero Trust's Free plan asks for payment details (the
+  owner may know a way round it); whether the Redirect Rule answers
+  while the bot is down (to try in P2); the order of 0035's
+  follow-ups; whether 20 Lodestone posts a day is the right cap.
