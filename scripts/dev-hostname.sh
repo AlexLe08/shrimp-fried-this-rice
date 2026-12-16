@@ -18,14 +18,21 @@ fail() {
 }
 
 # A value as the bot sees it: dotenv leaves a variable already in the
-# environment alone, and the last line of .env wins.
+# environment alone, and the last line of .env wins. Like dotenv, it allows
+# `export `, spaces around =, quotes, and a # comment after an unquoted value.
 setting() {
-	local name=$1
+	local name=$1 value
 	if [ -n "${!name:-}" ]; then
 		printf '%s' "${!name}"
-	else
-		sed -n "s/^$name=//p" .env | tail -n 1 | tr -d "\"'\r"
+		return
 	fi
+	value=$(sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$name[[:space:]]*=[[:space:]]*//p" .env | tail -n 1 | tr -d '\r')
+	case $value in
+	\"*) value=${value#\"} && value=${value%%\"*} ;;
+	\'*) value=${value#\'} && value=${value%%\'*} ;;
+	*) value=${value%%#*} && value=${value%"${value##*[![:space:]]}"} ;;
+	esac
+	printf '%s' "$value"
 }
 
 listening() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
@@ -57,8 +64,12 @@ prefix() {
 	awk -v p="[$1] " '{ print p $0; fflush() }'
 }
 bot= site= tunnel=
+# Once stopping, further signals are ignored: a second Ctrl-C would otherwise
+# end this script alone, leaving the bot logged in where Ctrl-C can't reach.
 stop() {
-	trap - EXIT INT TERM
+	trap - EXIT
+	trap '' INT TERM HUP
+	echo 'dev-hostname: stopping (the tunnel, the preview, then the bot)…' >&2
 	local pid
 	for pid in "$tunnel" "$site" "$bot"; do
 		[ -n "$pid" ] || continue
@@ -68,6 +79,7 @@ stop() {
 }
 trap stop EXIT
 trap 'exit 130' INT TERM
+trap 'exit 129' HUP
 
 waitFor() {
 	local name=$1 url=$2 pid=$3 seconds=$4
