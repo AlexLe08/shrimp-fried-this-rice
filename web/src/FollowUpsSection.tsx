@@ -6,11 +6,12 @@ import {
 	type FollowUpsChange,
 	type FollowUpsProblem,
 } from './followUps.ts';
+import { Button, Field, Notice, PageSection } from './ui.tsx';
 
 type Loaded =
 	{ state: 'loading' } | { state: 'problem'; problem: FollowUpsProblem } | { state: 'ready'; setting: FollowUps };
 
-type Notice = 'saved' | FollowUpsProblem;
+type Outcome = 'saved' | FollowUpsProblem;
 
 // The form's values: the channel's ID or '' for none chosen yet, the role's ID
 // or '' for no ping, and the days as typed.
@@ -87,11 +88,15 @@ function Status({ setting }: { setting: FollowUps }) {
 		});
 	return (
 		<>
-			{lines.map(({ text, problem }) => (
-				<p key={text} className={problem ? 'notice notice-problem' : undefined}>
-					{text}
-				</p>
-			))}
+			{lines.map(({ text, problem }) =>
+				problem ? (
+					<Notice key={text} kind="problem">
+						{text}
+					</Notice>
+				) : (
+					<p key={text}>{text}</p>
+				),
+			)}
 		</>
 	);
 }
@@ -108,7 +113,7 @@ export function FollowUpsSection({ guildId, fetchFn }: { guildId: string; fetchF
 	const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
 	const [form, setForm] = useState<Form>({ channelId: '', pingRoleId: NO_PING, days: '' });
 	const [saving, setSaving] = useState(false);
-	const [notice, setNotice] = useState<Notice | null>(null);
+	const [notice, setNotice] = useState<Outcome | null>(null);
 
 	const show = (setting: FollowUps) => {
 		setLoaded({ state: 'ready', setting });
@@ -160,14 +165,13 @@ export function FollowUpsSection({ guildId, fetchFn }: { guildId: string; fetchF
 	};
 
 	return (
-		<section aria-labelledby="follow-ups-heading">
-			<h2 id="follow-ups-heading">Trial member follow-ups</h2>
+		<PageSection headingId="follow-ups-heading" title="Trial member follow-ups">
 			<p>
 				Where <code>/recruit</code> posts when a trial member's follow-up is due, and who it pings. The same as{' '}
 				<code>/recruit config</code> in Discord.
 			</p>
 			{loaded.state === 'loading' && <p aria-live="polite">Loading your channels…</p>}
-			{loaded.state === 'problem' && <p className="notice notice-problem">{problemText(loaded.problem)}</p>}
+			{loaded.state === 'problem' && <Notice kind="problem">{problemText(loaded.problem)}</Notice>}
 			{loaded.state === 'ready' && (
 				<FollowUpsForm
 					setting={loaded.setting}
@@ -178,7 +182,7 @@ export function FollowUpsSection({ guildId, fetchFn }: { guildId: string; fetchF
 					onSubmit={(event) => void onSubmit(event)}
 				/>
 			)}
-		</section>
+		</PageSection>
 	);
 }
 
@@ -193,7 +197,7 @@ function FollowUpsForm({
 	setting: FollowUps;
 	form: Form;
 	saving: boolean;
-	notice: Notice | null;
+	notice: Outcome | null;
 	edit: (next: Partial<Form>) => void;
 	onSubmit: (event: FormEvent) => void;
 }) {
@@ -209,21 +213,22 @@ function FollowUpsForm({
 	return (
 		<form onSubmit={onSubmit}>
 			<Status setting={setting} />
-			<label>
-				Channel{' '}
-				<select value={form.channelId} onChange={(event) => edit({ channelId: event.target.value })}>
-					<option value="" disabled>
-						Choose a channel
-					</option>
-					{setting.channels.map((choice) => (
-						<option key={choice.id} value={choice.id}>
-							#{choice.name}
-							{choice.botCanPost ? '' : " (the bot can't post here)"}
+			<Field hint="Only text channels you can send messages in are listed.">
+				<label>
+					Channel{' '}
+					<select value={form.channelId} onChange={(event) => edit({ channelId: event.target.value })}>
+						<option value="" disabled>
+							Choose a channel
 						</option>
-					))}
-				</select>
-			</label>
-			<p className="hint">Only text channels you can send messages in are listed.</p>
+						{setting.channels.map((choice) => (
+							<option key={choice.id} value={choice.id}>
+								#{choice.name}
+								{choice.botCanPost ? '' : " (the bot can't post here)"}
+							</option>
+						))}
+					</select>
+				</label>
+			</Field>
 			<label>
 				Ping{' '}
 				<select value={form.pingRoleId} onChange={(event) => edit({ pingRoleId: event.target.value })}>
@@ -236,26 +241,25 @@ function FollowUpsForm({
 					))}
 				</select>
 			</label>
-			<label>
-				Days until a follow-up{' '}
-				<input
-					type="number"
-					min={setting.minDays}
-					max={setting.maxDays}
-					step={1}
-					value={form.days}
-					onChange={(event) => edit({ days: event.target.value })}
-				/>
-			</label>
-			<p className="hint">
-				For trial members added from now on, {setting.minDays} to {setting.maxDays} days.
-			</p>
-			<button type="submit" disabled={saving || form.channelId === '' || !daysValid || !changed}>
+			<Field hint={`For trial members added from now on, ${setting.minDays} to ${setting.maxDays} days.`}>
+				<label>
+					Days until a follow-up{' '}
+					<input
+						type="number"
+						min={setting.minDays}
+						max={setting.maxDays}
+						step={1}
+						value={form.days}
+						onChange={(event) => edit({ days: event.target.value })}
+					/>
+				</label>
+			</Field>
+			<Button type="submit" disabled={saving || form.channelId === '' || !daysValid || !changed}>
 				{saving ? 'Saving…' : 'Save follow-ups'}
-			</button>
+			</Button>
 			<div aria-live="polite">
-				{notice === 'saved' && <p className="notice notice-saved">Saved.</p>}
-				{notice !== null && notice !== 'saved' && <p className="notice notice-problem">{problemText(notice)}</p>}
+				{notice === 'saved' && <Notice kind="saved">Saved.</Notice>}
+				{notice !== null && notice !== 'saved' && <Notice kind="problem">{problemText(notice)}</Notice>}
 			</div>
 		</form>
 	);

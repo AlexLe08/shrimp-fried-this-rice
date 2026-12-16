@@ -8,6 +8,7 @@ import {
 } from './serverSettings.ts';
 import { CommandAccessSection } from './CommandAccessSection.tsx';
 import { NoticesChannelSection } from './NoticesChannelSection.tsx';
+import { Button, Field, Notice } from './ui.tsx';
 
 type Loaded =
 	| { state: 'loading' }
@@ -16,7 +17,7 @@ type Loaded =
 
 // `admins-changed`: refused as `admins-not-yours`, though they never could
 // change the admins, because someone who can did meanwhile.
-type Notice = 'saved' | 'admins-changed' | ServerSettingsProblem;
+type Outcome = 'saved' | 'admins-changed' | ServerSettingsProblem;
 
 type Tier = 'none' | 'moderator' | 'admin';
 
@@ -106,7 +107,7 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 		moderatorRoleIds: [],
 	});
 	const [saving, setSaving] = useState(false);
-	const [notice, setNotice] = useState<Notice | null>(null);
+	const [notice, setNotice] = useState<Outcome | null>(null);
 	// An effect's dependency, so "Try again" loads afresh without a reload.
 	const [attempt, setAttempt] = useState(0);
 
@@ -131,14 +132,14 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 	if (loaded.state === 'problem') {
 		const final = loaded.problem === 'signed-out' || loaded.problem === 'not-found';
 		return (
-			<section aria-live="polite" className="notice notice-problem">
+			<Notice as="section" kind="problem" aria-live="polite">
 				<p>{problemText(loaded.problem, 0)}</p>
 				{final ? (
 					<p>
 						<a href="/">Go to the dashboard</a>
 					</p>
 				) : (
-					<button
+					<Button
 						type="button"
 						onClick={() => {
 							setLoaded({ state: 'loading' });
@@ -146,9 +147,9 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 						}}
 					>
 						Try again
-					</button>
+					</Button>
 				)}
-			</section>
+			</Notice>
 		);
 	}
 
@@ -173,7 +174,7 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 		edit({ ...form, adminRoleIds, moderatorRoleIds });
 	};
 
-	const reload = async (notice: (fresh: ServerSettings) => Notice) => {
+	const reload = async (notice: (fresh: ServerSettings) => Outcome) => {
 		const fresh = await loadServerSettings(guildId, fetchFn);
 		if (fresh.ok) {
 			setLoaded({ state: 'ready', saved: fresh.settings });
@@ -221,17 +222,16 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 				)}
 				<fieldset disabled={saving || !canChangeAdmins}>
 					<legend>Manage Server</legend>
-					<label>
-						<input
-							type="checkbox"
-							checked={form.manageServerIsAdmin}
-							onChange={(event) => edit({ ...form, manageServerIsAdmin: event.target.checked })}
-						/>{' '}
-						Members with Manage Server are admins
-					</label>
-					<p className="hint">
-						Off unless you turn it on: Manage Server is often given for other bots or server tasks.
-					</p>
+					<Field hint="Off unless you turn it on: Manage Server is often given for other bots or server tasks.">
+						<label>
+							<input
+								type="checkbox"
+								checked={form.manageServerIsAdmin}
+								onChange={(event) => edit({ ...form, manageServerIsAdmin: event.target.checked })}
+							/>{' '}
+							Members with Manage Server are admins
+						</label>
+					</Field>
 				</fieldset>
 				<fieldset disabled={saving}>
 					<legend>
@@ -281,21 +281,21 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 						and roles an integration holds aren't offered.
 					</p>
 				</fieldset>
-				<button type="submit" disabled={saving || !changed}>
+				<Button type="submit" disabled={saving || !changed}>
 					{saving ? 'Saving…' : 'Save'}
-				</button>
+				</Button>
 				<div aria-live="polite">
 					{notice === 'saved' && (
-						<p className="notice notice-saved">Saved. Members see the change on the dashboard within 30 seconds.</p>
+						<Notice kind="saved">Saved. Members see the change on the dashboard within 30 seconds.</Notice>
 					)}
 					{notice === 'admins-changed' && (
-						<p className="notice notice-problem">
+						<Notice kind="problem">
 							Someone changed the admins since you opened this page. It shows them as they are now, with your changes to
 							the moderators kept: check them and save again.
-						</p>
+						</Notice>
 					)}
 					{notice !== null && notice !== 'saved' && notice !== 'admins-changed' && (
-						<p className="notice notice-problem">{problemText(notice, maxRoles)}</p>
+						<Notice kind="problem">{problemText(notice, maxRoles)}</Notice>
 					)}
 				</div>
 			</form>

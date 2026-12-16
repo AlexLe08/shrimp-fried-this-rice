@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
+import { Button, Field, Notice, PageSection } from './ui.tsx';
 import {
 	ANNOUNCEMENT_MODES,
 	announcementModeOf,
@@ -189,11 +190,15 @@ function statusLines(
 function Lines({ lines }: { lines: { text: string; problem: boolean }[] }) {
 	return (
 		<>
-			{lines.map(({ text, problem }) => (
-				<p key={text} className={problem ? 'notice notice-problem' : undefined}>
-					{text}
-				</p>
-			))}
+			{lines.map(({ text, problem }) =>
+				problem ? (
+					<Notice key={text} kind="problem">
+						{text}
+					</Notice>
+				) : (
+					<p key={text}>{text}</p>
+				),
+			)}
 		</>
 	);
 }
@@ -266,10 +271,9 @@ export function LodestoneSection({
 	if (status === 'not-found') return null;
 	if (!section) {
 		return status === 'signed-out' ? (
-			<section aria-labelledby="lodestone-heading">
-				<h2 id="lodestone-heading">Lodestone news</h2>
+			<PageSection headingId="lodestone-heading" title="Lodestone news">
 				<p>{LIVE_TEXT['signed-out']}</p>
-			</section>
+			</PageSection>
 		) : null;
 	}
 
@@ -395,15 +399,12 @@ export function LodestoneSection({
 
 	const saidFor = (about: About) => (
 		<div aria-live="polite">
-			{said?.about === about && (
-				<p className={said.problem ? 'notice notice-problem' : 'notice notice-saved'}>{said.text}</p>
-			)}
+			{said?.about === about && <Notice kind={said.problem ? 'problem' : 'saved'}>{said.text}</Notice>}
 		</div>
 	);
 
 	return (
-		<section aria-labelledby="lodestone-heading">
-			<h2 id="lodestone-heading">Lodestone news</h2>
+		<PageSection headingId="lodestone-heading" title="Lodestone news">
 			<p>
 				New posts from the Lodestone, Final Fantasy XIV's official news site, sent to the channels chosen here. The bot
 				reads them from Lodestone News every 10 minutes and sends only posts that appear after a category is turned on.
@@ -414,22 +415,21 @@ export function LodestoneSection({
 
 			{section.canEdit ? (
 				<form onSubmit={(event) => void saveRegion(event)}>
-					<label>
-						Region{' '}
-						<select
-							value={shownGeneral.locale}
-							onChange={(event) => setGeneral({ ...shownGeneral, locale: event.target.value })}
-						>
-							{section.locales.map((locale) => (
-								<option key={locale} value={locale}>
-									{REGIONS[locale] ?? locale}
-								</option>
-							))}
-						</select>
-					</label>
-					<p className="hint">
-						The language of every post. Changing it, each category receives only posts that appear from then on.
-					</p>
+					<Field hint="The language of every post. Changing it, each category receives only posts that appear from then on.">
+						<label>
+							Region{' '}
+							<select
+								value={shownGeneral.locale}
+								onChange={(event) => setGeneral({ ...shownGeneral, locale: event.target.value })}
+							>
+								{section.locales.map((locale) => (
+									<option key={locale} value={locale}>
+										{REGIONS[locale] ?? locale}
+									</option>
+								))}
+							</select>
+						</label>
+					</Field>
 					<label>
 						<input
 							type="checkbox"
@@ -438,9 +438,9 @@ export function LodestoneSection({
 						/>{' '}
 						Let the server's moderators see this section, read-only
 					</label>
-					<button type="submit" disabled={busy !== null || !generalChanged}>
+					<Button type="submit" disabled={busy !== null || !generalChanged}>
 						{busy === 'general' ? 'Saving…' : 'Save region'}
-					</button>
+					</Button>
 					{saidFor('general')}
 				</form>
 			) : (
@@ -499,13 +499,13 @@ export function LodestoneSection({
 										))}
 									</select>
 								</label>
-								<button type="submit" disabled={busy !== null || !changed || draft.channelId === KEEP}>
+								<Button type="submit" disabled={busy !== null || !changed || draft.channelId === KEEP}>
 									{busy === category ? 'Saving…' : `Save ${LABELS[category]}`}
-								</button>{' '}
+								</Button>{' '}
 								{subscription && (
-									<button type="button" disabled={busy !== null} onClick={() => test(category)}>
+									<Button type="button" disabled={busy !== null} onClick={() => test(category)}>
 										{busy === category ? 'Sending…' : 'Send a test post'}
-									</button>
+									</Button>
 								)}
 								{saidFor(category)}
 							</form>
@@ -594,13 +594,13 @@ export function LodestoneSection({
 						<p id="lodestone-events-hint" className="hint" aria-live="polite">
 							{eventsHint ?? ''}
 						</p>
-						<button
+						<Button
 							type="submit"
 							aria-describedby="lodestone-events-hint"
 							disabled={busy !== null || !eventsChanged || eventsHint !== null}
 						>
 							{busy === 'events' ? 'Saving…' : 'Save events'}
-						</button>
+						</Button>
 						{saidFor('events')}
 					</form>
 				) : (
@@ -684,9 +684,9 @@ export function LodestoneSection({
 								))}
 							</ul>
 						</fieldset>
-						<button type="submit" disabled={busy !== null || shownMode === savedMode}>
+						<Button type="submit" disabled={busy !== null || shownMode === savedMode}>
 							{busy === 'announcements' ? 'Saving…' : 'Save events from announcements'}
-						</button>
+						</Button>
 						{saidFor('announcements')}
 					</form>
 				) : (
@@ -704,6 +704,6 @@ export function LodestoneSection({
 					</p>
 				)}
 			</fieldset>
-		</section>
+		</PageSection>
 	);
 }

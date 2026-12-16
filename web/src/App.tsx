@@ -7,6 +7,7 @@ import { LodestoneSection } from './LodestoneSection.tsx';
 import { ServerSettingsPage } from './ServerSettingsPage.tsx';
 import { routeOf, type Route } from './routes.ts';
 import { ServerNav } from './ServerNav.tsx';
+import { Button } from './ui.tsx';
 import type { ServerPages } from './serverNav.ts';
 import { useBotStatus, type BotStatus } from './useBotStatus.ts';
 
@@ -120,9 +121,9 @@ export function App({ fetchFn, path = window.location.pathname }: { fetchFn?: ty
 				{status === 'updated' ? (
 					<p>
 						The dashboard was updated.{' '}
-						<button type="button" onClick={() => window.location.reload()}>
+						<Button type="button" onClick={() => window.location.reload()}>
 							Reload
-						</button>
+						</Button>
 					</p>
 				) : (
 					<p>{STATUS_TEXT[status]}</p>

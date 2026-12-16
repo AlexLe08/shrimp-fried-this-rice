@@ -190,7 +190,13 @@ Hono pages until then).
   Settings, Automations, FFXIV, Collections and the Catalog, with no
   change to what they do. Publishes the site only. May split in two
   (the properties and components with one page, then the other pages) if
-  it passes 600 lines.
+  it passes 600 lines. Split (2026-12-16): **P1a**, the properties, the
+  components (`web/src/ui.tsx`) and the Settings and FFXIV pages, which
+  share their sections' shape; **P1b**, Automations, Collections, a
+  collection and the Catalog, where the danger form gets its first
+  buttons (the delete and take-out confirmations). The section component
+  is `PageSection`, as `LodestoneSection.tsx` already names its data
+  `Section`.
 - **P2. The landing page, the server list and the bare address.**
   `GET /api/servers` (signed-in: the servers the user may open, as
   `/servers` lists them, each with its pages) and who is signed in;
