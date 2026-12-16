@@ -22,8 +22,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   event form pre-filled) is still open. The owner still tries
   maintenance events, the buttons and Automatic live, and F2 waits on
   the follow-ups section being tried live.
-- Open questions: whether the hostname should be `shrimp-dev` (the
-  owner's choice; `DEV_HOSTNAME` in `web/vite.config.ts`); whether the
+- Open questions: whether the
   preview should apply `_headers`' policy (P4's per-path image entry
   can't be tried there otherwise); the free plan's number of Cloudflare
   Redirect Rules (for P2); how login's error pages work once the Hono

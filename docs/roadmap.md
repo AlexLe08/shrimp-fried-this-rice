@@ -2153,8 +2153,8 @@ Later item), not a follow-up.
   starting the bot, the preview and the tunnel in order, stopping the
   tunnel first (the owner's ask, another). Tried locally against a
   stub bot (the host check's 403, the proxied `Origin`, cookies and
-  `CF-Connecting-IP`, a live stream unbuffered); the tunnel itself
-  waits on the owner's setup. `vite preview` doesn't apply `_headers`.
+  `CF-Connecting-IP`, a live stream unbuffered); the owner set the
+  tunnel up and signed in through it on 2026-12-16. `vite preview` doesn't apply `_headers`.
 
 ## Next up
 
