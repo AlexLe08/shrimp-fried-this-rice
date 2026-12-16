@@ -1,0 +1,318 @@
+# Plan: the dashboard's remaining pages, and its bare address, in `/app`
+
+The owner's ask (2026-12-15): the dashboard's early pages (reminders, the
+Minecraft pages) don't use the React site at `/app`, its styling or its
+server sidebar, as Settings, Automations, FFXIV and Collections do.
+Move them there, onto one styling structure, and move the dashboard's
+bare address to React with them, which
+[decision 0019](../decisions/0019-dashboard-pages-in-react-at-app.md)
+left for later ("in a record of its own").
+
+This plan comes after D2a and B8 in
+[Track D](minecraft-ff14-features.md#track-d-web-dashboard). It doesn't
+add features: each page does what it does today. Editing reminders (D2)
+and live updates come after it.
+
+## The owner's calls (2026-12-15)
+
+- **A small style system first** (option b of three: keep `app.css` as
+  it is, a hand-written style system, or a CSS library such as
+  Tailwind). CSS custom properties for colours and spacing, and a few
+  shared components (a button, a notice, a section), applied to the
+  pages already in `/app` before any page moves, so every ported page is
+  built on them. No CSS library.
+- **Reminders move read-only.** Editing them on the dashboard is a
+  feature of its own, after this plan, not part of it.
+- **Pages move as they are**, loading their data when they open. Live
+  updates (the Minecraft server's state, the reminders' status) come
+  afterwards, over decision 0020's streams.
+- **Old addresses go, with no redirects.** Each page's `/servers/...`
+  route is deleted in the PR that moves it, as the bot is pre-release and
+  has no real users yet. Anything that links an old address changes in
+  that same PR: the bot's own links (the in-game `!link` answers,
+  `/servers`' links) and the site's (`ServerNav`'s "All your servers",
+  the "Go to your servers" links on the Automations, Collection and
+  Collections pages, and the `/app` home page's link to `/`).
+- **Folded in from the roadmap's Later list:** removing
+  `collectionSettings` from `GET /api/servers/<id>` (always false since
+  decision 0029), and naming members on a bridge's links page through
+  `core/memberNames.ts`, as the collections page does. The other Later
+  items stay there.
+- **A development hostname first** (2026-12-15, after reading the
+  plan's risks), so each port is tried before it reaches production:
+  P0b below, from the roadmap's Later list.
+- **The few minutes without a page after each port's deploy are
+  accepted** (2026-12-15), rather than two PRs per page (see Risks).
+- **Skins stay out of this plan.** Some users can't get their skin from
+  mc-heads.net; the owner wants mcskin.me as a fallback, for both the
+  dashboard's previews and the webhook avatars in Discord, not as a
+  replacement. That's its own change, later (see After this plan), so
+  this plan's pages keep mc-heads.net.
+
+## What moves
+
+The Hono pages today (`src/dashboard/pages.ts`, routes in
+`src/dashboard/app.ts`), with no scripts and no styles, as their
+Content-Security-Policy forbids both:
+
+| Today | Level | In `/app` |
+|---|---|---|
+| `GET /`: the landing page, Login, Log out | public | `/app` (signed out: Login; signed in: the server list) |
+| `GET /servers`: the servers the user may open | signed-in | `/app` |
+| `GET /servers/:id`: the server's reminders, read-only | admin | `/app/servers/:id/reminders` |
+| `GET /servers/:id/minecraft`: the bridges, each server's state | admin | `/app/servers/:id/minecraft` |
+| `GET`/`POST …/minecraft/new`: pairing, the config shown once | admin | `/app/servers/:id/minecraft/new` |
+| `GET`/`POST …/bridges/:bridgeId`: a bridge's settings, post kinds, down mark | admin | `/app/servers/:id/minecraft/bridges/:bridgeId` |
+| `POST …/bridges/:bridgeId/pictures`: players' pictures | admin | a section of the bridge's page |
+| `POST …/bridges/:bridgeId/links/remove`: members' links | admin | a section of the bridge's page |
+| `GET`/`POST …/bridges/:bridgeId/regenerate`: a new config, shown once | admin | `…/bridges/:bridgeId/regenerate` |
+| `GET`/`POST …/bridges/:bridgeId/remove` | admin | `…/bridges/:bridgeId/remove` |
+| `GET …/minecraft/accounts` and its `code`, `unlink` and `picture` posts: My Minecraft accounts | member | `/app/servers/:id/minecraft/accounts` |
+
+What stays on the bot: `GET /`, as a redirect to `/app` (below), `/health`, `/pictures/generated/:file`, `/login`,
+`/auth/callback`, `POST /logout`, the Minecraft helpers' sealed routes
+under `/minecraft/`, and every `/api/` route.
+
+Each page's data becomes JSON under `/api/servers/:guildId/…`, listed in
+`ROUTE_ACCESS` at the level its page has today, behind the same guard,
+answering in JSON (decision 0019). Writes go through the one `Origin`
+check on `/api/`, and a route that changes something checks the member
+afresh (decision 0012), as the form routes do now.
+
+## Things to settle in the decision record (P0)
+
+Decision 0037 asks for a threat model before the first code PR, as this
+adds `/api/` routes and changes `/app`'s headers. To cover:
+
+- **Images on `/app`.** Its `_headers` allow `img-src 'self'` only. My
+  Minecraft accounts shows members' Discord pictures
+  (`cdn.discordapp.com`) and, once asked, skin previews from
+  mc-heads.net. `_headers` is one static policy, not set per page as the
+  bot does now, so mc-heads.net would be allowed on every `/app` page;
+  the page keeps the owner's call of 2026-11-30 by not rendering a skin
+  preview until the member asks for previews. The record weighs that
+  against a narrower `_headers` entry for the accounts path alone.
+- **Secrets shown once.** Pairing and regenerating answer with the
+  helper's config, secret included. Today that's in the HTML response,
+  behind a one-time form token (`dashboard/formTokens.ts`) so a reload or
+  a double click can't pair twice. As JSON: the page fetches a token,
+  sends it with the POST, and the bot uses it up before pairing, so the
+  guarantee stays on the server, not on a disabled button. The answer
+  carries `Cache-Control: no-store`, as every bot response does.
+- **One-time code pages.** My Minecraft accounts' Get a code redirects
+  to a one-time id today, so a refresh can't show it again. As JSON, the
+  code is in the POST's answer only, held in the page's memory.
+- **The server list's route.** `GET /api/servers` is signed-in and not
+  under `:guildId`, so neither guard covers it today (`/servers` and
+  `/api/servers/:guildId/*` each have their own registration): it needs
+  its own session check answering 401 in JSON. Each load asks Discord
+  for the user's rights in every server the bot shares with them
+  (`serversWithRights`, as `/servers` does), under the per-account page
+  limit and decision 0012's 30 s answers.
+- **Log out.** `POST /logout` is a form post checked by Hono's CSRF
+  middleware. From `/app` it stays a form post to the bot (`form-action
+  'self'` allows it), not an `/api/` route, so that check stays (or
+  moves to the `/api/` `Origin` check's rule), and P10 says which.
+- **The bot's message pages.** `messagePage` answers more than login's
+  errors (login not set up, a refused callback): a 429 from the rate
+  limits on any path outside `/api/`, `/login` and `/auth/callback`
+  included; a 413 from the body limit; the 404 for a path outside
+  `/api/`; and "Pairing unavailable". Either the bot keeps one minimal
+  message page for these, or sends the browser to `/app` with a reason
+  the page shows (which a 429 or 413 can't do as a redirect). To decide
+  with P2; P10 removes `pages.ts` only once each has its answer.
+- **The bare address** (below).
+
+The record also names its limits and a **Revisit when** line (decision
+0037): the bare address's redirect lives in Cloudflare's settings, not
+the repository, and `/app` loads while the bot is down but its data
+doesn't.
+
+## The bare address
+
+Weighed with the owner (2026-12-15):
+
+| Option | `/` while the bot is down | Cost |
+|---|---|---|
+| **A Cloudflare Redirect Rule, `/` to `/app`, and Hono's `GET /` redirecting too** | Works: the rule answers at Cloudflare's edge | The rule is set by hand in Cloudflare, once, like the Worker's token; the free plan's number of rules is to check in the record |
+| Hono's `GET /` redirecting alone | Down with the bot | None |
+| The Worker serving the app at `/` | Works | With `assets.base_path` `/app`, `/` isn't under it, so it needs Worker code (counted against the free plan's daily requests) or a `/*` route excluding every bot path by hand |
+
+The first, with Hono's redirect kept so a missing rule still works.
+After login, `/auth/callback` sends the user to `/app`, not `/`.
+
+## The series
+
+Each is one PR that ships on its own and can be tried live, under
+decision 0037's 600 lines of production code. Each moving PR adds the
+page's JSON route and its React page, deletes the Hono route and page,
+deletes or moves their tests (the PR says which), and adds the page to
+`web/src/routes.ts` and the sidebar's links (`ServerNav`, which links the
+Hono pages until then).
+
+- **P0. The decision record.** Docs only. The threat model above; supersedes 0019 in part (the bare
+  address, and today's pages staying Hono pages) and 0009 in part (pages
+  through Hono's `html` helper). It also covers P0b's hostname: what it
+  exposes and who can reach it.
+- **P0b. A development hostname**, before anything changes on the
+  dashboard. A second name under `alexle.dev`, with its own Cloudflare
+  Tunnel to the owner's machine running the local-dev application's bot
+  and the site, so a branch can be tried end to end (sign-in, `/app`,
+  live updates through Cloudflare, a phone) before it merges. Mostly the
+  owner's setup in Cloudflare and the Developer Portal, written up as
+  steps, with a small change to `web/vite.config.ts` if the site is
+  served through Vite. To settle in it:
+  - **The name.** One level under `alexle.dev` (such as
+    `shrimp-dev.alexle.dev`), as Cloudflare's free certificate covers
+    `alexle.dev` and `*.alexle.dev` only, not a name under
+    `shrimp-fried-rice.alexle.dev` (to check).
+  - **How `/app` is served there.** Leaning: the tunnel points at Vite
+    (`npm --prefix web run dev`, or `preview` for the built files),
+    which passes the bot's paths on to the local bot, as it already
+    does for `/health` and `/api`, widened to `/login`, `/auth/`,
+    `/logout`, `/minecraft/` and `/`. One origin, as in production, and
+    no second Worker or publish from a branch (agents never run
+    `wrangler deploy`). Vite needs the name in `server.allowedHosts`.
+  - **Who can reach it.** A development server reachable from the
+    internet is a target (Vite's dev server has had file-reading
+    vulnerabilities), so it runs only while the owner is testing, and,
+    if it asks for no payment method (to check, as CLAUDE.md allows
+    none), Cloudflare Access in front of it, letting in the owner alone.
+  - **Sign-in.** The local-dev application's OAuth2 redirect gains the
+    name's `/auth/callback`, and the local `.env`'s `DASHBOARD_URL`
+    becomes the name while testing.
+- **P1. The style system.** CSS custom properties (colours, light and
+  dark, spacing, type sizes) and shared components for what every page
+  repeats: a button (and its danger form), a notice (saved, problem), a
+  section with its heading, a form field with its hint. Applied to
+  Settings, Automations, FFXIV, Collections and the Catalog, with no
+  change to what they do. Publishes the site only. May split in two
+  (the properties and components with one page, then the other pages) if
+  it passes 600 lines.
+- **P2. The landing page, the server list and the bare address.**
+  `GET /api/servers` (signed-in: the servers the user may open, as
+  `/servers` lists them, each with its pages) and who is signed in;
+  `/app` shows Login when signed out, the server list when signed in,
+  and Log out. Hono's `/` and `/servers` go (`/` redirecting to `/app`),
+  the site's links to `/servers` and `/` point to `/app`, and the owner
+  adds the Redirect Rule. Restarts the bot and publishes
+  the site.
+- **P3. Reminders**, read-only: `GET /api/servers/:id/reminders`, the
+  master switch and each reminder as the page shows them now, from
+  `reminders/reminderState.ts`, so the page and `/reminder status` still
+  agree. Times are worked out in the browser.
+- **P4. My Minecraft accounts**: the member's links, Unlink, Get a code,
+  and choosing a linked name's picture with its previews. The in-game
+  `!link` answers' address (`src/minecraft/helperRoutes.ts`) changes to
+  the new page in the same PR. May split in two (links and codes, then
+  pictures) if it passes 600 lines.
+- **P5. The Minecraft list**: the bridges, their channels, whether chat
+  reaches the game, and each server's state from `HelperHub.stateOf`.
+- **P6. Pairing**, with the one-time token and the config shown once.
+- **P7. A bridge's settings**: name, prefix, colour, default picture,
+  the post kinds and the down mark, saved as today
+  (`checkSettingsChange`) and queued to a connected helper.
+- **P8. Players' pictures and members' links** on the bridge's page,
+  links named through `core/memberNames.ts`. May be two PRs.
+- **P9. Regenerate and remove**, each a confirmation page, regenerating
+  with its one-time token and the config shown once, and naming any old
+  webhook Discord kept.
+- **P10. Cleanup**: `pages.ts` (or all of it but the minimal message
+  page, if P2 kept one), `formTokens.ts` (unless P6 and P9 keep it for
+  the API's tokens), the form CSRF middleware narrowed to `/logout` (or
+  its check moved to the `/api/` `Origin` rule, as P0 decides), the
+  per-page Content-Security-Policy code, and
+  `collectionSettings` in `GET /api/servers/<id>`; their tests with
+  them. `AGENTS.md`'s architecture rules (the pages under
+  `/servers/:guildId`, `ROUTE_ACCESS`'s levels), the README's dashboard
+  section, and 0009's and 0019's statuses.
+
+Each PR's Deploys line says whether it restarts the bot, publishes the
+site, or both. A PR that adds a route and the page that calls it does
+both; the site may meet the old bot for a few minutes either way
+(decision 0019), so a page shows a missing route as "the bot isn't
+reachable" or "reload", as the others do.
+
+## Risks
+
+Noticed while planning (2026-12-15), for P0 and each port to take into
+account. Those marked P0 go in the record's threat model or
+Consequences.
+
+- **A page missing for a few minutes after each port's deploy.** With
+  no redirects, a PR deletes the Hono route and adds the React page
+  together, and the deploy restarts the bot before it publishes the site
+  (decision 0019), so between the two the old address answers 404 and
+  the new page isn't there yet. If the publish fails, the feature has no
+  page until it's fixed. Shipping the page first and deleting the Hono
+  route in a second PR would close the gap at the cost of two deploys
+  per page (decision 0037), so the plan accepts it while the bot is
+  pre-release (the owner's call, 2026-12-15), and each PR's Deploys line
+  says so. (P0)
+- **JSON can say more than a page showed.** A Hono page rendered only
+  what it displayed; a bridge's row also holds its webhook URLs and
+  tokens and the keys derived from the pairing secret. Each new route
+  builds its answer field by field, never by passing a storage row
+  through, and its tests check that no token, key or webhook URL is in
+  any answer but the config shown once. (P0)
+- **Rules pinned by the page tests.** The Hono pages' tests hold rules
+  that must survive the move: a refusal names a channel only from the
+  member's own choices, never one they can't see; the hidden `posts`
+  field keeps a saved choice from a form loaded before the switches;
+  skin previews load only once asked for. Each port moves those cases
+  to its route's and page's tests, and its PR lists them, rather than
+  deleting them with the page.
+- **More requests per page.** An `/app` page asks for the sidebar's
+  summary and its own data, and P2's list for the servers, where a Hono
+  page was one request. Against the 30 signed-in requests a minute per
+  account and the 60 per visitor, each port counts its page's requests
+  and says so in its PR; a page making more than three on load is a
+  reason to fold its reads together.
+- **P1 changes how every `/app` page looks, with no visual tests.** Its
+  PR lists the pages to look at, in both colour schemes and on a phone,
+  and the owner looks at them on the development hostname before it
+  merges.
+- **Every step first tried on production.** Removed by P0b, the
+  development hostname, which the owner put first (2026-12-15). Until it
+  exists, nothing changes on the dashboard; after, each PR says what was
+  tried there and what wasn't (what only production has: Cloudflare's
+  Redirect Rule, the deploy itself).
+- **The bare address's rule must match `/` alone.** A rule that also
+  caught `/login`, `/auth/callback` or `/minecraft/` would break sign-in
+  or the helpers. P2's setup steps give the exact expression, the
+  owner checks `/login` and `/health` after adding it, and P0 checks
+  how many rules the free plan allows. (P0)
+- **P0 waits on the owner's Why.** The record is drafted with its Why
+  as `TODO(Alex)` (AGENTS.md); P0b and P1, which change no route,
+  needn't wait for it, but P2 onwards follow the accepted record.
+
+## After this plan
+
+- **Editing reminders** (D2): create, edit, toggle, snooze, delete and
+  the master switch on the reminders page, calling the same functions
+  the commands do. A feature of its own, planned after P3 is live.
+- **Live updates** for the Minecraft page (the server's state) and the
+  reminders page (their status), over decision 0020's streams.
+- **mcskin.me as a fallback for skins** (the owner, 2026-12-15), in both
+  places a skin is shown:
+  - On the dashboard, the browser loads the picture, so a preview that
+    fails from mc-heads.net can switch to mcskin.me
+    (`https://api.mcskin.me/face/<player>`). `/app`'s `img-src` gains
+    `api.mcskin.me`.
+  - In Discord, a webhook's avatar is fetched by Discord, which shows
+    its default avatar when that fails and tells nobody. So the bot (for
+    linked players, `minecraft/linkedPictures.ts`) and the helper
+    (`minecraft/bridge/avatars.ts`) would check mc-heads.net first, once
+    per player with a short timeout, remember the answer, and send
+    mcskin.me's address when it failed: a new outbound request from both.
+  - To find out first: why mc-heads.net fails for those users (an
+    offline-mode server or an unusual name would fail on both), whether
+    Discord can fetch from `api.mcskin.me` (crafatar blocked Discord's
+    fetchers), whether it takes a UUID with dashes (its docs show one
+    without), and that it answers with Steve's skin, not an error, when
+    Mojang is unreachable. Read from mcskin.me's docs on 2026-12-15: no
+    API key, PNG, `?size=` 8 to 512, `Cache-Control: max-age=300`, MIT,
+    run by one GitHub account (`tinybrickboy/mcskin-api`), self-hostable,
+    no stated rate limits or terms.
+  - A third-party source, so its own threat-model record (decision
+    0037), and the helper's side needs every host to update `mcbridge`.

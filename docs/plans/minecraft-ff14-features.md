@@ -947,6 +947,8 @@ One rule, in the conventions below: **command files stay thin.** Validation, per
 - **D2. Editing**: reminders, Lodestone subscriptions and modes, collection catalog and entries. It starts with [D2a](#d2a-server-settings), a server settings page every feature reads, then the collections' moderator actions as [B8](#b8-moderators-actions-on-the-dashboard) (the owner's calls, 2026-12-07).
 - **D3. Minecraft**: two-way chat and linking ([A8](#discord-to-minecraft-chat-a8), A8d to A8i): the helper's endpoint, pairing, bridge settings, My Minecraft accounts. The bridge then reports to the bot, which gives the status and recent events page.
 
+- **The remaining Hono pages, and the bare address, move to `/app`** (the owner's ask, 2026-12-15), planned in [`dashboard-pages-to-app.md`](dashboard-pages-to-app.md), before editing reminders.
+
 Security work (CSRF protection, session expiry, rate limiting) belongs in D1, not after.
 
 ### D2a. Server settings
