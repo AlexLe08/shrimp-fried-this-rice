@@ -485,7 +485,7 @@ The tunnel is a locally managed one, made with `cloudflared` on your machine rat
 
 ### One-time setup
 
-1. **Install `cloudflared`** with [mise](https://mise.jdx.dev), for this project only: the repository's `mise.toml` pins its version. In the main checkout, run `mise trust` (once per directory: mise won't read a project's `mise.toml` until you have), then `mise install`. mise downloads Cloudflare's release from GitHub and checks it against the checksum GitHub lists for that file. With mise activated in your shell, `cloudflared` runs inside the project. Outside it, mise's shim refuses with "No version is set". Each worktree is a new directory, so it needs its own `mise trust`; the installed binary is shared, so no new download. To update, change the version in `mise.toml` in a PR, then run `mise install`.
+1. **Install `cloudflared`** with [mise](https://mise.jdx.dev), for this project only: the repository's `mise.toml` pins its version. In the main checkout, run `mise install` (if mise asks you to trust the file first, `mise trust`). mise downloads Cloudflare's release from GitHub and checks it against the checksum GitHub lists for that file. With mise activated in your shell, `cloudflared` runs inside the project. Outside it, mise's shim refuses with "No version is set". Worktrees read the same file and share the installed binary, so no new download. To update, change the version in `mise.toml` in a PR, then run `mise install`.
 2. **Log in:** `cloudflared tunnel login` opens a browser. Choose `alexle.dev`. It writes `~/.cloudflared/cert.pem`, which can create and delete tunnels and DNS records for the zone, so treat it like a password. It's needed to create and delete the tunnel and route its name, not to run it. You can delete it after step 4 and log in again when you next need it.
 3. **Create the tunnel:** `cloudflared tunnel create shrimp-dev`. Note the tunnel's UUID and the credentials file it names (`~/.cloudflared/<UUID>.json`). That file authenticates the tunnel: anyone with it can answer for the hostname, so it's a secret like `.env`, kept outside the repository. Then `cloudflared tunnel list` shows it.
 4. **Point the name at it:** `cloudflared tunnel route dns shrimp-dev shrimp-dev.alexle.dev`. This adds a CNAME to `<UUID>.cfargotunnel.com` in the zone's DNS. The name is one level under `alexle.dev`, which Universal SSL's certificate covers (a deeper name wouldn't get one). To use another name, change `DEV_HOSTNAME` in `web/vite.config.ts` too.
@@ -506,7 +506,7 @@ The tunnel is a locally managed one, made with `cloudflared` on your machine rat
 ### Each time you try a branch
 
 1. **Point login at the hostname.** In the main checkout's `.env`, set `DASHBOARD_URL=https://shrimp-dev.alexle.dev`, then copy `.env` into the branch's worktree: `scripts/setup-worktree.sh` copied it once, when the worktree was made. With `DASHBOARD_PORT` and `DISCORD_CLIENT_SECRET` set as in the README's Local Setup, login works only on the address `DASHBOARD_URL` names. Set it back to `http://127.0.0.1:8787` for plain local work.
-2. **In the branch's worktree** (after `mise trust` there, step 1 above), **start three things**, each in its own terminal:
+2. **In the branch's worktree, start three things**, each in its own terminal:
 
    ```bash
    npm run dev                       # the local-dev bot (its token, never production's)
