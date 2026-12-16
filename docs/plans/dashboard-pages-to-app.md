@@ -196,7 +196,10 @@ Hono pages until then).
   collection and the Catalog, where the danger form gets its first
   buttons (the delete and take-out confirmations). The section component
   is `PageSection`, as `LodestoneSection.tsx` already names its data
-  `Section`.
+  `Section`. P1a comes to about 620 changed lines of production code:
+  most of `app.css`'s are literal values swapped for the properties one
+  for one, and the properties without the components (or the reverse)
+  wouldn't be useful on their own.
 - **P2. The landing page, the server list and the bare address.**
   `GET /api/servers` (signed-in: the servers the user may open, as
   `/servers` lists them, each with its pages) and who is signed in;

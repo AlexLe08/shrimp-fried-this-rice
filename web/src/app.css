@@ -110,6 +110,12 @@ button.button-danger:hover:not(:disabled) {
 	filter: brightness(1.1);
 }
 
+/* A grid's Edit buttons keep its columns narrow. */
+td button,
+th button {
+	padding: 0 var(--space-2);
+}
+
 button:disabled {
 	opacity: 0.55;
 	cursor: not-allowed;
@@ -129,9 +135,12 @@ input[type='radio'] {
 	accent-color: var(--color-accent);
 }
 
-/* A form's controls one under the other, rather than run together on a line. */
-form > label,
-fieldset > label {
+/*
+ * A form's controls one under the other, rather than run together on a line:
+ * within a PageSection, so only pages moved onto the components (P1b moves the rest).
+ */
+.section form > label,
+.section fieldset > label {
 	display: block;
 	margin: var(--space-2) 0;
 }
