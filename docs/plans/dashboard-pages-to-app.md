@@ -28,8 +28,11 @@ and live updates come after it.
   afterwards, over decision 0020's streams.
 - **Old addresses go, with no redirects.** Each page's `/servers/...`
   route is deleted in the PR that moves it, as the bot is pre-release and
-  has no real users yet. Anything the bot itself links (the in-game
-  `!link` answers, `/servers`' own links) changes in that same PR.
+  has no real users yet. Anything that links an old address changes in
+  that same PR: the bot's own links (the in-game `!link` answers,
+  `/servers`' links) and the site's (`ServerNav`'s "All your servers",
+  the "Go to your servers" links on the Automations, Collection and
+  Collections pages, and the `/app` home page's link to `/`).
 - **Folded in from the roadmap's Later list:** removing
   `collectionSettings` from `GET /api/servers/<id>` (always false since
   decision 0029), and naming members on a bridge's links page through
@@ -61,7 +64,7 @@ Content-Security-Policy forbids both:
 | `GET`/`POST …/bridges/:bridgeId/remove` | admin | `…/bridges/:bridgeId/remove` |
 | `GET …/minecraft/accounts` and its `code`, `unlink` and `picture` posts: My Minecraft accounts | member | `/app/servers/:id/minecraft/accounts` |
 
-What stays on the bot: `/health`, `/pictures/generated/:file`, `/login`,
+What stays on the bot: `GET /`, as a redirect to `/app` (below), `/health`, `/pictures/generated/:file`, `/login`,
 `/auth/callback`, `POST /logout`, the Minecraft helpers' sealed routes
 under `/minecraft/`, and every `/api/` route.
 
@@ -94,13 +97,25 @@ adds `/api/` routes and changes `/app`'s headers. To cover:
 - **One-time code pages.** My Minecraft accounts' Get a code redirects
   to a one-time id today, so a refresh can't show it again. As JSON, the
   code is in the POST's answer only, held in the page's memory.
+- **The server list's route.** `GET /api/servers` is signed-in and not
+  under `:guildId`, so neither guard covers it today (`/servers` and
+  `/api/servers/:guildId/*` each have their own registration): it needs
+  its own session check answering 401 in JSON. Each load asks Discord
+  for the user's rights in every server the bot shares with them
+  (`serversWithRights`, as `/servers` does), under the per-account page
+  limit and decision 0012's 30 s answers.
 - **Log out.** `POST /logout` is a form post checked by Hono's CSRF
   middleware. From `/app` it stays a form post to the bot (`form-action
-  'self'` allows it), not an `/api/` route.
-- **Login's error pages** (login not set up, a refused callback) are
-  Hono pages today. Either the bot keeps one minimal message page for
-  them, or redirects to `/app` with a reason the page shows. To decide
-  with P2.
+  'self'` allows it), not an `/api/` route, so that check stays (or
+  moves to the `/api/` `Origin` check's rule), and P10 says which.
+- **The bot's message pages.** `messagePage` answers more than login's
+  errors (login not set up, a refused callback): a 429 from the rate
+  limits on any path outside `/api/`, `/login` and `/auth/callback`
+  included; a 413 from the body limit; the 404 for a path outside
+  `/api/`; and "Pairing unavailable". Either the bot keeps one minimal
+  message page for these, or sends the browser to `/app` with a reason
+  the page shows (which a 429 or 413 can't do as a redirect). To decide
+  with P2; P10 removes `pages.ts` only once each has its answer.
 - **The bare address** (below).
 
 The record also names its limits and a **Revisit when** line (decision
@@ -130,8 +145,7 @@ deletes or moves their tests (the PR says which), and adds the page to
 `web/src/routes.ts` and the sidebar's links (`ServerNav`, which links the
 Hono pages until then).
 
-- **P0. The decision record, and this plan's place in the roadmap.**
-  Docs only. The threat model above; supersedes 0019 in part (the bare
+- **P0. The decision record.** Docs only. The threat model above; supersedes 0019 in part (the bare
   address, and today's pages staying Hono pages) and 0009 in part (pages
   through Hono's `html` helper).
 - **P1. The style system.** CSS custom properties (colours, light and
@@ -139,13 +153,16 @@ Hono pages until then).
   repeats: a button (and its danger form), a notice (saved, problem), a
   section with its heading, a form field with its hint. Applied to
   Settings, Automations, FFXIV, Collections and the Catalog, with no
-  change to what they do. Publishes the site only.
+  change to what they do. Publishes the site only. May split in two
+  (the properties and components with one page, then the other pages) if
+  it passes 600 lines.
 - **P2. The landing page, the server list and the bare address.**
   `GET /api/servers` (signed-in: the servers the user may open, as
   `/servers` lists them, each with its pages) and who is signed in;
   `/app` shows Login when signed out, the server list when signed in,
   and Log out. Hono's `/` and `/servers` go (`/` redirecting to `/app`),
-  and the owner adds the Redirect Rule. Restarts the bot and publishes
+  the site's links to `/servers` and `/` point to `/app`, and the owner
+  adds the Redirect Rule. Restarts the bot and publishes
   the site.
 - **P3. Reminders**, read-only: `GET /api/servers/:id/reminders`, the
   master switch and each reminder as the page shows them now, from
@@ -167,9 +184,11 @@ Hono pages until then).
 - **P9. Regenerate and remove**, each a confirmation page, regenerating
   with its one-time token and the config shown once, and naming any old
   webhook Discord kept.
-- **P10. Cleanup**: `pages.ts`, `formTokens.ts` (unless P6 and P9 keep
-  it for the API's tokens), the form CSRF middleware if nothing posts a
-  form but `/logout`, the per-page Content-Security-Policy code, and
+- **P10. Cleanup**: `pages.ts` (or all of it but the minimal message
+  page, if P2 kept one), `formTokens.ts` (unless P6 and P9 keep it for
+  the API's tokens), the form CSRF middleware narrowed to `/logout` (or
+  its check moved to the `/api/` `Origin` rule, as P0 decides), the
+  per-page Content-Security-Policy code, and
   `collectionSettings` in `GET /api/servers/<id>`; their tests with
   them. `AGENTS.md`'s architecture rules (the pages under
   `/servers/:guildId`, `ROUTE_ACCESS`'s levels), the README's dashboard

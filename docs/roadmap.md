@@ -2145,7 +2145,7 @@ Items 1 to 4 are designed in
 [`plans/minecraft-ff14-features.md`](plans/minecraft-ff14-features.md),
 which has their PR order (its "Suggested pull request order"), the inputs
 to ask the owner for, and which facts are still unverified. The owner put
-them ahead of items 5 and 6.
+them ahead of items 6 and 7.
 
 1. **Minecraft bridge, what's left** ([Track A](plans/minecraft-ff14-features.md#track-a-minecraft-bridge)).
    The first version, crash reports and player avatars are done and tested
@@ -2294,7 +2294,9 @@ them ahead of items 5 and 6.
    first, and `/` goes to `/app`. Pages move as they are, with no
    redirects from the old addresses; editing reminders and live updates
    come after. Its PR order is P0 to P10, P0 the decision record with
-   its threat model (decision 0037).
+   its threat model (decision 0037). The owner asked to start it on
+   2026-12-15: what's left of items 1 to 4 is mostly the owner trying
+   things live, F2 and Track C's C-later, which can go alongside.
 6. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),
