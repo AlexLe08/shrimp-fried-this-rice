@@ -97,7 +97,7 @@ Slash commands are registered **globally** (via `deploycommands`), so they're av
    ```
    > ⚠️ Never commit `.env` to version control. It's already listed in `.gitignore`.
 
-   Optionally, `DASHBOARD_PORT=8787` (any free port) starts the dashboard, on `http://127.0.0.1:8787` only; `/health` answers `ok`. Without it the dashboard is off. To log in to it locally, also set `DISCORD_CLIENT_SECRET` (the dev application's, from the Developer Portal's OAuth2 page) and `DASHBOARD_URL=http://127.0.0.1:8787`, and add `http://127.0.0.1:8787/auth/callback` to that page's Redirects.
+   Optionally, `DASHBOARD_PORT=8787` (any free port) starts the dashboard, on `http://127.0.0.1:8787` only; `/health` answers `ok`. Without it the dashboard is off. To log in to it locally, also set `DISCORD_CLIENT_SECRET` (the dev application's, from the Developer Portal's OAuth2 page) and `DASHBOARD_URL=http://127.0.0.1:8787`, and add `http://127.0.0.1:8787/auth/callback` to that page's Redirects. To try a branch's dashboard through Cloudflare, on a phone say, the development hostname (`https://shrimp-dev.alexle.dev`) is set up in [`ORACLE_CLOUD_DEPLOYMENT.md`](ORACLE_CLOUD_DEPLOYMENT.md), section 15.
 
 4. **Register slash commands**
    ```bash
@@ -460,7 +460,8 @@ web/                      # the dashboard's /app site (decision 0019): its own p
   test/                   # Vitest in jsdom, with Testing Library
   public/_headers         # Cloudflare's headers for /app: the CSP (nothing inline, everything from the dashboard's origin)
   wrangler.jsonc          # the Worker: its routes /app and /app/*, base_path /app, the single-page-application fallback
-  vite.config.ts          # base /app/, the dev server's proxy to a local bot, and the tests' jsdom
+  vite.config.ts          # base /app/, the proxy to a local bot, the preview server for the development hostname, and the tests' jsdom
+  botPaths.ts             # every path the bot serves, which Vite passes on to it (a test checks against ROUTE_ACCESS)
 test/
   setup.ts                       # points core/database.ts at an in-memory DB before any test imports it
   tsconfig.json                  # type-checks the tests with src's options (npm run typecheck); leaves npm run build as it is
@@ -563,6 +564,7 @@ test/
     rateLimit.test.ts               # windows per key, the cap on keys, and visitor keys (IPv4, IPv6 by /64, missing or malformed)
     access.test.ts                  # an admin, the owner, asking afresh, not a member, the bot not in the server, Discord failing, the sorted list; each user's rights (owner, Administrator, admin and moderator roles, Manage Server counted or not, who sees usernames by them, timeout) from one fetch, and the servers with either, with the member's picture
     servers.test.ts                 # the server list, a server's reminders and Minecraft pages (each server's reported state: unknown, not yet seen, down, up and who's on, unknown again once its session lapses), adding a Minecraft server, its settings (saved, sent to its helper and held while its session lives, refusals, the fresh check), players' pictures (set, changed, removed, sent, refused, the cap), members' links removed (the helper told), regenerating and removing one (asking first, the token, the held poll ended, webhooks Discord kept, refusals), the Minecraft page naming the admins and linking the settings page, the 404s, and every route declared in ROUTE_ACCESS and tried signed out, as another server's manager, with only the other right or none, or without a seal; member routes answered to a member with no right
+    botPaths.test.ts                # Vite's proxy list (web/botPaths.ts) passes every route in ROUTE_ACCESS on to the bot, and keeps /app for the site
     accounts.test.ts                # My Minecraft accounts: only the member's own links, a code given once and checked by LinkCodes, shown once after a redirect (a refresh, another member or an expiry shows none), refusals, 5 codes per 10 minutes, the fresh check, unlinking only their own (the helper told), choosing a linked name's picture (the helper told; previews, skin previews only when asked, the CSP's images, refusals), the bundled pictures served, the server list for a plain member
     settingsApi.test.ts             # the server's settings routes: who may see them, an admin by role changing only the moderators, the owner and Administrators the admins, roles checked, asking afresh; command access for admins only, roles of each tier, 503 when Discord can't be read; the notices channel's choices by the admin's permissions, the setting as each admin sees it, a channel refused, asking afresh; roles at one position listed older first
     automationsApi.test.ts          # the Automations routes: the page for an admin, creating, each refusal named (the spec's field, channels, roles, @everyone, roles above them), which roles the bot can give, a loop refused (a switched-off automation in it too), editing (steps changing end the runs), seeding (a watched role unseeded, retried after a failure, one at a time), a refusal afresh within the 30 s answer, the switch clearing a pause and checking roles when on, deleting twice, live updates told; role positions tied; a post in a channel the admin can't view hidden from them, not editable, still switchable; the stream: its page as it opens and after a change, each admin's own, the minute's recheck (members part way through sent, nothing when nothing changed, Discord failing to answer kept, signed out or no longer an admin ended)
@@ -657,7 +659,8 @@ Repository workflow (for AI agents and contributors) lives in `AGENTS.md` (Claud
 | `npm run deploycommands` | Registers slash commands globally with Discord's API |
 | `npm run mcbridge -- --config <file>` | Runs the Minecraft bridge helper on the Minecraft host (not the bot; see `mcbridge.example.json`) |
 | `npm run mcbridge -- init [--server <folder>] [--config <file>]` | Sets the helper up: finds the server's log and `server.properties`, offers to turn RCON on with a random password, and writes `logPath` into the config ([`docs/MINECRAFT_BRIDGE.md`](docs/MINECRAFT_BRIDGE.md)) |
-| `npm --prefix web run dev` | Serves the `/app` site locally with Vite (`http://localhost:5173/app/`), passing `/health` and `/api` on to a local bot's dashboard on `DASHBOARD_PORT` (8787 if unset) |
+| `npm --prefix web run dev` | Serves the `/app` site locally with Vite (`http://localhost:5173/app/`), passing every path the bot serves (`web/botPaths.ts`) on to a local bot's dashboard on `DASHBOARD_PORT` (8787 if unset) |
+| `npm --prefix web run preview` | Builds the site and serves the build on `http://127.0.0.1:4173/app/`, passing the bot's paths on likewise; the development hostname's tunnel ends here (`ORACLE_CLOUD_DEPLOYMENT.md`, section 15) |
 | `npm --prefix web run lint` / `typecheck` / `test` / `build` | The site's checks, which CI and `scripts/check.sh` run; `build` writes `web/dist/`, which the deploy publishes |
 | `npm run zip` | Bundles the project (excluding `node_modules`, `dist`, `.env`, `bot.db`, etc.) into a shareable zip |
 

@@ -2135,6 +2135,22 @@ Later item), not a follow-up.
   day in a server with events on, reaching Discord's 100 within days
   if their windows haven't ended. With it, the follow-ups 0036 lists
   are all done.
+- **A development hostname** (2026-12-16, P0b of
+  [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
+  decision 0038). `https://shrimp-dev.alexle.dev` shows a branch's
+  dashboard through Cloudflare before it merges: a locally managed
+  tunnel from the owner's machine to `vite preview` (the built site,
+  `preview.allowedHosts` naming that hostname alone, `127.0.0.1:4173`,
+  strict port), which passes the bot's paths to the local-dev bot. The
+  paths are one list, `web/botPaths.ts`, for both Vite servers; it
+  gained `/login`, `/auth/`, `/logout`, `/minecraft/`,
+  `/pictures/generated/`, `/servers` and `/` exactly, and a test checks
+  it against `ROUTE_ACCESS`. Up only while testing, no Cloudflare
+  Access (its Free plan asks for payment details). Setup in
+  `ORACLE_CLOUD_DEPLOYMENT.md`, section 15. Tried locally against a
+  stub bot (the host check's 403, the proxied `Origin`, cookies and
+  `CF-Connecting-IP`, a live stream unbuffered); the tunnel itself
+  waits on the owner's setup. `vite preview` doesn't apply `_headers`.
 
 ## Next up
 
@@ -2294,9 +2310,10 @@ them ahead of items 6 and 7.
    first, and `/` goes to `/app`. Pages move as they are, with no
    redirects from the old addresses; editing reminders and live updates
    come after. Its PR order is P0 to P10, P0 the decision record with
-   its threat model (decision 0037), then P0b, a development hostname
-   (the owner's call, 2026-12-15, moved here from Later), so each port
-   is tried before it merges. The owner asked to start it on
+   its threat model (decision 0037, done: decision 0038), then P0b, a
+   development hostname (the owner's call, 2026-12-15, moved here from
+   Later; done, Done above, the tunnel's setup the owner's), so each
+   port is tried before it merges. Next is P1, the style system. The owner asked to start it on
    2026-12-15: what's left of items 1 to 4 is mostly the owner trying
    things live, F2 and Track C's C-later, which can go alongside.
 6. **File or audio attachments on reminders** (bundled sounds or user
