@@ -2144,7 +2144,7 @@ Later item), not a follow-up.
   strict port), which passes the bot's paths to the local-dev bot. The
   paths are one list, `web/botPaths.ts`, for both Vite servers; it
   gained `/login`, `/auth/`, `/logout`, `/minecraft/`,
-  `/pictures/generated/`, `/servers` and `/` exactly, and a test checks
+  `/pictures/generated/`, `/servers` and `/` alone (with a query), and a test checks
   it against `ROUTE_ACCESS`. Up only while testing, no Cloudflare
   Access (its Free plan asks for payment details). Setup in
   `ORACLE_CLOUD_DEPLOYMENT.md`, section 15. Tried locally against a

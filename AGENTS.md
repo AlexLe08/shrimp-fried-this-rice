@@ -66,8 +66,10 @@ the workflow, indexed in its `README.md`.
 - `web/` (the dashboard's `/app` site) has its own `package.json`,
   lockfile and ESLint config: `npm --prefix web run lint`, `typecheck`
   (the app and tests, then `vite.config.ts` with Node's types), `test`
-  (Vitest in jsdom), `build` (into `web/dist/`), and `dev` (Vite, passing
-  `/health` and `/api` to a local bot). Never run `wrangler deploy` or
+  (Vitest in jsdom), `build` (into `web/dist/`), `dev` (Vite, passing the
+  bot's paths, `web/botPaths.ts`, to a local bot), and `preview` (builds,
+  then serves the build on `127.0.0.1:4173` for the development
+  hostname, `ORACLE_CLOUD_DEPLOYMENT.md` section 15). Never run `wrangler deploy` or
   anything that publishes it: only the deploy job does.
 - `scripts/check.sh`: everything CI's `test` job runs, one line per step,
   full logs in `.logs/`. Done means it passes.

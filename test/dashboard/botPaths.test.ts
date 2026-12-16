@@ -16,6 +16,10 @@ describe("Vite's proxy list (web/botPaths.ts)", () => {
 		expect(paths.filter((path) => !proxied(path.replaceAll(':', 'x')))).toEqual([]);
 	});
 
+	it('passes the bare address on with or without a query', () => {
+		for (const url of ['/', '/?utm_source=discord']) expect(proxied(url)).toBe(true);
+	});
+
 	// /app is the site's, which Vite serves itself, as Cloudflare does.
 	it('keeps /app and its pages for the site', () => {
 		for (const url of ['/app', '/app/', '/app/servers/1', '/app/assets/index.js']) expect(proxied(url)).toBe(false);

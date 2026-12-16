@@ -14,6 +14,7 @@ export const BOT_PATHS = [
 	'/pictures/generated/',
 	// The bot's pages until each moves to /app (docs/plans/dashboard-pages-to-app.md).
 	'/servers',
-	// The bare address alone: a prefix would catch /app too.
-	'^/$',
+	// The bare address alone, with or without a query: a prefix would catch
+	// /app too. Vite tests keys against the URL with its query.
+	'^/(\\?|$)',
 ] as const;
