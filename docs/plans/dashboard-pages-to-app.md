@@ -38,6 +38,11 @@ and live updates come after it.
   decision 0029), and naming members on a bridge's links page through
   `core/memberNames.ts`, as the collections page does. The other Later
   items stay there.
+- **A development hostname first** (2026-12-15, after reading the
+  plan's risks), so each port is tried before it reaches production:
+  P0b below, from the roadmap's Later list.
+- **The few minutes without a page after each port's deploy are
+  accepted** (2026-12-15), rather than two PRs per page (see Risks).
 - **Skins stay out of this plan.** Some users can't get their skin from
   mc-heads.net; the owner wants mcskin.me as a fallback, for both the
   dashboard's previews and the webhook avatars in Discord, not as a
@@ -147,7 +152,35 @@ Hono pages until then).
 
 - **P0. The decision record.** Docs only. The threat model above; supersedes 0019 in part (the bare
   address, and today's pages staying Hono pages) and 0009 in part (pages
-  through Hono's `html` helper).
+  through Hono's `html` helper). It also covers P0b's hostname: what it
+  exposes and who can reach it.
+- **P0b. A development hostname**, before anything changes on the
+  dashboard. A second name under `alexle.dev`, with its own Cloudflare
+  Tunnel to the owner's machine running the local-dev application's bot
+  and the site, so a branch can be tried end to end (sign-in, `/app`,
+  live updates through Cloudflare, a phone) before it merges. Mostly the
+  owner's setup in Cloudflare and the Developer Portal, written up as
+  steps, with a small change to `web/vite.config.ts` if the site is
+  served through Vite. To settle in it:
+  - **The name.** One level under `alexle.dev` (such as
+    `shrimp-dev.alexle.dev`), as Cloudflare's free certificate covers
+    `alexle.dev` and `*.alexle.dev` only, not a name under
+    `shrimp-fried-rice.alexle.dev` (to check).
+  - **How `/app` is served there.** Leaning: the tunnel points at Vite
+    (`npm --prefix web run dev`, or `preview` for the built files),
+    which passes the bot's paths on to the local bot, as it already
+    does for `/health` and `/api`, widened to `/login`, `/auth/`,
+    `/logout`, `/minecraft/` and `/`. One origin, as in production, and
+    no second Worker or publish from a branch (agents never run
+    `wrangler deploy`). Vite needs the name in `server.allowedHosts`.
+  - **Who can reach it.** A development server reachable from the
+    internet is a target (Vite's dev server has had file-reading
+    vulnerabilities), so it runs only while the owner is testing, and,
+    if it asks for no payment method (to check, as CLAUDE.md allows
+    none), Cloudflare Access in front of it, letting in the owner alone.
+  - **Sign-in.** The local-dev application's OAuth2 redirect gains the
+    name's `/auth/callback`, and the local `.env`'s `DASHBOARD_URL`
+    becomes the name while testing.
 - **P1. The style system.** CSS custom properties (colours, light and
   dark, spacing, type sizes) and shared components for what every page
   repeats: a button (and its danger form), a notice (saved, problem), a
@@ -214,7 +247,8 @@ Consequences.
   page until it's fixed. Shipping the page first and deleting the Hono
   route in a second PR would close the gap at the cost of two deploys
   per page (decision 0037), so the plan accepts it while the bot is
-  pre-release, and each PR's Deploys line says so. (P0)
+  pre-release (the owner's call, 2026-12-15), and each PR's Deploys line
+  says so. (P0)
 - **JSON can say more than a page showed.** A Hono page rendered only
   what it displayed; a bridge's row also holds its webhook URLs and
   tokens and the keys derived from the pairing secret. Each new route
@@ -236,19 +270,21 @@ Consequences.
   reason to fold its reads together.
 - **P1 changes how every `/app` page looks, with no visual tests.** Its
   PR lists the pages to look at, in both colour schemes and on a phone,
-  and the owner looks at them on the live dashboard after the deploy.
-- **Every step is first tried on production.** There's no development
-  hostname yet (the roadmap's Later list), so a broken page is found on
-  the live dashboard. Worth weighing before P1 whether that item comes
-  first; otherwise each PR says what wasn't tried.
+  and the owner looks at them on the development hostname before it
+  merges.
+- **Every step first tried on production.** Removed by P0b, the
+  development hostname, which the owner put first (2026-12-15). Until it
+  exists, nothing changes on the dashboard; after, each PR says what was
+  tried there and what wasn't (what only production has: Cloudflare's
+  Redirect Rule, the deploy itself).
 - **The bare address's rule must match `/` alone.** A rule that also
   caught `/login`, `/auth/callback` or `/minecraft/` would break sign-in
   or the helpers. P2's setup steps give the exact expression, the
   owner checks `/login` and `/health` after adding it, and P0 checks
   how many rules the free plan allows. (P0)
 - **P0 waits on the owner's Why.** The record is drafted with its Why
-  as `TODO(Alex)` (AGENTS.md); P1, which changes no route, needn't wait
-  for it, but P2 onwards follow the accepted record.
+  as `TODO(Alex)` (AGENTS.md); P0b and P1, which change no route,
+  needn't wait for it, but P2 onwards follow the accepted record.
 
 ## After this plan
 

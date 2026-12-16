@@ -16,7 +16,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Done: #221 (a cap of 20 Lodestone news posts a day per category), the
   last change on `main`.
 - Next: P0 of that plan, the decision record with its threat model
-  (decision 0037), then P1, the style system. Track C's C-later (an
+  (decision 0037), then P0b, a development hostname, then P1, the
+  style system. Track C's C-later (an
   event cover image, the Create event form pre-filled) is still open.
   The owner still tries maintenance events, the buttons and Automatic
   live, and F2 waits on the follow-ups section being tried live.

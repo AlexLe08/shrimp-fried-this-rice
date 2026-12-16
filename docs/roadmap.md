@@ -2294,7 +2294,9 @@ them ahead of items 6 and 7.
    first, and `/` goes to `/app`. Pages move as they are, with no
    redirects from the old addresses; editing reminders and live updates
    come after. Its PR order is P0 to P10, P0 the decision record with
-   its threat model (decision 0037). The owner asked to start it on
+   its threat model (decision 0037), then P0b, a development hostname
+   (the owner's call, 2026-12-15, moved here from Later), so each port
+   is tried before it merges. The owner asked to start it on
    2026-12-15: what's left of items 1 to 4 is mostly the owner trying
    things live, F2 and Track C's C-later, which can go alongside.
 6. **File or audio attachments on reminders** (bundled sounds or user
@@ -2336,12 +2338,6 @@ them ahead of items 6 and 7.
 New tooling waits for a real bug or real friction (CLAUDE.md), and a
 runtime dependency is the owner's decision.
 
-- A development hostname for the dashboard (another name under
-  `alexle.dev`, with its own tunnel to the owner's machine running the
-  local-dev application), so dashboard features, the `/app` site and
-  its live updates can be tried before they're deployed rather than on
-  the live dashboard. The owner wants one at some point (2026-12-04, in
-  planning B6).
 - The `/app` site keeping the last data it loaded, for its tab only,
   and showing it read-only, marked "as of 14:02, the bot isn't
   reachable", while the bot is down, cleared on log-out (decision 0019's
