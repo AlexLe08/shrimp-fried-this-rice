@@ -76,6 +76,10 @@ the workflow, indexed in its `README.md`.
 - `scripts/new-worktree.sh <branch>`: the next task's worktree (see
   Workflow); `scripts/setup-worktree.sh` (`npm ci`, in the root and in
   `web/`, and the main checkout's `.env`) runs inside it.
+- `scripts/dev-hostname.sh`: the development hostname (the local-dev
+  bot, the preview and the tunnel; `ORACLE_CLOUD_DEPLOYMENT.md` section
+  15). It logs in to Discord and puts the dashboard on the internet: ask before
+  running it.
 - `scripts/cleanup-merged.sh [--apply]`: after a merge, lists (or with
   `--apply` removes) worktrees and local branches whose PR merged.
 

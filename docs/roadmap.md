@@ -2149,7 +2149,9 @@ Later item), not a follow-up.
   Access (its Free plan asks for payment details). Setup in
   `ORACLE_CLOUD_DEPLOYMENT.md`, section 15, with `cloudflared` pinned
   in `mise.toml` for this project rather than installed for the whole
-  Mac (the owner's ask, a follow-up PR). Tried locally against a
+  Mac (the owner's ask, a follow-up PR), and `scripts/dev-hostname.sh`
+  starting the bot, the preview and the tunnel in order, stopping the
+  tunnel first (the owner's ask, another). Tried locally against a
   stub bot (the host check's 403, the proxied `Origin`, cookies and
   `CF-Connecting-IP`, a live stream unbuffered); the tunnel itself
   waits on the owner's setup. `vite preview` doesn't apply `_headers`.

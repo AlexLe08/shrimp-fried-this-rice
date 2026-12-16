@@ -506,17 +506,11 @@ The tunnel is a locally managed one, made with `cloudflared` on your machine rat
 ### Each time you try a branch
 
 1. **Point login at the hostname.** In the main checkout's `.env`, set `DASHBOARD_URL=https://shrimp-dev.alexle.dev`, then copy `.env` into the branch's worktree: `scripts/setup-worktree.sh` copied it once, when the worktree was made. With `DASHBOARD_PORT` and `DISCORD_CLIENT_SECRET` set as in the README's Local Setup, login works only on the address `DASHBOARD_URL` names. Set it back to `http://127.0.0.1:8787` for plain local work.
-2. **In the branch's worktree, start three things**, each in its own terminal:
+2. **In the branch's worktree (or the main checkout), run `scripts/dev-hostname.sh`.** It checks that `DASHBOARD_URL` is the hostname, that the packages are installed (`npm ci && npm --prefix web ci`), that `cloudflared` is found, and that no bot, preview or `shrimp-dev` tunnel is already running on this machine (two bots on one token double every reminder). It then starts the local-dev bot (`npm run dev`) and the preview (`npm --prefix web run preview`, which builds `web/` first). Only once both answer does it start the tunnel, so the hostname never shows a 502. Each process's lines are prefixed `[bot]`, `[site]` or `[tunnel]`, and it says `ready` once the hostname's `/health` answers through Cloudflare. **Ctrl-C stops the tunnel first**, then the preview, then the bot, each waiting for the one before. If any of the three stops on its own, the script stops the other two.
 
-   ```bash
-   npm run dev                       # the local-dev bot (its token, never production's)
-   npm --prefix web run preview      # builds web/, serves it on 127.0.0.1:4173
-   cloudflared tunnel run shrimp-dev
-   ```
-
-   `preview` stops at once if port 4173 is taken. It reads `DASHBOARD_PORT` from the shell, 8787 if unset; set it there if `.env` uses another port.
-3. **Check:** `curl -s https://shrimp-dev.alexle.dev/health; echo` answers `ok`. Then open `https://shrimp-dev.alexle.dev/app` and sign in. A request for another hostname that reaches the preview server gets Vite's 403 ("Blocked request"), even on the bot's paths.
-4. **Afterwards, stop the tunnel first** (Ctrl-C), then the preview and the bot, so nothing answers for the name between tests. The preview serves the build made when it started: after changing `web/`, restart it.
+   Without the script, the same three commands go in three terminals: `npm run dev`, `npm --prefix web run preview` (which reads `DASHBOARD_PORT` from the shell, 8787 if unset; the script passes it from `.env`) and `cloudflared tunnel run shrimp-dev`.
+3. **Check:** `curl -s https://shrimp-dev.alexle.dev/health; echo` answers `ok`. Then open `https://shrimp-dev.alexle.dev/app/` and sign in. Keep the trailing slash: `vite preview` answers the bare `/app` with "did you mean to visit /app/", where production's Worker serves both. A request for another hostname that reaches the preview server gets Vite's 403 ("Blocked request"), even on the bot's paths.
+4. **Afterwards, Ctrl-C.** The tunnel stops first, so nothing answers for the name between tests. The preview serves the build made when it started: after changing `web/`, run the script again.
 
 **What it doesn't try:** what only production has. `vite preview` doesn't apply `web/public/_headers`, so `/app`'s pages run there without their Content-Security-Policy. Cloudflare's Worker routes, the bare address's Redirect Rule and the deploy itself aren't tried either. The bot sees each request's `Host` as `127.0.0.1:8787`, as it does through the dev server (Vite's proxy rewrites it), where production's tunnel sends the public name; the bot reads `DASHBOARD_URL`, not `Host`.
 

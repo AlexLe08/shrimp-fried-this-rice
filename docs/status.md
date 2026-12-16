@@ -7,15 +7,17 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-16 by claude
 - Issue: none
-- Branch: `claude/chore-cloudflared-with-mise`: `cloudflared` for the
-  development hostname is installed through mise, pinned in `mise.toml`
-  (the owner's ask, 2026-12-16), rather than with Homebrew for the whole
-  Mac; section 15's step 1 says how.
-- Done: #225 (P0b, the development hostname), the last change on
-  `main`.
-- Next: the owner follows section 15 (stopping if any step asks for a
-  payment method) and tries sign-in through the hostname; then P1, the
-  style system. Track C's C-later (an event cover image, the Create
+- Branch: `claude/chore-dev-hostname-script`: `scripts/dev-hostname.sh`
+  starts the development hostname in one command (the owner's ask,
+  2026-12-16, after sign-in worked through it): checks, then the bot
+  and the preview, the tunnel once both answer, Ctrl-C stopping the
+  tunnel first. Tried with fakes for the bot, preview and tunnel, not
+  with the real ones.
+- Done: #226 (`cloudflared` pinned in `mise.toml`); the owner set up
+  the hostname and signed in through it (2026-12-16).
+- Next: P1, the style system. P2 should redirect to `/app/`, with the
+  slash: `vite preview` answers the bare `/app` with a "did you mean"
+  page. Track C's C-later (an event cover image, the Create
   event form pre-filled) is still open. The owner still tries
   maintenance events, the buttons and Automatic live, and F2 waits on
   the follow-ups section being tried live.
