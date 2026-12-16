@@ -10,7 +10,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Branch: `claude/chore-dev-hostname-script`: `scripts/dev-hostname.sh`
   starts the development hostname in one command (the owner's ask,
   2026-12-16, after sign-in worked through it): checks, then the bot
-  and the preview, the tunnel once both answer, Ctrl-C stopping the
+  (with `DASHBOARD_URL` set to the hostname, so `.env` keeps
+  `http://127.0.0.1:8787`) and the preview, the tunnel once both answer, Ctrl-C stopping the
   tunnel first. Tried with fakes for the bot, preview and tunnel, not
   with the real ones.
 - Done: #226 (`cloudflared` pinned in `mise.toml`); the owner set up

@@ -38,9 +38,7 @@ setting() {
 listening() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
 
 [ -f .env ] || fail "no .env here: copy the main checkout's"
-dashboard_url=$(setting DASHBOARD_URL)
-[ "$dashboard_url" = "$URL" ] ||
-	fail "DASHBOARD_URL is '$dashboard_url', so sign-in would leave the hostname: set it to $URL in .env (a worktree's .env is a copy made at setup)"
+[ -n "$(setting DISCORD_CLIENT_SECRET)" ] || fail "DISCORD_CLIENT_SECRET isn't set in .env, so sign-in is off"
 port=$(setting DASHBOARD_PORT)
 [ -n "$port" ] || fail "DASHBOARD_PORT isn't set in .env, so the bot has no dashboard"
 [ -d node_modules ] && [ -d web/node_modules ] || fail "packages missing: run npm ci && npm --prefix web ci"
@@ -91,7 +89,9 @@ waitFor() {
 	fail "the $name didn't answer $url within $seconds s"
 }
 
-npm run dev </dev/null > >(prefix bot) 2>&1 &
+# The bot's DASHBOARD_URL is the hostname here alone (dotenv leaves a variable
+# already set alone), so .env keeps http://127.0.0.1:8787 for local work.
+DASHBOARD_URL=$URL npm run dev </dev/null > >(prefix bot) 2>&1 &
 bot=$!
 DASHBOARD_PORT=$port npm --prefix web run preview </dev/null > >(prefix site) 2>&1 &
 site=$!
