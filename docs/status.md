@@ -13,7 +13,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   applied to the Settings and FFXIV pages and the shell's Reload.
   `scripts/check.sh` passes; looked at locally with faked API answers
   in both schemes, wide and on a phone, not on the development
-  hostname. PR to open, then the owner looks at it there.
+  hostname (nor the pages not yet moved, which the global rules
+  reach). PR #228, open: the owner looks at it there before merging.
 - Done: #227 (`scripts/dev-hostname.sh`).
 - Next: P1b, Automations, Collections, a collection and the Catalog onto
   the components, the danger form on their delete and take-out
