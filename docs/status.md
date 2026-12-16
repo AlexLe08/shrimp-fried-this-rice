@@ -7,14 +7,11 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-16 by claude
 - Issue: none
-- Branch: `claude/chore-development-hostname`: P0b of
-  `docs/plans/dashboard-pages-to-app.md` (decision 0038, item 9). Vite's
-  proxy list is `web/botPaths.ts` (every bot path, checked against
-  `ROUTE_ACCESS`); `vite preview` answers for `shrimp-dev.alexle.dev`
-  only, on `127.0.0.1:4173`; `npm --prefix web run preview` builds and
-  serves; the owner's setup steps are `ORACLE_CLOUD_DEPLOYMENT.md`,
-  section 15. Tried against a stub bot, not through a tunnel.
-- Done: #224 (decision 0038, P0 of that plan), the last change on
+- Branch: `claude/chore-cloudflared-with-mise`: `cloudflared` for the
+  development hostname is installed through mise, pinned in `mise.toml`
+  (the owner's ask, 2026-12-16), rather than with Homebrew for the whole
+  Mac; section 15's step 1 says how.
+- Done: #225 (P0b, the development hostname), the last change on
   `main`.
 - Next: the owner follows section 15 (stopping if any step asks for a
   payment method) and tries sign-in through the hostname; then P1, the
