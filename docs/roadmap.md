@@ -2286,12 +2286,21 @@ them ahead of items 5 and 6.
    try. Decision 0036's follow-ups are done (redirects refused, links
    kept to the Lodestone's hosts, a cap on news a day; Done above), so
    Track C's C-later is what's left for Lodestone.
-5. **File or audio attachments on reminders** (bundled sounds or user
+5. **The dashboard's remaining pages, and its bare address, in `/app`**
+   (the owner's ask, 2026-12-15), planned in
+   [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md):
+   the landing page, server list, reminders and every Minecraft page
+   move from Hono to the React site, onto a small style system built
+   first, and `/` goes to `/app`. Pages move as they are, with no
+   redirects from the old addresses; editing reminders and live updates
+   come after. Its PR order is P0 to P10, P0 the decision record with
+   its threat model (decision 0037).
+6. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),
    size limits, and the free tier. Likely a design note or decision record
    before code.
-6. **Rework `/remindme`** (brainstorm in its own session first). One
+7. **Rework `/remindme`** (brainstorm in its own session first). One
    command does everything through optional options: view (no options),
    update (`enabled`, `interval`, `message`, `embed`), snooze, and `reset`,
    with rules about which combine. Options to weigh include subcommands
@@ -2309,11 +2318,6 @@ them ahead of items 5 and 6.
   collections page and which stay in Discord is to be worked out with
   the owner first, likely with a record.
 
-- Remove `collectionSettings` from `GET /api/servers/<id>`'s pages once
-  the site published with decision 0029 is live: it's always false, kept
-  only so a site built before then keeps its navigation while the deploy
-  restarts the bot before publishing the site (0029's Consequences). One
-  line in `dashboard/app.ts` and its tests.
 - Once the bot has the Server Members intent (decision 0027), a member
   update drops that member's cached dashboard access answer, so a
   demoted moderator loses access at once rather than within decision
@@ -2326,11 +2330,6 @@ them ahead of items 5 and 6.
   at once or isn't a collection's, so each needs its own answer: a
   notice per member, one notice naming them, or none (noticed
   2026-12-06, from the owner's Why for 0023).
-- A bridge's links page names members from the bot's cache alone
-  ("not seen since the bot last restarted"), which now also holds
-  members fetched for a collections page; `core/memberNames.ts` could
-  name them as that page does (noticed 2026-12-05, with the larger
-  server in mind).
 
 New tooling waits for a real bug or real friction (CLAUDE.md), and a
 runtime dependency is the owner's decision.
@@ -2346,9 +2345,12 @@ runtime dependency is the owner's decision.
   reachable", while the bot is down, cleared on log-out (decision 0019's
   Consequences: the site loads without the bot, its data doesn't).
   Offered while planning B6 (2026-12-04), not taken yet.
-- The dashboard's bare address moves to React once its landing page
-  does (decision 0019): a Cloudflare route for `/` alone first, else
-  `/*` excluding the bot's paths. A record of its own.
+- mcskin.me as a fallback when mc-heads.net fails for a player's skin,
+  on the dashboard and in webhook avatars (the owner, 2026-12-15, after
+  reports of users not getting their skin): what to find out first, and
+  why Discord's side needs a check before posting, are in
+  [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md#after-this-plan).
+  Its own threat-model record (decision 0037).
 - Two pairings of one server at once (two members, or two browser tabs
   each with its own form) both pass `pairBridge`'s limit check before
   their webhooks' `await`, so a server can pass its 10 bridges by a few.
@@ -2406,8 +2408,10 @@ runtime dependency is the owner's decision.
   covers it while there are no users or releases.
 - Dependabot version updates (`.github/dependabot.yml`); security updates
   are already on.
-- The rest of the web dashboard (D2 onwards: editing reminders and
-  collections; Lodestone's page is in Next up, `plans/ffxiv-page.md`), after the tracks in Next up:
+- The rest of the web dashboard (D2 onwards: editing reminders, after
+  [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md)
+  moves the reminders page to `/app`; collections and Lodestone are
+  done), after the tracks in Next up:
   [Track D](plans/minecraft-ff14-features.md#track-d-web-dashboard)
   says why it waits and what it needs (its libraries being the owner's
   decision). Before D2, from reviewing decision 0012's consequences

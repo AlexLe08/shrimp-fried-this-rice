@@ -7,17 +7,19 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-15 by claude
 - Issue: none
-- Branch: `claude/fix-lodestone-news-cap` (#221): at most 20 posts a
-  day count as news per category of a locale, the rest recorded without
-  posting (decision 0036's last follow-up), with tests, the README's
-  Design notes and the roadmap. Restarts the bot.
-- Done: #220 (Lodestone links and images kept to the Lodestone's
-  hosts), the last change on `main`, after #219 (redirects refused).
-- Next: Track C's C-later, each its own PR: an event cover image from
-  the post's image, then the times reader's guess pre-filling the
-  Create event button's form. The owner still tries maintenance events,
-  the buttons and Automatic live. F2 whenever the owner has tried the
-  follow-ups section live.
-- Open questions: which `/collectionadmin` subcommands go dashboard-only
-  (the roadmap's Later list); the order of 0035's six follow-ups; whether
-  20 a day is the right cap (the owner's call).
+- Branch: `claude/docs-dashboard-react-port-plan`: the plan for moving
+  the dashboard's remaining Hono pages (landing, server list, reminders,
+  Minecraft) and its bare address to `/app`, agreed with the owner
+  (`docs/plans/dashboard-pages-to-app.md`), in the roadmap's Next up as
+  item 5. Docs only.
+- Done: #221 (a cap of 20 Lodestone news posts a day per category), the
+  last change on `main`.
+- Next: P0 of that plan, the decision record with its threat model
+  (decision 0037), then P1, the style system. Track C's C-later (an
+  event cover image, the Create event form pre-filled) is still open.
+  The owner still tries maintenance events, the buttons and Automatic
+  live, and F2 waits on the follow-ups section being tried live.
+- Open questions: the free plan's number of Cloudflare Redirect Rules
+  (for P0); how login's error pages work once the Hono pages go (P2);
+  which `/collectionadmin` subcommands go dashboard-only; the order of
+  0035's six follow-ups; whether 20 a day is the right Lodestone cap.
