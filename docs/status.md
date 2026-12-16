@@ -11,7 +11,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   the dashboard's remaining Hono pages (landing, server list, reminders,
   Minecraft) and its bare address to `/app`, agreed with the owner
   (`docs/plans/dashboard-pages-to-app.md`), in the roadmap's Next up as
-  item 5. Docs only.
+  item 5, with a Risks section for P0 and each port (PR #223). Docs
+  only.
 - Done: #221 (a cap of 20 Lodestone news posts a day per category), the
   last change on `main`.
 - Next: P0 of that plan, the decision record with its threat model

@@ -200,6 +200,56 @@ both; the site may meet the old bot for a few minutes either way
 (decision 0019), so a page shows a missing route as "the bot isn't
 reachable" or "reload", as the others do.
 
+## Risks
+
+Noticed while planning (2026-12-15), for P0 and each port to take into
+account. Those marked P0 go in the record's threat model or
+Consequences.
+
+- **A page missing for a few minutes after each port's deploy.** With
+  no redirects, a PR deletes the Hono route and adds the React page
+  together, and the deploy restarts the bot before it publishes the site
+  (decision 0019), so between the two the old address answers 404 and
+  the new page isn't there yet. If the publish fails, the feature has no
+  page until it's fixed. Shipping the page first and deleting the Hono
+  route in a second PR would close the gap at the cost of two deploys
+  per page (decision 0037), so the plan accepts it while the bot is
+  pre-release, and each PR's Deploys line says so. (P0)
+- **JSON can say more than a page showed.** A Hono page rendered only
+  what it displayed; a bridge's row also holds its webhook URLs and
+  tokens and the keys derived from the pairing secret. Each new route
+  builds its answer field by field, never by passing a storage row
+  through, and its tests check that no token, key or webhook URL is in
+  any answer but the config shown once. (P0)
+- **Rules pinned by the page tests.** The Hono pages' tests hold rules
+  that must survive the move: a refusal names a channel only from the
+  member's own choices, never one they can't see; the hidden `posts`
+  field keeps a saved choice from a form loaded before the switches;
+  skin previews load only once asked for. Each port moves those cases
+  to its route's and page's tests, and its PR lists them, rather than
+  deleting them with the page.
+- **More requests per page.** An `/app` page asks for the sidebar's
+  summary and its own data, and P2's list for the servers, where a Hono
+  page was one request. Against the 30 signed-in requests a minute per
+  account and the 60 per visitor, each port counts its page's requests
+  and says so in its PR; a page making more than three on load is a
+  reason to fold its reads together.
+- **P1 changes how every `/app` page looks, with no visual tests.** Its
+  PR lists the pages to look at, in both colour schemes and on a phone,
+  and the owner looks at them on the live dashboard after the deploy.
+- **Every step is first tried on production.** There's no development
+  hostname yet (the roadmap's Later list), so a broken page is found on
+  the live dashboard. Worth weighing before P1 whether that item comes
+  first; otherwise each PR says what wasn't tried.
+- **The bare address's rule must match `/` alone.** A rule that also
+  caught `/login`, `/auth/callback` or `/minecraft/` would break sign-in
+  or the helpers. P2's setup steps give the exact expression, the
+  owner checks `/login` and `/health` after adding it, and P0 checks
+  how many rules the free plan allows. (P0)
+- **P0 waits on the owner's Why.** The record is drafted with its Why
+  as `TODO(Alex)` (AGENTS.md); P1, which changes no route, needn't wait
+  for it, but P2 onwards follow the accepted record.
+
 ## After this plan
 
 - **Editing reminders** (D2): create, edit, toggle, snooze, delete and
