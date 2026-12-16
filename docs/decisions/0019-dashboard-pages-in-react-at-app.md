@@ -1,6 +1,6 @@
 # 0019: The dashboard's new pages are a React app, built with Vite and served by Cloudflare at `/app`
 
-Status: Accepted · 2026-12-04; superseded in part by [0022](0022-reload-when-the-bot-changes-under-an-open-page.md) (a reload when the bot's version changes under an open page)
+Status: Accepted · 2026-12-04; superseded in part by [0022](0022-reload-when-the-bot-changes-under-an-open-page.md) (a reload when the bot's version changes under an open page) and [0038](0038-remaining-pages-and-bare-address-in-app.md) (today's pages and the bare address move to `/app`)
 
 ## Context
 

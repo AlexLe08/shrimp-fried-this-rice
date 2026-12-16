@@ -1,6 +1,6 @@
 # 0038: The dashboard's remaining pages and its bare address move to `/app`, tried first on a development hostname
 
-Status: Proposed · 2026-12-15
+Status: Accepted · 2026-12-16
 
 ## Context
 
@@ -159,7 +159,7 @@ under Sources.
    for payment details at sign-up (Sources), which AGENTS.md's Hard constraints rule out.
    The production application never gains its redirect.
 
-**Why:** TODO(Alex)
+**Why:** The early features (reminders and Minecraft) don't use the React pages, the styling or the server sidebar that Settings and Automations introduced, so the dashboard looks and navigates like two different sites. While the bot is pre-release with no real users, we can afford a drastic move like taking every remaining page into `/app`. That includes switching to the new URLs outright with no redirects, and accepting a few minutes without a page after each deploy. A small style system of our own, built first, gives every page one structure. That makes the pages easier to read and lets them share components and styling where it fits, without adding a CSS library to maintain. The bare address moves with them, since 0019 left it for later. Each page moves as it is, and editing reminders and live updates come afterwards, so this series stays about the move. A development hostname comes first, so every port is tried end to end before it reaches production.
 
 ## Threat model
 
@@ -245,7 +245,7 @@ rate limiters, and each new route's field-by-field answer.
   them, and the page asks for a new one.
 - Decision 0019 is superseded in part (today's pages staying Hono
   pages, and the bare address) and 0009 in part (pages through Hono's
-  `html` helper), in the commit that accepts this record.
+  `html` helper).
 - Revisit when: the bot is published widely or has real users (no
   redirects from old addresses, and minutes without a page, were
   accepted while pre-release); a page needs an image host or script
