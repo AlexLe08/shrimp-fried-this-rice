@@ -26,8 +26,6 @@ import {
 	visitorKey,
 } from './rateLimit.ts';
 import {
-	LINK_PICTURES,
-	accountsPage,
 	addBridgePage,
 	bridgeSettingsPage,
 	messagePage,
@@ -36,12 +34,8 @@ import {
 	regeneratePage,
 	regeneratedPage,
 	removePage,
-	type AccountsCode,
-	type AccountsView,
 	type AddBridgeProblem,
 	type BridgeSettingsView,
-	type CodeProblem,
-	type LinkPictureProblem,
 	type RegenerateProblem,
 	type RoleChoice,
 	type SettingsValues,
@@ -96,7 +90,7 @@ import { dashboardEntriesNotice, memberRemovedNotice } from '../collections/mess
 import { MAX_IMPORT_BYTES, importCatalog } from '../collections/catalog.ts';
 import { exportCsv, exportFileName, readExport } from '../collections/exportCsv.ts';
 import { highestFirst, isNoLongerMember } from '../core/discord.ts';
-import { jsonBody, notJson } from './requestBody.ts';
+import { fieldsOf, jsonBody, notJson } from './requestBody.ts';
 import { commandAccessIn, type AccessRole, type CommandOverridesReader } from '../settings/commandAccess.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
@@ -213,10 +207,6 @@ export const ROUTE_ACCESS = {
 	'POST /servers/:guildId/minecraft/bridges/:bridgeId/regenerate': 'admin',
 	'GET /servers/:guildId/minecraft/bridges/:bridgeId/remove': 'admin',
 	'POST /servers/:guildId/minecraft/bridges/:bridgeId/remove': 'admin',
-	'GET /servers/:guildId/minecraft/accounts': 'member',
-	'POST /servers/:guildId/minecraft/accounts/code': 'member',
-	'POST /servers/:guildId/minecraft/accounts/unlink': 'member',
-	'POST /servers/:guildId/minecraft/accounts/picture': 'member',
 	'GET /api/servers': 'signed-in',
 	'GET /api/servers/:guildId': 'member',
 	'GET /api/servers/:guildId/collections': 'member',
@@ -236,6 +226,10 @@ export const ROUTE_ACCESS = {
 	'POST /api/servers/:guildId/collections/:collectionId/members/remove': 'moderator',
 	'GET /api/servers/:guildId/collections/:collectionId/events': 'member',
 	'GET /api/servers/:guildId/reminders': 'admin',
+	'GET /api/servers/:guildId/minecraft/accounts': 'member',
+	'POST /api/servers/:guildId/minecraft/accounts/code': 'member',
+	'POST /api/servers/:guildId/minecraft/accounts/unlink': 'member',
+	'POST /api/servers/:guildId/minecraft/accounts/picture': 'member',
 	'GET /api/servers/:guildId/settings': 'admin',
 	'POST /api/servers/:guildId/settings': 'admin',
 	'GET /api/servers/:guildId/settings/command-access': 'admin',
@@ -280,9 +274,6 @@ function generatedPicture(index: number): Buffer | undefined {
 	return generatedPictures[index];
 }
 
-// Discord's CDN serves every member's picture (per-server, user and default).
-const DISCORD_IMAGES = 'https://cdn.discordapp.com';
-const SKIN_IMAGES = 'https://mc-heads.net';
 // A day: the pictures change only with a deploy, and a page shows several.
 const PICTURE_MAX_AGE_S = 86_400;
 
@@ -339,6 +330,9 @@ function pagesIn(server: ServerRights, hasBridges: boolean, hasCollections: bool
 	};
 }
 
+/** The pictures a linked member may choose, in the order offered. */
+const LINK_PICTURES: readonly LinkPicture[] = ['discord', 'skin', 'generated', 'default'];
+
 const bridgeRef = (bridge: MinecraftBridge) => ({ id: bridge.id, serverName: bridge.server_name });
 
 // Bounds what's read of a form; each route's limit is well above its fields.
@@ -354,6 +348,8 @@ const entriesLimit = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ er
 // Who sees usernames: a flag and at most 10 role ids of 20 digits. The
 // notices channel: one id.
 const settingsLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+// My Minecraft accounts' writes: a bridge's id, a name of 16 letters and a picture's.
+const accountsLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
 // The server's settings: a flag and at most 10 role ids a tier, of 20 digits.
 const roleSettingsLimit = bodyLimit({ maxSize: 2048, onError: (c) => c.json({ error: 'too-large' }, 413) });
 
@@ -1558,12 +1554,12 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	});
 
 	// My Minecraft accounts (decision 0007): any member's own links on this
-	// server's bridges, and codes to link more. Never anyone else's.
-	const accountsView = (server: ServerRights, userId: string, extra: Partial<AccountsView> = {}): AccountsView => {
-		const guildBridges = new Map(getGuildBridges(server.id).map((bridge) => [bridge.id, bridge]));
-		const bridges = [...guildBridges.values()].map(bridgeRef);
+	// server's bridges, and codes to link more. Never anyone else's. Built field
+	// by field (decision 0038): a link's UUID and the bridge's keys stay out.
+	const accountsOf = (guildId: string, userId: string) => {
+		const guildBridges = new Map(getGuildBridges(guildId).map((bridge) => [bridge.id, bridge]));
 		const pictures = new Map<string, ReturnType<typeof getPlayerPictures>>();
-		const links = getMemberLinks(server.id, userId).map((link) => {
+		const links = getMemberLinks(guildId, userId).map((link) => {
 			const bridge = guildBridges.get(link.bridge_id);
 			if (!pictures.has(link.bridge_id)) pictures.set(link.bridge_id, getPlayerPictures(link.bridge_id));
 			const own = pictures.get(link.bridge_id)?.find((picture) => picture.name_key === link.name_key);
@@ -1571,131 +1567,96 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 				bridgeId: link.bridge_id,
 				serverName: bridge?.server_name ?? '',
 				name: link.name,
-				uuid: link.uuid,
 				linkedAt: link.linked_at,
 				picture: link.picture,
+				// What `default` gives this player: the bridge's picture for them,
+				// else its default; null leaves it to the helper's config.
 				serverPicture: own?.picture ?? bridge?.default_picture ?? null,
 			};
 		});
-		return { bridges, links, avatarUrl: server.avatarUrl, showSkins: false, ...extra };
+		return { bridges: [...guildBridges.values()].map(bridgeRef), links };
 	};
-	// Only the accounts page shows images: Discord's CDN for the member's own
-	// picture, the dashboard's for generated ones, and mc-heads.net only when
-	// the member asked for skin previews.
-	const accountsImages = (c: Context<Env>, showSkins: boolean) =>
-		c.set('imageSources', ["'self'", DISCORD_IMAGES, ...(showSkins ? [SKIN_IMAGES] : [])].join(' '));
-	// The bridge a form names, if it's this server's.
-	const formBridge = (server: ServerRights, value: unknown) => {
+	// The bridge a request names, if it's this server's.
+	const bridgeOf = (guildId: string, value: unknown) => {
 		const bridge = typeof value === 'string' ? getBridge(value) : undefined;
-		return bridge && bridge.guild_id === server.id ? bridge : undefined;
+		return bridge && bridge.guild_id === guildId ? bridge : undefined;
 	};
 
-	// Codes just given, each waiting under a one-time id for the page the form
-	// redirects to (Post/Redirect/Get, from A8h): answering the form with the
-	// page itself made a refresh ask to send it again, which issued a new code
-	// in place of the one shown and counted towards the limit. Memory only, as
-	// the codes are; the per-member limit bounds how many wait.
-	const shownCodes = new Map<string, { userId: string; guildId: string; code: AccountsCode; expiresAt: number }>();
-	const takeShownCode = (id: string, userId: string, guildId: string): AccountsCode | undefined => {
-		for (const [key, held] of shownCodes) if (held.expiresAt <= now()) shownCodes.delete(key);
-		const held = shownCodes.get(id);
-		// Someone else's id leaves it for its member: only theirs takes it.
-		if (!held || held.userId !== userId || held.guildId !== guildId) return undefined;
-		shownCodes.delete(id);
-		return held.code;
-	};
+	app.get('/api/servers/:guildId/minecraft/accounts', requires('member'), (c) =>
+		c.json(accountsOf(c.get('server').id, c.get('session').user_id)),
+	);
 
-	app.get('/servers/:guildId/minecraft/accounts', requires('member'), (c) => {
-		const showSkins = c.req.query('skins') === 'show';
+	// The code is in this answer alone, held in the page's memory (decision
+	// 0038, item 7), so a reload can't show it again. No token: sending it
+	// again only replaces the member's code for that name, and the per-member
+	// limit (LinkCodes caps nothing itself) bounds how many.
+	app.post('/api/servers/:guildId/minecraft/accounts/code', requires('member'), accountsLimit, async (c) => {
 		const server = c.get('server');
 		const userId = c.get('session').user_id;
-		const codeId = c.req.query('code');
-		const code = codeId === undefined ? undefined : takeShownCode(codeId, userId, server.id);
-		accountsImages(c, showSkins);
-		return c.html(
-			accountsPage(
-				server,
-				accountsView(server, userId, {
-					showSkins,
-					...(code && { code }),
-					...(codeId !== undefined && !code && { codeGone: true }),
-				}),
-			),
-		);
-	});
-
-	// No token: sending it again only replaces the member's code for that
-	// name, and the per-member limit (LinkCodes caps nothing itself) bounds how
-	// many.
-	app.post('/servers/:guildId/minecraft/accounts/code', requires('member'), smallForm, async (c) => {
-		const server = c.get('server');
-		const userId = c.get('session').user_id;
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
 		// A code changes what the bot will accept, so membership is asked afresh.
 		const fresh = await freshRights(c);
 		if (!fresh) return notFound(c);
-		const body = await c.req.parseBody();
-		const values = { bridge: formText(body, 'bridge'), name: formText(body, 'name').trim() };
-		accountsImages(c, false);
-		const refuse = (problem: CodeProblem, status: 400 | 429) =>
-			c.html(accountsPage(server, accountsView(server, userId, { form: { values, problem } })), status);
-		const bridge = formBridge(server, values.bridge);
-		if (!bridge) return refuse('bridge', 400);
-		if (!isPlayerName(values.name)) return refuse('name', 400);
+		const fields = fieldsOf(body);
+		const bridge = bridgeOf(server.id, fields['bridge']);
+		if (!bridge) return c.json({ error: 'bridge' }, 400);
+		const name = typeof fields['name'] === 'string' ? fields['name'].trim() : '';
+		if (!isPlayerName(name)) return c.json({ error: 'name' }, 400);
 		const wait = codeRequests.take(userId);
 		if (wait > 0) {
 			setRetryAfter(c, wait);
-			return refuse('too-many', 429);
+			return c.json({ error: 'too-many-codes' }, 429);
 		}
-		const code = linkCodes.issue(bridge.id, values.name, userId);
-		const id = randomBytes(18).toString('base64url');
-		shownCodes.set(id, {
-			userId,
-			guildId: server.id,
-			code: { code, player: values.name, serverName: bridge.server_name, minutes: LINK_CODE_TTL_MS / MINUTE_MS },
-			expiresAt: now() + LINK_CODE_TTL_MS,
+		return c.json({
+			code: linkCodes.issue(bridge.id, name, userId),
+			player: name,
+			serverName: bridge.server_name,
+			minutes: LINK_CODE_TTL_MS / MINUTE_MS,
 		});
-		return c.redirect(`/servers/${server.id}/minecraft/accounts?code=${id}`, 303);
 	});
 
 	// Only the member's own link: someone else's to that name is left alone.
-	// No token or page that asks first, as unlinking twice finds nothing and
-	// they can link again. A connected helper is told, as for a manager's.
-	app.post('/servers/:guildId/minecraft/accounts/unlink', requires('member'), smallForm, async (c) => {
+	// No token or confirmation, as unlinking twice finds nothing and they can
+	// link again. A connected helper is told, as for a manager's. Answers the
+	// page afresh.
+	app.post('/api/servers/:guildId/minecraft/accounts/unlink', requires('member'), accountsLimit, async (c) => {
 		const server = c.get('server');
 		const userId = c.get('session').user_id;
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
 		const fresh = await freshRights(c);
 		if (!fresh) return notFound(c);
-		const body = await c.req.parseBody();
-		const bridge = formBridge(server, body['bridge']);
-		const name = body['name'];
+		const fields = fieldsOf(body);
+		const bridge = bridgeOf(server.id, fields['bridge']);
+		const name = fields['name'];
 		if (bridge && typeof name === 'string' && deleteOwnLink(bridge.id, name, userId)) {
 			queueLinkChanged(hub, bridge.id, name);
 		}
-		return c.redirect(`/servers/${server.id}/minecraft/accounts`, 303);
+		return c.json(accountsOf(server.id, userId));
 	});
 
 	// Only the member's own link. No token: saving twice changes nothing.
 	// A connected helper is told, so it applies while they're on.
-	app.post('/servers/:guildId/minecraft/accounts/picture', requires('member'), smallForm, async (c) => {
+	app.post('/api/servers/:guildId/minecraft/accounts/picture', requires('member'), accountsLimit, async (c) => {
 		const server = c.get('server');
 		const userId = c.get('session').user_id;
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
 		const fresh = await freshRights(c);
 		if (!fresh) return notFound(c);
-		const body = await c.req.parseBody();
-		const showSkins = body['skins'] === 'show';
-		const picture = body['picture'];
-		const name = body['name'];
-		const bridge = formBridge(server, body['bridge']);
-		const refuse = (pictureProblem: LinkPictureProblem) => {
-			accountsImages(c, showSkins);
-			return c.html(accountsPage(fresh, accountsView(fresh, userId, { showSkins, pictureProblem })), 400);
-		};
-		if (typeof picture !== 'string' || !LINK_PICTURES.includes(picture as LinkPicture)) return refuse('picture');
+		const fields = fieldsOf(body);
+		const picture = fields['picture'];
+		const name = fields['name'];
+		const bridge = bridgeOf(server.id, fields['bridge']);
+		if (typeof picture !== 'string' || !LINK_PICTURES.includes(picture as LinkPicture)) {
+			return c.json({ error: 'picture' }, 400);
+		}
 		if (!bridge || typeof name !== 'string' || !setLinkPicture(bridge.id, name, userId, picture as LinkPicture)) {
-			return refuse('link');
+			return c.json({ error: 'link' }, 400);
 		}
 		queueLinkChanged(hub, bridge.id, name);
-		return c.redirect(`/servers/${server.id}/minecraft/accounts${showSkins ? '?skins=show' : ''}#pictures`, 303);
+		return c.json(accountsOf(server.id, userId));
 	});
 
 	app.get('/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requires('admin'), (c) => {
