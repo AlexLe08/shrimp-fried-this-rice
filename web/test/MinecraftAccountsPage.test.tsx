@@ -176,6 +176,31 @@ describe('My Minecraft accounts', () => {
 			expect(within(screen.getByRole('row', { name: /Steve/ })).getByText('Your skin’s face')).toBeTruthy();
 		});
 
+		it('lets nothing else change the links while a picture is being saved, as each answer is the whole list', async () => {
+			let answer: (response: Response) => void = () => {};
+			const pending = new Promise<Response>((resolve) => (answer = resolve));
+			const alt = { ...STEVE, name: 'Alt' };
+			const fetchFn = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>((url) =>
+				url.endsWith('/picture') ? pending : Promise.resolve(new Response(JSON.stringify(accounts([STEVE, alt])))),
+			);
+			render(<MinecraftAccountsPage guildId={GUILD} fetchFn={fetchFn as unknown as typeof fetch} />);
+			const steve = await screen.findByRole('group', { name: 'Steve on Survival' });
+			const altForm = screen.getByRole('group', { name: 'Alt on Survival' });
+			fireEvent.click(within(altForm).getByRole('radio', { name: 'Your Discord picture' }));
+
+			fireEvent.click(within(steve).getByRole('radio', { name: 'Your skin’s face' }));
+			fireEvent.click(within(steve).getByRole('button', { name: 'Save' }));
+
+			await vi.waitFor(() =>
+				expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Unlink Steve on Survival' }).disabled).toBe(true),
+			);
+			expect(within(altForm).getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true);
+			answer(new Response(JSON.stringify(accounts([{ ...STEVE, picture: 'skin' }, alt]))));
+			await screen.findByText('Saved.');
+			expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Unlink Steve on Survival' }).disabled).toBe(false);
+			expect(within(altForm).getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(false);
+		});
+
 		it('says when the link is no longer theirs', async () => {
 			await renderPage(bot({ load: [ok(accounts([STEVE]))], '/picture': [{ status: 400, body: { error: 'link' } }] }));
 			const form = screen.getByRole('group', { name: 'Steve on Survival' });

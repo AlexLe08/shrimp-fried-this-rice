@@ -406,8 +406,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
 		// Set here rather than by secureHeaders, which fixes its value before the
 		// route runs: the pages have no scripts or styles and post forms only to
-		// the dashboard, and show images only where the route says (My Minecraft
-		// accounts' previews).
+		// the dashboard, and show images only where the route says (none now: My
+		// Minecraft accounts, the one that did, is /app's; the plumbing goes in P10).
 		c.header(
 			'Content-Security-Policy',
 			`default-src 'none'; img-src ${c.get('imageSources') ?? "'none'"}; form-action 'self'; frame-ancestors 'none'`,

@@ -87,7 +87,16 @@ function LinkedOn({ at }: { at: number }) {
 }
 
 /** One linked name's picture: its own form, saved on its own. */
-function PictureForm({ link, save }: { link: AccountLink; save: (picture: LinkPicture) => Promise<Outcome> }) {
+function PictureForm({
+	link,
+	save,
+	busy,
+}: {
+	link: AccountLink;
+	save: (picture: LinkPicture) => Promise<Outcome>;
+	/** Another request is changing the links: its answer replaces the list, so this one waits. */
+	busy: boolean;
+}) {
 	const [picture, setPicture] = useState<LinkPicture>(link.picture);
 	const [saving, setSaving] = useState(false);
 	const [outcome, setOutcome] = useState<Outcome>(null);
@@ -121,7 +130,7 @@ function PictureForm({ link, save }: { link: AccountLink; save: (picture: LinkPi
 						</label>
 					</p>
 				))}
-				<Button type="submit" disabled={saving || picture === link.picture}>
+				<Button type="submit" disabled={saving || busy || picture === link.picture}>
 					Save
 				</Button>
 			</fieldset>
@@ -195,6 +204,9 @@ export function MinecraftAccountsPage({ guildId, fetchFn }: { guildId: string; f
 	const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
 	const [code, setCode] = useState<LinkCode | null>(null);
 	const [unlinking, setUnlinking] = useState<string | null>(null);
+	// Picture saves under way. Each answer is the whole list, so no two writes
+	// overlap: an answer arriving last would bring back what another changed.
+	const [savingPictures, setSavingPictures] = useState(0);
 	const [unlinkProblem, setUnlinkProblem] = useState<Outcome>(null);
 	// Bumped by "Try again", to load once more.
 	const [attempt, setAttempt] = useState(0);
@@ -246,7 +258,9 @@ export function MinecraftAccountsPage({ guildId, fetchFn }: { guildId: string; f
 	};
 
 	const savePicture = async (link: AccountLink, picture: LinkPicture): Promise<Outcome> => {
+		setSavingPictures((count) => count + 1);
 		const answer = await choosePicture(guildId, { bridge: link.bridgeId, name: link.name, picture }, fetchFn);
+		setSavingPictures((count) => count - 1);
 		if (answer.ok) {
 			setLoaded({ state: 'ready', ...answer.value });
 			return { kind: 'saved', text: 'Saved.' };
@@ -305,7 +319,7 @@ export function MinecraftAccountsPage({ guildId, fetchFn }: { guildId: string; f
 										<td>
 											<Button
 												type="button"
-												disabled={unlinking !== null}
+												disabled={unlinking !== null || savingPictures > 0}
 												aria-label={`Unlink ${link.name} on ${link.serverName}`}
 												onClick={() => void removeLink(link)}
 											>
@@ -324,7 +338,12 @@ export function MinecraftAccountsPage({ guildId, fetchFn }: { guildId: string; f
 				<PageSection headingId={picturesId} title="Pictures in Discord">
 					<p>Choose the picture shown beside your chat from each Minecraft account in Discord.</p>
 					{loaded.links.map((link) => (
-						<PictureForm key={keyOf(link)} link={link} save={(picture) => savePicture(link, picture)} />
+						<PictureForm
+							key={keyOf(link)}
+							link={link}
+							save={(picture) => savePicture(link, picture)}
+							busy={unlinking !== null || savingPictures > 0}
+						/>
 					))}
 				</PageSection>
 			)}

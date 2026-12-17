@@ -14,7 +14,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `/api/servers/:guildId/minecraft/accounts`, and the Hono page gone.
   P4b, next, adds the pictures' previews and `_headers`' image policy.
   Bot side, the page and the docs (README, plan, roadmap) committed;
-  the reviewer next, then the PR.
+  the reviewer passed it (two nits fixed); PR open.
 - Done: P3 is merged (#234): a server's reminders in `/app`, and the
   home page's server names as text.
 - Next: the owner tries P4a on the development hostname and merges it;
