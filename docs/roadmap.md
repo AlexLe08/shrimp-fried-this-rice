@@ -2220,6 +2220,18 @@ Later item), not a follow-up.
   bot's clock, the exact time in the viewer's own zone as the tooltip.
   Hono's `/servers/<id>` is gone, with no redirect; the server list and
   the navigation link the new page.
+- **My Minecraft accounts in `/app`** (2026-12-17, P4a of
+  [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
+  decision 0038): `/app/servers/<id>/minecraft/accounts`, any member's,
+  lists their own links with Unlink, each linked name's picture chosen
+  by name, and Get a code, the code in its request's answer alone and
+  held in the page's memory, so a reload doesn't show it again. From
+  `GET /api/servers/<id>/minecraft/accounts` and its `code`, `unlink`
+  and `picture` writes (any member, asked of Discord afresh, built field
+  by field). Hono's page and its four routes are gone, with
+  `shownCodes`; the in-game `!link` answer, the Minecraft page's tab, the
+  server list and the navigation link the new page. The previews come
+  with P4b.
 
 ## Next up
 
@@ -2382,7 +2394,7 @@ them ahead of items 6 and 7.
    its threat model (decision 0037, done: decision 0038), then P0b, a
    development hostname (the owner's call, 2026-12-15, moved here from
    Later; done, Done above, the tunnel's setup the owner's), so each
-   port is tried before it merges. P1, the style system, is done (P1a to P1c, every `/app` page on it), as are P2, the home page, the server list and the bare address (Done above; the Redirect Rule is the owner's to add after its deploy), and P3, reminders (Done above); next is P4, My Minecraft accounts. The owner asked to start it on
+   port is tried before it merges. P1, the style system, is done (P1a to P1c, every `/app` page on it), as are P2, the home page, the server list and the bare address (Done above; the Redirect Rule is the owner's to add after its deploy), P3, reminders, and P4a, My Minecraft accounts without previews (Done above); next is P4b, the accounts' picture previews. The owner asked to start it on
    2026-12-15: what's left of items 1 to 4 is mostly the owner trying
    things live, F2 and Track C's C-later, which can go alongside.
 6. **File or audio attachments on reminders** (bundled sounds or user

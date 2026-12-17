@@ -306,6 +306,20 @@ Hono pages until then).
   `!link` answers' address (`src/minecraft/helperRoutes.ts`) changes to
   the new page in the same PR. May split in two (links and codes, then
   pictures) if it passes 600 lines.
+  Split (2026-12-17) by what a member can't do without, rather than
+  links then pictures, so nothing goes missing between the two deploys:
+  **P4a** moves the whole page, links, Unlink, Get a code and each
+  linked name's picture chosen by name, and deletes the Hono page and
+  its four routes (`shownCodes` with them); **P4b** adds the previews
+  (the member's Discord picture, the generated picture, the skin's face
+  once asked for) and `_headers`' entry for the page (decision 0038,
+  item 6), the one security-relevant piece, in a PR of its own.
+  `/minecraft avatar` chooses pictures in Discord meanwhile too. P4a is
+  about 910 changed lines of production code, over decision 0037's 600:
+  366 of them are the Hono page and routes deleted, which can't stay
+  once the page moves (no redirects), and its additions alone are about
+  540. P4a's page makes two requests on load (the navigation's summary
+  and the accounts).
 - **P5. The Minecraft list**: the bridges, their channels, whether chat
   reaches the game, and each server's state from `HelperHub.stateOf`.
 - **P6. Pairing**, with the one-time token and the config shown once.

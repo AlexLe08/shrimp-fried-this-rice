@@ -86,7 +86,7 @@ const link = (bridgeId: string, name: string, userId: string, now = NOW) =>
 const linked = (bridgeId: string) => getBridgeLinks(bridgeId).map(({ name, user_id }) => ({ name, user_id }));
 
 const API = '/api/servers/g1/minecraft/accounts';
-const send = (path: string, body: unknown, userId = 'u1', origin = auth.origin) => ({
+const send = (body: unknown, userId = 'u1', origin = auth.origin) => ({
 	method: 'POST',
 	headers: { ...signedIn(userId), origin, 'content-type': 'application/json' },
 	body: JSON.stringify(body),
@@ -186,7 +186,7 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 			const { app, linkCodes } = setup();
 			const bridge = pairedBridge();
 
-			const response = await app.request(`${API}/code`, send(API, { bridge: bridge.id, name: ' Steve ' }));
+			const response = await app.request(`${API}/code`, send({ bridge: bridge.id, name: ' Steve ' }));
 			const answer = (await response.json()) as { code: string };
 
 			expect(response.status).toBe(200);
@@ -207,10 +207,10 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 			const bridge = pairedBridge();
 			const elsewhere = pairedBridge('g2');
 
-			const badName = await app.request(`${API}/code`, send(API, { bridge: bridge.id, name: 'Steve Two' }));
-			const otherBridge = await app.request(`${API}/code`, send(API, { bridge: elsewhere.id, name: 'Steve' }));
-			const noBridge = await app.request(`${API}/code`, send(API, { name: 'Steve' }));
-			const noName = await app.request(`${API}/code`, send(API, { bridge: bridge.id, name: 7 }));
+			const badName = await app.request(`${API}/code`, send({ bridge: bridge.id, name: 'Steve Two' }));
+			const otherBridge = await app.request(`${API}/code`, send({ bridge: elsewhere.id, name: 'Steve' }));
+			const noBridge = await app.request(`${API}/code`, send({ name: 'Steve' }));
+			const noName = await app.request(`${API}/code`, send({ bridge: bridge.id, name: 7 }));
 
 			expect(badName.status).toBe(400);
 			expect(await badName.json()).toEqual({ error: 'name' });
@@ -224,19 +224,19 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 			const { app } = setup();
 			const bridge = pairedBridge();
 			for (let i = 0; i < LINK_CODES_PER_WINDOW; i++) {
-				const ok = await app.request(`${API}/code`, send(API, { bridge: bridge.id, name: `Steve${i}` }));
+				const ok = await app.request(`${API}/code`, send({ bridge: bridge.id, name: `Steve${i}` }));
 				expect(ok.status).toBe(200);
 			}
 
-			const limited = await app.request(`${API}/code`, send(API, { bridge: bridge.id, name: 'Steve' }));
-			const someoneElse = await app.request(`${API}/code`, send(API, { bridge: bridge.id, name: 'Alex' }, 'u2'));
+			const limited = await app.request(`${API}/code`, send({ bridge: bridge.id, name: 'Steve' }));
+			const someoneElse = await app.request(`${API}/code`, send({ bridge: bridge.id, name: 'Alex' }, 'u2'));
 
 			expect(limited.status).toBe(429);
 			expect(limited.headers.get('retry-after')).toBe(String(LINK_CODE_WINDOW_MS / 1000));
 			expect(await limited.json()).toEqual({ error: 'too-many-codes' });
 			expect(someoneElse.status).toBe(200);
 			time += LINK_CODE_WINDOW_MS;
-			expect((await app.request(`${API}/code`, send(API, { bridge: bridge.id, name: 'Steve' }))).status).toBe(200);
+			expect((await app.request(`${API}/code`, send({ bridge: bridge.id, name: 'Steve' }))).status).toBe(200);
 		});
 
 		it('counts codes against the limit it is given, which /minecraft link shares', async () => {
@@ -250,7 +250,7 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 			const bridge = pairedBridge();
 			for (let i = 0; i < LINK_CODES_PER_WINDOW; i++) expect(linkCodeRequests.take('u1')).toBe(0);
 
-			const limited = await app.request(`${API}/code`, send(API, { bridge: bridge.id, name: 'Steve' }));
+			const limited = await app.request(`${API}/code`, send({ bridge: bridge.id, name: 'Steve' }));
 
 			expect(limited.status).toBe(429);
 		});
@@ -261,7 +261,7 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 			await accounts(app);
 			delete members['u1'];
 
-			const response = await app.request(`${API}/code`, send(API, { bridge: bridge.id, name: 'Steve' }));
+			const response = await app.request(`${API}/code`, send({ bridge: bridge.id, name: 'Steve' }));
 
 			expect(response.status).toBe(404);
 			expect(linkCodes.check(bridge.id, 'Steve', '000000', false)).toEqual({ kind: 'none' });
@@ -273,7 +273,7 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 
 			const otherSite = await app.request(
 				`${API}/code`,
-				send(API, { bridge: bridge.id, name: 'Steve' }, 'u1', 'https://evil.example'),
+				send({ bridge: bridge.id, name: 'Steve' }, 'u1', 'https://evil.example'),
 			);
 			const form = await app.request(`${API}/code`, {
 				method: 'POST',
@@ -293,8 +293,8 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 			link(bridge.id, 'Steve', 'u1');
 			link(bridge.id, 'Alt_1', 'u1');
 
-			const response = await app.request(`${API}/unlink`, send(API, { bridge: bridge.id, name: 'STEVE' }));
-			const again = await app.request(`${API}/unlink`, send(API, { bridge: bridge.id, name: 'STEVE' }));
+			const response = await app.request(`${API}/unlink`, send({ bridge: bridge.id, name: 'STEVE' }));
+			const again = await app.request(`${API}/unlink`, send({ bridge: bridge.id, name: 'STEVE' }));
 
 			expect(response.status).toBe(200);
 			expect(((await response.json()) as Accounts).links.map((link) => link.name)).toEqual(['Alt_1']);
@@ -307,9 +307,9 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 			const bridge = pairedBridge();
 			link(bridge.id, 'Steve', 'u1');
 
-			await app.request(`${API}/unlink`, send(API, { bridge: bridge.id, name: 'Steve' }));
+			await app.request(`${API}/unlink`, send({ bridge: bridge.id, name: 'Steve' }));
 			// Unlinking twice finds nothing, so it isn't told twice.
-			await app.request(`${API}/unlink`, send(API, { bridge: bridge.id, name: 'Steve' }));
+			await app.request(`${API}/unlink`, send({ bridge: bridge.id, name: 'Steve' }));
 
 			expect(await queued(hub, bridge.id)).toEqual([{ kind: 'link-changed', name: 'Steve' }]);
 		});
@@ -321,8 +321,8 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 			link(bridge.id, 'Alex', 'u2');
 			link(elsewhere.id, 'Steve', 'u1');
 
-			await app.request(`${API}/unlink`, send(API, { bridge: bridge.id, name: 'Alex' }));
-			await app.request(`${API}/unlink`, send(API, { bridge: elsewhere.id, name: 'Steve' }));
+			await app.request(`${API}/unlink`, send({ bridge: bridge.id, name: 'Alex' }));
+			await app.request(`${API}/unlink`, send({ bridge: elsewhere.id, name: 'Steve' }));
 
 			expect(linked(bridge.id)).toEqual([{ name: 'Alex', user_id: 'u2' }]);
 			expect(linked(elsewhere.id)).toEqual([{ name: 'Steve', user_id: 'u1' }]);
@@ -337,7 +337,7 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 			await accounts(app);
 			delete members['u1'];
 
-			const response = await app.request(`${API}/unlink`, send(API, { bridge: bridge.id, name: 'Steve' }));
+			const response = await app.request(`${API}/unlink`, send({ bridge: bridge.id, name: 'Steve' }));
 
 			expect(response.status).toBe(404);
 			expect(linked(bridge.id)).toEqual([{ name: 'Steve', user_id: 'u1' }]);
@@ -352,7 +352,7 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 		const bridge = pairedBridge();
 
 		await accounts(app);
-		const code = await app.request(`${API}/code`, send(API, { bridge: bridge.id, name: 'Steve' }));
+		const code = await app.request(`${API}/code`, send({ bridge: bridge.id, name: 'Steve' }));
 
 		expect(code.status).toBe(200);
 	});
@@ -383,10 +383,7 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 			const bridge = pairedBridge();
 			link(bridge.id, 'Steve', 'u1');
 
-			const response = await app.request(
-				`${API}/picture`,
-				send(API, { bridge: bridge.id, name: 'steve', picture: 'skin' }),
-			);
+			const response = await app.request(`${API}/picture`, send({ bridge: bridge.id, name: 'steve', picture: 'skin' }));
 
 			expect(response.status).toBe(200);
 			expect(((await response.json()) as Accounts).links[0]?.picture).toBe('skin');
@@ -398,7 +395,7 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 			const bridge = pairedBridge();
 			link(bridge.id, 'Steve', 'u1');
 
-			await app.request(`${API}/picture`, send(API, { bridge: bridge.id, name: 'Steve', picture: 'skin' }));
+			await app.request(`${API}/picture`, send({ bridge: bridge.id, name: 'Steve', picture: 'skin' }));
 
 			expect(await queued(hub, bridge.id)).toEqual([{ kind: 'link-changed', name: 'Steve' }]);
 		});
@@ -408,8 +405,8 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 			const bridge = pairedBridge();
 			link(bridge.id, 'Steve', 'u2');
 
-			await app.request(`${API}/picture`, send(API, { bridge: bridge.id, name: 'Steve', picture: 'skin' }));
-			await app.request(`${API}/picture`, send(API, { bridge: bridge.id, name: 'Steve', picture: 'none' }));
+			await app.request(`${API}/picture`, send({ bridge: bridge.id, name: 'Steve', picture: 'skin' }));
+			await app.request(`${API}/picture`, send({ bridge: bridge.id, name: 'Steve', picture: 'none' }));
 
 			expect(await queued(hub, bridge.id)).toEqual([]);
 		});
@@ -424,15 +421,12 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 
 			const notOffered = await app.request(
 				`${API}/picture`,
-				send(API, { bridge: bridge.id, name: 'Steve', picture: 'https://example.com/a.png' }),
+				send({ bridge: bridge.id, name: 'Steve', picture: 'https://example.com/a.png' }),
 			);
-			const theirs = await app.request(
-				`${API}/picture`,
-				send(API, { bridge: bridge.id, name: 'Steve', picture: 'skin' }),
-			);
+			const theirs = await app.request(`${API}/picture`, send({ bridge: bridge.id, name: 'Steve', picture: 'skin' }));
 			const otherServer = await app.request(
 				`${API}/picture`,
-				send(API, { bridge: elsewhere.id, name: 'Steve', picture: 'skin' }),
+				send({ bridge: elsewhere.id, name: 'Steve', picture: 'skin' }),
 			);
 
 			expect(notOffered.status).toBe(400);
@@ -451,10 +445,7 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 			await accounts(app);
 			delete members['u1'];
 
-			const response = await app.request(
-				`${API}/picture`,
-				send(API, { bridge: bridge.id, name: 'Steve', picture: 'skin' }),
-			);
+			const response = await app.request(`${API}/picture`, send({ bridge: bridge.id, name: 'Steve', picture: 'skin' }));
 
 			expect(response.status).toBe(404);
 			expect(picture(bridge.id)).toBe('default');

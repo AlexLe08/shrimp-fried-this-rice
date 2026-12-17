@@ -22,7 +22,7 @@ const ok = (body: unknown): Answer => ({ status: 200, body });
 /** A fetch answering each path's requests with its answers in turn, the last from then on. */
 function bot(answers: Record<string, Answer[]>) {
 	const counts: Record<string, number> = {};
-	return vi.fn((url: string) => {
+	return vi.fn<(url: string, init?: RequestInit) => Promise<Response>>((url) => {
 		const key = url.split('/minecraft/accounts')[1] || 'load';
 		const list = answers[key] ?? [];
 		const answer = list[Math.min((counts[key] = (counts[key] ?? -1) + 1), list.length - 1)];
@@ -32,9 +32,7 @@ function bot(answers: Record<string, Answer[]>) {
 }
 
 const sent = (fetchFn: ReturnType<typeof bot>, path: string) =>
-	fetchFn.mock.calls
-		.filter(([url]) => url.endsWith(path))
-		.map(([, init]) => JSON.parse(String((init as RequestInit | undefined)?.body)) as unknown);
+	fetchFn.mock.calls.filter(([url]) => url.endsWith(path)).map(([, init]) => JSON.parse(String(init?.body)) as unknown);
 
 async function renderPage(fetchFn: ReturnType<typeof bot>) {
 	render(<MinecraftAccountsPage guildId={GUILD} fetchFn={fetchFn as unknown as typeof fetch} />);
