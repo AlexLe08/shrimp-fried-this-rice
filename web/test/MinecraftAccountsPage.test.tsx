@@ -14,7 +14,9 @@ const STEVE: AccountLink = {
 	linkedAt: Date.UTC(2026, 10, 25),
 	picture: 'default',
 	serverPicture: null,
+	previews: { skin: 'https://mc-heads.net/avatar/abc/128', generated: '/pictures/generated/3.png', server: null },
 };
+const DISCORD_PICTURE = 'https://cdn.discordapp.com/avatars/1/a.webp?size=128';
 
 type Answer = { status: number; body: unknown } | 'down';
 const ok = (body: unknown): Answer => ({ status: 200, body });
@@ -39,7 +41,11 @@ async function renderPage(fetchFn: ReturnType<typeof bot>) {
 	await screen.findByRole('heading', { name: 'Link an account' });
 }
 
-const accounts = (links: AccountLink[], bridges = [SURVIVAL]): Accounts => ({ bridges, links });
+const accounts = (links: AccountLink[], bridges = [SURVIVAL]): Accounts => ({
+	bridges,
+	links,
+	discordPicture: DISCORD_PICTURE,
+});
 
 describe('My Minecraft accounts', () => {
 	afterEach(() => {
@@ -140,7 +146,7 @@ describe('My Minecraft accounts', () => {
 			const radios = within(form).getAllByRole<HTMLInputElement>('radio');
 			expect(radios.map((radio) => radio.closest('label')?.textContent?.trim())).toEqual([
 				'Your Discord picture',
-				'Your skin’s face',
+				'Your skin’s face (preview not loaded)',
 				'A generated picture',
 				'The Minecraft server’s choice (no picture (the webhook’s own))',
 			]);
@@ -160,6 +166,56 @@ describe('My Minecraft accounts', () => {
 			expect(screen.getByText(`(${words})`, { exact: false })).toBeTruthy();
 		});
 
+		it("previews the member's Discord picture and the generated one, and loads nothing from mc-heads.net", async () => {
+			await renderPage(bot({ load: [ok(accounts([STEVE]))] }));
+
+			const sources = [...document.querySelectorAll('img')].map((img) => img.getAttribute('src'));
+			expect(sources).toEqual([DISCORD_PICTURE, '/pictures/generated/3.png']);
+			expect(screen.getByText(/They load from mc-heads.net/)).toBeTruthy();
+		});
+
+		it("shows skin previews, the server's choice included, only once asked, and hides them again", async () => {
+			const skinDefault = {
+				...STEVE,
+				serverPicture: 'skin',
+				previews: { ...STEVE.previews, server: 'https://mc-heads.net/avatar/abc/128' },
+			};
+			await renderPage(bot({ load: [ok(accounts([skinDefault]))] }));
+			const skins = () =>
+				[...document.querySelectorAll('img')].filter((img) =>
+					img.getAttribute('src')?.startsWith('https://mc-heads.net/'),
+				);
+			expect(skins()).toEqual([]);
+			expect(screen.getAllByText(/preview not loaded/)).toHaveLength(2);
+
+			fireEvent.click(screen.getByRole('button', { name: 'Show skin previews' }));
+			expect(skins()).toHaveLength(2);
+
+			fireEvent.click(screen.getByRole('button', { name: 'Hide skin previews' }));
+			expect(skins()).toEqual([]);
+		});
+
+		it("previews the server's choice when it is a generated picture", async () => {
+			await renderPage(
+				bot({
+					load: [
+						ok(
+							accounts([
+								{
+									...STEVE,
+									serverPicture: 'generated:7',
+									previews: { ...STEVE.previews, server: '/pictures/generated/7.png' },
+								},
+							]),
+						),
+					],
+				}),
+			);
+
+			const label = screen.getByRole('radio', { name: /The Minecraft server’s choice/ }).closest('label')!;
+			expect(label.querySelector('img')?.getAttribute('src')).toBe('/pictures/generated/7.png');
+		});
+
 		it('saves the choice and says so', async () => {
 			const fetchFn = bot({
 				load: [ok(accounts([STEVE]))],
@@ -168,7 +224,7 @@ describe('My Minecraft accounts', () => {
 			await renderPage(fetchFn);
 			const form = screen.getByRole('group', { name: 'Steve on Survival' });
 
-			fireEvent.click(within(form).getByRole('radio', { name: 'Your skin’s face' }));
+			fireEvent.click(within(form).getByRole('radio', { name: /^Your skin’s face/ }));
 			fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
 
 			expect(await screen.findByText('Saved.')).toBeTruthy();
@@ -188,7 +244,7 @@ describe('My Minecraft accounts', () => {
 			const altForm = screen.getByRole('group', { name: 'Alt on Survival' });
 			fireEvent.click(within(altForm).getByRole('radio', { name: 'Your Discord picture' }));
 
-			fireEvent.click(within(steve).getByRole('radio', { name: 'Your skin’s face' }));
+			fireEvent.click(within(steve).getByRole('radio', { name: /^Your skin’s face/ }));
 			fireEvent.click(within(steve).getByRole('button', { name: 'Save' }));
 
 			await vi.waitFor(() =>

@@ -15,3 +15,18 @@
 # Vite names these by their content's hash, so a file there never changes.
 /app/assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# My Minecraft accounts' previews (decision 0038, item 6): members' pictures
+# from Discord's CDN, and skin faces from mc-heads.net, which the page loads
+# only once the member asks. Its own policy replaces /app/*'s (the `!`), as
+# two would be joined with a comma and the stricter one would still block
+# the pictures; Cloudflare applies /app/* first, its pattern sorting first.
+# Both forms, as the docs don't say whether a pattern matches a trailing slash.
+# Otherwise /app/*'s policy: a test (web/test/headersFile.test.ts) keeps them alike.
+/app/servers/:guildId/minecraft/accounts
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https://cdn.discordapp.com https://mc-heads.net; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+
+/app/servers/:guildId/minecraft/accounts/
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https://cdn.discordapp.com https://mc-heads.net; base-uri 'none'; form-action 'self'; frame-ancestors 'none'

@@ -7,12 +7,31 @@ const URL = `/api/servers/${GUILD}/minecraft/accounts`;
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const answering = (response: Response) => vi.fn(() => Promise.resolve(response)) as unknown as typeof fetch;
 
+const PREVIEWS = { skin: 'https://mc-heads.net/avatar/abc/128', generated: '/pictures/generated/3.png', server: null };
+
 const ACCOUNTS: Accounts = {
 	bridges: [{ id: 'b1', serverName: 'Survival' }],
 	links: [
-		{ bridgeId: 'b1', serverName: 'Survival', name: 'Steve', linkedAt: 5, picture: 'default', serverPicture: null },
-		{ bridgeId: 'b1', serverName: 'Survival', name: 'Alt', linkedAt: 6, picture: 'skin', serverPicture: 'generated:7' },
+		{
+			bridgeId: 'b1',
+			serverName: 'Survival',
+			name: 'Steve',
+			linkedAt: 5,
+			picture: 'default',
+			serverPicture: null,
+			previews: PREVIEWS,
+		},
+		{
+			bridgeId: 'b1',
+			serverName: 'Survival',
+			name: 'Alt',
+			linkedAt: 6,
+			picture: 'skin',
+			serverPicture: 'generated:7',
+			previews: { ...PREVIEWS, server: '/pictures/generated/7.png' },
+		},
 	],
+	discordPicture: 'https://cdn.discordapp.com/avatars/1/a.webp?size=128',
 };
 
 const posted = (fetchFn: typeof fetch) => {
@@ -33,6 +52,20 @@ describe('loadAccounts', () => {
 		['a picture it does not offer', { ...ACCOUNTS, links: [{ ...ACCOUNTS.links[0], picture: 'none' }] }],
 		['a link without its date', { ...ACCOUNTS, links: [{ ...ACCOUNTS.links[0], linkedAt: undefined }] }],
 		['a bridge without its name', { ...ACCOUNTS, bridges: [{ id: 'b1' }] }],
+		['a Discord picture from elsewhere', { ...ACCOUNTS, discordPicture: 'https://example.com/a.png' }],
+		[
+			'a preview from elsewhere',
+			{ ...ACCOUNTS, links: [{ ...ACCOUNTS.links[0], previews: { ...PREVIEWS, skin: 'https://example.com/s.png' } }] },
+		],
+		['a link without previews', { ...ACCOUNTS, links: [{ ...ACCOUNTS.links[0], previews: undefined }] }],
+		[
+			'a generated picture from mc-heads.net',
+			{
+				...ACCOUNTS,
+				links: [{ ...ACCOUNTS.links[0], previews: { ...PREVIEWS, generated: 'https://mc-heads.net/avatar/abc/128' } }],
+			},
+		],
+		['a Discord picture from mc-heads.net', { ...ACCOUNTS, discordPicture: 'https://mc-heads.net/avatar/abc/128' }],
 	])('fails on an answer with %s', async (_case, answer) => {
 		expect(await loadAccounts(GUILD, answering(json(200, answer)))).toEqual({ ok: false, problem: 'failed' });
 	});

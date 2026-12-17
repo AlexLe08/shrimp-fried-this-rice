@@ -320,6 +320,17 @@ Hono pages until then).
   once the page moves (no redirects), and its additions alone are about
   540. P4a's page makes two requests on load (the navigation's summary
   and the accounts).
+  P4b done (2026-12-17): the bot works out each preview's address
+  (`discordPicture`, and per link `previews.skin`, `generated` and
+  `server`), the link's UUID inside the skin's address alone; the page
+  takes one only from Discord's CDN, mc-heads.net or
+  `/pictures/generated/`, and shows the skin's face only after "Show
+  skin previews". `_headers` gets the entry for the path with and
+  without a trailing slash, as Cloudflare's docs don't say whether a
+  pattern matches it (production does apply `_headers` to the SPA
+  fallback, checked with curl). `vite preview` sends `_headers`' headers
+  (`web/headersFile.ts`, which the policy's test reads too), so the
+  development hostname runs each page under its policy.
 - **P5. The Minecraft list**: the bridges, their channels, whether chat
   reaches the game, and each server's state from `HelperHub.stateOf`.
 - **P6. Pairing**, with the one-time token and the config shown once.
