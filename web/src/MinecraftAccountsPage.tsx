@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { RequestProblem } from './api.ts';
 import {
 	LINK_PICTURES,
+	SKIN_PLACE,
 	choosePicture,
 	getLinkCode,
 	loadAccounts,
@@ -124,7 +125,8 @@ function ChoicePreview({
 					{link.previews.server !== null && (
 						<>
 							{' '}
-							{link.serverPicture === 'skin' ? (
+							{/* By where it loads from, so a skin never loads unasked whatever the choice is called. */}
+							{link.previews.server.startsWith(SKIN_PLACE) ? (
 								<SkinPreview src={link.previews.server} showSkins={showSkins} />
 							) : (
 								<Preview src={link.previews.server} />

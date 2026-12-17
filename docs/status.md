@@ -11,7 +11,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
   My Minecraft accounts' picture previews, `_headers`' image entry for
   that page, and `vite preview` sending `_headers`' headers. Committed;
-  the reviewer next, then the PR. Also open: #236, `cleanup-merged.sh`
+  the reviewer passed it (its fixes made); PR open. Also open: #236, `cleanup-merged.sh`
   stopping a development hostname.
 - Done: P3 is merged (#234): a server's reminders in `/app`, and the
   home page's server names as text.

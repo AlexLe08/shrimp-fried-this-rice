@@ -41,11 +41,21 @@ export type CodeRefusal = 'bridge' | 'name';
 /** Why a picture wasn't saved: a choice not offered, or a link that isn't (or is no longer) theirs. */
 export type PictureRefusal = 'picture' | 'link';
 
-// Where a preview may load from: what public/_headers allows the page, and
-// nothing else, so a wrong address shows no picture rather than a broken one.
-const PREVIEW_PLACES = ['https://cdn.discordapp.com/', 'https://mc-heads.net/', '/pictures/generated/'];
-const isPreview = (value: unknown): value is string =>
-	typeof value === 'string' && PREVIEW_PLACES.some((place) => value.startsWith(place));
+// Where each preview may load from, the page's policy's places
+// (public/_headers) checked per field: a generated picture that pointed at
+// mc-heads.net would load a skin before the member asked, so an answer with a
+// preview from anywhere else is refused whole.
+export const SKIN_PLACE = 'https://mc-heads.net/';
+const DISCORD_PLACE = 'https://cdn.discordapp.com/';
+const GENERATED_PLACE = '/pictures/generated/';
+const from =
+	(...places: string[]) =>
+	(value: unknown): value is string =>
+		typeof value === 'string' && places.some((place) => value.startsWith(place));
+const isDiscordPicture = from(DISCORD_PLACE);
+const isSkin = from(SKIN_PLACE);
+const isGenerated = from(GENERATED_PLACE);
+const isServerPreview = from(SKIN_PLACE, GENERATED_PLACE);
 
 const isLinkPicture = (value: unknown): value is LinkPicture => LINK_PICTURES.some((picture) => picture === value);
 
@@ -59,15 +69,15 @@ function isLink(value: unknown): value is AccountLink {
 		isLinkPicture(value['picture']) &&
 		(typeof value['serverPicture'] === 'string' || value['serverPicture'] === null) &&
 		isRecord(value['previews']) &&
-		isPreview(value['previews']['skin']) &&
-		isPreview(value['previews']['generated']) &&
-		(isPreview(value['previews']['server']) || value['previews']['server'] === null)
+		isSkin(value['previews']['skin']) &&
+		isGenerated(value['previews']['generated']) &&
+		(isServerPreview(value['previews']['server']) || value['previews']['server'] === null)
 	);
 }
 
 function isAccounts(body: unknown): body is Accounts {
 	if (!isRecord(body) || !Array.isArray(body['bridges']) || !Array.isArray(body['links'])) return false;
-	if (!isPreview(body['discordPicture'])) return false;
+	if (!isDiscordPicture(body['discordPicture'])) return false;
 	return (
 		body['bridges'].every(
 			(bridge) => isRecord(bridge) && typeof bridge['id'] === 'string' && typeof bridge['serverName'] === 'string',

@@ -58,6 +58,14 @@ describe('loadAccounts', () => {
 			{ ...ACCOUNTS, links: [{ ...ACCOUNTS.links[0], previews: { ...PREVIEWS, skin: 'https://example.com/s.png' } }] },
 		],
 		['a link without previews', { ...ACCOUNTS, links: [{ ...ACCOUNTS.links[0], previews: undefined }] }],
+		[
+			'a generated picture from mc-heads.net',
+			{
+				...ACCOUNTS,
+				links: [{ ...ACCOUNTS.links[0], previews: { ...PREVIEWS, generated: 'https://mc-heads.net/avatar/abc/128' } }],
+			},
+		],
+		['a Discord picture from mc-heads.net', { ...ACCOUNTS, discordPicture: 'https://mc-heads.net/avatar/abc/128' }],
 	])('fails on an answer with %s', async (_case, answer) => {
 		expect(await loadAccounts(GUILD, answering(json(200, answer)))).toEqual({ ok: false, problem: 'failed' });
 	});
