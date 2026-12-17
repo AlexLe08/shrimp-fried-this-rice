@@ -290,7 +290,7 @@ export function CatalogItems({
 														onChange={(event) => setEditing({ ...editingItem, name: event.target.value })}
 														required
 													/>
-												</label>{' '}
+												</label>
 												<label>
 													New category{' '}
 													<input
@@ -300,7 +300,7 @@ export function CatalogItems({
 														placeholder="Other"
 														onChange={(event) => setEditing({ ...editingItem, category: event.target.value })}
 													/>
-												</label>{' '}
+												</label>
 												<ButtonRow>
 													<Button type="submit" disabled={busy || editingItem.name.trim() === ''}>
 														Save

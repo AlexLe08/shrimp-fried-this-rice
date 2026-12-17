@@ -78,7 +78,7 @@ export function MemberSummary({
 						Find a member <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
 					</label>
 					<TableScroll>
-						<table className="summary">
+						<table>
 							<thead>
 								<tr>
 									<th scope="col">Member</th>
