@@ -295,7 +295,12 @@ Hono pages until then).
 - **P3. Reminders**, read-only: `GET /api/servers/:id/reminders`, the
   master switch and each reminder as the page shows them now, from
   `reminders/reminderState.ts`, so the page and `/reminder status` still
-  agree. Times are worked out in the browser.
+  agree. Times are worked out in the browser. Done (2026-12-17): at
+  `/app/servers/<id>/reminders`; the answer carries the bot's clock as
+  `now`, so "in 2 hours" is worded from it rather than the browser's
+  clock, and the exact time, in the viewer's own zone, is the tooltip
+  (the Hono page gave it in UTC). Two requests on load (the navigation's
+  summary and the reminders).
 - **P4. My Minecraft accounts**: the member's links, Unlink, Get a code,
   and choosing a linked name's picture with its previews. The in-game
   `!link` answers' address (`src/minecraft/helperRoutes.ts`) changes to
