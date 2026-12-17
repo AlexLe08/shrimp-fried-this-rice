@@ -89,18 +89,21 @@ describe('the home page', () => {
 		expect(form.getAttribute('action')).toBe('/logout');
 	});
 
-	it("lists an admin's servers, the name linking its reminders, then each other page it may open", async () => {
+	it("lists an admin's servers, the name as text, then a link named for each page it may open", async () => {
 		render(<HomePage fetchFn={answering(signedIn([{ id: GUILD, name: 'Shrimp Hall', pages: ADMIN }]))} />);
 
-		const name = await screen.findByRole('link', { name: 'Shrimp Hall' });
-		expect(name.getAttribute('href')).toBe(`/servers/${GUILD}`);
-		const item = name.closest('li')!;
-		expect(item.textContent).toBe('Shrimp Hall · Minecraft servers · Settings · Automations · FFXIV · Collections');
+		const reminders = await screen.findByRole('link', { name: 'Reminders' });
+		expect(reminders.getAttribute('href')).toBe(`/app/servers/${GUILD}/reminders`);
+		const item = reminders.closest('li')!;
+		expect(item.textContent).toBe(
+			'Shrimp Hall: Reminders · Minecraft servers · Settings · Automations · FFXIV · Collections',
+		);
+		expect(screen.queryByRole('link', { name: 'Shrimp Hall' })).toBeNull();
 		const links = Object.fromEntries(
 			[...item.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]),
 		);
 		expect(links).toEqual({
-			'Shrimp Hall': `/servers/${GUILD}`,
+			Reminders: `/app/servers/${GUILD}/reminders`,
 			'Minecraft servers': `/servers/${GUILD}/minecraft`,
 			Settings: `/app/servers/${GUILD}/settings`,
 			Automations: `/app/servers/${GUILD}/automations`,
@@ -109,7 +112,7 @@ describe('the home page', () => {
 		});
 	});
 
-	it("says which page a non-admin's server name opens, as it's not the reminders", async () => {
+	it("lists a non-admin's servers alike, with only the pages they may open", async () => {
 		render(
 			<HomePage
 				fetchFn={answering(
@@ -125,18 +128,19 @@ describe('the home page', () => {
 			/>,
 		);
 
-		const shrimp = await screen.findByRole('link', { name: 'Shrimp Hall' });
-		expect(shrimp.getAttribute('href')).toBe(`/servers/${GUILD}/minecraft/accounts`);
-		expect(shrimp.closest('li')!.textContent).toBe('Shrimp Hall (My Minecraft accounts) · FFXIV · Collections');
-		const other = screen.getByRole('link', { name: 'Other Place' });
-		expect(other.getAttribute('href')).toBe(`/app/servers/${OTHER}/collections`);
-		expect(other.closest('li')!.textContent).toBe('Other Place (Collections)');
+		const [shrimp, other] = await screen.findAllByRole('listitem');
+		expect(shrimp!.textContent).toBe('Shrimp Hall: My Minecraft accounts · FFXIV · Collections');
+		expect(shrimp!.querySelector('a')!.getAttribute('href')).toBe(`/servers/${GUILD}/minecraft/accounts`);
+		expect(other!.textContent).toBe('Other Place: Collections');
+		expect(other!.querySelector('a')!.getAttribute('href')).toBe(`/app/servers/${OTHER}/collections`);
 	});
 
 	it('shows a server name as text, not markup', async () => {
 		render(<HomePage fetchFn={answering(signedIn([{ id: GUILD, name: '<i>Shrimp</i>', pages: ADMIN }]))} />);
 
-		expect(await screen.findByRole('link', { name: '<i>Shrimp</i>' })).toBeTruthy();
+		const name = await screen.findByText('<i>Shrimp</i>');
+		expect(name.tagName).toBe('STRONG');
+		expect(name.querySelector('i')).toBeNull();
 	});
 
 	it('says why the list is empty', async () => {

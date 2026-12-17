@@ -439,7 +439,9 @@ describe('rate limits', () => {
 		}
 
 		const response = await app.request('/api/servers', { headers: { Cookie: session(), ...visitor('203.0.113.7') } });
-		const page = await app.request('/servers/g1', { headers: { Cookie: session(), ...visitor('203.0.113.8') } });
+		const page = await app.request('/servers/g1/minecraft', {
+			headers: { Cookie: session(), ...visitor('203.0.113.8') },
+		});
 
 		expect(response.status).toBe(429);
 		expect(await response.json()).toEqual({ error: 'too-many-requests' });

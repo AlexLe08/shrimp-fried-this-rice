@@ -75,7 +75,7 @@ describe('ServerNav', () => {
 			screen.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]),
 		);
 		expect(links).toEqual({
-			Reminders: `/servers/${GUILD}`,
+			Reminders: `/app/servers/${GUILD}/reminders`,
 			'Minecraft servers': `/servers/${GUILD}/minecraft`,
 			Automations: `/app/servers/${GUILD}/automations`,
 			'My Minecraft accounts': `/servers/${GUILD}/minecraft/accounts`,

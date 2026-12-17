@@ -36,7 +36,6 @@ import {
 	regeneratePage,
 	regeneratedPage,
 	removePage,
-	serverPage,
 	type AccountsCode,
 	type AccountsView,
 	type AddBridgeProblem,
@@ -203,7 +202,6 @@ export const ROUTE_ACCESS = {
 	'GET /login': 'public',
 	'GET /auth/callback': 'public',
 	'POST /logout': 'public',
-	'GET /servers/:guildId': 'admin',
 	'GET /servers/:guildId/minecraft': 'admin',
 	'GET /servers/:guildId/minecraft/new': 'admin',
 	'POST /servers/:guildId/minecraft/new': 'admin',
@@ -237,6 +235,7 @@ export const ROUTE_ACCESS = {
 	'POST /api/servers/:guildId/collections/:collectionId/members/entries': 'moderator',
 	'POST /api/servers/:guildId/collections/:collectionId/members/remove': 'moderator',
 	'GET /api/servers/:guildId/collections/:collectionId/events': 'member',
+	'GET /api/servers/:guildId/reminders': 'admin',
 	'GET /api/servers/:guildId/settings': 'admin',
 	'POST /api/servers/:guildId/settings': 'admin',
 	'GET /api/servers/:guildId/settings/command-access': 'admin',
@@ -564,8 +563,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// The server list: signed-in, outside the server guard (decision 0038), so
 	// its own registration, for this exact path.
 	app.use('/api/servers', requireSession);
-	// The wildcard matches /servers/:guildId itself too, so one registration
-	// covers the server's page and everything under it.
+	// The wildcard matches /servers/:guildId itself too, so an old link to it
+	// is checked like any page there before its 404.
 	app.use('/servers/:guildId/*', requireSession, requireServer);
 	app.use('/api/servers/:guildId/*', requireSession, requireServer);
 
@@ -1084,21 +1083,29 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		});
 	});
 
-	app.get('/servers/:guildId', requires('admin'), (c) => {
+	// A server's reminders, read-only (decision 0038, P3): changing them is
+	// still /reminder's. Built field by field, so nothing else of a row (its id,
+	// when it was last sent) reaches the page. Where each stands comes from
+	// reminderState, as the /reminder status embed's does, with the bot's clock
+	// as `now`, so the page words times from it rather than the browser's own.
+	app.get('/api/servers/:guildId/reminders', requires('admin'), (c) => {
 		const server = c.get('server');
 		const time = now();
 		const masterEnabled = isGuildMasterEnabled(server.id);
 		const channels = guildIn(server.id)?.channels.cache;
-		const reminders = getGuildReminders(server.id).map((reminder) => ({
-			label: reminder.reminder_label,
-			channelId: reminder.channel_id,
-			channelName: channels?.get(reminder.channel_id)?.name ?? null,
-			intervalMinutes: reminder.interval_minutes,
-			message: reminder.message,
-			embed: reminder.embed === 1,
-			state: reminderState(reminder, masterEnabled, time),
-		}));
-		return c.html(serverPage(server, { masterEnabled, reminders, max: MAX_REMINDERS_PER_GUILD, now: time }));
+		return c.json({
+			masterEnabled,
+			max: MAX_REMINDERS_PER_GUILD,
+			now: time,
+			reminders: getGuildReminders(server.id).map((reminder) => ({
+				label: reminder.reminder_label,
+				channel: { id: reminder.channel_id, name: channels?.get(reminder.channel_id)?.name ?? null },
+				intervalMinutes: reminder.interval_minutes,
+				message: reminder.message,
+				embed: reminder.embed === 1,
+				state: reminderState(reminder, masterEnabled, time),
+			})),
+		});
 	});
 
 	app.get('/servers/:guildId/minecraft', requires('admin'), (c) => {

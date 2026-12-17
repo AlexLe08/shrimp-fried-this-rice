@@ -24,19 +24,18 @@ function problemText(problem: Exclude<RequestProblem, 'signed-out'>): string {
 	}
 }
 
-// The server's name links its first page; an admin's is its reminders, as
-// they come first, and anyone else's says which page it is.
+// The server's name, then a link for each page it may open, each named for
+// its page, so every server reads alike whichever its first page is.
 function ServerItem({ server }: { server: ServerListEntry }) {
-	const [first, ...rest] = SERVER_PAGE_LINKS.filter(({ page }) => server.pages[page]);
+	const links = SERVER_PAGE_LINKS.filter(({ page }) => server.pages[page]);
 	// The bot lists only servers with a page for the viewer; kept so one without lists nothing.
-	if (!first) return null;
+	if (links.length === 0) return null;
 	return (
 		<li>
-			<a href={first.href(server.id)}>{server.name}</a>
-			{first.page !== 'reminders' && ` (${first.label})`}
-			{rest.map(({ page, label, href }) => (
+			<strong>{server.name}</strong>:{' '}
+			{links.map(({ page, label, href }, index) => (
 				<span key={page}>
-					{' · '}
+					{index > 0 && ' · '}
 					<a href={href(server.id)}>{label}</a>
 				</span>
 			))}

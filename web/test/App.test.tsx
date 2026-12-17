@@ -120,6 +120,35 @@ describe('the shell page', () => {
 		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/settings', { cache: 'no-store' });
 	});
 
+	it("shows a server's reminders at their path, with Reminders marked in the server's pages", async () => {
+		const pages = {
+			settings: true,
+			automations: true,
+			reminders: true,
+			minecraft: true,
+			minecraftAccounts: false,
+			ffxiv: true,
+			collections: true,
+		};
+		const fetchFn = vi.fn((url: string) =>
+			Promise.resolve(
+				url === '/health'
+					? new Response('ok')
+					: url === '/api/servers/123456789012345678'
+						? new Response(JSON.stringify({ name: 'Shrimp Hall', pages }))
+						: new Response(JSON.stringify({ masterEnabled: true, max: 20, now: 0, reminders: [] })),
+			),
+		) as unknown as typeof fetch;
+		render(<App fetchFn={fetchFn} path="/app/servers/123456789012345678/reminders" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Reminders');
+		expect(screen.getByText(/No reminders yet/)).toBeTruthy();
+		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/reminders', { cache: 'no-store' });
+		const nav = screen.getByRole('navigation', { name: 'Shrimp Hall' });
+		expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('Reminders');
+	});
+
 	it("shows a server's FFXIV page at its path, with its follow-ups and Lodestone sections loaded on their own", async () => {
 		const fetchFn = vi.fn((url: string) =>
 			Promise.resolve(url === '/health' ? new Response('ok') : new Response('{}', { status: 404 })),

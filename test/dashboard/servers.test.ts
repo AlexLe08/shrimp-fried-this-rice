@@ -170,7 +170,7 @@ describe('servers', () => {
 			const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: 'manage server' })]);
 
 			expect((await serverList(app)).servers).toEqual([]);
-			expect((await app.request('/servers/g1', { headers: signedIn() })).status).toBe(404);
+			expect((await app.request('/api/servers/g1/reminders', { headers: signedIn() })).status).toBe(404);
 		});
 
 		it('lists a server with a collection for a plain member, with its collections alone', async () => {
@@ -194,7 +194,7 @@ describe('servers', () => {
 			const app = createApp({ auth, now: () => NOW });
 
 			expect((await serverList(app)).servers).toEqual([]);
-			expect((await app.request('/servers/g1', { headers: signedIn() })).status).toBe(404);
+			expect((await app.request('/api/servers/g1/reminders', { headers: signedIn() })).status).toBe(404);
 		});
 	});
 
@@ -202,12 +202,12 @@ describe('servers', () => {
 		expect((await serversApp().request('/servers', { headers: signedIn() })).status).toBe(404);
 	});
 
-	it('shows a server the user manages, asking Discord once per request', async () => {
+	it('opens a server the user manages, asking Discord once per request', async () => {
 		const guild = shrimp();
-		const response = await serversApp([guild]).request('/servers/g1', { headers: signedIn() });
+		const response = await serversApp([guild]).request('/servers/g1/minecraft', { headers: signedIn() });
 
 		expect(response.status).toBe(200);
-		expect(await response.text()).toContain('<h1>Shrimp Hall</h1>');
+		expect(await response.text()).toContain('<h1>Shrimp Hall: Minecraft servers</h1>');
 		expect(guild.members.fetch).toHaveBeenCalledTimes(1);
 	});
 
@@ -221,7 +221,7 @@ describe('servers', () => {
 		] as const;
 
 		const responses = await Promise.all(
-			cases.map(([guildId, userId]) => app.request(`/servers/${guildId}`, { headers: signedIn(userId) })),
+			cases.map(([guildId, userId]) => app.request(`/servers/${guildId}/minecraft`, { headers: signedIn(userId) })),
 		);
 
 		expect(responses.map((response) => response.status)).toEqual([404, 404, 404, 404]);
@@ -231,14 +231,21 @@ describe('servers', () => {
 	});
 });
 
-describe("a server's reminders", () => {
-	async function page(channels: Record<string, string> = { c1: 'general' }): Promise<string> {
+describe('GET /api/servers/:guildId/reminders (decision 0038, P3)', () => {
+	async function reminders(channels: Record<string, string> = { c1: 'general' }) {
 		const app = createApp({
 			auth,
 			client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u1: true }, channels)]),
 			now: () => NOW,
 		});
-		return (await app.request('/servers/g1', { headers: signedIn() })).text();
+		const response = await app.request('/api/servers/g1/reminders', { headers: signedIn() });
+		expect(response.status).toBe(200);
+		return (await response.json()) as {
+			masterEnabled: boolean;
+			max: number;
+			now: number;
+			reminders: Record<string, unknown>[];
+		};
 	}
 
 	function remind(label: string, options: { intervalMinutes?: number; embed?: boolean; guildId?: string } = {}) {
@@ -252,104 +259,97 @@ describe("a server's reminders", () => {
 		});
 	}
 
-	it('says there are none yet, and how to add one', async () => {
-		const text = await page();
-
-		expect(text).toContain('0 reminders of 20');
-		expect(text).toContain('No reminders yet');
-		expect(text).toContain('Reminders are on for this server.');
+	it("answers the master toggle, the limit and the bot's clock with no reminders yet", async () => {
+		expect(await reminders()).toEqual({ masterEnabled: true, max: 20, now: NOW, reminders: [] });
 	});
 
-	it("shows a reminder's label, channel, interval, format and message, and when it is next sent", async () => {
+	it("gives a reminder's label, channel, interval, format, message and when it is next sent, and nothing more", async () => {
 		remind('water', { intervalMinutes: 120 });
 		updateGuildReminderLastSent(1, NOW);
 
-		const text = await page();
-
-		expect(text).toContain('<h2>water</h2>');
-		expect(text).toContain('Every 2 hours in #general, set to an embed.');
-		expect(text).toContain('<blockquote>water message</blockquote>');
-		const at = new Date(NOW + 120 * 60_000).toISOString();
-		expect(text).toContain(
-			`Next <time datetime="${at}" title="${at.slice(0, 16).replace('T', ' ')} UTC">in 2 hours</time>.`,
-		);
-		expect(text).toContain('1 reminder of 20');
+		expect((await reminders()).reminders).toEqual([
+			{
+				label: 'water',
+				channel: { id: 'c1', name: 'general' },
+				intervalMinutes: 120,
+				message: 'water message',
+				embed: true,
+				state: { kind: 'scheduled', at: NOW + 120 * 60_000 },
+			},
+		]);
 	});
 
-	it('shows due, disabled and snoozed reminders, and plain-text ones', async () => {
+	it('gives due, disabled and snoozed reminders, and plain-text ones', async () => {
 		remind('due', { intervalMinutes: 90, embed: false });
 		remind('off');
 		setGuildReminderEnabled('g1', 'off', false);
 		remind('nap', { intervalMinutes: 5 });
 		snoozeGuildReminder('g1', 'nap', { until: NOW + 30 * 60_000, skipMissed: false, now: NOW });
 
-		const text = await page();
+		const byLabel = new Map((await reminders()).reminders.map((reminder) => [reminder['label'], reminder]));
 
-		expect(text).toContain('Every 90 minutes in #general, set to plain text.');
-		expect(text).toContain('Due on the next check.');
-		expect(text).toContain('Disabled.');
-		expect(text).toMatch(/Snoozed, next <time [^>]+>in 30 minutes<\/time>\./);
+		expect(byLabel.get('due')).toMatchObject({ embed: false, state: { kind: 'due' } });
+		expect(byLabel.get('off')?.['state']).toEqual({ kind: 'disabled' });
+		expect(byLabel.get('nap')?.['state']).toEqual({ kind: 'snoozed', at: NOW + 30 * 60_000 });
 	});
 
-	// Through a snooze, as only a snooze (up to a week) runs past a day.
-	it.each([
-		[20_000, 'in under a minute'],
-		[60_000, 'in 1 minute'],
-		[60 * 60_000, 'in 60 minutes'],
-		[119.5 * 60_000, 'in 2 hours'],
-		[36 * 60 * 60_000, 'in 36 hours'],
-		[3 * 24 * 60 * 60_000, 'in 3 days'],
-	])('words a time %i ms ahead as "%s"', async (ahead, words) => {
-		remind('nap', { intervalMinutes: 5 });
-		snoozeGuildReminder('g1', 'nap', { until: NOW + ahead, skipMissed: false, now: NOW });
-
-		expect(await page()).toMatch(new RegExp(`Snoozed, next <time [^>]+>${words}</time>\\.`));
-	});
-
-	it.each([
-		[60, 'Every 1 hour'],
-		[1440, 'Every 24 hours'],
-		[5, 'Every 5 minutes'],
-	])('words an interval of %i minutes as "%s"', async (minutes, words) => {
-		remind('water', { intervalMinutes: minutes });
-
-		expect(await page()).toContain(`${words} in #general`);
-	});
-
-	it("shows every reminder as paused when the server's master toggle is off", async () => {
+	it("gives every reminder as paused when the server's master toggle is off", async () => {
 		remind('water');
 		setGuildMasterEnabled('g1', false);
 
-		const text = await page();
+		const answer = await reminders();
 
-		expect(text).toContain('Reminders are off for this server');
-		expect(text).toContain('Paused: this server&#39;s reminders are off.');
+		expect(answer.masterEnabled).toBe(false);
+		expect(answer.reminders[0]?.['state']).toEqual({ kind: 'paused' });
 	});
 
-	it("names a channel the bot can't see by its id", async () => {
+	it("gives a channel the bot can't see with no name, by its id", async () => {
 		remind('water');
 
-		expect(await page({})).toContain("in a channel the bot can't see (ID c1)");
+		expect((await reminders({})).reminders[0]?.['channel']).toEqual({ id: 'c1', name: null });
 	});
 
-	it("shows only this server's reminders", async () => {
+	it("gives only this server's reminders", async () => {
 		remind('ours');
 		remind('theirs', { guildId: 'g2' });
 
-		const text = await page();
-
-		expect(text).toContain('<h2>ours</h2>');
-		expect(text).not.toContain('theirs');
+		expect((await reminders()).reminders.map((reminder) => reminder['label'])).toEqual(['ours']);
 	});
 
-	it('escapes labels, messages and channel names', async () => {
+	it('passes labels, messages and channel names as they are, for the page to escape', async () => {
 		remind('<b>label</b>');
 
-		const text = await page({ c1: '<i>chan</i>' });
+		const [reminder] = (await reminders({ c1: '<i>chan</i>' })).reminders;
 
-		expect(text).toContain('&lt;b&gt;label&lt;/b&gt;');
-		expect(text).toContain('#&lt;i&gt;chan&lt;/i&gt;');
-		expect(text).not.toMatch(/<b>|<i>/);
+		expect(reminder?.['label']).toBe('<b>label</b>');
+		expect(reminder?.['message']).toBe('<b>label</b> message');
+		expect(reminder?.['channel']).toEqual({ id: 'c1', name: '<i>chan</i>' });
+	});
+
+	it('answers 404 in JSON to a member who is not an admin, and 401 signed out', async () => {
+		const app = createApp({
+			auth,
+			client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u1: true, u2: false })]),
+			now: () => NOW,
+		});
+
+		const member = await app.request('/api/servers/g1/reminders', { headers: signedIn('u2') });
+		const signedOut = await app.request('/api/servers/g1/reminders');
+
+		expect(member.status).toBe(404);
+		expect(member.headers.get('Content-Type')).toContain('application/json');
+		expect(signedOut.status).toBe(401);
+		expect(await signedOut.json()).toEqual({ error: 'signed-out' });
+	});
+
+	it("serves no reminders page of its own any more: that is /app's", async () => {
+		const app = createApp({
+			auth,
+			client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u1: true })]),
+			now: () => NOW,
+		});
+
+		expect((await app.request('/servers/g1', { headers: signedIn() })).status).toBe(404);
 	});
 });
 

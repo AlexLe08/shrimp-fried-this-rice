@@ -2209,6 +2209,17 @@ Later item), not a follow-up.
   `GET /`. Login, log-out and a signed-out page go to `/app/`. Hono's
   home page and `/servers` are gone, with no redirect from `/servers`;
   the message page stays for login's errors and the rate limits.
+- **A server's reminders in `/app`** (2026-12-17, P3 of
+  [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
+  decision 0038): `/app/servers/<id>/reminders`, read-only and for the
+  server's admins, shows what the bot's page did (the master toggle,
+  each reminder's label, channel, interval, format, message and where it
+  stands), from `GET /api/servers/<id>/reminders` (admin, answers built
+  field by field, each state from `reminders/reminderState.ts` as the
+  `/reminder status` embed's). Times are worded in the browser from the
+  bot's clock, the exact time in the viewer's own zone as the tooltip.
+  Hono's `/servers/<id>` is gone, with no redirect; the server list and
+  the navigation link the new page.
 
 ## Next up
 
@@ -2371,7 +2382,7 @@ them ahead of items 6 and 7.
    its threat model (decision 0037, done: decision 0038), then P0b, a
    development hostname (the owner's call, 2026-12-15, moved here from
    Later; done, Done above, the tunnel's setup the owner's), so each
-   port is tried before it merges. P1, the style system, is done (P1a to P1c, every `/app` page on it), and so is P2, the home page, the server list and the bare address (Done above; the Redirect Rule is the owner's to add after its deploy); next is P3, reminders. The owner asked to start it on
+   port is tried before it merges. P1, the style system, is done (P1a to P1c, every `/app` page on it), as are P2, the home page, the server list and the bare address (Done above; the Redirect Rule is the owner's to add after its deploy), and P3, reminders (Done above); next is P4, My Minecraft accounts. The owner asked to start it on
    2026-12-15: what's left of items 1 to 4 is mostly the owner trying
    things live, F2 and Track C's C-later, which can go alongside.
 6. **File or audio attachments on reminders** (bundled sounds or user

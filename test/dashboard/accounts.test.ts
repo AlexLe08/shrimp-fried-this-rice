@@ -509,7 +509,7 @@ describe('My Minecraft accounts', () => {
 
 		it('allows no images on other pages', async () => {
 			members['u1'] = true;
-			const response = await setup().app.request('/servers/g1', { headers: signedIn() });
+			const response = await setup().app.request('/servers/g1/minecraft', { headers: signedIn() });
 
 			expect(csp(response)).toContain("img-src 'none';");
 		});
