@@ -5,6 +5,7 @@ import {
 	type CommandAccessProblem,
 	type CommandAccessReport,
 } from './commandAccess.ts';
+import { Button, Notice, PageSection } from './ui.tsx';
 
 type Loaded =
 	| { state: 'loading' }
@@ -119,8 +120,7 @@ export function CommandAccessSection({
 	}, [guildId, fetchFn, asking]);
 
 	return (
-		<section aria-labelledby="command-access-heading">
-			<h2 id="command-access-heading">Command access</h2>
+		<PageSection headingId="command-access-heading" title="Command access">
 			<p>
 				Discord decides who can use the bot's admin commands. They start out needing Manage Server, so a role chosen
 				above may still need allowing in Discord.
@@ -129,7 +129,7 @@ export function CommandAccessSection({
 				{loaded.state === 'loading' && <p>Checking with Discord…</p>}
 				{loaded.state === 'problem' && (
 					<>
-						<p className="notice notice-problem">{problemText(loaded.problem)}</p>
+						<Notice kind="problem">{problemText(loaded.problem)}</Notice>
 						<Step botName="the bot" />
 					</>
 				)}
@@ -146,9 +146,9 @@ export function CommandAccessSection({
 					</>
 				)}
 			</div>
-			<button type="button" disabled={loaded.state === 'loading'} onClick={() => setAttempt((count) => count + 1)}>
+			<Button type="button" disabled={loaded.state === 'loading'} onClick={() => setAttempt((count) => count + 1)}>
 				Check again
-			</button>
-		</section>
+			</Button>
+		</PageSection>
 	);
 }

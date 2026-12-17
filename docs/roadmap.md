@@ -2156,6 +2156,21 @@ Later item), not a follow-up.
   `CF-Connecting-IP`, a live stream unbuffered); the owner set the
   tunnel up and signed in through it on 2026-12-16, with no step
   asking for payment details. `vite preview` doesn't apply `_headers`.
+- **The style system, its first half** (2026-12-16, P1a of
+  [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md)).
+  `web/src/app.css` starts with custom properties: colours, each with a
+  light and a dark value through `light-dark()`, spacing, type sizes and
+  a radius; every rule in it uses them, the collections grid's and the
+  automations' included. Base styles for the plain elements (buttons, a
+  form's submit as its accent, inputs, selects, fieldsets, a form's
+  labels one under the other) and four components in `web/src/ui.tsx`:
+  `Button` (its `type` required, and a `danger` form), `Notice`
+  (`saved`, `problem`, a paragraph or a section), `PageSection` (a
+  region named by its `h2`) and `Field` (a label with its hint under
+  it). Applied to the Settings and FFXIV pages and the shell's Reload,
+  rendering the same elements, headings and live regions as before.
+  Looked at with faked answers (no bot) in both colour schemes, wide and
+  on a phone, not yet on the development hostname.
 
 ## Next up
 
@@ -2318,7 +2333,7 @@ them ahead of items 6 and 7.
    its threat model (decision 0037, done: decision 0038), then P0b, a
    development hostname (the owner's call, 2026-12-15, moved here from
    Later; done, Done above, the tunnel's setup the owner's), so each
-   port is tried before it merges. Next is P1, the style system. The owner asked to start it on
+   port is tried before it merges. P1a, the style system with the Settings and FFXIV pages, is done; next is P1b, the other pages onto it. The owner asked to start it on
    2026-12-15: what's left of items 1 to 4 is mostly the owner trying
    things live, F2 and Track C's C-later, which can go alongside.
 6. **File or audio attachments on reminders** (bundled sounds or user

@@ -6,13 +6,14 @@ import {
 	type NoticesChannelProblem,
 	type NoticesChannelState,
 } from './noticesChannel.ts';
+import { Button, Field, Notice, PageSection } from './ui.tsx';
 
 type Loaded =
 	| { state: 'loading' }
 	| { state: 'problem'; problem: NoticesChannelProblem }
 	| { state: 'ready'; setting: NoticesChannel };
 
-type Notice = 'saved' | NoticesChannelProblem;
+type Outcome = 'saved' | NoticesChannelProblem;
 
 // The select's value for the setting as it is when it can't be offered by
 // name: a channel this admin can't see, or one deleted. Never sent.
@@ -58,16 +59,16 @@ function Status({ setting }: { setting: NoticesChannel }) {
 		case 'unset':
 			return <p>No channel is set yet.</p>;
 		case 'missing':
-			return <p className="notice notice-problem">The channel set was deleted. Choose another.</p>;
+			return <Notice kind="problem">The channel set was deleted. Choose another.</Notice>;
 		case 'hidden':
 			return <p>It's set to a channel you can't see. Choosing one here replaces it.</p>;
 		case 'set':
 			return current.botCanPost ? (
 				<p>Notices go to #{current.name}.</p>
 			) : (
-				<p className="notice notice-problem">
+				<Notice kind="problem">
 					The bot can't post in #{current.name}. In Discord, give the bot View Channel and Send Messages there.
-				</p>
+				</Notice>
 			);
 	}
 }
@@ -83,7 +84,7 @@ export function NoticesChannelSection({ guildId, fetchFn }: { guildId: string; f
 	const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
 	const [selected, setSelected] = useState(NONE);
 	const [saving, setSaving] = useState(false);
-	const [notice, setNotice] = useState<Notice | null>(null);
+	const [notice, setNotice] = useState<Outcome | null>(null);
 
 	const show = (setting: NoticesChannel) => {
 		setLoaded({ state: 'ready', setting });
@@ -127,44 +128,44 @@ export function NoticesChannelSection({ guildId, fetchFn }: { guildId: string; f
 	};
 
 	return (
-		<section aria-labelledby="notices-channel-heading">
-			<h2 id="notices-channel-heading">Notices channel</h2>
+		<PageSection headingId="notices-channel-heading" title="Notices channel">
 			<p>
 				Where the bot tells members when a moderator changes their data on the dashboard, pinging only them. Choose a
 				channel they can all see.
 			</p>
 			{loaded.state === 'loading' && <p aria-live="polite">Loading your channels…</p>}
-			{loaded.state === 'problem' && <p className="notice notice-problem">{problemText(loaded.problem)}</p>}
+			{loaded.state === 'problem' && <Notice kind="problem">{problemText(loaded.problem)}</Notice>}
 			{loaded.state === 'ready' && (
 				<form onSubmit={(event) => void onSubmit(event)}>
 					<Status setting={loaded.setting} />
-					<label>
-						Channel{' '}
-						<select value={selected} onChange={(event) => setSelected(event.target.value)}>
-							<option value={NONE}>None</option>
-							{selectedOf(loaded.setting) === AS_IS && (
-								<option value={AS_IS} disabled>
-									{asIsLabel(loaded.setting.current)}
-								</option>
-							)}
-							{loaded.setting.choices.map((choice) => (
-								<option key={choice.id} value={choice.id}>
-									#{choice.name}
-									{choice.botCanPost ? '' : " (the bot can't post here)"}
-								</option>
-							))}
-						</select>
-					</label>
-					<p className="hint">Only text and announcement channels you can send messages in are listed.</p>
-					<button type="submit" disabled={saving || selected === AS_IS || selected === selectedOf(loaded.setting)}>
+					<Field hint="Only text and announcement channels you can send messages in are listed.">
+						<label>
+							Channel{' '}
+							<select value={selected} onChange={(event) => setSelected(event.target.value)}>
+								<option value={NONE}>None</option>
+								{selectedOf(loaded.setting) === AS_IS && (
+									<option value={AS_IS} disabled>
+										{asIsLabel(loaded.setting.current)}
+									</option>
+								)}
+								{loaded.setting.choices.map((choice) => (
+									<option key={choice.id} value={choice.id}>
+										#{choice.name}
+										{choice.botCanPost ? '' : " (the bot can't post here)"}
+									</option>
+								))}
+							</select>
+						</label>
+					</Field>
+					<Button type="submit" disabled={saving || selected === AS_IS || selected === selectedOf(loaded.setting)}>
 						{saving ? 'Saving…' : 'Save channel'}
-					</button>
+					</Button>
 					<div aria-live="polite">
-						{notice === 'saved' && <p className="notice notice-saved">Saved.</p>}
-						{notice !== null && notice !== 'saved' && <p className="notice notice-problem">{problemText(notice)}</p>}
+						{notice === 'saved' && <Notice kind="saved">Saved.</Notice>}
+						{notice !== null && notice !== 'saved' && <Notice kind="problem">{problemText(notice)}</Notice>}
 					</div>
 				</form>
 			)}
-		</section>
+		</PageSection>
 	);
 }

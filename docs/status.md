@@ -7,16 +7,20 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-16 by claude
 - Issue: none
-- Branch: `claude/chore-dev-hostname-script`: `scripts/dev-hostname.sh`
-  starts the development hostname in one command (the owner's ask,
-  2026-12-16, after sign-in worked through it): checks, then the bot
-  (with `DASHBOARD_URL` set to the hostname, so `.env` keeps
-  `http://127.0.0.1:8787`) and the preview, the tunnel once both answer, Ctrl-C stopping the
-  tunnel first. Tried with fakes for the bot, preview and tunnel, not
-  with the real ones.
-- Done: #226 (`cloudflared` pinned in `mise.toml`); the owner set up
-  the hostname and signed in through it (2026-12-16).
-- Next: P1, the style system. P2 should redirect to `/app/`, with the
+- Branch: `claude/feat-style-system`: P1a, the style system
+  (`web/src/app.css`'s custom properties, light and dark, and
+  `web/src/ui.tsx`'s `Button`, `Notice`, `PageSection`, `Field`),
+  applied to the Settings and FFXIV pages and the shell's Reload.
+  `scripts/check.sh` passes; looked at locally with faked API answers
+  in both schemes, wide and on a phone, not on the development
+  hostname (nor the pages not yet moved, which the global rules
+  reach). PR #228, open: the owner looks at it there before merging.
+- Done: #227 (`scripts/dev-hostname.sh`).
+- Next: P1b, Automations, Collections, a collection and the Catalog onto
+  the components, the danger form on their delete and take-out
+  confirmations, and the components the plan's P1 entry lists for it
+  (the owner's call, 2026-12-16: the aim is a consistent layout, the
+  look comes from a later redesign). Then P2, which should redirect to `/app/`, with the
   slash: `vite preview` answers the bare `/app` with a "did you mean"
   page. Track C's C-later (an event cover image, the Create
   event form pre-filled) is still open. The owner still tries
