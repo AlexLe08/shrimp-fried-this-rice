@@ -288,7 +288,10 @@ Hono pages until then).
   and Log out. Hono's `/` and `/servers` go (`/` redirecting to `/app`),
   the site's links to `/servers` and `/` point to `/app`, and the owner
   adds the Redirect Rule. Restarts the bot and publishes
-  the site.
+  the site. Done (2026-12-17): `/` and the redirects go to `/app/`, with
+  the slash, which `vite preview` needs; the Redirect Rule's steps are in
+  `ORACLE_CLOUD_DEPLOYMENT.md`, section 14, with 302 rather than
+  Cloudflare's default 301 so browsers don't keep it.
 - **P3. Reminders**, read-only: `GET /api/servers/:id/reminders`, the
   master switch and each reminder as the page shows them now, from
   `reminders/reminderState.ts`, so the page and `/reminder status` still

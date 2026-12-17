@@ -9,6 +9,7 @@ import {
 import { CommandAccessSection } from './CommandAccessSection.tsx';
 import { NoticesChannelSection } from './NoticesChannelSection.tsx';
 import { Button, ChoiceList, Field, FormOutcome, Hint, LoadProblem } from './ui.tsx';
+import { HOME_PATH } from './routes.ts';
 
 type Loaded =
 	| { state: 'loading' }
@@ -150,7 +151,7 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 				text={problemText(loaded.problem, 0)}
 				way={
 					final
-						? { href: '/', label: 'Go to the dashboard' }
+						? { href: HOME_PATH, label: 'Go to the dashboard' }
 						: {
 								retry: () => {
 									setLoaded({ state: 'loading' });

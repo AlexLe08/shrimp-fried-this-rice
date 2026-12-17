@@ -9,6 +9,12 @@ export type Route =
 	| { page: 'catalog'; guildId: string; collectionId: number }
 	| { page: 'not-found' };
 
+/**
+ * The home page: the server list, or Login (decision 0038). With the slash,
+ * which `vite preview` needs and Cloudflare's Worker serves too.
+ */
+export const HOME_PATH = '/app/';
+
 // A Discord ID: digits only, so it can go into an /api/ path as it is.
 const SNOWFLAKE = /^\d{17,20}$/;
 // As the bot reads one (collectionIdOf in src/dashboard/app.ts): bounded, so it stays a precise number.

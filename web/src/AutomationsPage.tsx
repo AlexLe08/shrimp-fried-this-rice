@@ -18,6 +18,7 @@ import {
 import { openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
 import { AutomationEditor } from './AutomationEditor.tsx';
 import { draftOf, template, type Draft, type TemplateName } from './automationDraft.ts';
+import { HOME_PATH } from './routes.ts';
 
 const TEMPLATES: { name: TemplateName; label: string }[] = [
 	{ name: 'check-in', label: 'Role check-in: asks members who took a role a while ago to update it' },
@@ -236,7 +237,7 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 				<p aria-live="polite">{final ? LIVE_TEXT[status] : 'Loading the automations…'}</p>
 				{final && (
 					<p>
-						<a href="/servers">Go to your servers</a>
+						<a href={HOME_PATH}>Go to your servers</a>
 					</p>
 				)}
 			</>

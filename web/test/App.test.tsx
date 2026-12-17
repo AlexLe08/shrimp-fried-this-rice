@@ -6,10 +6,15 @@ import { CHECK_EVERY_MS } from '../src/useBotStatus.ts';
 
 type Answer = { version: string | null } | 'down';
 
-/** A fetch answering /health with each answer in turn, the last one from then on. */
+/**
+ * A fetch answering /health with each answer in turn, the last one from then
+ * on, and the home page's server list as for a visitor signed out.
+ */
 function healthAnswers(...answers: Answer[]) {
 	let call = 0;
-	return vi.fn(() => {
+	return vi.fn((url: string) => {
+		if (url !== '/health')
+			return Promise.resolve(new Response(JSON.stringify({ error: 'signed-out' }), { status: 401 }));
 		const answer = answers[Math.min(call++, answers.length - 1)];
 		if (answer === 'down' || answer === undefined) return Promise.reject(new TypeError('Failed to fetch'));
 		return Promise.resolve(new Response('ok', { headers: answer.version ? { 'Bot-Version': answer.version } : {} }));
@@ -20,6 +25,9 @@ async function renderApp(fetchFn: typeof fetch) {
 	render(<App fetchFn={fetchFn} path="/app" />);
 	await act(() => vi.advanceTimersByTimeAsync(0));
 }
+
+const healthChecks = (fetchFn: typeof fetch) =>
+	vi.mocked(fetchFn).mock.calls.filter(([url]) => url === '/health').length;
 
 async function nextCheck() {
 	await act(() => vi.advanceTimersByTimeAsync(CHECK_EVERY_MS));
@@ -51,7 +59,7 @@ describe('the shell page', () => {
 		await nextCheck();
 
 		expect(screen.getByText('The bot is reachable.')).toBeTruthy();
-		expect(fetchFn).toHaveBeenCalledTimes(2);
+		expect(healthChecks(fetchFn)).toBe(2);
 	});
 
 	it('asks for a reload once the bot reports another version than it first did', async () => {
@@ -175,11 +183,21 @@ describe('the shell page', () => {
 		expect(screen.queryByRole('navigation')).toBeNull();
 	});
 
-	it('says a path it has no page for is not found', async () => {
+	it('says a path it has no page for is not found, linking the home page', async () => {
 		render(<App fetchFn={healthAnswers({ version: 'v1' })} path="/app/nothing-here" />);
 		await act(() => vi.advanceTimersByTimeAsync(0));
 
 		expect(screen.getByRole('heading', { name: 'Page not found' })).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'Go to the dashboard' }).getAttribute('href')).toBe('/app/');
+	});
+
+	it.each(['/app', '/app/'])('shows the home page at %s, offering login when signed out', async (path) => {
+		const fetchFn = healthAnswers({ version: 'v1' });
+		render(<App fetchFn={fetchFn} path={path} />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		expect(screen.getByRole('link', { name: 'Log in with Discord' }).getAttribute('href')).toBe('/login');
+		expect(fetchFn).toHaveBeenCalledWith('/api/servers', { cache: 'no-store' });
 	});
 
 	it('stops checking when the page goes away', async () => {
@@ -188,6 +206,6 @@ describe('the shell page', () => {
 		cleanup();
 		await nextCheck();
 
-		expect(fetchFn).toHaveBeenCalledOnce();
+		expect(healthChecks(fetchFn)).toBe(1);
 	});
 });

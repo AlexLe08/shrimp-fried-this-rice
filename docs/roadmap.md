@@ -2197,6 +2197,18 @@ Later item), not a follow-up.
   checked rule by rule; no declaration changed (two rules were split in
   two). Per-component files and CSS
   Modules weighed and left for the redesign (the plan's P1 entry).
+- **The dashboard's home page in `/app`** (2026-12-17, P2 of
+  [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
+  decision 0038): `/app/` offers Login signed out, and signed in says
+  who, with Log out (still a form post to the bot's `/logout`), and
+  lists the servers with each page the user may open, from
+  `GET /api/servers` (signed-in, its own session check, answers built
+  field by field). The bare address redirects (302) to `/app/`: by a
+  Cloudflare Redirect Rule the owner adds after the deploy
+  (`ORACLE_CLOUD_DEPLOYMENT.md`, section 14), and by the bot's own
+  `GET /`. Login, log-out and a signed-out page go to `/app/`. Hono's
+  home page and `/servers` are gone, with no redirect from `/servers`;
+  the message page stays for login's errors and the rate limits.
 
 ## Next up
 
@@ -2359,7 +2371,7 @@ them ahead of items 6 and 7.
    its threat model (decision 0037, done: decision 0038), then P0b, a
    development hostname (the owner's call, 2026-12-15, moved here from
    Later; done, Done above, the tunnel's setup the owner's), so each
-   port is tried before it merges. P1, the style system, is done (P1a to P1c, every `/app` page on it); next is P2, the landing page, the server list and the bare address. The owner asked to start it on
+   port is tried before it merges. P1, the style system, is done (P1a to P1c, every `/app` page on it), and so is P2, the home page, the server list and the bare address (Done above; the Redirect Rule is the owner's to add after its deploy); next is P3, reminders. The owner asked to start it on
    2026-12-15: what's left of items 1 to 4 is mostly the owner trying
    things live, F2 and Track C's C-later, which can go alongside.
 6. **File or audio attachments on reminders** (bundled sounds or user

@@ -107,46 +107,56 @@ describe('dashboard app', () => {
 });
 
 describe('without login set up', () => {
-	it('says so on the home page and answers 503 for the login routes', async () => {
+	it('answers 503 for the login routes, saying so', async () => {
 		const app = createApp({ auth: null });
 
-		expect(await (await app.request('/')).text()).toContain("Login isn't set up");
 		expect((await app.request('/login')).status).toBe(503);
+		expect(await (await app.request('/login')).text()).toContain('Login isn&#39;t set up on this bot.');
 		expect((await app.request('/auth/callback?code=c&state=s')).status).toBe(503);
 	});
 });
 
-describe('home page', () => {
-	it('offers login to a visitor without a session', async () => {
-		const text = await (await loginApp().request('/')).text();
+describe('the bare address (decision 0038)', () => {
+	// /app's home page, with the slash: `vite preview` answers the bare /app with
+	// a "did you mean" page, where Cloudflare's Worker serves both.
+	it.each([
+		['a visitor without a session', {}],
+		['a signed-in user', { Cookie: `__Host-session=${startSession({ id: 'u1', username: 'Alex' }, NOW).token}` }],
+	])("sends %s to /app's home page, for a while rather than for good", async (_case, headers) => {
+		const response = await loginApp().request('/', { headers });
 
-		expect(text).toContain('href="/login"');
-		expect(text).not.toContain('Signed in');
+		expect(response.status).toBe(302);
+		expect(response.headers.get('location')).toBe('/app/');
 	});
 
-	it('names the signed-in user, escaped, with a log-out form', async () => {
+	it('does so without login set up too, where /app offers login and /login says why it fails', async () => {
+		const response = await createApp({ auth: null }).request('/');
+
+		expect(response.status).toBe(302);
+		expect(response.headers.get('location')).toBe('/app/');
+	});
+});
+
+// Read by /app's home page through /api/servers (decision 0038), as it was by the bot's home page.
+describe('who is signed in', () => {
+	const asked = (Cookie: string) => loginApp().request('/api/servers', { headers: { Cookie } });
+
+	it('names the signed-in user', async () => {
 		const { token } = startSession({ id: 'u1', username: '<b>Alex</b>' }, NOW);
 
-		const text = await (await loginApp().request('/', { headers: { Cookie: `__Host-session=${token}` } })).text();
-
-		expect(text).toContain('Signed in as &lt;b&gt;Alex&lt;/b&gt;.');
-		expect(text).toContain('action="/logout"');
+		expect(await (await asked(`__Host-session=${token}`)).json()).toMatchObject({ user: { name: '<b>Alex</b>' } });
 	});
 
 	it('treats an expired session as signed out', async () => {
 		const { token } = startSession({ id: 'u1', username: 'Alex' }, NOW - 8 * 24 * 60 * 60 * 1000);
 
-		const text = await (await loginApp().request('/', { headers: { Cookie: `__Host-session=${token}` } })).text();
-
-		expect(text).not.toContain('Signed in');
+		expect((await asked(`__Host-session=${token}`)).status).toBe(401);
 	});
 
 	it('ignores a session cookie without the __Host- prefix, which another site under the domain could set', async () => {
 		const { token } = startSession({ id: 'u1', username: 'Alex' }, NOW);
 
-		const text = await (await loginApp().request('/', { headers: { Cookie: `session=${token}` } })).text();
-
-		expect(text).not.toContain('Signed in');
+		expect((await asked(`session=${token}`)).status).toBe(401);
 	});
 });
 
@@ -175,7 +185,7 @@ describe('/login', () => {
 });
 
 describe('/auth/callback', () => {
-	it('signs the user in: a session cookie, the state cookie cleared, and back to the home page', async () => {
+	it("signs the user in: a session cookie, the state cookie cleared, and on to /app's home page", async () => {
 		const fetchFn = fakeDiscord();
 		const app = loginApp(fetchFn);
 		const { state, cookie } = await beginLogin(app);
@@ -183,7 +193,7 @@ describe('/auth/callback', () => {
 		const response = await app.request(`/auth/callback?code=code-1&state=${state}`, { headers: { Cookie: cookie } });
 
 		expect(response.status).toBe(302);
-		expect(response.headers.get('location')).toBe('/');
+		expect(response.headers.get('location')).toBe('/app/');
 		const cookies = setCookies(response);
 		expect(cookies['__Host-oauth_state']).toContain('Max-Age=0');
 		const sessionCookie = cookies['__Host-session']!;
@@ -307,7 +317,7 @@ describe('/logout', () => {
 		const response = await logout(app, token, { Origin: ORIGIN, 'Sec-Fetch-Site': 'same-origin' });
 
 		expect(response.status).toBe(303);
-		expect(response.headers.get('location')).toBe('/');
+		expect(response.headers.get('location')).toBe('/app/');
 		expect(setCookies(response)['__Host-session']).toContain('Max-Age=0');
 		expect(sessionFromToken(token, NOW)).toBeUndefined();
 	});
@@ -345,7 +355,7 @@ describe('rate limits', () => {
 		let time = NOW;
 		const app = createApp({ auth, now: () => time });
 		for (let i = 0; i < VISITOR_REQUESTS_PER_MINUTE; i++) {
-			expect((await app.request('/', { headers: visitor('203.0.113.7') })).status).toBe(200);
+			expect((await app.request('/', { headers: visitor('203.0.113.7') })).status).toBe(302);
 		}
 		time += 20_000;
 
@@ -355,9 +365,9 @@ describe('rate limits', () => {
 		expect(response.headers.get('retry-after')).toBe('40');
 		expect(response.headers.get('content-security-policy')).toContain("default-src 'none'");
 		expect(await response.text()).toContain('Too many requests from your network');
-		expect((await app.request('/', { headers: visitor('198.51.100.1') })).status).toBe(200);
+		expect((await app.request('/', { headers: visitor('198.51.100.1') })).status).toBe(302);
 		time += 40_000;
-		expect((await app.request('/', { headers: visitor('203.0.113.7') })).status).toBe(200);
+		expect((await app.request('/', { headers: visitor('203.0.113.7') })).status).toBe(302);
 	});
 
 	it('counts every address in an IPv6 /64 as one visitor', async () => {
@@ -367,7 +377,7 @@ describe('rate limits', () => {
 		}
 
 		expect((await app.request('/', { headers: visitor('2001:db8:1:2::ffff') })).status).toBe(429);
-		expect((await app.request('/', { headers: visitor('2001:db8:1:3::1') })).status).toBe(200);
+		expect((await app.request('/', { headers: visitor('2001:db8:1:3::1') })).status).toBe(302);
 	});
 
 	it('warns once when requests come without a usable CF-Connecting-IP, and not for ones with it', async () => {
@@ -418,19 +428,24 @@ describe('rate limits', () => {
 		expect((await callback('203.0.113.7')).status).toBe(302);
 	});
 
-	it(`refuses an account's signed-in pages beyond ${USER_REQUESTS_PER_MINUTE} a minute, whatever session or address`, async () => {
+	it(`refuses an account's signed-in requests beyond ${USER_REQUESTS_PER_MINUTE} a minute, whatever session or address`, async () => {
 		const app = createApp({ auth, now: () => NOW });
 		const session = () => `__Host-session=${startSession({ id: 'u1', username: 'Alex' }, NOW).token}`;
 		for (let i = 0; i < USER_REQUESTS_PER_MINUTE; i++) {
-			const response = await app.request('/servers', { headers: { Cookie: session(), ...visitor(`198.51.100.${i}`) } });
+			const response = await app.request('/api/servers', {
+				headers: { Cookie: session(), ...visitor(`198.51.100.${i}`) },
+			});
 			expect(response.status).toBe(200);
 		}
 
-		const response = await app.request('/servers', { headers: { Cookie: session(), ...visitor('203.0.113.7') } });
+		const response = await app.request('/api/servers', { headers: { Cookie: session(), ...visitor('203.0.113.7') } });
+		const page = await app.request('/servers/g1', { headers: { Cookie: session(), ...visitor('203.0.113.8') } });
 
 		expect(response.status).toBe(429);
-		expect(await response.text()).toContain('Too many requests from your account');
+		expect(await response.json()).toEqual({ error: 'too-many-requests' });
+		expect(page.status).toBe(429);
+		expect(await page.text()).toContain('Too many requests from your account');
 		const otherUser = `__Host-session=${startSession({ id: 'u2', username: 'Sam' }, NOW).token}`;
-		expect((await app.request('/servers', { headers: { Cookie: otherUser } })).status).toBe(200);
+		expect((await app.request('/api/servers', { headers: { Cookie: otherUser } })).status).toBe(200);
 	});
 });

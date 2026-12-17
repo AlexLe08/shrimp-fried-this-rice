@@ -30,7 +30,6 @@ import {
 	accountsPage,
 	addBridgePage,
 	bridgeSettingsPage,
-	homePage,
 	messagePage,
 	minecraftPage,
 	pairedPage,
@@ -38,7 +37,6 @@ import {
 	regeneratedPage,
 	removePage,
 	serverPage,
-	serversPage,
 	type AccountsCode,
 	type AccountsView,
 	type AddBridgeProblem,
@@ -205,7 +203,6 @@ export const ROUTE_ACCESS = {
 	'GET /login': 'public',
 	'GET /auth/callback': 'public',
 	'POST /logout': 'public',
-	'GET /servers': 'signed-in',
 	'GET /servers/:guildId': 'admin',
 	'GET /servers/:guildId/minecraft': 'admin',
 	'GET /servers/:guildId/minecraft/new': 'admin',
@@ -222,6 +219,7 @@ export const ROUTE_ACCESS = {
 	'POST /servers/:guildId/minecraft/accounts/code': 'member',
 	'POST /servers/:guildId/minecraft/accounts/unlink': 'member',
 	'POST /servers/:guildId/minecraft/accounts/picture': 'member',
+	'GET /api/servers': 'signed-in',
 	'GET /api/servers/:guildId': 'member',
 	'GET /api/servers/:guildId/collections': 'member',
 	'POST /api/servers/:guildId/collections': 'admin',
@@ -319,6 +317,27 @@ function sameState(a: string, b: string): boolean {
 function formText(body: Record<string, unknown>, name: string): string {
 	const value = body[name];
 	return typeof value === 'string' ? value : '';
+}
+
+// /app's home page: the server list, or Login (decision 0038).
+const HOME = '/app/';
+
+/**
+ * Which of a server's pages the viewer may open, for /app's server list and
+ * navigation, so neither links a page that answers them 404.
+ */
+function pagesIn(server: ServerRights, hasBridges: boolean, hasCollections: boolean) {
+	return {
+		settings: server.admin,
+		automations: server.admin,
+		reminders: server.admin,
+		minecraft: server.admin,
+		minecraftAccounts: hasBridges,
+		// Its sections are the moderators', each checking its own right (decision 0030).
+		ffxiv: server.moderator,
+		// An admin's way to create the first (B8e).
+		collections: server.admin || hasCollections,
+	};
 }
 
 const bridgeRef = (bridge: MinecraftBridge) => ({ id: bridge.id, serverName: bridge.server_name });
@@ -457,10 +476,10 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return c.body(new Uint8Array(picture), 200, { 'Content-Type': 'image/png' });
 	});
 
-	app.get('/', (c) => {
-		const session = sessionFromToken(getCookie(c, SESSION_COOKIE, 'host'), now());
-		return c.html(homePage(session ? session.username : null, auth !== null));
-	});
+	// The dashboard is /app's (decision 0038). Cloudflare's Redirect Rule answers / first, even
+	// while the bot is down; this is for when the rule is missing. Not permanent, so browsers
+	// don't keep it. With the slash, which `vite preview` needs and the Worker serves too.
+	app.get('/', (c) => c.redirect(HOME, 302));
 
 	const loginOff = (c: Context) => c.html(messagePage('Login unavailable', "Login isn't set up on this bot."), 503);
 
@@ -503,7 +522,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		endSession(getCookie(c, SESSION_COOKIE, 'host'));
 		const { token } = startSession({ id: user.id, username: user.name }, now());
 		setCookie(c, SESSION_COOKIE, token, { ...cookieOptions, maxAge: Math.floor(SESSION_LIFETIME_MS / 1000) });
-		return c.redirect('/', 302);
+		return c.redirect(HOME, 302);
 	});
 
 	const notFound = (c: Context) =>
@@ -511,11 +530,11 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			? c.json({ error: 'not-found' }, 404)
 			: c.html(messagePage('Not found', "There's nothing here, or it isn't yours to see."), 404);
 
-	// Signed out, a page goes back to the home page, which offers login; /app
-	// gets a status it can act on, and offers login itself.
+	// Signed out, a page goes back to /app's home page, which offers login; /app's
+	// data gets a status it can act on.
 	const requireSession: MiddlewareHandler<Env> = async (c, next) => {
 		const session = sessionFromToken(getCookie(c, SESSION_COOKIE, 'host'), now());
-		if (!session) return isApi(c) ? c.json({ error: 'signed-out' }, 401) : c.redirect('/', 302);
+		if (!session) return isApi(c) ? c.json({ error: 'signed-out' }, 401) : c.redirect(HOME, 302);
 		// Per account, whichever sessions and addresses it uses: its pages may ask Discord about its servers.
 		const wait = isStreamOpening(c) ? 0 : userRequests.take(session.user_id);
 		if (wait > 0) return tooMany(c, wait, 'Too many requests from your account. Please try again in a minute.');
@@ -542,30 +561,46 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		async (c, next) =>
 			level === 'member' || c.get('server')[RIGHT_OF[level]] ? next() : notFound(c);
 
-	app.use('/servers', requireSession);
+	// The server list: signed-in, outside the server guard (decision 0038), so
+	// its own registration, for this exact path.
+	app.use('/api/servers', requireSession);
 	// The wildcard matches /servers/:guildId itself too, so one registration
 	// covers the server's page and everything under it.
 	app.use('/servers/:guildId/*', requireSession, requireServer);
 	app.use('/api/servers/:guildId/*', requireSession, requireServer);
 
+	// Who is signed in and the servers they may open a page of, for /app's home
+	// page (decision 0038), built field by field. Each server not in the 30 s
+	// cache costs a member fetch (decision 0012), under the account's rate limit.
+	app.get('/api/servers', async (c) => {
+		const session = c.get('session');
+		// A plain member sees a server only where there's a Minecraft server to
+		// link or a collection to open. Read once, so the list and its pages agree.
+		const guildIds = [...(options.client?.guilds.cache.values() ?? [])].map((guild) => guild.id);
+		const withBridges = new Set(guildIds.filter((id) => getGuildBridges(id).length > 0));
+		const withCollections = new Set(guildIds.filter((id) => getCollections(id).length > 0));
+		const servers = access
+			? await access.serversWithRights(session.user_id, (id) => withBridges.has(id) || withCollections.has(id))
+			: [];
+		return c.json({
+			user: { name: session.username },
+			servers: servers.map((server) => ({
+				id: server.id,
+				name: server.name,
+				pages: pagesIn(server, withBridges.has(server.id), withCollections.has(server.id)),
+			})),
+		});
+	});
+
 	// The server's name and which of its pages the viewer may open, for /app's
-	// navigation, as /servers links them: from the guard's own answer, so it
+	// navigation, as the server list links them: from the guard's own answer, so it
 	// costs no Discord call of its own.
 	app.get('/api/servers/:guildId', requires('member'), (c) => {
 		const server = c.get('server');
-		const hasBridges = getGuildBridges(server.id).length > 0;
 		return c.json({
 			name: server.name,
 			pages: {
-				settings: server.admin,
-				automations: server.admin,
-				reminders: server.admin,
-				minecraft: server.admin,
-				minecraftAccounts: hasBridges,
-				// Its sections are the moderators', each checking its own right (decision 0030).
-				ffxiv: server.moderator,
-				// An admin's way to create the first (B8e).
-				collections: server.admin || getCollections(server.id).length > 0,
+				...pagesIn(server, getGuildBridges(server.id).length > 0, getCollections(server.id).length > 0),
 				// Its page went with decision 0029, but a site built before then
 				// drops the whole navigation without the key: the deploy restarts
 				// the bot before it publishes the site. Remove once that site is gone.
@@ -1047,28 +1082,6 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			'Cache-Control': 'no-store',
 			'Unnamed-Members': String(unnamed),
 		});
-	});
-
-	app.get('/servers', async (c) => {
-		// A plain member sees a server only where there's a Minecraft server to
-		// link or a collection to open. Read once, so the list and its links agree.
-		const guildIds = [...(options.client?.guilds.cache.values() ?? [])].map((guild) => guild.id);
-		const withBridges = new Set(guildIds.filter((id) => getGuildBridges(id).length > 0));
-		const withCollections = new Set(guildIds.filter((id) => getCollections(id).length > 0));
-		const hasBridges = (guildId: string) => withBridges.has(guildId);
-		const hasCollections = (guildId: string) => withCollections.has(guildId);
-		const servers = access
-			? await access.serversWithRights(c.get('session').user_id, (id) => hasBridges(id) || hasCollections(id))
-			: [];
-		return c.html(
-			serversPage(
-				servers.map((server) => ({
-					...server,
-					hasBridges: hasBridges(server.id),
-					hasCollections: hasCollections(server.id),
-				})),
-			),
-		);
 	});
 
 	app.get('/servers/:guildId', requires('admin'), (c) => {
@@ -1783,7 +1796,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	app.post('/logout', (c) => {
 		endSession(getCookie(c, SESSION_COOKIE, 'host'));
 		deleteCookie(c, SESSION_COOKIE, cookieOptions);
-		return c.redirect('/', 303);
+		return c.redirect(HOME, 303);
 	});
 
 	// /app reads every /api/ answer as JSON; other paths keep Hono's plain 404.

@@ -3,6 +3,7 @@ import { Button, LoadProblem, Notice, PageSection } from './ui.tsx';
 import { MAX_COLLECTION_NAME_LENGTH, catalogPagePath, catalogProblemText, createCollection } from './catalog.ts';
 import { collectionPagePath, loadCollections, type CollectionList, type CollectionsProblem } from './collections.ts';
 import { problemText } from './problemText.ts';
+import { HOME_PATH } from './routes.ts';
 
 type Loaded =
 	{ state: 'loading' } | { state: 'problem'; problem: CollectionsProblem } | ({ state: 'ready' } & CollectionList);
@@ -16,7 +17,7 @@ function plural(count: number, unit: string): string {
 }
 
 /**
- * A server's collections, at /app/servers/<id>/collections, where /servers
+ * A server's collections, at /app/servers/<id>/collections, where the server list
  * links it; with only one, the page goes straight to it, except for an admin,
  * who creates collections here (B8e).
  */
@@ -65,7 +66,7 @@ export function CollectionsListPage({
 				text={problemText(loaded.problem)}
 				way={
 					final
-						? { href: '/servers', label: 'Go to your servers' }
+						? { href: HOME_PATH, label: 'Go to your servers' }
 						: {
 								retry: () => {
 									setLoaded({ state: 'loading' });
