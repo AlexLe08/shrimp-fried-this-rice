@@ -21,7 +21,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   maintenance events, the buttons and Automatic live, and F2 waits on
   the follow-ups section being tried live.
 - Open questions: whether the
-  preview should apply `_headers`' policy (P4's per-path image entry
-  can't be tried there otherwise); which `/collectionadmin` subcommands go
+  preview should apply `_headers`' policy (taken as yes in P4b, as
+  recommended, until the owner says otherwise); which `/collectionadmin` subcommands go
   dashboard-only; the order of 0035's six follow-ups; whether 20 a day
   is the right Lodestone cap.
