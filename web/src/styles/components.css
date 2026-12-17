@@ -1,0 +1,117 @@
+/* The components' styles: ui.tsx writes these classes, and no page does. */
+.page-header {
+	margin-bottom: var(--space-4);
+}
+
+.page-header > :last-child {
+	margin-bottom: 0;
+}
+
+.button-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	margin: var(--space-2) 0;
+}
+
+.section {
+	margin-top: var(--space-5);
+	padding-top: var(--space-2);
+	border-top: 1px solid var(--color-border);
+}
+
+.field {
+	margin: var(--space-2) 0;
+}
+
+.field > label {
+	display: block;
+}
+
+.field > .hint {
+	margin: var(--space-1) 0 0;
+}
+
+.hint {
+	font-size: var(--text-sm);
+	color: var(--color-muted);
+}
+
+.notice,
+.status {
+	margin: var(--space-3) 0;
+	padding: var(--space-2) var(--space-3);
+	border-left: var(--mark) solid var(--color-border);
+	border-radius: 0 var(--radius) var(--radius) 0;
+	background: var(--color-surface);
+}
+
+.notice > :first-child,
+.status > :first-child {
+	margin-top: 0;
+}
+
+.notice > :last-child,
+.status > :last-child {
+	margin-bottom: 0;
+}
+
+.notice-saved,
+.status-up {
+	border-color: var(--color-ok);
+}
+
+.notice-problem,
+.status-down,
+.status-updated {
+	border-color: var(--color-warn);
+}
+
+button.button-danger {
+	border-color: var(--color-danger);
+	background: var(--color-danger);
+	color: var(--color-on-danger);
+}
+
+button.button-danger:hover:not(:disabled) {
+	filter: brightness(1.1);
+}
+
+/*
+ * A form's controls one under the other, rather than run together on a line;
+ * only inside a PageSection, so a short form outside one (Automations' Start
+ * from and New automation) keeps its controls on one line.
+ */
+.section form > label,
+.section fieldset > label {
+	display: block;
+	margin: var(--space-2) 0;
+}
+
+/* A server may have many roles: the list scrolls rather than pushing Save off the screen. */
+.choices {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	max-height: 20rem;
+	overflow-y: auto;
+}
+
+.choices li {
+	margin: var(--space-1) 0;
+}
+
+/* Scrolls sideways on its own, on a phone or with many columns, rather than the whole page. */
+.table-scroll {
+	overflow-x: auto;
+	max-width: 100%;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

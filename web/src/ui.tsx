@@ -2,7 +2,7 @@ import type { ComponentPropsWithRef, HTMLAttributes, ReactNode, Ref } from 'reac
 
 /**
  * The shared pieces every `/app` page is built from (the plan's P1), styled
- * by `app.css`'s custom properties. Each renders the element a page wrote by
+ * by the style system's custom properties (`styles/tokens.css`). Each renders the element a page wrote by
  * hand before, so headings, labels and live regions read as they did. Only
  * this file writes layout class names: a later redesign restyles these, not
  * every page.
