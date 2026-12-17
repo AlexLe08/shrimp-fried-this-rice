@@ -6,7 +6,7 @@ import {
 	type NoticesChannelProblem,
 	type NoticesChannelState,
 } from './noticesChannel.ts';
-import { Button, Field, Notice, PageSection } from './ui.tsx';
+import { Button, Field, FormOutcome, Notice, PageSection } from './ui.tsx';
 
 type Loaded =
 	| { state: 'loading' }
@@ -19,6 +19,7 @@ type Outcome = 'saved' | NoticesChannelProblem;
 // name: a channel this admin can't see, or one deleted. Never sent.
 const AS_IS = 'as-is';
 const NONE = '';
+const SAVED = { kind: 'saved', text: 'Saved.' } as const;
 
 function problemText(problem: NoticesChannelProblem): string {
 	switch (problem) {
@@ -160,10 +161,11 @@ export function NoticesChannelSection({ guildId, fetchFn }: { guildId: string; f
 					<Button type="submit" disabled={saving || selected === AS_IS || selected === selectedOf(loaded.setting)}>
 						{saving ? 'Saving…' : 'Save channel'}
 					</Button>
-					<div aria-live="polite">
-						{notice === 'saved' && <Notice kind="saved">Saved.</Notice>}
-						{notice !== null && notice !== 'saved' && <Notice kind="problem">{problemText(notice)}</Notice>}
-					</div>
+					<FormOutcome
+						outcome={
+							notice === null ? null : notice === 'saved' ? SAVED : { kind: 'problem', text: problemText(notice) }
+						}
+					/>
 				</form>
 			)}
 		</PageSection>

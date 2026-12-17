@@ -229,7 +229,16 @@ Hono pages until then).
     collection", "Edit the catalog"), which `App.tsx` writes for some
     pages and `CatalogPage` and `CollectionPage` write themselves.
 
-  If it passes 600 lines, it is cut by page, not by component.
+  If it passes 600 lines, it is cut by page, not by component. Cut
+  (2026-12-16): **P1b** is the components with Settings, FFXIV and
+  Automations (about 510 lines), stacked on P1a's PR; **P1c** is
+  Collections, a collection and the Catalog, stacked on P1b's. P1b also
+  added `Hint`, `ChoiceList`, `VisuallyHidden` and `ConnectionStatus`
+  (the live status line on the shell, Automations and a collection), so
+  pages write none of those classes. The shell's own layout
+  (`with-nav`, `has-nav`) stays in `App.tsx`, and the Automations list
+  keeps its named styles (`automations`, `automation-on`,
+  `new-automation`); P1c decides the grid's the same way.
 
   Left out of P1b, each where its behaviour or first use is:
   - **Confirming a destructive action** (ask, then the danger button

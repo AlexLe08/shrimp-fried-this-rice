@@ -1,6 +1,21 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Button, Field, Notice, PageSection } from '../src/ui.tsx';
+import { createRef } from 'react';
+import {
+	Button,
+	ButtonRow,
+	ChoiceList,
+	ConnectionStatus,
+	Field,
+	FormOutcome,
+	Hint,
+	LoadProblem,
+	Notice,
+	PageHeader,
+	PageSection,
+	StatusLines,
+	VisuallyHidden,
+} from '../src/ui.tsx';
 
 afterEach(cleanup);
 
@@ -99,5 +114,134 @@ describe('Field', () => {
 			</Field>,
 		);
 		expect(container.querySelector('.hint')).toBeNull();
+	});
+});
+
+describe('refs', () => {
+	it("reach a Button's and a Notice's element, for the focus moves the pages make", () => {
+		const button = createRef<HTMLButtonElement>();
+		const notice = createRef<HTMLElement>();
+		render(
+			<>
+				<Button type="button" ref={button}>
+					Delete
+				</Button>
+				<Notice as="section" ref={notice} tabIndex={-1}>
+					<p>Deleted.</p>
+				</Notice>
+			</>,
+		);
+		expect(button.current?.textContent).toBe('Delete');
+		expect(notice.current?.tagName).toBe('SECTION');
+	});
+});
+
+describe('ButtonRow', () => {
+	it('holds its buttons side by side, with no text between them', () => {
+		const { container } = render(
+			<ButtonRow>
+				<Button type="button">Save</Button>
+				<Button type="button">Cancel</Button>
+			</ButtonRow>,
+		);
+		const row = container.firstElementChild!;
+		expect(row.className).toBe('button-row');
+		expect(row.textContent).toBe('SaveCancel');
+	});
+});
+
+describe('FormOutcome', () => {
+	it('keeps its live region mounted, so an outcome after none is read out', () => {
+		const { container, rerender } = render(<FormOutcome outcome={null} />);
+		const region = container.firstElementChild!;
+		expect(region.getAttribute('aria-live')).toBe('polite');
+		expect(region.childElementCount).toBe(0);
+		rerender(<FormOutcome outcome={{ kind: 'saved', text: 'Saved.' }} />);
+		expect(container.firstElementChild).toBe(region);
+		expect(screen.getByText('Saved.').className).toBe('notice notice-saved');
+		rerender(<FormOutcome outcome={{ kind: 'problem', text: 'Too many requests.' }} />);
+		expect(screen.getByText('Too many requests.').className).toBe('notice notice-problem');
+	});
+});
+
+describe('LoadProblem', () => {
+	it('offers Try again when trying again can help', () => {
+		const retry = vi.fn();
+		render(<LoadProblem text="The bot didn't answer." way={{ retry }} />);
+		const notice = screen.getByText("The bot didn't answer.").parentElement!;
+		expect(notice.className).toBe('notice notice-problem');
+		expect(notice.getAttribute('aria-live')).toBe('polite');
+		fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+		expect(retry).toHaveBeenCalledTimes(1);
+	});
+
+	it('gives the way out instead when it can’t', () => {
+		render(<LoadProblem text="You're signed out." way={{ href: '/', label: 'Go to the dashboard' }} />);
+		expect(screen.queryByRole('button')).toBeNull();
+		expect(screen.getByRole('link', { name: 'Go to the dashboard' }).getAttribute('href')).toBe('/');
+	});
+});
+
+describe('StatusLines', () => {
+	it('makes the lines needing the reader problem notices, and the rest plain', () => {
+		render(
+			<StatusLines
+				lines={[
+					{ text: 'Posts go to #news.', problem: false },
+					{ text: 'The bot lacks Create Events.', problem: true },
+				]}
+			/>,
+		);
+		expect(screen.getByText('Posts go to #news.').className).toBe('');
+		expect(screen.getByText('The bot lacks Create Events.').className).toBe('notice notice-problem');
+	});
+});
+
+describe('PageHeader', () => {
+	it('is the page’s one h1, with what follows it', () => {
+		render(
+			<PageHeader title="FFXIV">
+				<p>The server's Final Fantasy XIV features.</p>
+			</PageHeader>,
+		);
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('FFXIV');
+		expect(screen.getByText("The server's Final Fantasy XIV features.").parentElement?.tagName).toBe('HEADER');
+	});
+});
+
+describe('the smaller pieces', () => {
+	it('render the element they stand for, with what they are given', () => {
+		const { container } = render(
+			<>
+				<Hint id="roles-hint">Anyone who can give these roles…</Hint>
+				<Hint as="span"> (editing)</Hint>
+				<ChoiceList>
+					<li>Admins</li>
+				</ChoiceList>
+				<VisuallyHidden>What happens</VisuallyHidden>
+				<VisuallyHidden as="p" aria-live="polite">
+					Deleted.
+				</VisuallyHidden>
+			</>,
+		);
+		const hint = screen.getByText('Anyone who can give these roles…');
+		expect([hint.tagName, hint.id, hint.className]).toEqual(['P', 'roles-hint', 'hint']);
+		expect(screen.getByText('(editing)').tagName).toBe('SPAN');
+		expect(container.querySelector('ul')?.className).toBe('choices');
+		expect(screen.getByText('What happens').className).toBe('visually-hidden');
+		expect(screen.getByText('Deleted.').getAttribute('aria-live')).toBe('polite');
+	});
+
+	it('mark the connection’s state', () => {
+		render(
+			<>
+				<ConnectionStatus state="up">Live.</ConnectionStatus>
+				<ConnectionStatus as="section" state="updated">
+					<p>The dashboard was updated.</p>
+				</ConnectionStatus>
+			</>,
+		);
+		expect(screen.getByText('Live.').className).toBe('status status-up');
+		expect(screen.getByText('The dashboard was updated.').parentElement?.className).toBe('status status-updated');
 	});
 });

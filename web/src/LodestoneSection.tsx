@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
-import { Button, Field, Notice, PageSection } from './ui.tsx';
+import { Button, ButtonRow, ChoiceList, Field, FormOutcome, Hint, PageSection, StatusLines } from './ui.tsx';
 import {
 	ANNOUNCEMENT_MODES,
 	announcementModeOf,
@@ -185,22 +185,6 @@ function statusLines(
 			problem: true,
 		});
 	return lines;
-}
-
-function Lines({ lines }: { lines: { text: string; problem: boolean }[] }) {
-	return (
-		<>
-			{lines.map(({ text, problem }) =>
-				problem ? (
-					<Notice key={text} kind="problem">
-						{text}
-					</Notice>
-				) : (
-					<p key={text}>{text}</p>
-				),
-			)}
-		</>
-	);
 }
 
 /**
@@ -398,9 +382,9 @@ export function LodestoneSection({
 	);
 
 	const saidFor = (about: About) => (
-		<div aria-live="polite">
-			{said?.about === about && <Notice kind={said.problem ? 'problem' : 'saved'}>{said.text}</Notice>}
-		</div>
+		<FormOutcome
+			outcome={said?.about === about ? { kind: said.problem ? 'problem' : 'saved', text: said.text } : null}
+		/>
 	);
 
 	return (
@@ -461,7 +445,7 @@ export function LodestoneSection({
 				return (
 					<fieldset key={category} aria-labelledby={headingId}>
 						<legend id={headingId}>{LABELS[category]}</legend>
-						<Lines lines={statusLines(subscription, section.canEdit, saved.channelId !== KEEP)} />
+						<StatusLines lines={statusLines(subscription, section.canEdit, saved.channelId !== KEEP)} />
 						{section.canEdit && (
 							<form onSubmit={(event) => void saveOne(event, category)}>
 								<label>
@@ -499,14 +483,16 @@ export function LodestoneSection({
 										))}
 									</select>
 								</label>
-								<Button type="submit" disabled={busy !== null || !changed || draft.channelId === KEEP}>
-									{busy === category ? 'Saving…' : `Save ${LABELS[category]}`}
-								</Button>{' '}
-								{subscription && (
-									<Button type="button" disabled={busy !== null} onClick={() => test(category)}>
-										{busy === category ? 'Sending…' : 'Send a test post'}
+								<ButtonRow>
+									<Button type="submit" disabled={busy !== null || !changed || draft.channelId === KEEP}>
+										{busy === category ? 'Saving…' : `Save ${LABELS[category]}`}
 									</Button>
-								)}
+									{subscription && (
+										<Button type="button" disabled={busy !== null} onClick={() => test(category)}>
+											{busy === category ? 'Sending…' : 'Send a test post'}
+										</Button>
+									)}
+								</ButtonRow>
 								{saidFor(category)}
 							</form>
 						)}
@@ -514,10 +500,10 @@ export function LodestoneSection({
 				);
 			})}
 			{section.canEdit && (
-				<p className="hint">
+				<Hint>
 					Only text and announcement channels you can send messages in are listed. A test post sends the category's
 					newest post to its channel, pinging no one: one a category a minute.
-				</p>
+				</Hint>
 			)}
 
 			<fieldset aria-labelledby="lodestone-events">
@@ -526,7 +512,7 @@ export function LodestoneSection({
 					A Discord event in the server for each maintenance of the kinds chosen, from its post's times, so members see
 					when it is. A later post about the same maintenance moves its event; one deleted in Discord isn't made again.
 				</p>
-				<Lines
+				<StatusLines
 					lines={[
 						...(!section.events.offered
 							? [
@@ -591,9 +577,9 @@ export function LodestoneSection({
 								</select>
 							</label>
 						</fieldset>
-						<p id="lodestone-events-hint" className="hint" aria-live="polite">
+						<Hint id="lodestone-events-hint" aria-live="polite">
 							{eventsHint ?? ''}
-						</p>
+						</Hint>
 						<Button
 							type="submit"
 							aria-describedby="lodestone-events-hint"
@@ -630,7 +616,7 @@ export function LodestoneSection({
 					<strong>Fix times</strong> and <strong>Remove event</strong> on the post, which members with Manage Events can
 					use; where it isn't sure, the post gets the button. Only new posts change when this does.
 				</p>
-				<Lines
+				<StatusLines
 					lines={[
 						...(!section.announcements.offered
 							? [
@@ -663,7 +649,7 @@ export function LodestoneSection({
 					<form onSubmit={(event) => void saveMode(event)}>
 						<fieldset>
 							<legend>What a dated announcement gets</legend>
-							<ul className="choices">
+							<ChoiceList>
 								{/* Only the modes the bot says it takes: a page newer than the bot offers none it would refuse. */}
 								{ANNOUNCEMENT_MODES.filter((choice) => section.announcements.modes.includes(choice)).map((choice) => (
 									<li key={choice}>
@@ -682,7 +668,7 @@ export function LodestoneSection({
 										</label>
 									</li>
 								))}
-							</ul>
+							</ChoiceList>
 						</fieldset>
 						<Button type="submit" disabled={busy !== null || shownMode === savedMode}>
 							{busy === 'announcements' ? 'Saving…' : 'Save events from announcements'}

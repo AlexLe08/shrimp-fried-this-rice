@@ -1,12 +1,14 @@
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
+import type { ComponentPropsWithRef, HTMLAttributes, ReactNode, Ref } from 'react';
 
 /**
  * The shared pieces every `/app` page is built from (the plan's P1), styled
  * by `app.css`'s custom properties. Each renders the element a page wrote by
- * hand before, so headings, labels and live regions read as they did.
+ * hand before, so headings, labels and live regions read as they did. Only
+ * this file writes layout class names: a later redesign restyles these, not
+ * every page.
  */
 
-type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'className'> & {
+type ButtonProps = Omit<ComponentPropsWithRef<'button'>, 'type' | 'className'> & {
 	// Required: a button inside a form submits it unless it says otherwise.
 	type: 'button' | 'submit';
 	/** For an action that deletes or takes something away, on the button that confirms it. */
@@ -17,16 +19,87 @@ export function Button({ kind, ...props }: ButtonProps) {
 	return <button {...props} className={kind === 'danger' ? 'button-danger' : undefined} />;
 }
 
+/** Buttons side by side, spaced by the properties rather than by a space between them. */
+export function ButtonRow({ children }: { children: ReactNode }) {
+	return <div className="button-row">{children}</div>;
+}
+
 type NoticeProps = Omit<HTMLAttributes<HTMLElement>, 'className'> & {
 	/** Unmarked for information; `saved` once a change is saved; `problem` for anything that needs the reader. */
-	kind?: 'saved' | 'problem';
+	kind?: 'saved' | 'problem' | undefined;
 	/** A section for a notice holding more than a sentence (paragraphs, a button). */
 	as?: 'p' | 'section';
+	/** For a notice that takes focus once it says what happened. */
+	ref?: Ref<HTMLElement>;
 };
 
-export function Notice({ kind, as = 'p', ...props }: NoticeProps) {
+export function Notice({ kind, as = 'p', ref, ...props }: NoticeProps) {
 	const className = kind ? `notice notice-${kind}` : 'notice';
-	return as === 'section' ? <section {...props} className={className} /> : <p {...props} className={className} />;
+	return as === 'section' ? (
+		<section {...props} ref={ref} className={className} />
+	) : (
+		<p {...props} ref={ref as Ref<HTMLParagraphElement>} className={className} />
+	);
+}
+
+/** A form's outcome, in a live region that stays mounted, so each new outcome is read out. */
+export function FormOutcome({ outcome }: { outcome: { kind: 'saved' | 'problem'; text: ReactNode } | null }) {
+	return <div aria-live="polite">{outcome && <Notice kind={outcome.kind}>{outcome.text}</Notice>}</div>;
+}
+
+/**
+ * What a page or section shows when its data couldn't be had: the problem,
+ * then Try again, or a way out when trying again can't help (signed out, or
+ * not theirs to see).
+ */
+export function LoadProblem({
+	text,
+	way,
+}: {
+	text: ReactNode;
+	way: { retry: () => void } | { href: string; label: string };
+}) {
+	return (
+		<Notice as="section" kind="problem" aria-live="polite">
+			<p>{text}</p>
+			{'retry' in way ? (
+				<Button type="button" onClick={way.retry}>
+					Try again
+				</Button>
+			) : (
+				<p>
+					<a href={way.href}>{way.label}</a>
+				</p>
+			)}
+		</Notice>
+	);
+}
+
+/** Lines saying how something stands, those needing the reader as problem notices. */
+export function StatusLines({ lines }: { lines: { text: string; problem: boolean }[] }) {
+	return (
+		<>
+			{lines.map(({ text, problem }) =>
+				problem ? (
+					<Notice key={text} kind="problem">
+						{text}
+					</Notice>
+				) : (
+					<p key={text}>{text}</p>
+				),
+			)}
+		</>
+	);
+}
+
+/** The top of a page: its `h1`, then what's given (an intro, links to its other pages). */
+export function PageHeader({ title, children }: { title: ReactNode; children?: ReactNode }) {
+	return (
+		<header className="page-header">
+			<h1>{title}</h1>
+			{children}
+		</header>
+	);
 }
 
 /** A part of a page under its own heading, which names it for screen readers. */
@@ -47,12 +120,55 @@ export function PageSection({
 	);
 }
 
+type HintProps = Omit<HTMLAttributes<HTMLElement>, 'className'> & {
+	/** A span for a hint inside a line, such as a table's heading. */
+	as?: 'p' | 'span';
+};
+
+/** Smaller, quieter text saying what a control or a list is for. */
+export function Hint({ as = 'p', ...props }: HintProps) {
+	return as === 'span' ? <span {...props} className="hint" /> : <p {...props} className="hint" />;
+}
+
 /** One control (its `<label>`, given as the child) with the hint that goes under it. */
 export function Field({ hint, children }: { hint?: ReactNode; children: ReactNode }) {
 	return (
 		<div className="field">
 			{children}
-			{hint !== undefined && <p className="hint">{hint}</p>}
+			{hint !== undefined && <Hint>{hint}</Hint>}
 		</div>
+	);
+}
+
+/** A list of choices (checkboxes, radios, selects), scrolling when it's long. */
+export function ChoiceList({ children }: { children: ReactNode }) {
+	return <ul className="choices">{children}</ul>;
+}
+
+type VisuallyHiddenProps = Omit<HTMLAttributes<HTMLElement>, 'className'> & {
+	/** A paragraph for a live region's text; a span inside a label or a heading. */
+	as?: 'p' | 'span';
+};
+
+/** Text for screen readers alone: a control's name the layout already shows, or what was just done. */
+export function VisuallyHidden({ as = 'span', ...props }: VisuallyHiddenProps) {
+	return as === 'p' ? <p {...props} className="visually-hidden" /> : <span {...props} className="visually-hidden" />;
+}
+
+type ConnectionStatusProps = Omit<HTMLAttributes<HTMLElement>, 'className'> & {
+	/** Marked on the left: `up` once the connection or the bot answers; `down` and `updated` when the reader may need to act. */
+	state: 'checking' | 'up' | 'down' | 'updated';
+	as?: 'p' | 'section';
+	/** Where focus goes when what it held is gone (a deleted automation). */
+	ref?: Ref<HTMLElement>;
+};
+
+/** Whether the bot, or a page's live connection to it, is reachable. */
+export function ConnectionStatus({ state, as = 'p', ref, ...props }: ConnectionStatusProps) {
+	const className = `status status-${state}`;
+	return as === 'section' ? (
+		<section {...props} ref={ref} className={className} />
+	) : (
+		<p {...props} ref={ref as Ref<HTMLParagraphElement>} className={className} />
 	);
 }
