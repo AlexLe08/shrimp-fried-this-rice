@@ -200,6 +200,51 @@ Hono pages until then).
   most of `app.css`'s are literal values swapped for the properties one
   for one, and the properties without the components (or the reverse)
   wouldn't be useful on their own.
+
+  The aim is a consistent layout, not the final look (the owner,
+  2026-12-16, after looking at P1a on the development hostname): a
+  larger redesign comes after this plan, likely from Figma or other
+  design files. So the more of each page's markup lives in components,
+  the more of that redesign stays in `ui.tsx` and `app.css`. The rule
+  from P1b on: pages write no layout class names themselves, only
+  `ui.tsx` does. A page's own styles (the automations' `automation-on`,
+  `filters`, the grid's classes) are either brought under a component
+  or kept as named page styles, and P1b says which.
+
+  **P1b** also adds the components its pages repeat, all layout and
+  presentation, each replacing what's written by hand on the pages
+  converted so far:
+  - **A load problem**: the problem's text, then Try again, or "Go to
+    the dashboard" when trying again can't help (`ServerSettingsPage`,
+    `CatalogPage`, `CollectionsListPage`, `AutomationsPage`; every
+    page P2 to P9 moves needs it).
+  - **A form's outcome**: the `aria-live` region holding the saved or
+    problem notice after a save (Settings, Notices channel, Follow-ups,
+    Lodestone's `saidFor`), so no new form leaves the live region out.
+  - **A row of buttons**, spaced by the properties, instead of the
+    `{' '}` between buttons side by side.
+  - **The status lines**, `Lines`, copied word for word in
+    `FollowUpsSection.tsx` and `LodestoneSection.tsx`, in one place.
+  - **A page header**: the `h1`, its intro and its links ("Open the
+    collection", "Edit the catalog"), which `App.tsx` writes for some
+    pages and `CatalogPage` and `CollectionPage` write themselves.
+
+  If it passes 600 lines, it is cut by page, not by component.
+
+  Left out of P1b, each where its behaviour or first use is:
+  - **Confirming a destructive action** (ask, then the danger button
+    and Cancel, focus moved to the confirmation and back to what asked):
+    written four times now (deleting an automation, removing catalog
+    items, deleting a catalog, taking a member out), and P9's regenerate
+    and remove add two. It moves focus, so it's a PR of its own with its
+    own tests, after P1b and before P9.
+  - **Channel and role pickers** (a channel marked "the bot can't post
+    here" or with what the bot lacks; a role marked "takes Mention
+    Everyone"), in Notices channel, Follow-ups and Lodestone: specific to
+    Discord, so outside `ui.tsx`, taken out of those sections by P7,
+    whose bridge settings need the channel picker.
+  - **The config shown once**, by P6, and **a table that scrolls
+    sideways** (the grid's `table-scroll`), by P5 for the bridges list.
 - **P2. The landing page, the server list and the bare address.**
   `GET /api/servers` (signed-in: the servers the user may open, as
   `/servers` lists them, each with its pages) and who is signed in;

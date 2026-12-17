@@ -18,7 +18,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Done: #227 (`scripts/dev-hostname.sh`).
 - Next: P1b, Automations, Collections, a collection and the Catalog onto
   the components, the danger form on their delete and take-out
-  confirmations. Then P2, which should redirect to `/app/`, with the
+  confirmations, and the components the plan's P1 entry lists for it
+  (the owner's call, 2026-12-16: the aim is a consistent layout, the
+  look comes from a later redesign). Then P2, which should redirect to `/app/`, with the
   slash: `vite preview` answers the bare `/app` with a "did you mean"
   page. Track C's C-later (an event cover image, the Create
   event form pre-filled) is still open. The owner still tries
