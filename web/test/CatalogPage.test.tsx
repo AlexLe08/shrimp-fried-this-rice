@@ -168,6 +168,9 @@ describe("a collection's catalog (B8e)", () => {
 
 		fireEvent.click(await screen.findByRole('button', { name: 'Delete this collection…' }));
 		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete' }));
+		// The confirming Delete is the danger form; the one that asked wasn't.
+		expect(screen.getByRole('button', { name: 'Delete' }).className).toBe('button-danger');
+		expect(screen.queryByRole('button', { name: 'Delete this collection…' })).toBeNull();
 		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete this collection…' }));
 	});
@@ -290,6 +293,7 @@ describe("a collection's items on its catalog (B8f)", () => {
 			screen.getByText("Remove 2 items, with the 3 entries members have for them? This can't be undone."),
 		).toBeTruthy();
 		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove' }));
+		expect(screen.getByRole('button', { name: 'Remove' }).className).toBe('button-danger');
 		fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
 
 		expect(await screen.findByText('Removed 2 items.')).toBeTruthy();

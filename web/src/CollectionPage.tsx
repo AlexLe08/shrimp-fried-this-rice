@@ -27,6 +27,7 @@ import {
 } from './moderation.ts';
 import { problemText } from './problemText.ts';
 import { TickQueue, type TickNotice } from './ticks.ts';
+import { Button, ButtonRow, ConnectionStatus, FormOutcome, Hint, Notice, PageHeader, PageSection } from './ui.tsx';
 
 /**
  * A moderator's edit of one member's entries (decision 0024): the changes
@@ -211,7 +212,7 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 		const final = status === 'signed-out' || status === 'not-found';
 		return (
 			<>
-				<h1>Collection</h1>
+				<PageHeader title="Collection" />
 				<p aria-live="polite">{final ? LIVE_TEXT[status] : 'Loading the collection…'}</p>
 				{final && (
 					<p>
@@ -323,12 +324,13 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 	};
 	const obtainedNow = editBase.filter(Boolean).length;
 
+	const confirmingTakeOut = edit?.takeOut === 'confirming' && !!target && data.canModerate && !final;
 	// Above the grid, or alone for a collection with no items, whose members may still be taken out.
 	const editSection = (
 		<>
 			{/* Outside the live region, so a tick doesn't read the bar out again: each box's label says it isn't saved. */}
 			{edit && !edit.saved && (
-				<section aria-label="Editing a member" className="notice edit-bar" ref={editBarRef} tabIndex={-1}>
+				<Notice as="section" aria-label="Editing a member" ref={editBarRef} tabIndex={-1}>
 					{!data.canModerate ? (
 						<p>You're no longer a moderator here, so you can't save these changes.</p>
 					) : edit.takeOut === 'taking' ? (
@@ -345,69 +347,83 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 						<p>{edit.label} has left the collection meanwhile, so these changes can't be saved.</p>
 					)}
 					{locked && !edit.saving && edit.takeOut !== 'taking' && (
-						<p className="hint">Save or Discard these changes before editing someone else.</p>
+						<Hint>Save or Discard these changes before editing someone else.</Hint>
 					)}
-					<button
-						type="button"
-						disabled={
-							!target || pendingRows.size === 0 || edit.saving || edit.takeOut !== 'idle' || !data.canModerate || final
-						}
-						onClick={() => void save()}
-					>
-						{edit.saving ? 'Saving…' : 'Save'}
-					</button>{' '}
-					<button type="button" disabled={edit.saving || edit.takeOut === 'taking'} onClick={discard}>
-						Discard
-					</button>{' '}
-					{edit.takeOut === 'confirming' && target && data.canModerate && !final ? (
+					<ButtonRow>
+						<Button
+							type="button"
+							disabled={
+								!target ||
+								pendingRows.size === 0 ||
+								edit.saving ||
+								edit.takeOut !== 'idle' ||
+								!data.canModerate ||
+								final
+							}
+							onClick={() => void save()}
+						>
+							{edit.saving ? 'Saving…' : 'Save'}
+						</Button>
+						<Button type="button" disabled={edit.saving || edit.takeOut === 'taking'} onClick={discard}>
+							Discard
+						</Button>
+						{!confirmingTakeOut && (
+							<Button
+								type="button"
+								ref={takeOutTriggerRef}
+								disabled={
+									!target ||
+									pendingRows.size > 0 ||
+									edit.saving ||
+									edit.takeOut === 'taking' ||
+									!data.canModerate ||
+									final
+								}
+								onClick={() => askTakeOut(true)}
+							>
+								{edit.takeOut === 'taking' ? 'Taking out…' : 'Take out of this collection…'}
+							</Button>
+						)}
+					</ButtonRow>
+					{confirmingTakeOut && (
 						<p id="take-out-question">
 							Take {edit.label} out of {page.collection.name}, with their entries ({obtainedNow} item
 							{obtainedNow === 1 ? '' : 's'} obtained)? This can't be undone. Unless they've left the server, they're
 							told in the server's notices channel.{' '}
-							<button
+							<Button
 								type="button"
+								kind="danger"
 								ref={takeOutConfirmRef}
 								aria-describedby="take-out-question"
 								onClick={() => void takeOut()}
 							>
 								Take out
-							</button>{' '}
-							<button type="button" onClick={() => askTakeOut(false)}>
+							</Button>{' '}
+							<Button type="button" onClick={() => askTakeOut(false)}>
 								Cancel
-							</button>
+							</Button>
 						</p>
-					) : (
-						<button
-							type="button"
-							ref={takeOutTriggerRef}
-							disabled={
-								!target ||
-								pendingRows.size > 0 ||
-								edit.saving ||
-								edit.takeOut === 'taking' ||
-								!data.canModerate ||
-								final
-							}
-							onClick={() => askTakeOut(true)}
-						>
-							{edit.takeOut === 'taking' ? 'Taking out…' : 'Take out of this collection…'}
-						</button>
 					)}
-				</section>
+				</Notice>
 			)}
-			<div aria-live="polite">
-				{editMessage && (
-					<p className={editMessage.ok ? 'notice notice-saved' : 'notice notice-problem'}>
-						{editMessage.text}
-						{editMessage.settings && (
+			<FormOutcome
+				outcome={
+					editMessage && {
+						kind: editMessage.ok ? 'saved' : 'problem',
+						text: (
 							<>
-								{' '}
-								<a href={settingsPath(guildId)}>Server settings</a>
+								{editMessage.text}
+								{editMessage.settings && (
+									<>
+										{' '}
+										<a href={settingsPath(guildId)}>Server settings</a>
+									</>
+								)}
 							</>
-						)}
-					</p>
-				)}
-			</div>
+						),
+					}
+				}
+			/>
 		</>
 	);
 
@@ -438,27 +454,28 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 
 	return (
 		<>
-			<h1>{page.collection.name}</h1>
-			{data.canAdmin && (
-				<p>
-					<a href={catalogPagePath(guildId, collectionId)}>Edit the catalog</a>
-				</p>
-			)}
-			<p aria-live="polite" className={`status status-${status === 'live' ? 'up' : 'down'}`}>
+			<PageHeader title={page.collection.name}>
+				{data.canAdmin && (
+					<p>
+						<a href={catalogPagePath(guildId, collectionId)}>Edit the catalog</a>
+					</p>
+				)}
+			</PageHeader>
+			<ConnectionStatus aria-live="polite" state={status === 'live' ? 'up' : 'down'}>
 				{LIVE_TEXT[status]}
-			</p>
+			</ConnectionStatus>
 			{you === null && !final && (
-				<section aria-live="polite" className="notice">
+				<Notice as="section" aria-live="polite">
 					<p>You haven't joined this collection, so the page is read-only. Join it to tick the items you have.</p>
 					{joining.state === 'joined' ? (
 						<p>Joined. Your column unlocks in a moment.</p>
 					) : (
-						<button type="button" disabled={joining.state === 'joining'} onClick={() => void join()}>
+						<Button type="button" disabled={joining.state === 'joining'} onClick={() => void join()}>
 							{joining.state === 'joining' ? 'Joining…' : 'Join this collection'}
-						</button>
+						</Button>
 					)}
-					{joining.state === 'problem' && <p className="notice notice-problem">{problemText(joining.problem)}</p>}
-				</section>
+					{joining.state === 'problem' && <Notice kind="problem">{problemText(joining.problem)}</Notice>}
+				</Notice>
 			)}
 			<MemberSummary
 				labels={decoded.labels}
@@ -475,8 +492,7 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 					moderation: { edited: target?.place ?? null, locked, onEdit: openEdit },
 				})}
 			/>
-			<section aria-labelledby="items-heading">
-				<h2 id="items-heading">Items ({items.length})</h2>
+			<PageSection headingId="items-heading" title={`Items (${items.length})`}>
 				{items.length === 0 ? (
 					<>
 						<p>This collection has no items yet.</p>
@@ -484,12 +500,12 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 					</>
 				) : (
 					<>
-						<p className="hint">
+						<Hint>
 							{you === null ? '' : 'Tick what you have in your column; it saves by itself. '}
 							{pinning
 								? `Pin up to ${MAX_PINS} members from the list above to compare with them here.`
 								: 'Every member has a column.'}
-						</p>
+						</Hint>
 						<div className="filters">
 							<label>
 								Category{' '}
@@ -515,9 +531,7 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 								<input type="search" value={itemSearch} onChange={(event) => setItemSearch(event.target.value)} />
 							</label>
 						</div>
-						<div aria-live="polite">
-							{ticks.notice && <p className="notice notice-problem">{noticeText(ticks.notice)}</p>}
-						</div>
+						<div aria-live="polite">{ticks.notice && <Notice kind="problem">{noticeText(ticks.notice)}</Notice>}</div>
 						{editSection}
 						{rows.length === 0 ? (
 							<p>No item matches.</p>
@@ -548,7 +562,7 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 						)}
 					</>
 				)}
-			</section>
+			</PageSection>
 		</>
 	);
 }

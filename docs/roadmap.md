@@ -2184,6 +2184,12 @@ Later item), not a follow-up.
   the Automations delete confirmation on the danger form. The
   Automations list keeps its own named styles (`automation-on` and the
   rest).
+- **The style system on the collection pages** (2026-12-16, P1c):
+  Collections, a collection (the members' summary and the grid) and the
+  Catalog on the components, with `TableScroll` added; deleting a
+  catalog, removing items and taking a member out confirm on the danger
+  form. The grid keeps its named styles. With it, every `/app` page is
+  on the style system.
 
 ## Next up
 
@@ -2346,7 +2352,7 @@ them ahead of items 6 and 7.
    its threat model (decision 0037, done: decision 0038), then P0b, a
    development hostname (the owner's call, 2026-12-15, moved here from
    Later; done, Done above, the tunnel's setup the owner's), so each
-   port is tried before it merges. P1a and P1b, the style system with the Settings, FFXIV and Automations pages, are done; next is P1c, Collections, a collection and the Catalog onto it. The owner asked to start it on
+   port is tried before it merges. P1, the style system, is done (P1a to P1c, every `/app` page on it); next is P2, the landing page, the server list and the bare address. The owner asked to start it on
    2026-12-15: what's left of items 1 to 4 is mostly the owner trying
    things live, F2 and Track C's C-later, which can go alongside.
 6. **File or audio attachments on reminders** (bundled sounds or user

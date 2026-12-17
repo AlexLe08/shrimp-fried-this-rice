@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { Button, Notice } from './ui.tsx';
 import {
 	MAX_IMPORT_BYTES,
 	catalogProblemText,
@@ -102,11 +103,11 @@ export function CatalogCsv({
 	return (
 		<>
 			{notice && (
-				<section aria-live="polite" className={notice.kind === 'problem' ? 'notice notice-problem' : 'notice'}>
+				<Notice as="section" kind={notice.kind === 'problem' ? 'problem' : undefined} aria-live="polite">
 					{notice.lines.map((line) => (
 						<p key={line}>{line}</p>
 					))}
-				</section>
+				</Notice>
 			)}
 			<p>
 				Import items from a CSV file, one per row as <code>name,category</code> (a header row is skipped, and an empty
@@ -121,18 +122,18 @@ export function CatalogCsv({
 						accept=".csv,.txt,text/csv"
 						onChange={(event) => setFile(event.target.files?.[0] ?? null)}
 					/>
-				</label>{' '}
-				<button type="submit" disabled={busy || !file}>
+				</label>
+				<Button type="submit" disabled={busy || !file}>
 					Import
-				</button>
+				</Button>
 			</form>
 			<p>
 				The collection as a spreadsheet: a row per member, with how many items they have, and a column per item. Members
 				are named as on the collection's page, without their IDs.
 			</p>
-			<button type="button" disabled={busy} onClick={() => void runDownload()}>
+			<Button type="button" disabled={busy} onClick={() => void runDownload()}>
 				Download CSV
-			</button>
+			</Button>
 		</>
 	);
 }

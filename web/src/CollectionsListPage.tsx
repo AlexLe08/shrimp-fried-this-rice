@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Button, LoadProblem, Notice, PageSection } from './ui.tsx';
 import { MAX_COLLECTION_NAME_LENGTH, catalogPagePath, catalogProblemText, createCollection } from './catalog.ts';
 import { collectionPagePath, loadCollections, type CollectionList, type CollectionsProblem } from './collections.ts';
 import { problemText } from './problemText.ts';
@@ -60,24 +61,19 @@ export function CollectionsListPage({
 	if (loaded.state === 'problem') {
 		const final = loaded.problem === 'signed-out' || loaded.problem === 'not-found';
 		return (
-			<section aria-live="polite" className="notice notice-problem">
-				<p>{problemText(loaded.problem)}</p>
-				{final ? (
-					<p>
-						<a href="/servers">Go to your servers</a>
-					</p>
-				) : (
-					<button
-						type="button"
-						onClick={() => {
-							setLoaded({ state: 'loading' });
-							setAttempt((count) => count + 1);
-						}}
-					>
-						Try again
-					</button>
-				)}
-			</section>
+			<LoadProblem
+				text={problemText(loaded.problem)}
+				way={
+					final
+						? { href: '/servers', label: 'Go to your servers' }
+						: {
+								retry: () => {
+									setLoaded({ state: 'loading' });
+									setAttempt((count) => count + 1);
+								},
+							}
+				}
+			/>
 		);
 	}
 
@@ -119,12 +115,11 @@ export function CollectionsListPage({
 				</ul>
 			)}
 			{loaded.canAdmin && (
-				<>
-					<h2>New collection</h2>
+				<PageSection headingId="new-collection-heading" title="New collection">
 					{problem && (
-						<section aria-live="polite" className="notice notice-problem">
+						<Notice as="section" kind="problem" aria-live="polite">
 							<p>{problem}</p>
-						</section>
+						</Notice>
 					)}
 					<form onSubmit={(event) => void create(event)}>
 						<label>
@@ -135,12 +130,12 @@ export function CollectionsListPage({
 								onChange={(event) => setName(event.target.value)}
 								required
 							/>
-						</label>{' '}
-						<button type="submit" disabled={creating || name.trim() === ''}>
+						</label>
+						<Button type="submit" disabled={creating || name.trim() === ''}>
 							Create
-						</button>
+						</Button>
 					</form>
-				</>
+				</PageSection>
 			)}
 		</>
 	);

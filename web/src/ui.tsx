@@ -172,3 +172,8 @@ export function ConnectionStatus({ state, as = 'p', ref, ...props }: ConnectionS
 		<p {...props} ref={ref as Ref<HTMLParagraphElement>} className={className} />
 	);
 }
+
+/** A table that scrolls sideways on its own, on a phone or with many columns, rather than the whole page. */
+export function TableScroll({ children }: { children: ReactNode }) {
+	return <div className="table-scroll">{children}</div>;
+}
