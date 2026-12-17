@@ -7,20 +7,18 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-17 by claude
 - Issue: none
-- Branch: `claude/feat-app-landing-and-server-list`: P2 of
+- Branch: `claude/feat-app-reminders-page`: P3 of
   [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
-  `/app`'s home page (Login, the server list, Log out) from a new
-  `GET /api/servers`, the bare address redirecting to `/app/`, and
-  Hono's home page and `/servers` gone. Bot side and the site's
-  page and its links, and the docs (README, the runbook's Redirect
-  Rule steps, roadmap) committed; the reviewer passed it (nits fixed).
-  PR open (see the PR list).
-- Done: P1 is merged (#228 P1a, #229 P1b, #230 P1c, #232 the CSS split
-  by layer), every `/app` page on the style system.
-- Next: the owner tries P2 on the development hostname and merges it;
-  after its deploy, the owner adds the Redirect Rule
-  (`ORACLE_CLOUD_DEPLOYMENT.md`, section 14).
-  Then P3, reminders. Track C's C-later (an event cover image, the
+  a server's reminders, read-only, in `/app` from a new
+  `GET /api/servers/:guildId/reminders`, and Hono's `/servers/:guildId`
+  gone. Bot side committed; the page, its link in the navigation and the
+  docs next.
+- Done: P2 is merged (#233): `/app`'s home page and the bare address
+  redirecting there; the owner tried `/app/`, signing in, the server
+  list and Log out on production. The Redirect Rule
+  (`ORACLE_CLOUD_DEPLOYMENT.md`, section 14) is the owner's, if not added yet.
+- Next: the owner tries P3 on the development hostname and merges it;
+  then P4, My Minecraft accounts. Track C's C-later (an event cover image, the
   Create event form pre-filled) is still open. The owner still tries
   maintenance events, the buttons and Automatic live, and F2 waits on
   the follow-ups section being tried live.

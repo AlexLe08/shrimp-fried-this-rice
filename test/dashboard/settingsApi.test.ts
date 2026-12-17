@@ -391,7 +391,7 @@ describe('POST /api/servers/:guildId/settings (decision 0025)', () => {
 		);
 
 		// u-mod hasn't been checked before, so this is a fresh answer.
-		expect((await app.request('/servers/g1', { headers: signedIn('u-mod') })).status).toBe(200);
+		expect((await app.request('/api/servers/g1/reminders', { headers: signedIn('u-mod') })).status).toBe(200);
 	});
 });
 
