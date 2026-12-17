@@ -177,6 +177,35 @@ describe('the shell page', () => {
 		expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('My Minecraft accounts');
 	});
 
+	it("shows a server's Minecraft servers at their path, marked in the server's pages", async () => {
+		const pages = {
+			settings: true,
+			automations: true,
+			reminders: true,
+			minecraft: true,
+			minecraftAccounts: false,
+			ffxiv: true,
+			collections: true,
+		};
+		const fetchFn = vi.fn((url: string) =>
+			Promise.resolve(
+				url === '/health'
+					? new Response('ok')
+					: url === '/api/servers/123456789012345678'
+						? new Response(JSON.stringify({ name: 'Shrimp Hall', pages }))
+						: new Response(JSON.stringify({ bridges: [], max: 10, adminRoles: [] })),
+			),
+		) as unknown as typeof fetch;
+		render(<App fetchFn={fetchFn} path="/app/servers/123456789012345678/minecraft" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Minecraft servers');
+		expect(screen.getByText('No Minecraft servers paired yet.')).toBeTruthy();
+		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/minecraft', { cache: 'no-store' });
+		const nav = screen.getByRole('navigation', { name: 'Shrimp Hall' });
+		expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('Minecraft servers');
+	});
+
 	it("shows a server's FFXIV page at its path, with its follow-ups and Lodestone sections loaded on their own", async () => {
 		const fetchFn = vi.fn((url: string) =>
 			Promise.resolve(url === '/health' ? new Response('ok') : new Response('{}', { status: 404 })),
