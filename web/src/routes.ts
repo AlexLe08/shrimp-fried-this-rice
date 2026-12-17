@@ -1,6 +1,7 @@
 /** The app's pages, by path. Cloudflare serves index.html for every path under /app (wrangler.jsonc). */
 export type Route =
 	| { page: 'home' }
+	| { page: 'reminders'; guildId: string }
 	| { page: 'settings'; guildId: string }
 	| { page: 'automations'; guildId: string }
 	| { page: 'ffxiv'; guildId: string }
@@ -34,6 +35,7 @@ export function routeOf(pathname: string): Route {
 	// Who sees usernames had a page of its own before decision 0029: a link kept from then opens the collections.
 	if (rest.length === 3 && page === 'collection-settings') return { page: 'collections', guildId };
 	if (rest.length === 3 && page === 'collections') return { page: 'collections', guildId };
+	if (rest.length === 3 && page === 'reminders') return { page: 'reminders', guildId };
 	if (rest.length === 3 && page === 'settings') return { page: 'settings', guildId };
 	if (rest.length === 3 && page === 'automations') return { page: 'automations', guildId };
 	if (rest.length === 3 && page === 'ffxiv') return { page: 'ffxiv', guildId };

@@ -93,14 +93,14 @@ describe('the home page', () => {
 		render(<HomePage fetchFn={answering(signedIn([{ id: GUILD, name: 'Shrimp Hall', pages: ADMIN }]))} />);
 
 		const name = await screen.findByRole('link', { name: 'Shrimp Hall' });
-		expect(name.getAttribute('href')).toBe(`/servers/${GUILD}`);
+		expect(name.getAttribute('href')).toBe(`/app/servers/${GUILD}/reminders`);
 		const item = name.closest('li')!;
 		expect(item.textContent).toBe('Shrimp Hall · Minecraft servers · Settings · Automations · FFXIV · Collections');
 		const links = Object.fromEntries(
 			[...item.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]),
 		);
 		expect(links).toEqual({
-			'Shrimp Hall': `/servers/${GUILD}`,
+			'Shrimp Hall': `/app/servers/${GUILD}/reminders`,
 			'Minecraft servers': `/servers/${GUILD}/minecraft`,
 			Settings: `/app/servers/${GUILD}/settings`,
 			Automations: `/app/servers/${GUILD}/automations`,

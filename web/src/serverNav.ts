@@ -27,8 +27,8 @@ const PAGE_KEYS: (keyof ServerPages)[] = [
 
 /**
  * Each of a server's pages, in the order the server list and the navigation
- * give them. The reminders and Minecraft pages are still the bot's own (Hono),
- * not /app's, so they're plain links to the dashboard until each moves
+ * give them. The Minecraft pages are still the bot's own (Hono), not /app's,
+ * so they're plain links to the dashboard until each moves
  * (docs/plans/dashboard-pages-to-app.md).
  */
 export const SERVER_PAGE_LINKS: readonly {
@@ -36,7 +36,7 @@ export const SERVER_PAGE_LINKS: readonly {
 	label: string;
 	href: (guildId: string) => string;
 }[] = [
-	{ page: 'reminders', label: 'Reminders', href: (id) => `/servers/${id}` },
+	{ page: 'reminders', label: 'Reminders', href: (id) => `/app/servers/${id}/reminders` },
 	{ page: 'minecraft', label: 'Minecraft servers', href: (id) => `/servers/${id}/minecraft` },
 	{ page: 'settings', label: 'Settings', href: (id) => `/app/servers/${id}/settings` },
 	{ page: 'automations', label: 'Automations', href: (id) => `/app/servers/${id}/automations` },

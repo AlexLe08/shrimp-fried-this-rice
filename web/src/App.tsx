@@ -4,6 +4,7 @@ import { CollectionsListPage } from './CollectionsListPage.tsx';
 import { AutomationsPage } from './AutomationsPage.tsx';
 import { FollowUpsSection } from './FollowUpsSection.tsx';
 import { LodestoneSection } from './LodestoneSection.tsx';
+import { RemindersPage } from './RemindersPage.tsx';
 import { ServerSettingsPage } from './ServerSettingsPage.tsx';
 import { HomePage } from './HomePage.tsx';
 import { HOME_PATH, routeOf, type Route } from './routes.ts';
@@ -22,6 +23,13 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 	switch (route.page) {
 		case 'home':
 			return <HomePage {...(fetchFn && { fetchFn })} />;
+		case 'reminders':
+			return (
+				<>
+					<PageHeader title="Reminders" />
+					<RemindersPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
+				</>
+			);
 		case 'settings':
 			return (
 				<>
@@ -72,6 +80,8 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 // Which of the server's pages a route is, for its navigation; none for a page not about one server.
 function serverPageOf(route: Route): { guildId: string; current: keyof ServerPages; within?: boolean } | null {
 	switch (route.page) {
+		case 'reminders':
+			return { guildId: route.guildId, current: 'reminders' };
 		case 'settings':
 			return { guildId: route.guildId, current: 'settings' };
 		case 'automations':
