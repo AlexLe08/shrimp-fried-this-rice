@@ -9,7 +9,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Issue: none
 - Branch: `claude/feat-style-system-collections`: P1c, stacked on
   `claude/feat-style-system-pages` (PR #229, P1b), itself on #228
-  (P1a): Collections, a collection and the Catalog on the components,
+  (P1a); PR #230, open: Collections, a collection and the Catalog on the components,
   `TableScroll` added, the danger form on their confirmations.
   `scripts/check.sh` passes. The Catalog and the Collections list looked
   at locally with faked answers; a collection's grid page not looked at
