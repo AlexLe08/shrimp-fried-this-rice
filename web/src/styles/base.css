@@ -38,7 +38,7 @@ a {
 	outline-offset: 2px;
 }
 
-/* Controls, styled here so a page's plain elements match the components. */
+/* Controls. */
 button,
 input,
 select,
@@ -94,6 +94,7 @@ input[type='checkbox'],
 input[type='radio'] {
 	accent-color: var(--color-accent);
 }
+
 fieldset {
 	/* Browsers size a fieldset to its widest content: on a phone that runs past the screen's edge. */
 	min-width: 0;

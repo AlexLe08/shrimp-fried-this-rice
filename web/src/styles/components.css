@@ -77,7 +77,11 @@ button.button-danger:hover:not(:disabled) {
 	filter: brightness(1.1);
 }
 
-/* A PageSection's form puts its controls one under the other, rather than run together on a line. */
+/*
+ * A form's controls one under the other, rather than run together on a line;
+ * only inside a PageSection, so a short form outside one (Automations' Start
+ * from and New automation) keeps its controls on one line.
+ */
 .section form > label,
 .section fieldset > label {
 	display: block;
@@ -96,11 +100,13 @@ button.button-danger:hover:not(:disabled) {
 .choices li {
 	margin: var(--space-1) 0;
 }
+
 /* Scrolls sideways on its own, on a phone or with many columns, rather than the whole page. */
 .table-scroll {
 	overflow-x: auto;
 	max-width: 100%;
 }
+
 .visually-hidden {
 	position: absolute;
 	width: 1px;

@@ -11,7 +11,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `web/src/styles/` (tokens, base, components, pages), stacked on
   `claude/feat-style-system-collections` (PR #230, P1c), which is on
   #229 (P1b). The same declarations as before, compared rule by rule;
-  `scripts/check.sh` passes. PR to open.
+  `scripts/check.sh` passes. PR open (see the PR list); the reviewer
+  found the cascade unchanged.
 - Done: #228 (P1a, the style system on Settings and FFXIV).
 - Next: P1 is done once #229, #230 and this merge, in that order. Then P2, which should redirect to `/app/`, with the
   slash: `vite preview` answers the bare `/app` with a "did you mean"

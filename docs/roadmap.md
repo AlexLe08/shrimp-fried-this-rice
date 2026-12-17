@@ -2194,7 +2194,8 @@ Later item), not a follow-up.
   owner's call): `web/src/app.css` imports `styles/tokens.css`,
   `base.css`, `components.css` and `pages.css` in cascade order, which
   Vite inlines into one file. The same 210 declarations as before,
-  checked rule by rule; no rule changed. Per-component files and CSS
+  checked rule by rule; no declaration changed (two rules were split in
+  two). Per-component files and CSS
   Modules weighed and left for the redesign (the plan's P1 entry).
 
 ## Next up

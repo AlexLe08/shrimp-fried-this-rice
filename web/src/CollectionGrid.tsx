@@ -41,7 +41,7 @@ export interface GridModeration {
  * rather than widening the table; the viewer's own column first, then the
  * members they picked, then how many still need each item, the page's
  * `/collection needs`. The item names and the viewer's column stay in place
- * while the rest scrolls sideways (app.css).
+ * while the rest scrolls sideways (styles/pages.css).
  */
 export function CollectionGrid({
 	items,
