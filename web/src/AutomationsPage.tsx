@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button, ButtonRow, ConnectionStatus, Notice, VisuallyHidden } from './ui.tsx';
 import {
 	automationsProblemText,
 	automationsUrl,
@@ -125,48 +126,48 @@ function Automation({
 				</p>
 			)}
 			{botWarning && (
-				<section className="notice">
+				<Notice as="section">
 					<p>{botWarning}</p>
-				</section>
+				</Notice>
 			)}
 			{runsUnderWay > 0 && <p>{plural(runsUnderWay, 'member')} part way through it now.</p>}
 			{!automation.editable && (
 				<p>It posts in a channel you can't see, so only an admin who can see it may change it.</p>
 			)}
 			{problem && (
-				<section aria-live="polite" className="notice notice-problem">
+				<Notice as="section" kind="problem" aria-live="polite">
 					<p>{automationsProblemText(problem)}</p>
-				</section>
+				</Notice>
 			)}
 			{confirming ? (
-				<section aria-live="polite" className="notice">
+				<Notice as="section" aria-live="polite">
 					<p>
 						Delete {name}?
 						{runsUnderWay > 0 && ` The ${plural(runsUnderWay, 'member')} part way through it stop where they are.`}
 					</p>
-					<button type="button" ref={confirmRef} onClick={onDelete} disabled={busy || final}>
-						Delete
-					</button>{' '}
-					<button type="button" onClick={onCancelDelete} disabled={busy}>
-						Cancel
-					</button>
-				</section>
+					<ButtonRow>
+						<Button type="button" kind="danger" ref={confirmRef} onClick={onDelete} disabled={busy || final}>
+							Delete
+						</Button>
+						<Button type="button" onClick={onCancelDelete} disabled={busy}>
+							Cancel
+						</Button>
+					</ButtonRow>
+				</Notice>
 			) : (
-				<p>
+				<ButtonRow>
 					{onEdit && (
-						<>
-							<button type="button" ref={editRef} onClick={onEdit} disabled={busy || final}>
-								Edit
-							</button>{' '}
-						</>
+						<Button type="button" ref={editRef} onClick={onEdit} disabled={busy || final}>
+							Edit
+						</Button>
 					)}
-					<button type="button" onClick={onSwitch} disabled={busy || final}>
+					<Button type="button" onClick={onSwitch} disabled={busy || final}>
 						{state === 'on' ? 'Switch off' : state === 'paused' ? 'Resume' : 'Switch on'}
-					</button>{' '}
-					<button type="button" ref={askRef} onClick={onAskDelete} disabled={busy || final}>
+					</Button>
+					<Button type="button" ref={askRef} onClick={onAskDelete} disabled={busy || final}>
 						Delete
-					</button>
-				</p>
+					</Button>
+				</ButtonRow>
 			)}
 		</li>
 	);
@@ -271,9 +272,9 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 	const names: Names = data;
 	const atLimit = data.automations.length >= (data.limits['automations'] ?? Infinity);
 	const goneNotice = editedGone && editing && (
-		<section aria-live="polite" className="notice">
+		<Notice as="section" aria-live="polite">
 			<p>{editing.draft.name} was deleted while you were changing it, by another admin or in another tab.</p>
-		</section>
+		</Notice>
 	);
 	const closeEditor = (id: number | null) => {
 		setEditing(null);
@@ -303,17 +304,12 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 	);
 	return (
 		<>
-			<p
-				aria-live="polite"
-				className={`status status-${status === 'live' ? 'up' : 'down'}`}
-				ref={statusRef}
-				tabIndex={-1}
-			>
+			<ConnectionStatus aria-live="polite" state={status === 'live' ? 'up' : 'down'} ref={statusRef} tabIndex={-1}>
 				{LIVE_TEXT[status]}
-			</p>
-			<p aria-live="polite" className="visually-hidden">
+			</ConnectionStatus>
+			<VisuallyHidden as="p" aria-live="polite">
 				{said}
-			</p>
+			</VisuallyHidden>
 			{goneNotice}
 			{open?.id === null ? (
 				editorFor(open.draft, null)
@@ -336,9 +332,9 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 							))}
 						</select>
 					</label>{' '}
-					<button type="submit" disabled={final || atLimit || open !== null}>
+					<Button type="submit" disabled={final || atLimit || open !== null}>
 						New automation
-					</button>
+					</Button>
 					{atLimit && (
 						<p>This server has {data.automations.length} automations, the most it may. Delete one to make another.</p>
 					)}

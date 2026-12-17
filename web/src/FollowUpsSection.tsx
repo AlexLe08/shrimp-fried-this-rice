@@ -6,12 +6,13 @@ import {
 	type FollowUpsChange,
 	type FollowUpsProblem,
 } from './followUps.ts';
-import { Button, Field, Notice, PageSection } from './ui.tsx';
+import { Button, Field, FormOutcome, Notice, PageSection, StatusLines } from './ui.tsx';
 
 type Loaded =
 	{ state: 'loading' } | { state: 'problem'; problem: FollowUpsProblem } | { state: 'ready'; setting: FollowUps };
 
 type Outcome = 'saved' | FollowUpsProblem;
+const SAVED = { kind: 'saved', text: 'Saved.' } as const;
 
 // The form's values: the channel's ID or '' for none chosen yet, the role's ID
 // or '' for no ping, and the days as typed.
@@ -86,19 +87,7 @@ function Status({ setting }: { setting: FollowUps }) {
 			text: 'The bot may not reach the role: allow anyone to mention it, or give the bot Mention Everyone in the channel.',
 			problem: true,
 		});
-	return (
-		<>
-			{lines.map(({ text, problem }) =>
-				problem ? (
-					<Notice key={text} kind="problem">
-						{text}
-					</Notice>
-				) : (
-					<p key={text}>{text}</p>
-				),
-			)}
-		</>
-	);
+	return <StatusLines lines={lines} />;
 }
 
 /**
@@ -257,10 +246,9 @@ function FollowUpsForm({
 			<Button type="submit" disabled={saving || form.channelId === '' || !daysValid || !changed}>
 				{saving ? 'Saving…' : 'Save follow-ups'}
 			</Button>
-			<div aria-live="polite">
-				{notice === 'saved' && <Notice kind="saved">Saved.</Notice>}
-				{notice !== null && notice !== 'saved' && <Notice kind="problem">{problemText(notice)}</Notice>}
-			</div>
+			<FormOutcome
+				outcome={notice === null ? null : notice === 'saved' ? SAVED : { kind: 'problem', text: problemText(notice) }}
+			/>
 		</form>
 	);
 }

@@ -8,7 +8,7 @@ import {
 } from './serverSettings.ts';
 import { CommandAccessSection } from './CommandAccessSection.tsx';
 import { NoticesChannelSection } from './NoticesChannelSection.tsx';
-import { Button, Field, Notice } from './ui.tsx';
+import { Button, ChoiceList, Field, FormOutcome, Hint, LoadProblem } from './ui.tsx';
 
 type Loaded =
 	| { state: 'loading' }
@@ -42,6 +42,20 @@ function problemText(problem: ServerSettingsProblem, maxRoles: number): string {
 		case 'failed':
 			return 'Something went wrong. Please try again.';
 	}
+}
+
+/** The notice under Save for what saving came to. */
+function outcomeOf(notice: Outcome | null, maxRoles: number) {
+	if (notice === null) return null;
+	if (notice === 'saved')
+		return { kind: 'saved', text: 'Saved. Members see the change on the dashboard within 30 seconds.' } as const;
+	if (notice === 'admins-changed') {
+		return {
+			kind: 'problem',
+			text: 'Someone changed the admins since you opened this page. It shows them as they are now, with your changes to the moderators kept: check them and save again.',
+		} as const;
+	}
+	return { kind: 'problem', text: problemText(notice, maxRoles) } as const;
 }
 
 const changeOf = (settings: ServerSettings): ServerSettingsChange => ({
@@ -132,24 +146,19 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 	if (loaded.state === 'problem') {
 		const final = loaded.problem === 'signed-out' || loaded.problem === 'not-found';
 		return (
-			<Notice as="section" kind="problem" aria-live="polite">
-				<p>{problemText(loaded.problem, 0)}</p>
-				{final ? (
-					<p>
-						<a href="/">Go to the dashboard</a>
-					</p>
-				) : (
-					<Button
-						type="button"
-						onClick={() => {
-							setLoaded({ state: 'loading' });
-							setAttempt((count) => count + 1);
-						}}
-					>
-						Try again
-					</Button>
-				)}
-			</Notice>
+			<LoadProblem
+				text={problemText(loaded.problem, 0)}
+				way={
+					final
+						? { href: '/', label: 'Go to the dashboard' }
+						: {
+								retry: () => {
+									setLoaded({ state: 'loading' });
+									setAttempt((count) => count + 1);
+								},
+							}
+				}
+			/>
 		);
 	}
 
@@ -216,9 +225,9 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 					look after members, such as their collection entries. No one is either while in timeout.
 				</p>
 				{!canChangeAdmins && (
-					<p className="hint">
+					<Hint>
 						Only the server's owner and Administrators can change who the admins are. You can change the moderators.
-					</p>
+					</Hint>
 				)}
 				<fieldset disabled={saving || !canChangeAdmins}>
 					<legend>Manage Server</legend>
@@ -241,7 +250,7 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 					{saved.choices.length === 0 ? (
 						<p>The server has no roles to choose.</p>
 					) : (
-						<ul className="choices">
+						<ChoiceList>
 							{saved.choices.map((choice) => {
 								const tier = tierOf(choice.id);
 								return (
@@ -274,30 +283,17 @@ export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetc
 									</li>
 								);
 							})}
-						</ul>
+						</ChoiceList>
 					)}
-					<p className="hint" id="roles-hint">
+					<Hint id="roles-hint">
 						Anyone who can give one of these roles can make themselves, or anyone else, an admin or moderator. @everyone
 						and roles an integration holds aren't offered.
-					</p>
+					</Hint>
 				</fieldset>
 				<Button type="submit" disabled={saving || !changed}>
 					{saving ? 'Saving…' : 'Save'}
 				</Button>
-				<div aria-live="polite">
-					{notice === 'saved' && (
-						<Notice kind="saved">Saved. Members see the change on the dashboard within 30 seconds.</Notice>
-					)}
-					{notice === 'admins-changed' && (
-						<Notice kind="problem">
-							Someone changed the admins since you opened this page. It shows them as they are now, with your changes to
-							the moderators kept: check them and save again.
-						</Notice>
-					)}
-					{notice !== null && notice !== 'saved' && notice !== 'admins-changed' && (
-						<Notice kind="problem">{problemText(notice, maxRoles)}</Notice>
-					)}
-				</div>
+				<FormOutcome outcome={outcomeOf(notice, maxRoles)} />
 			</form>
 			<NoticesChannelSection guildId={guildId} fetchFn={fetchFn} />
 			<CommandAccessSection

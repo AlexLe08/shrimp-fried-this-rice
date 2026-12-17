@@ -7,20 +7,21 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-16 by claude
 - Issue: none
-- Branch: `claude/feat-style-system`: P1a, the style system
-  (`web/src/app.css`'s custom properties, light and dark, and
-  `web/src/ui.tsx`'s `Button`, `Notice`, `PageSection`, `Field`),
-  applied to the Settings and FFXIV pages and the shell's Reload.
-  `scripts/check.sh` passes; looked at locally with faked API answers
-  in both schemes, wide and on a phone, not on the development
-  hostname (nor the pages not yet moved, which the global rules
-  reach). PR #228, open: the owner looks at it there before merging.
+- Branch: `claude/feat-style-system-pages`: P1b, stacked on
+  `claude/feat-style-system` (PR #228, P1a, which the owner looked at
+  on the development hostname): `ui.tsx`'s layout components
+  (`ButtonRow`, `FormOutcome`, `LoadProblem`, `StatusLines`,
+  `PageHeader`, `Hint`, `ChoiceList`, `VisuallyHidden`,
+  `ConnectionStatus`) on Settings, FFXIV and Automations. PR #229,
+  open, based on #228's branch.
+  `scripts/check.sh` passes. Only FFXIV looked at, locally with faked
+  answers: Settings and Automations (its button rows, the danger
+  Delete) not yet in a browser, nor anything on the development
+  hostname.
 - Done: #227 (`scripts/dev-hostname.sh`).
-- Next: P1b, Automations, Collections, a collection and the Catalog onto
-  the components, the danger form on their delete and take-out
-  confirmations, and the components the plan's P1 entry lists for it
-  (the owner's call, 2026-12-16: the aim is a consistent layout, the
-  look comes from a later redesign). Then P2, which should redirect to `/app/`, with the
+- Next: P1c, Collections, a collection and the Catalog onto the
+  components (stacked on P1b), the danger form on their delete and
+  take-out confirmations. Then P2, which should redirect to `/app/`, with the
   slash: `vite preview` answers the bare `/app` with a "did you mean"
   page. Track C's C-later (an event cover image, the Create
   event form pre-filled) is still open. The owner still tries

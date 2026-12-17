@@ -7,7 +7,7 @@ import { LodestoneSection } from './LodestoneSection.tsx';
 import { ServerSettingsPage } from './ServerSettingsPage.tsx';
 import { routeOf, type Route } from './routes.ts';
 import { ServerNav } from './ServerNav.tsx';
-import { Button } from './ui.tsx';
+import { Button, ConnectionStatus, PageHeader } from './ui.tsx';
 import type { ServerPages } from './serverNav.ts';
 import { useBotStatus, type BotStatus } from './useBotStatus.ts';
 
@@ -22,7 +22,7 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 		case 'home':
 			return (
 				<>
-					<h1>Shrimp Fried Rice dashboard</h1>
+					<PageHeader title="Shrimp Fried Rice dashboard" />
 					<p>The dashboard's new pages will be here. Until then, its pages are at the main address.</p>
 					<p>
 						<a href="/">Go to the dashboard</a>
@@ -32,22 +32,23 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 		case 'settings':
 			return (
 				<>
-					<h1>Server settings</h1>
+					<PageHeader title="Server settings" />
 					<ServerSettingsPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
 				</>
 			);
 		case 'automations':
 			return (
 				<>
-					<h1>Automations</h1>
+					<PageHeader title="Automations" />
 					<AutomationsPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
 				</>
 			);
 		case 'ffxiv':
 			return (
 				<>
-					<h1>FFXIV</h1>
-					<p>The server's Final Fantasy XIV features, each in a section of its own.</p>
+					<PageHeader title="FFXIV">
+						<p>The server's Final Fantasy XIV features, each in a section of its own.</p>
+					</PageHeader>
 					<FollowUpsSection guildId={route.guildId} {...(fetchFn && { fetchFn })} />
 					<LodestoneSection guildId={route.guildId} {...(fetchFn && { fetchFn })} />
 				</>
@@ -55,7 +56,7 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 		case 'collections':
 			return (
 				<>
-					<h1>Collections</h1>
+					<PageHeader title="Collections" />
 					<CollectionsListPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
 				</>
 			);
@@ -66,7 +67,7 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 		case 'not-found':
 			return (
 				<>
-					<h1>Page not found</h1>
+					<PageHeader title="Page not found" />
 					<p>
 						<a href="/">Go to the dashboard</a>
 					</p>
@@ -117,7 +118,7 @@ export function App({ fetchFn, path = window.location.pathname }: { fetchFn?: ty
 			) : (
 				page
 			)}
-			<section aria-live="polite" className={`status status-${status}`}>
+			<ConnectionStatus as="section" aria-live="polite" state={status}>
 				{status === 'updated' ? (
 					<p>
 						The dashboard was updated.{' '}
@@ -128,7 +129,7 @@ export function App({ fetchFn, path = window.location.pathname }: { fetchFn?: ty
 				) : (
 					<p>{STATUS_TEXT[status]}</p>
 				)}
-			</section>
+			</ConnectionStatus>
 		</main>
 	);
 }

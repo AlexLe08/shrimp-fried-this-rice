@@ -2170,7 +2170,20 @@ Later item), not a follow-up.
   it). Applied to the Settings and FFXIV pages and the shell's Reload,
   rendering the same elements, headings and live regions as before.
   Looked at with faked answers (no bot) in both colour schemes, wide and
-  on a phone, not yet on the development hostname.
+  on a phone; the owner looked at it on the development hostname
+  (2026-12-16).
+- **The style system's shared layout pieces** (2026-12-16, P1b). The
+  owner's aim: a consistent layout now, the look from a later redesign
+  (Figma or other design files), so only `ui.tsx` writes layout class
+  names. It gained `ButtonRow`, `FormOutcome` (a form's saved or
+  problem notice, in a live region that stays mounted), `LoadProblem`
+  (Try again, or a way out), `StatusLines` (once copied in the
+  follow-ups and Lodestone sections), `PageHeader`, `Hint`,
+  `ChoiceList`, `VisuallyHidden` and `ConnectionStatus`, and refs on
+  `Button` and `Notice`. Applied to Settings, FFXIV and Automations,
+  the Automations delete confirmation on the danger form. The
+  Automations list keeps its own named styles (`automation-on` and the
+  rest).
 
 ## Next up
 
@@ -2333,7 +2346,7 @@ them ahead of items 6 and 7.
    its threat model (decision 0037, done: decision 0038), then P0b, a
    development hostname (the owner's call, 2026-12-15, moved here from
    Later; done, Done above, the tunnel's setup the owner's), so each
-   port is tried before it merges. P1a, the style system with the Settings and FFXIV pages, is done; next is P1b, the other pages onto it. The owner asked to start it on
+   port is tried before it merges. P1a and P1b, the style system with the Settings, FFXIV and Automations pages, are done; next is P1c, Collections, a collection and the Catalog onto it. The owner asked to start it on
    2026-12-15: what's left of items 1 to 4 is mostly the owner trying
    things live, F2 and Track C's C-later, which can go alongside.
 6. **File or audio attachments on reminders** (bundled sounds or user

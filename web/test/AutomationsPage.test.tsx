@@ -202,6 +202,8 @@ describe('the Automations page', () => {
 				screen.getByText('Delete Guest check-in? The 2 members part way through it stop where they are.'),
 			).toBeTruthy();
 			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete' }));
+			// The confirming Delete is the danger form; the one that asked wasn't.
+			expect(screen.getByRole('button', { name: 'Delete' }).className).toBe('button-danger');
 			expect(fetchFn).not.toHaveBeenCalled();
 		});
 

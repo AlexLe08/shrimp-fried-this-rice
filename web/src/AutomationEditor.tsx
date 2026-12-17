@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Button, ButtonRow, ChoiceList, Hint, Notice, VisuallyHidden } from './ui.tsx';
 import {
 	UNIT_MINUTES,
 	endsRuns,
@@ -63,7 +64,7 @@ function RoleChecklist({
 	return (
 		<fieldset>
 			<legend>{legend}</legend>
-			<ul className="choices">
+			<ChoiceList>
 				{roles.map((role) => {
 					const checked = selected.includes(role.id);
 					const notYours = giving && !role.canGive;
@@ -86,8 +87,8 @@ function RoleChecklist({
 						</li>
 					);
 				})}
-			</ul>
-			{full && <p className="hint">{max} roles is the most one list may name.</p>}
+			</ChoiceList>
+			{full && <Hint>{max} roles is the most one list may name.</Hint>}
 		</fieldset>
 	);
 }
@@ -173,7 +174,7 @@ function StepFields({
 						/>
 					</label>{' '}
 					<label>
-						<span className="visually-hidden">{place}'s unit</span>
+						<VisuallyHidden>{place}'s unit</VisuallyHidden>
 						<select value={step.unit} onChange={(event) => onChange({ ...step, unit: event.target.value as WaitUnit })}>
 							{UNITS.map((unit) => (
 								<option key={unit} value={unit}>
@@ -225,11 +226,11 @@ function StepFields({
 							/>
 						</label>
 					</p>
-					<p className="hint">
+					<Hint>
 						{step.message.length} of {messageLength} characters. {'{user}'} mentions the member (the only one pinged),
 						{trigger === 'member_joined' ? '' : " {role} shows the trigger's role,"} {'{server}'} the server's name, and{' '}
 						{'{days}'} the days waited so far.
-					</p>
+					</Hint>
 				</>
 			);
 		case 'add_roles':
@@ -245,7 +246,7 @@ function StepFields({
 						giving
 						onChange={(roleIds) => onChange({ kind: step.kind, roleIds })}
 					/>
-					{warning && <p className="hint">{warning} Until then, a run reaching this step pauses the automation.</p>}
+					{warning && <Hint>{warning} Until then, a run reaching this step pauses the automation.</Hint>}
 				</>
 			);
 		}
@@ -314,6 +315,7 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 	const formId = useId();
 	const formRef = useRef<HTMLFormElement>(null);
 	const nameRef = useRef<HTMLInputElement>(null);
+	const problemRef = useRef<HTMLElement>(null);
 	const limits = page.limits;
 	const maxRoles = limits['rolesPerList'] ?? Infinity;
 	const formLimits = {
@@ -333,7 +335,7 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 		const field = problem.field
 			? form?.querySelector<HTMLElement>(`[data-field="${problem.field}"] :is(input, select, textarea)`)
 			: null;
-		(field ?? form?.querySelector<HTMLElement>('.notice-problem'))?.focus();
+		(field ?? problemRef.current)?.focus();
 	}, [problem]);
 
 	useEffect(() => {
@@ -416,19 +418,19 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 			<h2 id={`${formId}-title`}>{editing ? `Change ${start.name}` : 'New automation'}</h2>
 			<div aria-live="polite">
 				{problem && (
-					<section className="notice notice-problem" tabIndex={-1}>
+					<Notice as="section" kind="problem" ref={problemRef} tabIndex={-1}>
 						<p>{problem.text}</p>
-					</section>
+					</Notice>
 				)}
-				<p className="visually-hidden">{said}</p>
+				<VisuallyHidden as="p">{said}</VisuallyHidden>
 			</div>
 			{opened.dropped && (
-				<section className="notice">
+				<Notice as="section">
 					<p>
 						A role or channel it named is gone, or no longer one you can choose: it's cleared below. Choose again before
 						saving.
 					</p>
-				</section>
+				</Notice>
 			)}
 			<p {...fieldProps('name')}>
 				<label>
@@ -445,7 +447,7 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 				<legend>When</legend>
 				<p>
 					<label>
-						<span className="visually-hidden">What happens</span>
+						<VisuallyHidden>What happens</VisuallyHidden>
 						<select value={draft.trigger} onChange={(event) => update({ trigger: event.target.value as TriggerKind })}>
 							{TRIGGERS.map(({ kind, label }) => (
 								<option key={kind} value={kind}>
@@ -482,10 +484,10 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 								This bot's own changes can start it
 							</label>
 						</p>
-						<p className="hint">
+						<Hint>
 							Ticked, a role another of this server's automations gives or takes starts it too (a join role, then a
 							check-in on that role). Roles other bots give count as a person's either way.
-						</p>
+						</Hint>
 					</>
 				)}
 			</fieldset>
@@ -503,20 +505,20 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 								maxRoles={maxRoles}
 								onChange={(next) => setCondition(index, next)}
 							/>
-							<button type="button" {...focusAttr(`remove-condition-${index}`)} onClick={() => removeCondition(index)}>
+							<Button type="button" {...focusAttr(`remove-condition-${index}`)} onClick={() => removeCondition(index)}>
 								Remove condition {index + 1}
-							</button>
+							</Button>
 						</li>
 					))}
 				</ol>
-				<button
+				<Button
 					type="button"
 					{...focusAttr('add-condition')}
 					disabled={draft.conditions.length >= (limits['conditions'] ?? Infinity)}
 					onClick={() => update({ conditions: [...draft.conditions, { kind: 'not_bot' }] })}
 				>
 					Add a condition
-				</button>
+				</Button>
 			</fieldset>
 			<fieldset {...fieldProps('steps')}>
 				<legend>Then, in order</legend>
@@ -535,40 +537,40 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 								botManagesRoles={page.botManagesRoles}
 								onChange={(next) => setStep(index, next)}
 							/>
-							<p>
-								<button
+							<ButtonRow>
+								<Button
 									type="button"
 									{...focusAttr(`up-${index}`)}
 									disabled={index === 0}
 									onClick={() => moveStep(index, -1)}
 								>
 									Move step {index + 1} up
-								</button>{' '}
-								<button
+								</Button>
+								<Button
 									type="button"
 									{...focusAttr(`down-${index}`)}
 									disabled={index === draft.steps.length - 1}
 									onClick={() => moveStep(index, 1)}
 								>
 									Move step {index + 1} down
-								</button>{' '}
-								<button type="button" {...focusAttr(`remove-step-${index}`)} onClick={() => removeStep(index)}>
+								</Button>
+								<Button type="button" {...focusAttr(`remove-step-${index}`)} onClick={() => removeStep(index)}>
 									Remove step {index + 1}
-								</button>
-							</p>
+								</Button>
+							</ButtonRow>
 						</li>
 					))}
 				</ol>
-				<p>
-					<button
+				<ButtonRow>
+					<Button
 						type="button"
 						{...focusAttr('add-step')}
 						disabled={atStepLimit}
 						onClick={() => update({ steps: [...draft.steps, { kind: 'wait', amount: '1', unit: 'days' }] })}
 					>
 						Add a wait
-					</button>{' '}
-					<button
+					</Button>
+					<Button
 						type="button"
 						disabled={atStepLimit}
 						onClick={() =>
@@ -588,51 +590,51 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 						}
 					>
 						Add a check
-					</button>{' '}
-					<button
+					</Button>
+					<Button
 						type="button"
 						disabled={atStepLimit || postCount >= (limits['posts'] ?? Infinity)}
 						onClick={() => update({ steps: [...draft.steps, { kind: 'post', channelId: '', message: '' }] })}
 					>
 						Add a post
-					</button>{' '}
-					<button
+					</Button>
+					<Button
 						type="button"
 						disabled={atStepLimit}
 						onClick={() => update({ steps: [...draft.steps, { kind: 'add_roles', roleIds: [] }] })}
 					>
 						Add roles to give
-					</button>{' '}
-					<button
+					</Button>
+					<Button
 						type="button"
 						disabled={atStepLimit}
 						onClick={() => update({ steps: [...draft.steps, { kind: 'remove_roles', roleIds: [] }] })}
 					>
 						Add roles to take
-					</button>
-				</p>
-				<p className="hint">
+					</Button>
+				</ButtonRow>
+				<Hint>
 					A wait counts from when the step before it ran; the longest in all is a year ({UNIT_MINUTES.days * 365}{' '}
 					minutes). A check ends the run quietly when it doesn't hold. The last step must post, or give or take roles.
 					At most {limits['posts'] ?? 3} posts.
-				</p>
+				</Hint>
 			</fieldset>
 			{ending > 0 && (
-				<section className="notice">
+				<Notice as="section">
 					<p>
 						Saving these changes to its trigger or steps ends the {ending === 1 ? 'member' : `${ending} members`} part
 						way through it.
 					</p>
-				</section>
+				</Notice>
 			)}
-			<p>
-				<button type="submit" disabled={saving}>
+			<ButtonRow>
+				<Button type="submit" disabled={saving}>
 					{editing ? 'Save' : 'Create'}
-				</button>{' '}
-				<button type="button" onClick={() => onCancel(editing?.id ?? null)} disabled={saving}>
+				</Button>
+				<Button type="button" onClick={() => onCancel(editing?.id ?? null)} disabled={saving}>
 					Cancel
-				</button>
-			</p>
+				</Button>
+			</ButtonRow>
 		</form>
 	);
 }

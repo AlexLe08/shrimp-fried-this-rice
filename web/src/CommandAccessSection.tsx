@@ -5,7 +5,7 @@ import {
 	type CommandAccessProblem,
 	type CommandAccessReport,
 } from './commandAccess.ts';
-import { Button, Notice, PageSection } from './ui.tsx';
+import { Button, Hint, Notice, PageSection } from './ui.tsx';
 
 type Loaded =
 	| { state: 'loading' }
@@ -58,10 +58,10 @@ function CommandRow({
 				</ul>
 			)}
 			{command.registered && command.limitedToChannels && (
-				<p className="hint">Discord also turns it off in some channels (Administrators aside).</p>
+				<Hint>Discord also turns it off in some channels (Administrators aside).</Hint>
 			)}
 			{command.name === 'collectionadmin' && (
-				<p className="hint">Its catalog subcommands stay the admins', whatever Discord allows.</p>
+				<Hint>Its catalog subcommands stay the admins', whatever Discord allows.</Hint>
 			)}
 		</li>
 	);
@@ -69,11 +69,11 @@ function CommandRow({
 
 function Step({ botName }: { botName: string }) {
 	return (
-		<p className="hint">
+		<Hint>
 			To let a role use a command: in Discord, open Server Settings → Integrations, choose Manage beside {botName}, pick
 			the command, add the role, and allow it. Allow it on the command itself: allowing a role for the whole bot doesn't
 			get past the command's Manage Server requirement. The bot can't change this for you.
-		</p>
+		</Hint>
 	);
 }
 
