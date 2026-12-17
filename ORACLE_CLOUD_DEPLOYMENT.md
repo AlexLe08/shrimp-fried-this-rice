@@ -475,6 +475,34 @@ The dashboard's new pages are a React app in `web/`, served at `https://shrimp-f
 
 **Rolling the site back:** Cloudflare's dashboard → Workers & Pages → `shrimp-fried-rice-app` → Deployments, roll back to an earlier one. The version it serves then names that earlier publish's commit, so the next deploy compares with it, and publishes `main`'s site over the rollback once `web/` differs from it (not tried).
 
+### The bare address: a Redirect Rule (one-time, after P2 deploys)
+
+`https://shrimp-fried-rice.alexle.dev/` goes to the dashboard's home page, `/app/` ([decision 0038](docs/decisions/0038-remaining-pages-and-bare-address-in-app.md), item 3). The bot's own `GET /` redirects there too, but only while the bot is up. A Cloudflare Redirect Rule answers at Cloudflare's edge, before the tunnel, so the address works while the bot is down. It lives in Cloudflare's settings, not the repository, so these steps are how to rebuild it. The free plan has 10 such rules per zone; this uses one. Steps from Cloudflare's [Create a redirect rule in the dashboard](https://developers.cloudflare.com/rules/url-forwarding/single-redirects/create-dashboard/) and [settings](https://developers.cloudflare.com/rules/url-forwarding/single-redirects/settings/), read 2026-12-17:
+
+1. Cloudflare's dashboard → the `alexle.dev` zone → **Rules** → **Overview** → **Create rule** → **Redirect Rule**.
+2. **Rule name:** `Dashboard bare address to /app/`.
+3. **When incoming requests match:** **Custom filter expression**, with the expression (in the expression editor) exactly:
+
+   ```
+   (http.host eq "shrimp-fried-rice.alexle.dev" and http.request.uri.path eq "/")
+   ```
+
+   An exact match on the path, so `/login`, `/health`, `/api/…` and the helpers' `/minecraft/…` are untouched.
+4. **Then:** a static redirect, **URL** `https://shrimp-fried-rice.alexle.dev/app/` (with the scheme, and the trailing slash), **Status code** **302** (not the default 301: browsers keep a 301 for good, so a mistake or a later change would stick in visitors' browsers), **Preserve query string** off (nothing uses a query on `/`).
+5. **Deploy.**
+
+The rule needs the hostname proxied by Cloudflare, which it is: the tunnel's CNAME is (section 12).
+
+**Check it**, from your Mac:
+
+- `curl -sI https://shrimp-fried-rice.alexle.dev/` answers `302` with `location: https://shrimp-fried-rice.alexle.dev/app/`, absolute and with no `content-security-policy` header: the rule answered. The bot's own redirect says `location: /app/` and carries the bot's `content-security-policy: default-src 'none'; …`, so if you see that, the rule didn't match.
+- The rule caught nothing else: `curl -s https://shrimp-fried-rice.alexle.dev/health; echo` still answers `ok`; `curl -sI https://shrimp-fried-rice.alexle.dev/login` still redirects to `discord.com`; a Minecraft helper still connects (its log shows no new errors), as its polls are under `/minecraft/`.
+- In a browser, the bare address opens the home page, and logging in comes back to it.
+
+That the rule also answers while the bot is down follows from the check above (Cloudflare answered without the tunnel), but Cloudflare's docs don't say so outright. If you want to see it, try `/` during the next deploy's restart, rather than stopping the service for it.
+
+**Removing it:** Rules → Overview, then delete the rule. The bot's own redirect still sends `/` to `/app/` while it's up.
+
 ---
 
 ## 15. The development hostname: trying a branch end to end (on your own machine)
