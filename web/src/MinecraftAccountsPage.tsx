@@ -86,16 +86,71 @@ function LinkedOn({ at }: { at: number }) {
 	);
 }
 
+function Preview({ src }: { src: string }) {
+	return <img src={src} alt="" width={64} height={64} />;
+}
+
+// A skin's face only once asked for: it loads from mc-heads.net, which then
+// sees the member's IP address and the account's UUID (the owner's call,
+// 2026-11-30). The page's policy allows the host (public/_headers); this is
+// what keeps it from loading unasked.
+function SkinPreview({ src, showSkins }: { src: string; showSkins: boolean }) {
+	return showSkins ? <Preview src={src} /> : <>(preview not loaded)</>;
+}
+
+/** Each choice's preview beside its name, as the helper would post it. */
+function ChoicePreview({
+	choice,
+	link,
+	discordPicture,
+	showSkins,
+}: {
+	choice: LinkPicture;
+	link: AccountLink;
+	discordPicture: string;
+	showSkins: boolean;
+}) {
+	switch (choice) {
+		case 'discord':
+			return <Preview src={discordPicture} />;
+		case 'skin':
+			return <SkinPreview src={link.previews.skin} showSkins={showSkins} />;
+		case 'generated':
+			return <Preview src={link.previews.generated} />;
+		case 'default':
+			return (
+				<>
+					({serverPictureText(link.serverPicture)}
+					{link.previews.server !== null && (
+						<>
+							{' '}
+							{link.serverPicture === 'skin' ? (
+								<SkinPreview src={link.previews.server} showSkins={showSkins} />
+							) : (
+								<Preview src={link.previews.server} />
+							)}
+						</>
+					)}
+					)
+				</>
+			);
+	}
+}
+
 /** One linked name's picture: its own form, saved on its own. */
 function PictureForm({
 	link,
 	save,
 	busy,
+	discordPicture,
+	showSkins,
 }: {
 	link: AccountLink;
 	save: (picture: LinkPicture) => Promise<Outcome>;
 	/** Another request is changing the links: its answer replaces the list, so this one waits. */
 	busy: boolean;
+	discordPicture: string;
+	showSkins: boolean;
 }) {
 	const [picture, setPicture] = useState<LinkPicture>(link.picture);
 	const [saving, setSaving] = useState(false);
@@ -125,8 +180,8 @@ function PictureForm({
 								checked={picture === choice}
 								onChange={() => setPicture(choice)}
 							/>{' '}
-							{PICTURE_NAMES[choice]}
-							{choice === 'default' && ` (${serverPictureText(link.serverPicture)})`}
+							{PICTURE_NAMES[choice]}{' '}
+							<ChoicePreview choice={choice} link={link} discordPicture={discordPicture} showSkins={showSkins} />
 						</label>
 					</p>
 				))}
@@ -207,6 +262,8 @@ export function MinecraftAccountsPage({ guildId, fetchFn }: { guildId: string; f
 	// Picture saves under way. Each answer is the whole list, so no two writes
 	// overlap: an answer arriving last would bring back what another changed.
 	const [savingPictures, setSavingPictures] = useState(0);
+	// Skin previews, off until asked for on each visit, as the bot's page was.
+	const [showSkins, setShowSkins] = useState(false);
 	const [unlinkProblem, setUnlinkProblem] = useState<Outcome>(null);
 	// Bumped by "Try again", to load once more.
 	const [attempt, setAttempt] = useState(0);
@@ -337,12 +394,28 @@ export function MinecraftAccountsPage({ guildId, fetchFn }: { guildId: string; f
 			{loaded.links.length > 0 && (
 				<PageSection headingId={picturesId} title="Pictures in Discord">
 					<p>Choose the picture shown beside your chat from each Minecraft account in Discord.</p>
+					<p>
+						{showSkins ? (
+							<Button type="button" onClick={() => setShowSkins(false)}>
+								Hide skin previews
+							</Button>
+						) : (
+							<>
+								<Button type="button" onClick={() => setShowSkins(true)}>
+									Show skin previews
+								</Button>{' '}
+								They load from mc-heads.net, which then sees your IP address and these accounts.
+							</>
+						)}
+					</p>
 					{loaded.links.map((link) => (
 						<PictureForm
 							key={keyOf(link)}
 							link={link}
 							save={(picture) => savePicture(link, picture)}
 							busy={unlinking !== null || savingPictures > 0}
+							discordPicture={loaded.discordPicture}
+							showSkins={showSkins}
 						/>
 					))}
 				</PageSection>

@@ -7,14 +7,12 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-17 by claude
 - Issue: none
-- Branch: `claude/feat-app-minecraft-accounts`: P4a of
+- Branch: `claude/feat-app-account-previews`: P4b of
   [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
-  My Minecraft accounts in `/app` (links, Unlink, Get a code, a linked
-  name's picture chosen by name) from JSON routes under
-  `/api/servers/:guildId/minecraft/accounts`, and the Hono page gone.
-  P4b, next, adds the pictures' previews and `_headers`' image policy.
-  Bot side, the page and the docs (README, plan, roadmap) committed;
-  the reviewer passed it (two nits fixed); PR open.
+  My Minecraft accounts' picture previews, `_headers`' image entry for
+  that page, and `vite preview` sending `_headers`' headers. Committed;
+  the reviewer next, then the PR. Also open: #236, `cleanup-merged.sh`
+  stopping a development hostname.
 - Done: P3 is merged (#234): a server's reminders in `/app`, and the
   home page's server names as text.
 - Next: the owner tries P4a on the development hostname and merges it;

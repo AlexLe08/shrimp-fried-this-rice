@@ -2232,6 +2232,14 @@ Later item), not a follow-up.
   `shownCodes`; the in-game `!link` answer, the Minecraft page's tab, the
   server list and the navigation link the new page. The previews come
   with P4b.
+- **My Minecraft accounts' picture previews** (2026-12-17, P4b of
+  [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
+  decision 0038, item 6): each picture choice shows a preview again, the
+  member's Discord picture, the generated picture and, once asked for,
+  the skin's face, from addresses the bot works out. `_headers` allows
+  Discord's CDN and mc-heads.net on that page alone, and `vite preview`
+  now sends `_headers`' headers, so the development hostname runs each
+  `/app` page under its policy.
 
 ## Next up
 
@@ -2394,7 +2402,7 @@ them ahead of items 6 and 7.
    its threat model (decision 0037, done: decision 0038), then P0b, a
    development hostname (the owner's call, 2026-12-15, moved here from
    Later; done, Done above, the tunnel's setup the owner's), so each
-   port is tried before it merges. P1, the style system, is done (P1a to P1c, every `/app` page on it), as are P2, the home page, the server list and the bare address (Done above; the Redirect Rule is the owner's to add after its deploy), P3, reminders, and P4a, My Minecraft accounts without previews (Done above); next is P4b, the accounts' picture previews. The owner asked to start it on
+   port is tried before it merges. P1, the style system, is done (P1a to P1c, every `/app` page on it), as are P2, the home page, the server list and the bare address (Done above; the Redirect Rule is the owner's to add after its deploy), P3, reminders, and P4, My Minecraft accounts (P4a and P4b, Done above); next is P5, the Minecraft list. The owner asked to start it on
    2026-12-15: what's left of items 1 to 4 is mostly the owner trying
    things live, F2 and Track C's C-later, which can go alongside.
 6. **File or audio attachments on reminders** (bundled sounds or user

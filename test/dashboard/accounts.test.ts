@@ -20,6 +20,7 @@ import {
 } from '../../src/minecraft/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 import { testBridge } from '../minecraft/testBridge.ts';
+import { hashName } from '../../src/minecraft/bridge/avatars.ts';
 
 // My Minecraft accounts: any member's page for their own links (decision
 // 0007), the third access level decision 0013 foresaw.
@@ -101,7 +102,9 @@ interface Accounts {
 		linkedAt: number;
 		picture: string;
 		serverPicture: string | null;
+		previews: { skin: string; generated: string; server: string | null };
 	}[];
+	discordPicture: string;
 }
 
 async function accounts(app: ReturnType<typeof setup>['app'], userId = 'u1'): Promise<Accounts> {
@@ -139,6 +142,7 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 					linkedAt: Date.UTC(2026, 10, 25),
 					picture: 'default',
 					serverPicture: null,
+					previews: expect.any(Object),
 				},
 				{
 					bridgeId: creative.id,
@@ -147,38 +151,73 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 					linkedAt: NOW,
 					picture: 'default',
 					serverPicture: null,
+					previews: expect.any(Object),
 				},
 			]),
 		);
 	});
 
-	it("gives none of a link's UUID or a bridge's keys and webhooks", async () => {
+	it("gives a link's UUID only inside its skin preview's address, and none of a bridge's keys and webhooks", async () => {
 		const bridge = pairedBridge();
 		link(bridge.id, 'Steve', 'u1');
 
-		const text = JSON.stringify(await accounts(setup().app));
+		const answer = await accounts(setup().app);
+		const { skin, ...others } = answer.links[0]!.previews;
 
-		expect(text).not.toContain('uuid-Steve');
-		expect(text).not.toMatch(/key|secret|token|webhook|901|902/i);
+		expect(skin).toBe('https://mc-heads.net/avatar/uuid-Steve/128');
+		expect(JSON.stringify({ ...answer, links: [{ ...answer.links[0], previews: others }] })).not.toContain(
+			'uuid-Steve',
+		);
+		expect(JSON.stringify(answer)).not.toMatch(/key|secret|token|webhook|901|902/i);
 	});
 
 	it('gives no bridges and no links on a server with none', async () => {
-		expect(await accounts(setup().app)).toEqual({ bridges: [], links: [] });
+		expect(await accounts(setup().app)).toEqual({
+			bridges: [],
+			links: [],
+			discordPicture: 'https://cdn.discordapp.com/avatars/u1/a.webp?size=128',
+		});
 	});
 
 	it("says what the server's choice gives: its picture for the player, else its default, else the helper's config", async () => {
 		const bridge = pairedBridge();
 		link(bridge.id, 'Steve', 'u1');
 		const { app } = setup();
-		const serverPicture = async () => (await accounts(app)).links[0]?.serverPicture;
+		const server = async () => {
+			const [first] = (await accounts(app)).links;
+			return [first?.serverPicture, first?.previews.server];
+		};
 
-		expect(await serverPicture()).toBeNull();
+		expect(await server()).toEqual([null, null]);
 		updateBridgeSettings(bridge.id, { defaultPicture: 'none' });
-		expect(await serverPicture()).toBe('none');
+		expect(await server()).toEqual(['none', null]);
 		updateBridgeSettings(bridge.id, { defaultPicture: 'skin' });
-		expect(await serverPicture()).toBe('skin');
+		expect(await server()).toEqual(['skin', 'https://mc-heads.net/avatar/uuid-Steve/128']);
+		updateBridgeSettings(bridge.id, { defaultPicture: 'generated' });
+		expect(await server()).toEqual(['generated', `/pictures/generated/${hashName('Steve')}.png`]);
 		setPlayerPicture(bridge.id, 'STEVE', 'generated:7');
-		expect(await serverPicture()).toBe('generated:7');
+		expect(await server()).toEqual(['generated:7', '/pictures/generated/7.png']);
+	});
+
+	it("previews each choice as the helper would post it: the member's picture here, the name's generated one, the skin by UUID", async () => {
+		// A real Mojang UUID's form, so the skin preview is by UUID as the helper's would be.
+		const bridge = pairedBridge();
+		saveLink({
+			bridgeId: bridge.id,
+			name: 'Steve',
+			userId: 'u1',
+			uuid: '069a79f4-44e9-4726-a5be-fca90e38aaf5',
+			now: NOW,
+		});
+
+		const answer = await accounts(setup().app);
+
+		expect(answer.discordPicture).toBe('https://cdn.discordapp.com/avatars/u1/a.webp?size=128');
+		expect(answer.links[0]?.previews).toEqual({
+			skin: 'https://mc-heads.net/avatar/069a79f444e94726a5befca90e38aaf5/128',
+			generated: `/pictures/generated/${hashName('Steve')}.png`,
+			server: null,
+		});
 	});
 
 	describe('getting a code', () => {

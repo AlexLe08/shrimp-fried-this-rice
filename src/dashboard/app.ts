@@ -28,6 +28,7 @@ import {
 import {
 	addBridgePage,
 	bridgeSettingsPage,
+	generatedPicturePath,
 	messagePage,
 	minecraftPage,
 	pairedPage,
@@ -103,7 +104,7 @@ import { BOT_PERMISSIONS, type BotPermission } from '../minecraft/pairing.ts';
 import { queueLinkChanged } from '../minecraft/linkedPictures.ts';
 import { POST_KINDS } from '../minecraft/bridge/settings.ts';
 import { isPlayerName } from '../minecraft/bridge/shapes.ts';
-import { GENERATED_AVATARS } from '../minecraft/bridge/avatars.ts';
+import { GENERATED_AVATARS, hashName, skinUrl } from '../minecraft/bridge/avatars.ts';
 import { LINK_CODE_TTL_MS, LinkCodes } from '../minecraft/linking.ts';
 import {
 	MAX_BRIDGES_PER_GUILD,
@@ -328,6 +329,17 @@ function pagesIn(server: ServerRights, hasBridges: boolean, hasCollections: bool
 		// An admin's way to create the first (B8e).
 		collections: server.admin || hasCollections,
 	};
+}
+
+/**
+ * What `default` shows for a linked player, as the helper's avatarFor would:
+ * none for no picture or the helper's config's own choice.
+ */
+function serverPreview(picture: string | null, link: { uuid: string; name: string }): string | null {
+	if (picture === null || picture === 'none') return null;
+	if (picture === 'skin') return skinUrl(link.uuid);
+	const index = picture === 'generated' ? hashName(link.name) : Number(picture.slice('generated:'.length));
+	return generatedPicturePath(index);
 }
 
 /** The pictures a linked member may choose, in the order offered. */
@@ -1555,14 +1567,19 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 
 	// My Minecraft accounts (decision 0007): any member's own links on this
 	// server's bridges, and codes to link more. Never anyone else's. Built field
-	// by field (decision 0038): a link's UUID and the bridge's keys stay out.
-	const accountsOf = (guildId: string, userId: string) => {
+	// by field (decision 0038): the bridge's keys stay out, and a link's UUID is
+	// sent only inside its skin preview's address, which the page loads only once
+	// the member asks (the owner's call, 2026-11-30). Previews are worked out
+	// here, from the helper's own rules (avatars.ts), so the page and Discord agree.
+	const accountsOf = (server: ServerRights, userId: string) => {
+		const guildId = server.id;
 		const guildBridges = new Map(getGuildBridges(guildId).map((bridge) => [bridge.id, bridge]));
 		const pictures = new Map<string, ReturnType<typeof getPlayerPictures>>();
 		const links = getMemberLinks(guildId, userId).map((link) => {
 			const bridge = guildBridges.get(link.bridge_id);
 			if (!pictures.has(link.bridge_id)) pictures.set(link.bridge_id, getPlayerPictures(link.bridge_id));
 			const own = pictures.get(link.bridge_id)?.find((picture) => picture.name_key === link.name_key);
+			const serverPicture = own?.picture ?? bridge?.default_picture ?? null;
 			return {
 				bridgeId: link.bridge_id,
 				serverName: bridge?.server_name ?? '',
@@ -1571,10 +1588,20 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 				picture: link.picture,
 				// What `default` gives this player: the bridge's picture for them,
 				// else its default; null leaves it to the helper's config.
-				serverPicture: own?.picture ?? bridge?.default_picture ?? null,
+				serverPicture,
+				previews: {
+					skin: skinUrl(link.uuid),
+					generated: generatedPicturePath(hashName(link.name)),
+					server: serverPreview(serverPicture, link),
+				},
 			};
 		});
-		return { bridges: [...guildBridges.values()].map(bridgeRef), links };
+		return {
+			bridges: [...guildBridges.values()].map(bridgeRef),
+			links,
+			// The member's picture in this server, from the access check's own fetch of them.
+			discordPicture: server.avatarUrl,
+		};
 	};
 	// The bridge a request names, if it's this server's.
 	const bridgeOf = (guildId: string, value: unknown) => {
@@ -1583,7 +1610,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	};
 
 	app.get('/api/servers/:guildId/minecraft/accounts', requires('member'), (c) =>
-		c.json(accountsOf(c.get('server').id, c.get('session').user_id)),
+		c.json(accountsOf(c.get('server'), c.get('session').user_id)),
 	);
 
 	// The code is in this answer alone, held in the page's memory (decision
@@ -1633,7 +1660,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (bridge && typeof name === 'string' && deleteOwnLink(bridge.id, name, userId)) {
 			queueLinkChanged(hub, bridge.id, name);
 		}
-		return c.json(accountsOf(server.id, userId));
+		return c.json(accountsOf(fresh, userId));
 	});
 
 	// Only the member's own link. No token: saving twice changes nothing.
@@ -1656,7 +1683,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			return c.json({ error: 'link' }, 400);
 		}
 		queueLinkChanged(hub, bridge.id, name);
-		return c.json(accountsOf(server.id, userId));
+		return c.json(accountsOf(fresh, userId));
 	});
 
 	app.get('/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requires('admin'), (c) => {
