@@ -14,7 +14,6 @@ import {
 	type LinkPicture,
 	type PlayerPicture,
 } from '../minecraft/storage.ts';
-import type { ServerRights } from './access.ts';
 
 type Page = HtmlEscapedString | Promise<HtmlEscapedString>;
 
@@ -31,90 +30,6 @@ function layout(title: string, body: Page): Page {
 				<main>${body}</main>
 			</body>
 		</html>`;
-}
-
-export function homePage(signedInAs: string | null, loginAvailable: boolean): Page {
-	if (signedInAs !== null) {
-		return layout(
-			'Dashboard',
-			html`<h1>Shrimp Fried Rice</h1>
-				<p>Signed in as ${signedInAs}.</p>
-				<p><a href="/servers">Your servers</a></p>
-				<form method="post" action="/logout"><button type="submit">Log out</button></form>`,
-		);
-	}
-	return layout(
-		'Dashboard',
-		html`<h1>Shrimp Fried Rice</h1>
-			${
-				loginAvailable
-					? html`<p><a href="/login">Log in with Discord</a></p>`
-					: html`<p>Login isn't set up on this bot.</p>`
-			}`,
-	);
-}
-
-/** A server in the list: the user's rights there, and whether it has a Minecraft server to link or a collection. */
-export type ServerListItem = ServerRights & { hasBridges: boolean; hasCollections: boolean };
-
-// Every page of the server the user may open, in the order /app's navigation
-// lists them (web/src/ServerNav.tsx), so none answers them 404. Settings,
-// Automations, FFXIV and Collections are `/app`'s pages, served by Cloudflare
-// on this hostname (decision 0019).
-function serverLinks(server: ServerListItem): { label: string; href: string }[] {
-	const links: { label: string; href: string; shown: boolean }[] = [
-		{ label: 'Reminders', href: `/servers/${server.id}`, shown: server.admin },
-		{ label: 'Minecraft servers', href: `/servers/${server.id}/minecraft`, shown: server.admin },
-		{ label: 'Settings', href: `/app/servers/${server.id}/settings`, shown: server.admin },
-		{ label: 'Automations', href: `/app/servers/${server.id}/automations`, shown: server.admin },
-		{
-			label: 'My Minecraft accounts',
-			href: `/servers/${server.id}/minecraft/accounts`,
-			shown: server.hasBridges,
-		},
-		// Its sections are the moderators' (decision 0030).
-		{ label: 'FFXIV', href: `/app/servers/${server.id}/ffxiv`, shown: server.moderator },
-		// An admin's way to create the first (B8e).
-		{
-			label: 'Collections',
-			href: `/app/servers/${server.id}/collections`,
-			shown: server.hasCollections || server.admin,
-		},
-	];
-	return links.filter((link) => link.shown);
-}
-
-// The server's name links its first page; an admin's is its reminders, as
-// before, and anyone else's says which page it is.
-function serverItem(server: ServerListItem): Page {
-	const [first, ...rest] = serverLinks(server);
-	// Unreached while serversWithRights lists only servers with a page for the user; kept so one without lists nothing.
-	if (!first) return html``;
-	const named = server.admin ? '' : html` (${first.label})`;
-	return html`<li>
-		<a href="${first.href}">${server.name}</a>${named}${rest.map(
-			(link) => html` · <a href="${link.href}">${link.label}</a>`,
-		)}
-	</li>`;
-}
-
-export function serversPage(servers: ServerListItem[]): Page {
-	return layout(
-		'Your servers',
-		html`<h1>Your servers</h1>
-			${
-				servers.length === 0
-					? html`<p>
-							No servers to show. This lists the servers the bot is in where you're an admin or a moderator (the
-							server's owner, Administrators, members with an admin or moderator role, and Manage Server if the server
-							counts it), can link your Minecraft account to a Minecraft server it has, or can open a collection it has.
-						</p>`
-					: html`<ul>
-							${servers.map(serverItem)}
-						</ul>`
-			}
-			<p><a href="/">Back to the dashboard</a></p>`,
-	);
 }
 
 /** A server's reminder as its page shows it. `channelName` is null for a channel the bot can't see. */
@@ -212,7 +127,7 @@ export function serverPage(server: { name: string }, view: ServerReminders): Pag
 							${view.reminders.map((reminder) => reminderItem(reminder, view.now))}
 						</ul>`
 			}
-			<p><a href="/servers">Your servers</a></p>`,
+			<p><a href="/app/">Your servers</a></p>`,
 	);
 }
 
@@ -335,7 +250,7 @@ export function minecraftPage(
 					? html`<p><a href="/servers/${server.id}/minecraft/new">Add a Minecraft server</a></p>`
 					: ''
 			}
-			<p><a href="/servers">Your servers</a></p>`,
+			<p><a href="/app/">Your servers</a></p>`,
 	);
 }
 
@@ -518,7 +433,7 @@ export function messagePage(title: string, message: string): Page {
 		title,
 		html`<h1>${title}</h1>
 			<p>${message}</p>
-			<p><a href="/">Back to the dashboard</a></p>`,
+			<p><a href="/app/">Back to the dashboard</a></p>`,
 	);
 }
 
@@ -1269,6 +1184,6 @@ export function accountsPage(server: { id: string; name: string; admin: boolean 
 								<p><button type="submit">Get a code</button></p>
 							</form>`
 			}
-			<p><a href="/servers">Back to your servers</a></p>`,
+			<p><a href="/app/">Back to your servers</a></p>`,
 	);
 }

@@ -60,30 +60,143 @@ describe('servers', () => {
 		return createApp({ auth, client: fakeClient(guilds), now: () => NOW });
 	}
 
-	it('lists the servers the signed-in user manages, linking each', async () => {
-		const text = await (await serversApp().request('/servers', { headers: signedIn() })).text();
+	const ALL = {
+		settings: true,
+		automations: true,
+		reminders: true,
+		minecraft: true,
+		minecraftAccounts: false,
+		ffxiv: true,
+		collections: true,
+	};
+	const NONE = {
+		settings: false,
+		automations: false,
+		reminders: false,
+		minecraft: false,
+		minecraftAccounts: false,
+		ffxiv: false,
+		collections: false,
+	};
 
-		expect(text).toContain('<a href="/servers/g1">Shrimp Hall</a>');
-		expect(text).not.toContain('Other Place');
+	async function serverList(app: ReturnType<typeof serversApp>, userId = 'u1') {
+		const response = await app.request('/api/servers', { headers: signedIn(userId) });
+		expect(response.status).toBe(200);
+		return (await response.json()) as { user: { name: string }; servers: { id: string; name: string; pages: object }[] };
+	}
+
+	describe('GET /api/servers (decision 0038)', () => {
+		it('names who is signed in and lists the servers they manage, each with the pages they may open', async () => {
+			expect(await serverList(serversApp())).toEqual({
+				user: { name: 'Alex' },
+				servers: [{ id: 'g1', name: 'Shrimp Hall', pages: ALL }],
+			});
+		});
+
+		it('answers 401 in JSON when signed out, asking Discord nothing', async () => {
+			const guild = shrimp();
+			const response = await serversApp([guild]).request('/api/servers');
+
+			expect(response.status).toBe(401);
+			expect(await response.json()).toEqual({ error: 'signed-out' });
+			expect(guild.members.fetch).not.toHaveBeenCalled();
+		});
+
+		it('lists none when the user manages none', async () => {
+			expect((await serverList(serversApp(), 'u3')).servers).toEqual([]);
+		});
+
+		it('passes names as they are, for the page to escape', async () => {
+			const app = serversApp([fakeGuild('g1', '<i>Shrimp</i>', { u1: true })]);
+
+			expect((await serverList(app)).servers[0]?.name).toBe('<i>Shrimp</i>');
+		});
+
+		it("gives each server's id, name and pages alone, nothing more of the member's rights or picture", async () => {
+			testBridge();
+			const text = JSON.stringify(await serverList(serversApp()));
+
+			expect(text).not.toContain('avatar');
+			expect(text).not.toContain('inTimeout');
+			expect(text).not.toContain('webhook');
+			expect(text).not.toContain('token');
+		});
+
+		it('asks Discord once per server, reusing the answer for 30 s', async () => {
+			const guild = shrimp();
+			const app = serversApp([guild]);
+
+			await serverList(app);
+			await serverList(app);
+
+			expect(guild.members.fetch).toHaveBeenCalledTimes(1);
+		});
+
+		it('lists a server where the user is an admin by its settings alone', async () => {
+			setRoles('g1', { admin: ['r-admin'] });
+			const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: false }, {}, { roles: { u1: ['r-admin'] } })]);
+
+			// With no collection yet, Collections is there for an admin to create the first (B8e).
+			expect((await serverList(app)).servers).toEqual([{ id: 'g1', name: 'Shrimp Hall', pages: ALL }]);
+		});
+
+		it("lists a server where the user is a moderator by role, with the FFXIV page and none of the admins' (decision 0030)", async () => {
+			setRoles('g1', { moderator: ['r-mod'] });
+			const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: false }, {}, { roles: { u1: ['r-mod'] } })]);
+
+			expect((await serverList(app)).servers).toEqual([
+				{ id: 'g1', name: 'Shrimp Hall', pages: { ...NONE, ffxiv: true } },
+			]);
+		});
+
+		it('gives a moderator their accounts where the server has a Minecraft server, and its collections', async () => {
+			setRoles('g1', { moderator: ['r-mod'] });
+			testBridge();
+			createCollection('g1', 'FF14 Mounts', NOW);
+			const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: false }, {}, { roles: { u1: ['r-mod'] } })]);
+
+			expect((await serverList(app)).servers[0]?.pages).toEqual({
+				...NONE,
+				minecraftAccounts: true,
+				ffxiv: true,
+				collections: true,
+			});
+		});
+
+		it('leaves out a server where the user has Manage Server alone, which it does not count as admin', async () => {
+			const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: 'manage server' })]);
+
+			expect((await serverList(app)).servers).toEqual([]);
+			expect((await app.request('/servers/g1', { headers: signedIn() })).status).toBe(404);
+		});
+
+		it('lists a server with a collection for a plain member, with its collections alone', async () => {
+			createCollection('g1', 'FF14 Mounts', NOW);
+			createCollection('g2', 'Minions', NOW);
+
+			const { servers } = await serverList(serversApp(), 'u2');
+
+			expect(servers).toContainEqual({ id: 'g1', name: 'Shrimp Hall', pages: { ...NONE, collections: true } });
+			// u2 manages g2, so it's listed with every admin's page.
+			expect(servers).toContainEqual({ id: 'g2', name: 'Other Place', pages: ALL });
+		});
+
+		it("doesn't list a server for a plain member where the only collection is another server's", async () => {
+			createCollection('g2', 'Minions', NOW);
+
+			expect((await serverList(serversApp([shrimp()]), 'u2')).servers).toEqual([]);
+		});
+
+		it('lists none without a client', async () => {
+			const app = createApp({ auth, now: () => NOW });
+
+			expect((await serverList(app)).servers).toEqual([]);
+			expect((await app.request('/servers/g1', { headers: signedIn() })).status).toBe(404);
+		});
 	});
 
-	it('says why the list is empty when the user manages none', async () => {
-		const text = await (await serversApp().request('/servers', { headers: signedIn('u3') })).text();
-
-		expect(text).toContain('No servers to show');
-	});
-
-	it('escapes server names', async () => {
-		const app = serversApp([fakeGuild('g1', '<i>Shrimp</i>', { u1: true })]);
-
-		const text = await (await app.request('/servers', { headers: signedIn() })).text();
-
-		expect(text).toContain('&lt;i&gt;Shrimp&lt;/i&gt;');
-		expect(text).not.toContain('<i>Shrimp');
-	});
-
-	it('links to the list from the home page once signed in', async () => {
-		expect(await (await serversApp().request('/', { headers: signedIn() })).text()).toContain('href="/servers"');
+	it('serves no server list of its own any more: that is /app\'s home page', async () => {
+		expect((await serversApp().request('/servers', { headers: signedIn() })).status).toBe(404);
 	});
 
 	it('shows a server the user manages, asking Discord once per request', async () => {
@@ -112,103 +225,6 @@ describe('servers', () => {
 		const bodies = await Promise.all(responses.map((response) => response.text()));
 		expect(bodies[0]).toContain('<h1>Not found</h1>');
 		expect(new Set(bodies).size).toBe(1);
-	});
-
-	it('lists a server where the user is an admin by its settings alone, linking its reminders and Minecraft pages', async () => {
-		setRoles('g1', { admin: ['r-admin'] });
-		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: false }, {}, { roles: { u1: ['r-admin'] } })]);
-
-		const text = await (await app.request('/servers', { headers: signedIn() })).text();
-
-		expect(text).toContain('<a href="/servers/g1">Shrimp Hall</a>');
-		expect(text).toContain('<a href="/servers/g1/minecraft">Minecraft servers</a>');
-		expect(text).toContain('<a href="/app/servers/g1/settings">Settings</a>');
-		expect(text).toContain('<a href="/app/servers/g1/automations">Automations</a>');
-		expect(text).toContain('<a href="/app/servers/g1/ffxiv">FFXIV</a>');
-		// With no collection yet, to create the first (B8e).
-		expect(text).toContain('<a href="/app/servers/g1/collections">Collections</a>');
-	});
-
-	it("lists a server where the user is a moderator by role, its name linking the FFXIV page, none of the admins' (decision 0030)", async () => {
-		setRoles('g1', { moderator: ['r-mod'] });
-		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: false }, {}, { roles: { u1: ['r-mod'] } })]);
-
-		const text = await (await app.request('/servers', { headers: signedIn() })).text();
-
-		expect(text).toContain('<a href="/app/servers/g1/ffxiv">Shrimp Hall</a> (FFXIV)');
-		expect(text).not.toContain('/servers/g1/minecraft');
-		expect(text).not.toContain('/app/servers/g1/settings');
-		expect(text).not.toContain('/app/servers/g1/automations');
-		expect(text).not.toContain('/app/servers/g1/collections');
-	});
-
-	it('lists a moderator their accounts first where the server has a Minecraft server, then FFXIV and collections', async () => {
-		setRoles('g1', { moderator: ['r-mod'] });
-		testBridge();
-		createCollection('g1', 'FF14 Mounts', NOW);
-		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: false }, {}, { roles: { u1: ['r-mod'] } })]);
-
-		const text = await (await app.request('/servers', { headers: signedIn() })).text();
-
-		expect(text).toMatch(
-			/<a href="\/servers\/g1\/minecraft\/accounts">Shrimp Hall<\/a> \(My Minecraft accounts\)\s*· <a href="\/app\/servers\/g1\/ffxiv">FFXIV<\/a>\s*· <a href="\/app\/servers\/g1\/collections">Collections<\/a>/,
-		);
-	});
-
-	it('leaves out a server where the user has Manage Server alone, which it does not count as admin', async () => {
-		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: 'manage server' })]);
-
-		const text = await (await app.request('/servers', { headers: signedIn() })).text();
-
-		expect(text).toContain('No servers to show');
-		expect((await app.request('/servers/g1', { headers: signedIn() })).status).toBe(404);
-	});
-
-	it("lists a server with a collection for a plain member, linking /app's collections page", async () => {
-		createCollection('g1', 'FF14 Mounts', NOW);
-		createCollection('g2', 'Minions', NOW);
-
-		const text = await (await serversApp().request('/servers', { headers: signedIn('u2') })).text();
-
-		expect(text).toContain('<a href="/app/servers/g1/collections">Shrimp Hall</a> (Collections)');
-		expect(text).not.toContain('Who sees usernames');
-		// u2 manages g2, so it's listed as before, with its collections beside its reminders.
-		expect(text).toContain('<a href="/app/servers/g2/collections">Collections</a>');
-	});
-
-	it("doesn't list a server for a plain member where the only collection is another server's", async () => {
-		createCollection('g2', 'Minions', NOW);
-
-		const text = await (await serversApp([shrimp()]).request('/servers', { headers: signedIn('u2') })).text();
-
-		expect(text).toContain('No servers to show');
-	});
-
-	it('links no page of who sees usernames, which follows the tiers since decision 0029', async () => {
-		createCollection('g1', 'FF14 Mounts', NOW);
-		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: true }, {}, { ownerId: 'u1' })]);
-
-		const owner = await (await app.request('/servers', { headers: signedIn('u1') })).text();
-
-		expect(owner).toContain('<a href="/app/servers/g1/collections">Collections</a>');
-		expect(owner).not.toContain('collection-settings');
-	});
-
-	it('links both pages of a server to an Administrator who also has the admin role', async () => {
-		setRoles('g1', { admin: ['r-mc'] });
-		const app = serversApp([fakeGuild('g1', 'Shrimp Hall', { u1: true }, {}, { roles: { u1: ['r-mc'] } })]);
-
-		const text = await (await app.request('/servers', { headers: signedIn() })).text();
-
-		expect(text).toContain('<a href="/servers/g1">Shrimp Hall</a>');
-		expect(text).toContain('<a href="/servers/g1/minecraft">Minecraft servers</a>');
-	});
-
-	it('shows no servers without a client', async () => {
-		const app = createApp({ auth, now: () => NOW });
-
-		expect(await (await app.request('/servers', { headers: signedIn() })).text()).toContain('No servers to show');
-		expect((await app.request('/servers/g1', { headers: signedIn() })).status).toBe(404);
 	});
 });
 
@@ -1910,8 +1926,8 @@ describe('route access', () => {
 		expect([...everyMethod].sort()).toEqual([
 			'/*',
 			'/api/*',
+			'/api/servers',
 			'/api/servers/:guildId/*',
-			'/servers',
 			'/servers/:guildId/*',
 		]);
 	});
@@ -2055,13 +2071,13 @@ describe('route access', () => {
 		declared
 			.filter(([route, access]) => (access === 'signed-in' || access === 'admin') && !isApiPath(route.split(' ')[1]!))
 			.map(([route]) => route),
-	)('sends a signed-out visitor of %s back to the home page', async (route) => {
+	)("sends a signed-out visitor of %s to /app's home page", async (route) => {
 		const { method, path } = withGuild(route);
 
 		const response = await app.request(path, send(method));
 
 		expect(response.status).toBe(302);
-		expect(response.headers.get('location')).toBe('/');
+		expect(response.headers.get('location')).toBe('/app/');
 	});
 
 	it.each(declared.filter(([, access]) => access === 'helper').map(([route]) => route))(
@@ -2099,12 +2115,15 @@ describe('route access', () => {
 		}
 	});
 
-	// So no /api/ route escapes the server guard by being declared signed-in or public.
-	it('declares every /api/ route admin, moderator or member', () => {
+	// So no /api/ route escapes the server guard by being declared signed-in or
+	// public, but the server list, which is about no one server and has its own
+	// session check (decision 0038), tried in its describe.
+	it('declares every /api/ route admin, moderator or member, but the signed-in server list', () => {
 		const api = declared.filter(([route]) => isApiPath(route.split(' ')[1]!));
+		const outsideGuard = api.filter(([, access]) => access !== 'admin' && !underGuard(access));
 
 		expect(api.length).toBeGreaterThan(0);
-		for (const [, access] of api) expect(access === 'admin' || underGuard(access)).toBe(true);
+		expect(outsideGuard).toEqual([['GET /api/servers', 'signed-in']]);
 	});
 
 	// Every route behind the server guard but a page's admin routes, tried above.
@@ -2112,7 +2131,7 @@ describe('route access', () => {
 		underGuard(access) || (access === 'admin' && isApiPath(route.split(' ')[1]!));
 
 	it.each(declared.filter(guardedJsonOrSub).map(([route]) => route))(
-		'sends a signed-out visitor of %s back to the home page (/api/: 401), and answers 404 to a manager of another server',
+		"sends a signed-out visitor of %s to /app's home page (/api/: 401), and answers 404 to a manager of another server",
 		async (route) => {
 			const { method, path } = withGuild(route);
 
@@ -2124,7 +2143,7 @@ describe('route access', () => {
 				expect(await signedOut.json()).toEqual({ error: 'signed-out' });
 			} else {
 				expect(signedOut.status).toBe(302);
-				expect(signedOut.headers.get('location')).toBe('/');
+				expect(signedOut.headers.get('location')).toBe('/app/');
 			}
 			await expectNotFound(path, other);
 		},

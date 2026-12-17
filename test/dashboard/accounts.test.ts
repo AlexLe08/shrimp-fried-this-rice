@@ -567,30 +567,31 @@ describe('My Minecraft accounts', () => {
 	});
 
 	describe('in the server list', () => {
-		it('lists a server with a Minecraft server to a plain member, linking only their accounts', async () => {
+		const listed = async () =>
+			((await (await setup().app.request('/api/servers', { headers: signedIn() })).json()) as {
+				servers: { id: string; pages: Record<string, boolean> }[];
+			}).servers;
+
+		it('lists a server with a Minecraft server to a plain member, with only their accounts', async () => {
 			pairedBridge();
 
-			const text = await (await setup().app.request('/servers', { headers: signedIn() })).text();
+			const servers = await listed();
 
-			expect(text).toContain(`<a href="${PAGE}">Shrimp Hall</a> (My Minecraft accounts)`);
-			expect(text).not.toContain('href="/servers/g1"');
-			expect(text).not.toContain('Other Place');
+			expect(servers.map((server) => server.id)).toEqual(['g1']);
+			expect(Object.entries(servers[0]!.pages).filter(([, open]) => open)).toEqual([['minecraftAccounts', true]]);
 		});
 
 		it('leaves out a server without one, where a plain member has nothing to do', async () => {
-			const text = await (await setup().app.request('/servers', { headers: signedIn() })).text();
-
-			expect(text).toContain('No servers to show');
+			expect(await listed()).toEqual([]);
 		});
 
-		it('adds the link beside the pages of a member who manages the server', async () => {
+		it('adds their accounts beside the pages of a member who manages the server', async () => {
 			members['u1'] = true;
 			pairedBridge();
 
-			const text = await (await setup().app.request('/servers', { headers: signedIn() })).text();
+			const [server] = await listed();
 
-			expect(text).toContain('<a href="/servers/g1">Shrimp Hall</a>');
-			expect(text).toContain(`<a href="${PAGE}">My Minecraft accounts</a>`);
+			expect(server?.pages).toMatchObject({ reminders: true, minecraft: true, minecraftAccounts: true });
 		});
 	});
 });
