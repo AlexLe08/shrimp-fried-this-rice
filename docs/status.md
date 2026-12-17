@@ -13,11 +13,13 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `GET /api/servers`, the bare address redirecting to `/app/`, and
   Hono's home page and `/servers` gone. Bot side and the site's
   page and its links, and the docs (README, the runbook's Redirect
-  Rule steps, roadmap) committed. Reviewer next, then the PR.
+  Rule steps, roadmap) committed; the reviewer passed it (nits fixed).
+  PR open (see the PR list).
 - Done: P1 is merged (#228 P1a, #229 P1b, #230 P1c, #232 the CSS split
   by layer), every `/app` page on the style system.
-- Next: finish P2, `scripts/check.sh`, the reviewer, then the PR. After
-  it merges the owner adds the Redirect Rule (the runbook's steps).
+- Next: the owner tries P2 on the development hostname and merges it;
+  after its deploy, the owner adds the Redirect Rule
+  (`ORACLE_CLOUD_DEPLOYMENT.md`, section 14).
   Then P3, reminders. Track C's C-later (an event cover image, the
   Create event form pre-filled) is still open. The owner still tries
   maintenance events, the buttons and Automatic live, and F2 waits on

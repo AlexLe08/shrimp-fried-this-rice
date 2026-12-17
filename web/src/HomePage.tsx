@@ -33,7 +33,7 @@ function ServerItem({ server }: { server: ServerListEntry }) {
 	return (
 		<li>
 			<a href={first.href(server.id)}>{server.name}</a>
-			{!server.pages.settings && ` (${first.label})`}
+			{first.page !== 'reminders' && ` (${first.label})`}
 			{rest.map(({ page, label, href }) => (
 				<span key={page}>
 					{' · '}
