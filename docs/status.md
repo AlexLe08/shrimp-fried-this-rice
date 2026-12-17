@@ -11,8 +11,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
   a server's Minecraft servers in `/app` (`GET /api/servers/<id>/minecraft`
   and `/app/servers/<id>/minecraft`), the Hono page gone, and the bot's
-  remaining Minecraft pages linking back to `/app`'s. Committed; review
-  and PR next.
+  remaining Minecraft pages linking back to `/app`'s. Committed; the
+  reviewer passed it (nits only, in the PR body); PR open.
 - Done: P4 is merged (P4a #235, P4b #237): My Minecraft accounts in
   `/app`, with its previews.
 - Next: the owner tries P5 on the development hostname and merges it;
