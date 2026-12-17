@@ -91,7 +91,7 @@ export function registerHelperRoutes<E extends Env>(app: Hono<E>, options: Helpe
 			const accountsUrl =
 				dashboardUrl === undefined
 					? undefined
-					: new URL(`/servers/${bridge.guild_id}/minecraft/accounts`, dashboardUrl).href;
+					: new URL(`/app/servers/${bridge.guild_id}/minecraft/accounts`, dashboardUrl).href;
 			const answer = answerLinkReport(linkCodes, bridge.id, report, now(), accountsUrl);
 			// Relinking the same account keeps its picture (saveLink), which the
 			// helper may not have asked for yet.

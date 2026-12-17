@@ -2237,6 +2237,10 @@ describe('route access', () => {
 		'POST /api/servers/:guildId/ffxiv/lodestone/test': 400,
 		'POST /api/servers/:guildId/collections/:collectionId/members/entries': 400,
 		'POST /api/servers/:guildId/collections/:collectionId/members/remove': 400,
+		// Reached, not the Origin check's 403: the walk pairs no Minecraft
+		// server, so the bridge named is none; accounts.test.ts sends real ones.
+		'POST /api/servers/:guildId/minecraft/accounts/code': 400,
+		'POST /api/servers/:guildId/minecraft/accounts/picture': 400,
 	};
 
 	// requireServer lets in any member, so each route must check its own right
@@ -2338,10 +2342,8 @@ describe('route access', () => {
 		// refused everything above but answered here.
 		const memberRoutes = declared.filter(([, access]) => access === 'member').map(([route]) => route);
 		const memberSuccess: Record<string, number> = {
-			'POST /servers/:guildId/minecraft/accounts/code': 303,
-			'POST /servers/:guildId/minecraft/accounts/unlink': 303,
-			// Reached, not the guard's 404: the form names no picture, and u-none hasn't linked Steve.
-			'POST /servers/:guildId/minecraft/accounts/picture': 400,
+			// Reached, not the guard's 404: u-none hasn't linked Steve.
+			'POST /api/servers/:guildId/minecraft/accounts/picture': 400,
 		};
 
 		it.each(memberRoutes)('answers %s to any member, one with no right included', async (route) => {
@@ -2362,7 +2364,9 @@ describe('route access', () => {
 				? json(
 						method,
 						{ ...signedIn('u-none'), origin: auth.origin },
-						JSON.stringify({ obtained: [kirin.value.id], missing: [] }),
+						path.includes('/minecraft/accounts/')
+							? JSON.stringify({ bridge: bridge.id, name: 'Steve', picture: 'skin' })
+							: JSON.stringify({ obtained: [kirin.value.id], missing: [] }),
 					)
 				: method === 'GET'
 					? send(method, signedIn('u-none'))

@@ -451,7 +451,7 @@ describe("the Minecraft helper's endpoint", () => {
 			expect(answer.message).toEqual({
 				result: 'linked',
 				text: 'Linked Steve to your Discord account. Choose your picture in the dashboard.',
-				url: 'https://dash.example/servers/g1/minecraft/accounts',
+				url: 'https://dash.example/app/servers/g1/minecraft/accounts',
 			});
 		});
 
