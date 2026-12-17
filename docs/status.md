@@ -7,16 +7,16 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-17 by claude
 - Issue: none
-- Branch: `claude/feat-app-account-previews`: P4b of
+- Branch: `claude/feat-app-minecraft-list`: P5 of
   [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
-  My Minecraft accounts' picture previews, `_headers`' image entry for
-  that page, and `vite preview` sending `_headers`' headers. Committed;
-  the reviewer passed it (its fixes made); PR open. Also open: #236, `cleanup-merged.sh`
-  stopping a development hostname.
-- Done: P3 is merged (#234): a server's reminders in `/app`, and the
-  home page's server names as text.
-- Next: the owner tries P4a on the development hostname and merges it;
-  then P4b, the pictures' previews. Track C's C-later (an event cover image, the
+  a server's Minecraft servers in `/app` (`GET /api/servers/<id>/minecraft`
+  and `/app/servers/<id>/minecraft`), the Hono page gone, and the bot's
+  remaining Minecraft pages linking back to `/app`'s. Committed; review
+  and PR next.
+- Done: P4 is merged (P4a #235, P4b #237): My Minecraft accounts in
+  `/app`, with its previews.
+- Next: the owner tries P5 on the development hostname and merges it;
+  then P6, pairing. Track C's C-later (an event cover image, the
   Create event form pre-filled) is still open. The owner still tries
   maintenance events, the buttons and Automatic live, and F2 waits on
   the follow-ups section being tried live.
