@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Button, ButtonRow, Notice, VisuallyHidden } from './ui.tsx';
 import {
 	MAX_CATEGORY_LENGTH,
 	MAX_ITEM_NAME_LENGTH,
@@ -165,14 +166,15 @@ export function CatalogItems({
 	return (
 		<>
 			{notice && (
-				<section
+				<Notice
+					as="section"
+					kind={notice.kind === 'problem' ? 'problem' : undefined}
 					aria-live="polite"
-					className={notice.kind === 'problem' ? 'notice notice-problem' : 'notice'}
 					ref={noticeRef}
 					tabIndex={-1}
 				>
 					<p>{notice.text}</p>
-				</section>
+				</Notice>
 			)}
 			<datalist id={categoriesId}>
 				{catalog.categories.map((category) => (
@@ -200,10 +202,10 @@ export function CatalogItems({
 						placeholder="Other"
 						onChange={(event) => setNewItem({ ...newItem, category: event.target.value })}
 					/>
-				</label>{' '}
-				<button type="submit" disabled={busy || newItem.name.trim() === ''}>
+				</label>
+				<Button type="submit" disabled={busy || newItem.name.trim() === ''}>
 					Add
-				</button>
+				</Button>
 			</form>
 
 			{items.length === 0 ? (
@@ -212,29 +214,37 @@ export function CatalogItems({
 				<>
 					{!confirmingRemove && (
 						<p>
-							<button
+							<Button
 								type="button"
 								disabled={busy || chosen.length === 0}
 								onClick={() => setConfirmingRemove(true)}
 								ref={removeTriggerRef}
 							>
 								{chosen.length === 0 ? 'Remove items…' : `Remove ${plural(chosen.length, 'item')}…`}
-							</button>
+							</Button>
 						</p>
 					)}
 					{confirmingRemove && (
-						<section className="notice notice-problem">
+						<Notice as="section" kind="problem">
 							<p>
 								Remove {plural(chosen.length, 'item')}, with the {entries} {entries === 1 ? 'entry' : 'entries'} members
 								have for them? This can't be undone.
 							</p>
-							<button type="button" disabled={busy} onClick={() => void remove()} ref={removeConfirmRef}>
-								Remove
-							</button>{' '}
-							<button type="button" disabled={busy} onClick={() => setConfirmingRemove(false)}>
-								Cancel
-							</button>
-						</section>
+							<ButtonRow>
+								<Button
+									type="button"
+									kind="danger"
+									disabled={busy}
+									onClick={() => void remove()}
+									ref={removeConfirmRef}
+								>
+									Remove
+								</Button>
+								<Button type="button" disabled={busy} onClick={() => setConfirmingRemove(false)}>
+									Cancel
+								</Button>
+							</ButtonRow>
+						</Notice>
 					)}
 					<table>
 						<thead>
@@ -252,7 +262,7 @@ export function CatalogItems({
 								<th scope="col">Category</th>
 								<th scope="col">Members with it</th>
 								<th scope="col">
-									<span className="visually-hidden">Edit</span>
+									<VisuallyHidden>Edit</VisuallyHidden>
 								</th>
 							</tr>
 						</thead>
@@ -280,7 +290,7 @@ export function CatalogItems({
 														onChange={(event) => setEditing({ ...editingItem, name: event.target.value })}
 														required
 													/>
-												</label>{' '}
+												</label>
 												<label>
 													New category{' '}
 													<input
@@ -290,13 +300,15 @@ export function CatalogItems({
 														placeholder="Other"
 														onChange={(event) => setEditing({ ...editingItem, category: event.target.value })}
 													/>
-												</label>{' '}
-												<button type="submit" disabled={busy || editingItem.name.trim() === ''}>
-													Save
-												</button>{' '}
-												<button type="button" disabled={busy} onClick={() => setEditing(null)}>
-													Cancel
-												</button>
+												</label>
+												<ButtonRow>
+													<Button type="submit" disabled={busy || editingItem.name.trim() === ''}>
+														Save
+													</Button>
+													<Button type="button" disabled={busy} onClick={() => setEditing(null)}>
+														Cancel
+													</Button>
+												</ButtonRow>
 											</form>
 										</td>
 									) : (
@@ -305,7 +317,7 @@ export function CatalogItems({
 											<td>{item.category}</td>
 											<td>{item.obtained}</td>
 											<td>
-												<button
+												<Button
 													type="button"
 													aria-label={`Edit ${item.name}`}
 													ref={(button) => {
@@ -316,7 +328,7 @@ export function CatalogItems({
 													onClick={() => setEditing({ id: item.id, name: item.name, category: item.category })}
 												>
 													Edit
-												</button>
+												</Button>
 											</td>
 										</>
 									)}

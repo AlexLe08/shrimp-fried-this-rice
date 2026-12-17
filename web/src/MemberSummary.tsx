@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button, PageSection, TableScroll } from './ui.tsx';
 
 // Rows at a time, the most complete first, until "Show more" or a search:
 // the owner's call (2026-12-06), for a server of up to 3000 members.
@@ -68,8 +69,7 @@ export function MemberSummary({
 	};
 
 	return (
-		<section aria-labelledby="summary-heading">
-			<h2 id="summary-heading">Members ({ranked.length})</h2>
+		<PageSection headingId="summary-heading" title={`Members (${ranked.length})`}>
 			{ranked.length === 0 ? (
 				<p>No one has joined yet.</p>
 			) : (
@@ -77,8 +77,8 @@ export function MemberSummary({
 					<label>
 						Find a member <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
 					</label>
-					<div className="table-scroll">
-						<table className="summary">
+					<TableScroll>
+						<table>
 							<thead>
 								<tr>
 									<th scope="col">Member</th>
@@ -106,13 +106,13 @@ export function MemberSummary({
 													{username !== undefined && (
 														<>
 															{username}{' '}
-															<button
+															<Button
 																type="button"
 																aria-label={`Copy ${label}'s username`}
 																onClick={() => copy(index, username)}
 															>
 																{copied === index ? 'Copied' : 'Copy'}
-															</button>
+															</Button>
 														</>
 													)}
 												</td>
@@ -126,7 +126,7 @@ export function MemberSummary({
 													{index === you ? (
 														'Your column'
 													) : (
-														<button
+														<Button
 															type="button"
 															aria-label={`${isPinned ? 'Unpin' : 'Pin'} ${label}`}
 															aria-pressed={isPinned}
@@ -134,7 +134,7 @@ export function MemberSummary({
 															onClick={() => onTogglePin(index)}
 														>
 															{isPinned ? 'Unpin' : 'Pin'}
-														</button>
+														</Button>
 													)}
 												</td>
 											)}
@@ -145,14 +145,14 @@ export function MemberSummary({
 													) : index === moderation.edited ? (
 														'Editing'
 													) : (
-														<button
+														<Button
 															type="button"
 															aria-label={`Edit ${label}'s entries`}
 															disabled={moderation.locked}
 															onClick={() => moderation.onEdit(index)}
 														>
 															Edit
-														</button>
+														</Button>
 													)}
 												</td>
 											)}
@@ -161,15 +161,15 @@ export function MemberSummary({
 								})}
 							</tbody>
 						</table>
-					</div>
+					</TableScroll>
 					{query && matching.length === 0 && <p>No member matches.</p>}
 					{more > 0 && (
-						<button type="button" onClick={() => setRows((count) => count + SUMMARY_ROWS)}>
+						<Button type="button" onClick={() => setRows((count) => count + SUMMARY_ROWS)}>
 							Show {more} more
-						</button>
+						</Button>
 					)}
 				</>
 			)}
-		</section>
+		</PageSection>
 	);
 }

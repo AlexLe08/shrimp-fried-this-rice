@@ -1,4 +1,5 @@
 import type { CollectionItem } from './collections.ts';
+import { Button, Hint, TableScroll, VisuallyHidden } from './ui.tsx';
 
 export interface GridProps {
 	items: readonly CollectionItem[];
@@ -57,7 +58,7 @@ export function CollectionGrid({
 }: GridProps) {
 	const span = columns.length + 3;
 	return (
-		<div className="table-scroll">
+		<TableScroll>
 			<table className="grid">
 				<thead>
 					<tr>
@@ -72,18 +73,18 @@ export function CollectionGrid({
 								{labels[index]}
 								{moderation &&
 									(index === moderation.edited ? (
-										<span className="hint"> (editing)</span>
+										<Hint as="span"> (editing)</Hint>
 									) : (
 										<>
 											{' '}
-											<button
+											<Button
 												type="button"
 												aria-label={`Edit ${labels[index]}'s entries`}
 												disabled={moderation.locked}
 												onClick={() => moderation.onEdit(index)}
 											>
 												Edit
-											</button>
+											</Button>
 										</>
 									))}
 							</th>
@@ -133,7 +134,7 @@ export function CollectionGrid({
 													{ticks[index]![row] ? (
 														<span title={`${labels[index]} has it`}>✓</span>
 													) : (
-														<span className="visually-hidden">missing</span>
+														<VisuallyHidden>missing</VisuallyHidden>
 													)}
 												</td>
 											),
@@ -146,6 +147,6 @@ export function CollectionGrid({
 					);
 				})}
 			</table>
-		</div>
+		</TableScroll>
 	);
 }

@@ -245,6 +245,16 @@ Hono pages until then).
   offer. The editor focuses its problem through `Notice`'s ref, no
   longer by finding the `notice-problem` class.
 
+  P1c (2026-12-16, about 475 lines): Collections, a collection (its
+  members' summary and grid) and the Catalog, their delete, remove and
+  take-out confirmations on the danger form. It added `TableScroll`, the
+  sideways-scrolling table, already used twice there, rather than wait
+  for P5. The grid keeps its named styles (`grid`, `item-col`,
+  `own-col`, `editing`, `pending`, `category`), as does the
+  collection's `filters` row; the Catalog's sections are now
+  `PageSection`s, so their forms stack like the Settings page's, the
+  in-table edit form included.
+
   Left out of P1b, each where its behaviour or first use is:
   - **Confirming a destructive action** (ask, then the danger button
     and Cancel, focus moved to the confirmation and back to what asked):

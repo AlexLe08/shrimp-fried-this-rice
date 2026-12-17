@@ -625,6 +625,7 @@ describe('a moderator', () => {
 
 			const confirm = within(editBar()).getByRole('button', { name: 'Take out' });
 			expect(document.activeElement).toBe(confirm);
+			expect(confirm.className).toBe('button-danger');
 			expect(confirm.getAttribute('aria-describedby')).toBe('take-out-question');
 			expect(document.getElementById('take-out-question')!.textContent).toMatch(/^Take Alex out of FF14 Mounts/);
 

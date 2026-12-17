@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Button, ButtonRow, LoadProblem, Notice, PageHeader, PageSection } from './ui.tsx';
 import {
 	MAX_COLLECTION_NAME_LENGTH,
 	catalogProblemText,
@@ -92,7 +93,7 @@ export function CatalogPage({
 	if (loaded.state === 'loading') {
 		return (
 			<>
-				<h1>Catalog</h1>
+				<PageHeader title="Catalog" />
 				<p>Loading the catalog…</p>
 			</>
 		);
@@ -102,25 +103,20 @@ export function CatalogPage({
 		const final = loaded.problem === 'signed-out' || loaded.problem === 'not-found';
 		return (
 			<>
-				<h1>Catalog</h1>
-				<section aria-live="polite" className="notice notice-problem">
-					<p>{catalogProblemText(loaded.problem)}</p>
-					{final ? (
-						<p>
-							<a href={`/app/servers/${guildId}/collections`}>Go to the collections</a>
-						</p>
-					) : (
-						<button
-							type="button"
-							onClick={() => {
-								setLoaded({ state: 'loading' });
-								setAttempt((count) => count + 1);
-							}}
-						>
-							Try again
-						</button>
-					)}
-				</section>
+				<PageHeader title="Catalog" />
+				<LoadProblem
+					text={catalogProblemText(loaded.problem)}
+					way={
+						final
+							? { href: `/app/servers/${guildId}/collections`, label: 'Go to the collections' }
+							: {
+									retry: () => {
+										setLoaded({ state: 'loading' });
+										setAttempt((count) => count + 1);
+									},
+								}
+					}
+				/>
 			</>
 		);
 	}
@@ -181,63 +177,75 @@ export function CatalogPage({
 
 	return (
 		<>
-			<h1>{current}: catalog</h1>
-			<p>
-				<a href={collectionPagePath(guildId, collectionId)}>Open the collection</a>
-			</p>
+			<PageHeader title={`${current}: catalog`}>
+				<p>
+					<a href={collectionPagePath(guildId, collectionId)}>Open the collection</a>
+				</p>
+			</PageHeader>
 			{notice && (
-				<section aria-live="polite" className={notice.kind === 'problem' ? 'notice notice-problem' : 'notice'}>
+				<Notice as="section" kind={notice.kind === 'problem' ? 'problem' : undefined} aria-live="polite">
 					<p>{notice.text}</p>
-				</section>
+				</Notice>
 			)}
 
-			<h2>Name</h2>
-			<form onSubmit={(event) => void rename(event)}>
-				<label>
-					Name{' '}
-					<input
-						value={name}
-						maxLength={MAX_COLLECTION_NAME_LENGTH}
-						onChange={(event) => setName(event.target.value)}
-						required
-					/>
-				</label>{' '}
-				<button type="submit" disabled={unchanged || busy}>
-					Rename
-				</button>
-			</form>
+			<PageSection headingId="catalog-name-heading" title="Name">
+				<form onSubmit={(event) => void rename(event)}>
+					<label>
+						Name{' '}
+						<input
+							value={name}
+							maxLength={MAX_COLLECTION_NAME_LENGTH}
+							onChange={(event) => setName(event.target.value)}
+							required
+						/>
+					</label>
+					<Button type="submit" disabled={unchanged || busy}>
+						Rename
+					</Button>
+				</form>
+			</PageSection>
 
-			<h2>Items</h2>
-			<CatalogItems
-				guildId={guildId}
-				collectionId={collectionId}
-				catalog={catalog}
-				{...(fetchFn && { fetchFn })}
-				onChange={itemsChanged}
-			/>
+			<PageSection headingId="catalog-items-heading" title="Items">
+				<CatalogItems
+					guildId={guildId}
+					collectionId={collectionId}
+					catalog={catalog}
+					{...(fetchFn && { fetchFn })}
+					onChange={itemsChanged}
+				/>
+			</PageSection>
 
-			<h2>Spreadsheet</h2>
-			<CatalogCsv guildId={guildId} collectionId={collectionId} {...(fetchFn && { fetchFn })} onChange={itemsChanged} />
+			<PageSection headingId="catalog-spreadsheet-heading" title="Spreadsheet">
+				<CatalogCsv
+					guildId={guildId}
+					collectionId={collectionId}
+					{...(fetchFn && { fetchFn })}
+					onChange={itemsChanged}
+				/>
+			</PageSection>
 
-			<h2>Delete</h2>
-			{confirmingDelete ? (
-				<section className="notice notice-problem">
-					<p>
-						Delete “{current}” with its {plural(catalog.items.length, 'item')} and the entries of its{' '}
-						{plural(catalog.members, 'member')}? This can't be undone.
-					</p>
-					<button type="button" disabled={busy} onClick={() => void remove()} ref={deleteConfirmRef}>
-						Delete
-					</button>{' '}
-					<button type="button" disabled={busy} onClick={() => setConfirmingDelete(false)}>
-						Cancel
-					</button>
-				</section>
-			) : (
-				<button type="button" disabled={busy} onClick={() => setConfirmingDelete(true)} ref={deleteTriggerRef}>
-					Delete this collection…
-				</button>
-			)}
+			<PageSection headingId="catalog-delete-heading" title="Delete">
+				{confirmingDelete ? (
+					<Notice as="section" kind="problem">
+						<p>
+							Delete “{current}” with its {plural(catalog.items.length, 'item')} and the entries of its{' '}
+							{plural(catalog.members, 'member')}? This can't be undone.
+						</p>
+						<ButtonRow>
+							<Button type="button" kind="danger" disabled={busy} onClick={() => void remove()} ref={deleteConfirmRef}>
+								Delete
+							</Button>
+							<Button type="button" disabled={busy} onClick={() => setConfirmingDelete(false)}>
+								Cancel
+							</Button>
+						</ButtonRow>
+					</Notice>
+				) : (
+					<Button type="button" disabled={busy} onClick={() => setConfirmingDelete(true)} ref={deleteTriggerRef}>
+						Delete this collection…
+					</Button>
+				)}
+			</PageSection>
 		</>
 	);
 }

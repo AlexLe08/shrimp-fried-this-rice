@@ -14,6 +14,7 @@ import {
 	PageHeader,
 	PageSection,
 	StatusLines,
+	TableScroll,
 	VisuallyHidden,
 } from '../src/ui.tsx';
 
@@ -222,6 +223,9 @@ describe('the smaller pieces', () => {
 				<VisuallyHidden as="p" aria-live="polite">
 					Deleted.
 				</VisuallyHidden>
+				<TableScroll>
+					<table />
+				</TableScroll>
 			</>,
 		);
 		const hint = screen.getByText('Anyone who can give these roles…');
@@ -230,6 +234,7 @@ describe('the smaller pieces', () => {
 		expect(container.querySelector('ul')?.className).toBe('choices');
 		expect(screen.getByText('What happens').className).toBe('visually-hidden');
 		expect(screen.getByText('Deleted.').getAttribute('aria-live')).toBe('polite');
+		expect(container.querySelector('table')?.parentElement?.className).toBe('table-scroll');
 	});
 
 	it('mark the connection’s state', () => {

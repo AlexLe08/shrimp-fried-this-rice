@@ -7,21 +7,15 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-16 by claude
 - Issue: none
-- Branch: `claude/feat-style-system-pages`: P1b, stacked on
-  `claude/feat-style-system` (PR #228, P1a, which the owner looked at
-  on the development hostname): `ui.tsx`'s layout components
-  (`ButtonRow`, `FormOutcome`, `LoadProblem`, `StatusLines`,
-  `PageHeader`, `Hint`, `ChoiceList`, `VisuallyHidden`,
-  `ConnectionStatus`) on Settings, FFXIV and Automations. PR #229,
-  open, based on #228's branch.
-  `scripts/check.sh` passes. Only FFXIV looked at, locally with faked
-  answers: Settings and Automations (its button rows, the danger
-  Delete) not yet in a browser, nor anything on the development
-  hostname.
+- Branch: `claude/feat-style-system-collections`: P1c, stacked on
+  `claude/feat-style-system-pages` (PR #229, P1b), itself on #228
+  (P1a); PR #230, open: Collections, a collection and the Catalog on the components,
+  `TableScroll` added, the danger form on their confirmations.
+  `scripts/check.sh` passes. The Catalog and the Collections list looked
+  at locally with faked answers; a collection's grid page not looked at
+  in a browser, nor anything on the development hostname.
 - Done: #227 (`scripts/dev-hostname.sh`).
-- Next: P1c, Collections, a collection and the Catalog onto the
-  components (stacked on P1b), the danger form on their delete and
-  take-out confirmations. Then P2, which should redirect to `/app/`, with the
+- Next: P1 is done once #228, #229 and this merge, in that order. Then P2, which should redirect to `/app/`, with the
   slash: `vite preview` answers the bare `/app` with a "did you mean"
   page. Track C's C-later (an event cover image, the Create
   event form pre-filled) is still open. The owner still tries
