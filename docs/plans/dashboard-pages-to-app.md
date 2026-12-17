@@ -255,6 +255,15 @@ Hono pages until then).
   `PageSection`s, so their forms stack like the Settings page's, the
   in-table edit form included.
 
+  After P1c (2026-12-16, the owner's call): `app.css` split by layer
+  into `web/src/styles/` (`tokens.css`, `base.css`, `components.css`,
+  `pages.css`), `app.css` importing them in that order. Not a file per
+  component or page: plain CSS isn't scoped, so more files would only
+  add import order to get wrong. CSS Modules (scoped, built into Vite)
+  are for the redesign to weigh, as they change every `className` and
+  the tests that check them. Revisit when one page's styles pass about
+  150 lines, a class clash causes a bug, or the redesign starts.
+
   Left out of P1b, each where its behaviour or first use is:
   - **Confirming a destructive action** (ask, then the danger button
     and Cancel, focus moved to the confirmation and back to what asked):

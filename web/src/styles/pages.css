@@ -1,0 +1,123 @@
+/* The shell's layout (App.tsx, ServerNav.tsx), then the styles one page names for itself. */
+/* A server's pages beside the one open: alongside on a wide screen, above it on a phone. */
+main.has-nav {
+	max-width: 56rem;
+}
+
+main.wide.has-nav {
+	max-width: 92rem;
+}
+
+@media (min-width: 48rem) {
+	.with-nav {
+		display: grid;
+		grid-template-columns: 12rem minmax(0, 1fr);
+		gap: var(--space-5);
+		align-items: start;
+	}
+}
+
+.server-nav ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.server-nav li {
+	margin: var(--space-1) 0;
+}
+
+.server-nav [aria-current] {
+	color: var(--color-text);
+	font-weight: 600;
+}
+
+.server-name {
+	font-weight: bold;
+	margin-top: 0;
+}
+
+main.wide {
+	max-width: 80rem;
+}
+/* Each automation its own block, marked on the left as the status line is: on, off or paused. */
+.automations {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.automation {
+	border-left: var(--mark) solid var(--color-border);
+	margin: var(--space-4) 0;
+	padding: 0 var(--space-3);
+}
+
+.automation h2 {
+	margin-bottom: var(--space-1);
+}
+
+.automation-on {
+	border-color: var(--color-ok);
+}
+
+.automation-paused {
+	border-color: var(--color-warn);
+}
+
+/* A field the form or the bot found a problem with, beside the problem's notice. */
+.field-problem {
+	outline: 2px solid var(--color-warn);
+	outline-offset: 2px;
+}
+
+.new-automation {
+	margin: var(--space-3) 0;
+}
+.filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2) var(--space-4);
+	margin: var(--space-3) 0;
+}
+.grid td {
+	text-align: center;
+}
+
+/* The item names and the viewer's own column stay in place while the rest scrolls. */
+.grid .item-col,
+.grid .own-col {
+	position: sticky;
+	background: var(--color-bg);
+	z-index: 1;
+}
+
+.grid .item-col {
+	left: 0;
+	width: 10rem;
+	min-width: 10rem;
+	max-width: 10rem;
+}
+
+.grid .own-col {
+	left: 11rem;
+	border-right: 2px solid var(--color-muted);
+}
+
+/* A moderator's edit of a member's column (decision 0024): the column, and each change not saved yet. */
+.grid .editing {
+	background: color-mix(in srgb, var(--color-accent) 12%, var(--color-bg));
+}
+
+.grid .pending {
+	outline: 2px dashed var(--color-warn);
+	outline-offset: -2px;
+}
+
+.grid .category {
+	position: sticky;
+	left: 0;
+	background: var(--color-bg);
+	padding-top: var(--space-3);
+	font-size: 1.1em;
+}

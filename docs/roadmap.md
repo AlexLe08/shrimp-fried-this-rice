@@ -2190,6 +2190,12 @@ Later item), not a follow-up.
   catalog, removing items and taking a member out confirm on the danger
   form. The grid keeps its named styles. With it, every `/app` page is
   on the style system.
+- **The style system's CSS split by layer** (2026-12-16, after P1c, the
+  owner's call): `web/src/app.css` imports `styles/tokens.css`,
+  `base.css`, `components.css` and `pages.css` in cascade order, which
+  Vite inlines into one file. The same 210 declarations as before,
+  checked rule by rule; no rule changed. Per-component files and CSS
+  Modules weighed and left for the redesign (the plan's P1 entry).
 
 ## Next up
 

@@ -7,15 +7,13 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-16 by claude
 - Issue: none
-- Branch: `claude/feat-style-system-collections`: P1c, stacked on
-  `claude/feat-style-system-pages` (PR #229, P1b), itself on #228
-  (P1a); PR #230, open: Collections, a collection and the Catalog on the components,
-  `TableScroll` added, the danger form on their confirmations.
-  `scripts/check.sh` passes. The Catalog and the Collections list looked
-  at locally with faked answers; a collection's grid page not looked at
-  in a browser, nor anything on the development hostname.
-- Done: #227 (`scripts/dev-hostname.sh`).
-- Next: P1 is done once #228, #229 and this merge, in that order. Then P2, which should redirect to `/app/`, with the
+- Branch: `claude/refactor-css-layers`: `app.css` split by layer into
+  `web/src/styles/` (tokens, base, components, pages), stacked on
+  `claude/feat-style-system-collections` (PR #230, P1c), which is on
+  #229 (P1b). The same declarations as before, compared rule by rule;
+  `scripts/check.sh` passes. PR to open.
+- Done: #228 (P1a, the style system on Settings and FFXIV).
+- Next: P1 is done once #229, #230 and this merge, in that order. Then P2, which should redirect to `/app/`, with the
   slash: `vite preview` answers the bare `/app` with a "did you mean"
   page. Track C's C-later (an event cover image, the Create
   event form pre-filled) is still open. The owner still tries

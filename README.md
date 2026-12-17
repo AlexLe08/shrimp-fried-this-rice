@@ -420,7 +420,12 @@ web/                      # the dashboard's /app site (decision 0019): its own p
   index.html              # the page Vite builds from; every URL in it starts with /app/
   src/
     main.tsx              # mounts the app
-    app.css               # the style system: colours (light and dark), spacing and type sizes as custom properties, then every rule on them
+    app.css               # the style system's one entry: imports its layers in cascade order
+    styles/
+      tokens.css          # the design tokens: colours (light and dark), spacing, type sizes, as custom properties; where a redesign starts
+      base.css            # plain elements (buttons, inputs, fieldsets, tables, headings)
+      components.css      # the classes ui.tsx writes, and no page does
+      pages.css           # the shell's layout, then the styles one page names for itself (the automations, the grid)
     ui.tsx                # the shared components pages are built from, and the only file writing layout class names: Button (its type required, a danger form), ButtonRow, Notice, FormOutcome, LoadProblem, StatusLines, PageHeader, PageSection, Field, Hint, ChoiceList, VisuallyHidden, ConnectionStatus, TableScroll
     App.tsx               # the page for the path, under whether the bot is reachable and a reload once it was redeployed
     routes.ts             # which page a path is, matched by hand (no router library): /app, a server's settings, its automations, its FFXIV page, its collections (also at its old collection settings' path), one collection, its catalog, else not found
