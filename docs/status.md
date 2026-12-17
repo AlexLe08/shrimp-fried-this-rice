@@ -12,7 +12,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   a server's reminders, read-only, in `/app` from a new
   `GET /api/servers/:guildId/reminders`, and Hono's `/servers/:guildId`
   gone. Bot side, the page, and the docs (README, plan, roadmap)
-  committed; the reviewer next, then the PR.
+  committed; the reviewer passed it (README fixes made); PR open.
 - Done: P2 is merged (#233): `/app`'s home page and the bare address
   redirecting there; the owner tried `/app/`, signing in, the server
   list and Log out on production. The Redirect Rule

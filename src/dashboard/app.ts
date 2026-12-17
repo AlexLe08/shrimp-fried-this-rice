@@ -563,8 +563,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// The server list: signed-in, outside the server guard (decision 0038), so
 	// its own registration, for this exact path.
 	app.use('/api/servers', requireSession);
-	// The wildcard matches /servers/:guildId itself too, so one registration
-	// covers the server's page and everything under it.
+	// The wildcard matches /servers/:guildId itself too, so an old link to it
+	// is checked like any page there before its 404.
 	app.use('/servers/:guildId/*', requireSession, requireServer);
 	app.use('/api/servers/:guildId/*', requireSession, requireServer);
 
