@@ -13,7 +13,10 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   (`ButtonRow`, `FormOutcome`, `LoadProblem`, `StatusLines`,
   `PageHeader`, `Hint`, `ChoiceList`, `VisuallyHidden`,
   `ConnectionStatus`) on Settings, FFXIV and Automations.
-  `scripts/check.sh` passes; FFXIV looked at locally with faked answers.
+  `scripts/check.sh` passes. Only FFXIV looked at, locally with faked
+  answers: Settings and Automations (its button rows, the danger
+  Delete) not yet in a browser, nor anything on the development
+  hostname.
 - Done: #227 (`scripts/dev-hostname.sh`).
 - Next: P1c, Collections, a collection and the Catalog onto the
   components (stacked on P1b), the danger form on their delete and

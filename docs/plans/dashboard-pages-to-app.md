@@ -238,7 +238,12 @@ Hono pages until then).
   pages write none of those classes. The shell's own layout
   (`with-nav`, `has-nav`) stays in `App.tsx`, and the Automations list
   keeps its named styles (`automations`, `automation-on`,
-  `new-automation`); P1c decides the grid's the same way.
+  `new-automation`, `automation-editor`, and `field-problem` on a
+  field the editor found wrong); P1c decides the grid's the same way.
+  Automations keeps its own loading state rather than `LoadProblem`:
+  its live stream tries again by itself, so there's no Try again to
+  offer. The editor focuses its problem through `Notice`'s ref, no
+  longer by finding the `notice-problem` class.
 
   Left out of P1b, each where its behaviour or first use is:
   - **Confirming a destructive action** (ask, then the danger button

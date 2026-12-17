@@ -315,6 +315,7 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 	const formId = useId();
 	const formRef = useRef<HTMLFormElement>(null);
 	const nameRef = useRef<HTMLInputElement>(null);
+	const problemRef = useRef<HTMLElement>(null);
 	const limits = page.limits;
 	const maxRoles = limits['rolesPerList'] ?? Infinity;
 	const formLimits = {
@@ -334,7 +335,7 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 		const field = problem.field
 			? form?.querySelector<HTMLElement>(`[data-field="${problem.field}"] :is(input, select, textarea)`)
 			: null;
-		(field ?? form?.querySelector<HTMLElement>('.notice-problem'))?.focus();
+		(field ?? problemRef.current)?.focus();
 	}, [problem]);
 
 	useEffect(() => {
@@ -417,7 +418,7 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 			<h2 id={`${formId}-title`}>{editing ? `Change ${start.name}` : 'New automation'}</h2>
 			<div aria-live="polite">
 				{problem && (
-					<Notice as="section" kind="problem" tabIndex={-1}>
+					<Notice as="section" kind="problem" ref={problemRef} tabIndex={-1}>
 						<p>{problem.text}</p>
 					</Notice>
 				)}
