@@ -415,9 +415,10 @@ describe("the Minecraft helper's endpoint", () => {
 			const { app } = setup();
 			for (let i = 0; i < 100; i++) await post(app, 'connect', 'not json');
 
+			// The bare address redirects to /app/ (decision 0038): let through, not refused with a 429.
 			const page = await app.request('/', { headers: { 'cf-connecting-ip': ADDRESS } });
 
-			expect(page.status).toBe(200);
+			expect(page.status).toBe(302);
 		});
 	});
 
