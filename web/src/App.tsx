@@ -5,7 +5,8 @@ import { AutomationsPage } from './AutomationsPage.tsx';
 import { FollowUpsSection } from './FollowUpsSection.tsx';
 import { LodestoneSection } from './LodestoneSection.tsx';
 import { ServerSettingsPage } from './ServerSettingsPage.tsx';
-import { routeOf, type Route } from './routes.ts';
+import { HomePage } from './HomePage.tsx';
+import { HOME_PATH, routeOf, type Route } from './routes.ts';
 import { ServerNav } from './ServerNav.tsx';
 import { Button, ConnectionStatus, PageHeader } from './ui.tsx';
 import type { ServerPages } from './serverNav.ts';
@@ -20,15 +21,7 @@ const STATUS_TEXT: Record<Exclude<BotStatus, 'updated'>, string> = {
 function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefined }) {
 	switch (route.page) {
 		case 'home':
-			return (
-				<>
-					<PageHeader title="Shrimp Fried Rice dashboard" />
-					<p>The dashboard's new pages will be here. Until then, its pages are at the main address.</p>
-					<p>
-						<a href="/">Go to the dashboard</a>
-					</p>
-				</>
-			);
+			return <HomePage {...(fetchFn && { fetchFn })} />;
 		case 'settings':
 			return (
 				<>
@@ -69,7 +62,7 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 				<>
 					<PageHeader title="Page not found" />
 					<p>
-						<a href="/">Go to the dashboard</a>
+						<a href={HOME_PATH}>Go to the dashboard</a>
 					</p>
 				</>
 			);

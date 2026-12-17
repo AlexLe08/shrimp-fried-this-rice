@@ -28,6 +28,7 @@ import {
 import { problemText } from './problemText.ts';
 import { TickQueue, type TickNotice } from './ticks.ts';
 import { Button, ButtonRow, ConnectionStatus, FormOutcome, Hint, Notice, PageHeader, PageSection } from './ui.tsx';
+import { HOME_PATH } from './routes.ts';
 
 /**
  * A moderator's edit of one member's entries (decision 0024): the changes
@@ -216,7 +217,7 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 				<p aria-live="polite">{final ? LIVE_TEXT[status] : 'Loading the collection…'}</p>
 				{final && (
 					<p>
-						<a href="/servers">Go to your servers</a>
+						<a href={HOME_PATH}>Go to your servers</a>
 					</p>
 				)}
 			</>

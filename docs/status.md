@@ -11,8 +11,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
   `/app`'s home page (Login, the server list, Log out) from a new
   `GET /api/servers`, the bare address redirecting to `/app/`, and
-  Hono's home page and `/servers` gone. Bot side committed; the site's
-  page, the links to `/` and `/servers`, and the docs (README, the
+  Hono's home page and `/servers` gone. Bot side and the site's
+  page and its links to `/` and `/servers` committed; the docs (README, the
   runbook's Redirect Rule steps, roadmap) next.
 - Done: P1 is merged (#228 P1a, #229 P1b, #230 P1c, #232 the CSS split
   by layer), every `/app` page on the style system.

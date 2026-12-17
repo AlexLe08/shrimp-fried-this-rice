@@ -593,7 +593,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	});
 
 	// The server's name and which of its pages the viewer may open, for /app's
-	// navigation, as /servers links them: from the guard's own answer, so it
+	// navigation, as the server list links them: from the guard's own answer, so it
 	// costs no Discord call of its own.
 	app.get('/api/servers/:guildId', requires('member'), (c) => {
 		const server = c.get('server');

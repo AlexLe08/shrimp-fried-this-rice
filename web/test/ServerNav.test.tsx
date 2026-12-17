@@ -81,7 +81,7 @@ describe('ServerNav', () => {
 			'My Minecraft accounts': `/servers/${GUILD}/minecraft/accounts`,
 			FFXIV: `/app/servers/${GUILD}/ffxiv`,
 			Collections: `/app/servers/${GUILD}/collections`,
-			'All your servers': '/servers',
+			'All your servers': '/app/',
 		});
 	});
 
