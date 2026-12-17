@@ -12,7 +12,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   on the development hostname): `ui.tsx`'s layout components
   (`ButtonRow`, `FormOutcome`, `LoadProblem`, `StatusLines`,
   `PageHeader`, `Hint`, `ChoiceList`, `VisuallyHidden`,
-  `ConnectionStatus`) on Settings, FFXIV and Automations.
+  `ConnectionStatus`) on Settings, FFXIV and Automations. PR #229,
+  open, based on #228's branch.
   `scripts/check.sh` passes. Only FFXIV looked at, locally with faked
   answers: Settings and Automations (its button rows, the danger
   Delete) not yet in a browser, nor anything on the development
