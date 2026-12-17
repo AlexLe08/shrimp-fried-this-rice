@@ -32,7 +32,7 @@ import { fakeClient, fakeGuild, type FakeGuildPeople } from './fakeGuilds.ts';
 import { fakePairing } from './fakePairing.ts';
 import type { BridgePairing, PairAnswer } from '../../src/minecraft/dashboardPairing.ts';
 import { HelperHub, LEASE_MS, MAX_HELD_MESSAGES } from '../../src/minecraft/helperHub.ts';
-import { testBridge } from '../minecraft/testBridge.ts';
+import { TEST_KEYS, testBridge } from '../minecraft/testBridge.ts';
 import { setRoles } from '../settings/roles.ts';
 
 const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
@@ -204,10 +204,9 @@ describe('servers', () => {
 
 	it('opens a server the user manages, asking Discord once per request', async () => {
 		const guild = shrimp();
-		const response = await serversApp([guild]).request('/servers/g1/minecraft', { headers: signedIn() });
+		const response = await serversApp([guild]).request('/api/servers/g1/minecraft', { headers: signedIn() });
 
 		expect(response.status).toBe(200);
-		expect(await response.text()).toContain('<h1>Shrimp Hall: Minecraft servers</h1>');
 		expect(guild.members.fetch).toHaveBeenCalledTimes(1);
 	});
 
@@ -221,7 +220,7 @@ describe('servers', () => {
 		] as const;
 
 		const responses = await Promise.all(
-			cases.map(([guildId, userId]) => app.request(`/servers/${guildId}/minecraft`, { headers: signedIn(userId) })),
+			cases.map(([guildId, userId]) => app.request(`/servers/${guildId}/minecraft/new`, { headers: signedIn(userId) })),
 		);
 
 		expect(responses.map((response) => response.status)).toEqual([404, 404, 404, 404]);
@@ -353,7 +352,7 @@ describe('GET /api/servers/:guildId/reminders (decision 0038, P3)', () => {
 	});
 });
 
-describe("a server's Minecraft servers", () => {
+describe('GET /api/servers/:guildId/minecraft (decision 0038, P5)', () => {
 	// Each paired after the last, as bridges are listed by when they were paired.
 	let paired = 0;
 	function bridge(serverName: string, guildId = 'g1', chat = 'c1') {
@@ -366,135 +365,155 @@ describe("a server's Minecraft servers", () => {
 		});
 	}
 
-	async function page(
+	interface Answer {
+		max: number;
+		adminRoles: { id: string; name: string }[];
+		bridges: Record<string, unknown>[];
+	}
+
+	async function list(
 		channels: Record<string, string> = { c1: 'mc-chat', c2: 'mc-alerts' },
 		hub?: HelperHub,
-	): Promise<string> {
+	): Promise<Answer> {
 		const app = createApp({
 			auth,
 			client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u1: false }, channels, { ownerId: 'u1' })]),
 			now: () => NOW,
 			...(hub && { helpers: hub }),
 		});
-		const response = await app.request('/servers/g1/minecraft', { headers: signedIn() });
+		const response = await app.request('/api/servers/g1/minecraft', { headers: signedIn() });
 		expect(response.status).toBe(200);
-		return response.text();
+		return (await response.json()) as Answer;
 	}
 
-	it('says none are paired yet', async () => {
-		const text = await page();
-
-		expect(text).toContain('<h1>Shrimp Hall: Minecraft servers</h1>');
-		expect(text).toContain('0 Minecraft servers of 10 paired');
-		expect(text).toContain('No Minecraft servers paired yet.');
+	it('answers the limit and no bridges while none are paired', async () => {
+		expect(await list()).toEqual({ max: 10, adminRoles: [], bridges: [] });
 	});
 
-	it("shows each bridge's name and channels, and whether its chat goes into the game", async () => {
-		bridge('Survival');
+	it("gives each bridge's id, name and channels, and whether its chat goes into the game, and nothing more", async () => {
+		const survival = bridge('Survival');
 		const creative = bridge('Creative');
 		markBridgeAnnounced(creative.id, 'c1');
 
-		const text = await page();
+		const { bridges } = await list();
 
-		expect(text).toContain('2 Minecraft servers of 10 paired');
-		expect(text).toMatch(/<h2>Survival<\/h2>[\s\S]*don&#39;t go into the game yet[\s\S]*<h2>Creative<\/h2>/);
-		expect(text).toContain('Chat in #mc-chat, alerts in #mc-alerts.');
-		expect(text).toMatch(/<h2>Creative<\/h2>[\s\S]*Messages posted in its chat channel go into the game\./);
+		expect(bridges).toEqual([
+			{
+				id: survival.id,
+				serverName: 'Survival',
+				chat: { id: 'c1', name: 'mc-chat' },
+				alerts: { id: 'c2', name: 'mc-alerts' },
+				announced: false,
+				state: null,
+			},
+			{
+				id: creative.id,
+				serverName: 'Creative',
+				chat: { id: 'c1', name: 'mc-chat' },
+				alerts: { id: 'c2', name: 'mc-alerts' },
+				announced: true,
+				state: null,
+			},
+		]);
+	});
+
+	it('gives no webhook, token or key of a bridge', async () => {
+		bridge('Survival');
+
+		const text = JSON.stringify(await list());
+
+		for (const secret of ['wh-chat', 'tok-chat', 'wh-alerts', 'tok-alerts', TEST_KEYS.request.toString('base64')]) {
+			expect(text).not.toContain(secret);
+		}
+		expect(text).not.toContain('"data"');
 	});
 
 	it('counts a relay announced in a channel the chat has since left as not announced', async () => {
 		markBridgeAnnounced(bridge('Survival', 'g1', 'c3').id, 'c1');
 
-		expect(await page()).toContain('don&#39;t go into the game yet');
+		expect((await list()).bridges[0]?.['announced']).toBe(false);
 	});
 
-	it("names a channel the bot can't see by its id", async () => {
+	it("gives a channel the bot can't see with no name, by its id", async () => {
 		bridge('Survival');
 
-		expect(await page({ c2: 'mc-alerts' })).toContain("Chat in a channel the bot can't see (ID c1)");
+		expect((await list({ c2: 'mc-alerts' })).bridges[0]?.['chat']).toEqual({ id: 'c1', name: null });
 	});
 
 	describe("the server's state (decision 0015)", () => {
-		const withHub = (hub: HelperHub) => page(undefined, hub);
+		const stateOf = async (hub: HelperHub) => (await list(undefined, hub)).bridges.map((entry) => entry['state']);
 		function reported(hub: HelperHub, bridgeId: string, up: boolean | null, players: string[] = []) {
 			expect(hub.reportState(bridgeId, hub.connect(bridgeId), { up, players }, NOW)).toBe('kept');
 		}
 
-		it("says it's unknown while no helper is connected", async () => {
+		it('gives none while no helper is connected, or a connected one has not reported', async () => {
+			const hub = new HelperHub(() => NOW);
 			bridge('Survival');
+			hub.connect(bridge('Creative').id);
 
-			expect(await withHub(new HelperHub(() => NOW))).toMatch(
-				/<h2>Survival<\/h2>\s*<p>Its state is unknown: its helper isn&#39;t connected, has only just connected, or is an older version/,
-			);
+			expect(await stateOf(hub)).toEqual([null, null]);
 		});
 
-		it("says it's unknown while a connected helper hasn't reported", async () => {
+		it("gives whether it's up, who is on, and whether chat reaches the game, without when it was reported", async () => {
 			const hub = new HelperHub(() => NOW);
-			hub.connect(bridge('Survival').id);
-
-			expect(await withHub(hub)).toContain('Its state is unknown');
-		});
-
-		it("says the helper hasn't seen the server start or stop yet", async () => {
-			const hub = new HelperHub(() => NOW);
-			reported(hub, bridge('Survival').id, null);
-
-			expect(await withHub(hub)).toContain('Its helper is connected but hasn&#39;t seen the server start or stop yet.');
-		});
-
-		it('says the server is down', async () => {
-			const hub = new HelperHub(() => NOW);
-			reported(hub, bridge('Survival').id, false);
-
-			expect(await withHub(hub)).toContain('<p>The server is down.</p>');
-		});
-
-		it('says the server is up with nobody on, or who is on', async () => {
-			const hub = new HelperHub(() => NOW);
-			reported(hub, bridge('Survival').id, true);
-			reported(hub, bridge('Creative').id, true, ['Alex', 'Sam_2']);
-			reported(hub, bridge('Skyblock').id, true, ['Notch']);
-
-			const text = await withHub(hub);
-
-			expect(text).toMatch(/<h2>Survival<\/h2>\s*<p>The server is up, with nobody on\.<\/p>/);
-			expect(text).toMatch(/<h2>Creative<\/h2>\s*<p>The server is up, with 2 players on: Alex, Sam_2\.<\/p>/);
-			expect(text).toMatch(/<h2>Skyblock<\/h2>\s*<p>The server is up, with 1 player on: Notch\.<\/p>/);
-		});
-
-		it("says when messages from Discord aren't reaching a server that's up (decision 0018)", async () => {
-			const hub = new HelperHub(() => NOW);
-			const id = bridge('Survival').id;
+			reported(hub, bridge('Unsure').id, null);
+			reported(hub, bridge('Down').id, false);
+			reported(hub, bridge('Empty').id, true);
+			const id = bridge('Busy').id;
 			expect(hub.reportState(id, hub.connect(id), { up: true, players: ['Alex'], chat: false }, NOW)).toBe('kept');
 
-			expect(await withHub(hub)).toContain(
-				'<p>The server is up, with 1 player on: Alex. Messages from Discord aren&#39;t reaching the game: its alerts channel says why.</p>',
-			);
+			expect(await stateOf(hub)).toEqual([
+				{ up: null, players: [], chat: null },
+				{ up: false, players: [], chat: null },
+				{ up: true, players: [], chat: null },
+				{ up: true, players: ['Alex'], chat: false },
+			]);
 		});
 
-		it("says it's unknown again once the helper's session lapses", async () => {
+		it("gives none again once the helper's session lapses", async () => {
 			let time = NOW;
 			const hub = new HelperHub(() => time);
 			reported(hub, bridge('Survival').id, true, ['Alex']);
 			time += LEASE_MS + 1;
 
-			const text = await withHub(hub);
-
-			expect(text).toContain('Its state is unknown');
-			expect(text).not.toContain('Alex');
+			expect(await stateOf(hub)).toEqual([null]);
 		});
 	});
 
-	it("shows only this server's bridges, escaping names", async () => {
+	it("gives only this server's bridges, names as they are, for the page to escape", async () => {
 		bridge('<b>Survival</b>');
 		bridge('Theirs', 'g2');
 
-		const text = await page({ c1: '<i>chan</i>', c2: 'mc-alerts' });
+		const { bridges } = await list({ c1: '<i>chan</i>', c2: 'mc-alerts' });
 
-		expect(text).toContain('&lt;b&gt;Survival&lt;/b&gt;');
-		expect(text).toContain('#&lt;i&gt;chan&lt;/i&gt;');
-		expect(text).not.toContain('Theirs');
-		expect(text).not.toMatch(/<b>|<i>/);
+		expect(bridges.map((entry) => entry['serverName'])).toEqual(['<b>Survival</b>']);
+		expect(bridges[0]?.['chat']).toEqual({ id: 'c1', name: '<i>chan</i>' });
+	});
+
+	it('answers 404 in JSON to a member who is not an admin, and 401 signed out', async () => {
+		const app = createApp({
+			auth,
+			client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u1: true, u2: false })]),
+			now: () => NOW,
+		});
+
+		const member = await app.request('/api/servers/g1/minecraft', { headers: signedIn('u2') });
+		const signedOut = await app.request('/api/servers/g1/minecraft');
+
+		expect(member.status).toBe(404);
+		expect(member.headers.get('Content-Type')).toContain('application/json');
+		expect(signedOut.status).toBe(401);
+		expect(await signedOut.json()).toEqual({ error: 'signed-out' });
+	});
+
+	it("serves no Minecraft servers page of its own any more: that is /app's", async () => {
+		const app = createApp({
+			auth,
+			client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u1: true })]),
+			now: () => NOW,
+		});
+
+		expect((await app.request('/servers/g1/minecraft', { headers: signedIn() })).status).toBe(404);
 	});
 });
 
@@ -540,15 +559,6 @@ describe('adding a Minecraft server', () => {
 			});
 		}
 	}
-
-	it("links the form from the Minecraft page, until the server's limit", async () => {
-		const app = addApp();
-		const link = '<a href="/servers/g1/minecraft/new">Add a Minecraft server</a>';
-
-		expect(await (await app.request('/servers/g1/minecraft', { headers: signedIn() })).text()).toContain(link);
-		pairTenBridges();
-		expect(await (await app.request('/servers/g1/minecraft', { headers: signedIn() })).text()).not.toContain(link);
-	});
 
 	it('offers the channels pairing would accept from the member, asked of Discord for them', async () => {
 		const pairing = fakePairing({ choices: both });
@@ -625,9 +635,10 @@ describe('adding a Minecraft server', () => {
 		expect(text).toContain('&quot;url&quot;: &quot;https://dash.example/minecraft/&quot;');
 		expect(text).toContain('<textarea readonly');
 		expect(response.headers.get('cache-control')).toBe('no-store');
-		expect(await (await app.request('/servers/g1/minecraft', { headers: signedIn() })).text()).toContain(
-			'<h2>Survival</h2>',
-		);
+		const list = (await (await app.request('/api/servers/g1/minecraft', { headers: signedIn() })).json()) as {
+			bridges: { serverName: string }[];
+		};
+		expect(list.bridges.map((bridge) => bridge.serverName)).toEqual(['Survival']);
 	});
 
 	it('pairs once for a form sent twice, as by a reload or a double click', async () => {
@@ -841,15 +852,6 @@ describe("regenerating and removing a Minecraft server's config", () => {
 		return token;
 	}
 
-	it('links each bridge’s regenerate and remove pages from the Minecraft page', async () => {
-		const bridge = pairedBridge();
-
-		const text = await (await bridgeApp().request('/servers/g1/minecraft', { headers: signedIn() })).text();
-
-		expect(text).toContain(`<a href="${regeneratePath(bridge.id)}">Regenerate its config</a>`);
-		expect(text).toContain(`<a href="${removePath(bridge.id)}">Remove it</a>`);
-	});
-
 	it('answers 404 for an unknown bridge and for another server’s, though the user manages both', async () => {
 		const theirs = pairedBridge('g2');
 		const pairing = fakePairing();
@@ -1016,6 +1018,7 @@ describe("regenerating and removing a Minecraft server's config", () => {
 			expect(text).toContain('<h1>Shrimp Hall: remove Survival</h1>');
 			expect(text).toContain("This can't be undone");
 			expect(text).toContain(`<form method="post" action="${removePath(bridge.id)}">`);
+			expect(text).toContain('<a href="/app/servers/g1/minecraft">Back to its Minecraft servers</a>');
 		});
 
 		it('removes as the member, ends the helper’s poll, and goes back to the list without it', async () => {
@@ -1027,11 +1030,11 @@ describe("regenerating and removing a Minecraft server's config", () => {
 			const response = await app.request(removePath(bridge.id), post());
 
 			expect(response.status).toBe(303);
-			expect(response.headers.get('location')).toBe('/servers/g1/minecraft');
+			expect(response.headers.get('location')).toBe('/app/servers/g1/minecraft');
 			expect(pairing.remove).toHaveBeenCalledWith({ guildId: 'g1', userId: 'u1', bridgeId: bridge.id });
 			await expect(held).resolves.toEqual({ kind: 'session-ended' });
-			const list = await (await app.request('/servers/g1/minecraft', { headers: signedIn() })).text();
-			expect(list).toContain('No Minecraft servers paired yet.');
+			const list = await (await app.request('/api/servers/g1/minecraft', { headers: signedIn() })).json();
+			expect(list).toMatchObject({ bridges: [] });
 		});
 
 		it('names a webhook Discord kept instead of going back to the list', async () => {
@@ -1114,14 +1117,6 @@ describe("a Minecraft server's settings", () => {
 		method: 'POST',
 		headers: { ...signedIn(userId), origin, 'content-type': 'application/x-www-form-urlencoded' },
 		body: new URLSearchParams(fields).toString(),
-	});
-
-	it('links each bridge’s settings from the Minecraft page', async () => {
-		const bridge = pairedBridge();
-
-		const text = await (await settingsApp().request('/servers/g1/minecraft', { headers: signedIn() })).text();
-
-		expect(text).toContain(`<a href="${settingsPath(bridge.id)}">Change its settings</a>`);
 	});
 
 	it('shows the saved settings in the form, escaped, with the config’s default picture chosen', async () => {
@@ -1214,7 +1209,7 @@ describe("a Minecraft server's settings", () => {
 		);
 
 		expect(response.status).toBe(303);
-		expect(response.headers.get('location')).toBe('/servers/g1/minecraft');
+		expect(response.headers.get('location')).toBe('/app/servers/g1/minecraft');
 		expect(getBridge(bridge.id)).toMatchObject({
 			server_name: 'Creative',
 			prefix: '[DC]',
@@ -1863,35 +1858,33 @@ describe('who may manage Minecraft servers', () => {
 		});
 	}
 
-	const minecraftPageOf = async (app: ReturnType<typeof roleApp>, userId = 'u1') =>
-		(await app.request('/servers/g1/minecraft', { headers: signedIn(userId) })).text();
+	const adminRolesOf = async (app: ReturnType<typeof roleApp>, userId = 'u1') =>
+		(
+			(await (await app.request('/api/servers/g1/minecraft', { headers: signedIn(userId) })).json()) as {
+				adminRoles: unknown;
+			}
+		).adminRoles;
 
-	it('says the owner and Administrators manage them while there is no admin role, linking the server settings', async () => {
-		const text = await minecraftPageOf(roleApp());
-
-		expect(text).toContain("The server's admins manage them: its owner, Administrators.");
-		expect(text).toContain('<a href="/app/servers/g1/settings">Server settings</a>');
+	it('gives no admin roles while there are none: the owner and Administrators manage them', async () => {
+		expect(await adminRolesOf(roleApp())).toEqual([]);
 	});
 
-	it('names the admin roles, escaped, to every admin, linking the server settings', async () => {
+	it('gives the admin roles, names as they are, to every admin', async () => {
 		setRoles('g1', { admin: ['r-mc', 'r-mods'] });
 		const app = roleApp();
+		const roles = [
+			{ id: 'r-mc', name: '<b>Minecraft</b>' },
+			{ id: 'r-mods', name: 'Mods' },
+		];
 
-		const owners = await minecraftPageOf(app);
-		const theirs = await minecraftPageOf(app, 'u2');
-
-		expect(owners).toContain('its owner, Administrators, and members with @&lt;b&gt;Minecraft&lt;/b&gt;, @Mods.');
-		expect(theirs).toContain('its owner, Administrators, and members with @&lt;b&gt;Minecraft&lt;/b&gt;, @Mods.');
-		expect(theirs).toContain('<a href="/app/servers/g1/settings">Server settings</a>');
+		expect(await adminRolesOf(app)).toEqual(roles);
+		expect(await adminRolesOf(app, 'u2')).toEqual(roles);
 	});
 
 	it('leaves out an admin role no longer in the server, which makes nobody an admin', async () => {
-		setRoles('g1', { admin: ['r-gone'] });
+		setRoles('g1', { admin: ['r-gone', 'r-mods'] });
 
-		const text = await minecraftPageOf(roleApp());
-
-		expect(text).toContain("The server's admins manage them: its owner, Administrators.");
-		expect(text).not.toContain('r-gone');
+		expect(await adminRolesOf(roleApp())).toEqual([{ id: 'r-mods', name: 'Mods' }]);
 	});
 
 	it('serves no page of its own for the admin role any more: that is the settings page', async () => {

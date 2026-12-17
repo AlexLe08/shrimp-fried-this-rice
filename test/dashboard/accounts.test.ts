@@ -492,7 +492,7 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 
 		it("allows no images on the bot's own pages", async () => {
 			members['u1'] = true;
-			const response = await setup().app.request('/servers/g1/minecraft', { headers: signedIn() });
+			const response = await setup().app.request('/servers/g1/minecraft/new', { headers: signedIn() });
 
 			expect(response.headers.get('content-security-policy')).toContain("img-src 'none';");
 		});
@@ -518,21 +518,6 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 			for (const file of ['10.png', '3', '3.png.png', '..%2F..%2Fbot.db', '-1.png']) {
 				expect((await app.request(`/pictures/generated/${file}`)).status).toBe(404);
 			}
-		});
-	});
-
-	describe('tabs', () => {
-		const TABS = '<nav aria-label="Minecraft">';
-
-		it("shows a manager the Minecraft page's tabs, linking My Minecraft accounts in /app", async () => {
-			pairedBridge();
-			const { app } = setup('u1');
-
-			const manage = await (await app.request('/servers/g1/minecraft', { headers: signedIn() })).text();
-
-			expect(manage).toContain(TABS);
-			expect(manage).toContain('<li><strong aria-current="page">Minecraft servers</strong></li>');
-			expect(manage).toContain('<li><a href="/app/servers/g1/minecraft/accounts">My Minecraft accounts</a></li>');
 		});
 	});
 

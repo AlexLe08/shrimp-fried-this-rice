@@ -30,7 +30,6 @@ import {
 	bridgeSettingsPage,
 	generatedPicturePath,
 	messagePage,
-	minecraftPage,
 	pairedPage,
 	regeneratePage,
 	regeneratedPage,
@@ -197,7 +196,6 @@ export const ROUTE_ACCESS = {
 	'GET /login': 'public',
 	'GET /auth/callback': 'public',
 	'POST /logout': 'public',
-	'GET /servers/:guildId/minecraft': 'admin',
 	'GET /servers/:guildId/minecraft/new': 'admin',
 	'POST /servers/:guildId/minecraft/new': 'admin',
 	'GET /servers/:guildId/minecraft/bridges/:bridgeId': 'admin',
@@ -227,6 +225,7 @@ export const ROUTE_ACCESS = {
 	'POST /api/servers/:guildId/collections/:collectionId/members/remove': 'moderator',
 	'GET /api/servers/:guildId/collections/:collectionId/events': 'member',
 	'GET /api/servers/:guildId/reminders': 'admin',
+	'GET /api/servers/:guildId/minecraft': 'admin',
 	'GET /api/servers/:guildId/minecraft/accounts': 'member',
 	'POST /api/servers/:guildId/minecraft/accounts/code': 'member',
 	'POST /api/servers/:guildId/minecraft/accounts/unlink': 'member',
@@ -1116,30 +1115,35 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		});
 	});
 
-	app.get('/servers/:guildId/minecraft', requires('admin'), (c) => {
+	// A server's Minecraft bridges (decision 0038, P5), its admins' to see.
+	// Built field by field: a bridge's row also holds its webhooks' URLs and
+	// tokens and the keys derived from its pairing secret, none of which may
+	// leave the bot here. Its id is in the links to its own pages already. The
+	// state is as its helper last reported it, without when (no time beside it:
+	// a join is a report too, so the last one isn't when the server went up).
+	// An admin role the server no longer has makes nobody an admin, so it's left out.
+	app.get('/api/servers/:guildId/minecraft', requires('admin'), (c) => {
 		const server = c.get('server');
-		const channels = guildIn(server.id)?.channels.cache;
-		const channel = (id: string) => ({ id, name: channels?.get(id)?.name ?? null });
-		const bridges = getGuildBridges(server.id).map((bridge) => ({
-			id: bridge.id,
-			serverName: bridge.server_name,
-			chat: channel(bridge.chat_channel_id),
-			alerts: channel(bridge.alerts_channel_id),
-			announced: bridge.announced_channel_id === bridge.chat_channel_id,
-			state: hub.stateOf(bridge.id),
-		}));
-		const roles = guildIn(server.id)?.roles.cache;
-		const adminRoles = getServerSettings(server.id).adminRoleIds.map((id) => ({
-			id,
-			name: roles?.get(id)?.name ?? null,
-		}));
-		return c.html(
-			minecraftPage(server, {
-				bridges,
-				max: MAX_BRIDGES_PER_GUILD,
-				adminRoles,
+		const guild = guildIn(server.id);
+		const channel = (id: string) => ({ id, name: guild?.channels.cache.get(id)?.name ?? null });
+		return c.json({
+			max: MAX_BRIDGES_PER_GUILD,
+			adminRoles: getServerSettings(server.id).adminRoleIds.flatMap((id) => {
+				const name = guild?.roles.cache.get(id)?.name;
+				return name === undefined ? [] : [{ id, name }];
 			}),
-		);
+			bridges: getGuildBridges(server.id).map((bridge) => {
+				const state = hub.stateOf(bridge.id);
+				return {
+					id: bridge.id,
+					serverName: bridge.server_name,
+					chat: channel(bridge.chat_channel_id),
+					alerts: channel(bridge.alerts_channel_id),
+					announced: bridge.announced_channel_id === bridge.chat_channel_id,
+					state: state && { up: state.up, players: state.players, chat: state.chat ?? null },
+				};
+			}),
+		});
 	});
 
 	// Roles that may be chosen: not @everyone (its id is the server's), which
@@ -1515,7 +1519,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 			const updated = updateBridgeSettings(bridge.id, checked.change);
 			if (!updated) return notFound(c);
 			queueSettings(updated);
-			return c.redirect(`/servers/${server.id}/minecraft`, 303);
+			return c.redirect(`/app/servers/${server.id}/minecraft`, 303);
 		},
 	);
 
@@ -1766,7 +1770,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		});
 		if (answer.ok) {
 			hub.end(bridge.id);
-			if (answer.undeletedWebhooks.length === 0) return c.redirect(`/servers/${server.id}/minecraft`, 303);
+			if (answer.undeletedWebhooks.length === 0) return c.redirect(`/app/servers/${server.id}/minecraft`, 303);
 			return c.html(
 				removePage(server, {
 					kind: 'removed',
