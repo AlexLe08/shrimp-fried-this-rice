@@ -130,7 +130,7 @@ describe('the home page', () => {
 
 		const [shrimp, other] = await screen.findAllByRole('listitem');
 		expect(shrimp!.textContent).toBe('Shrimp Hall: My Minecraft accounts · FFXIV · Collections');
-		expect(shrimp!.querySelector('a')!.getAttribute('href')).toBe(`/servers/${GUILD}/minecraft/accounts`);
+		expect(shrimp!.querySelector('a')!.getAttribute('href')).toBe(`/app/servers/${GUILD}/minecraft/accounts`);
 		expect(other!.textContent).toBe('Other Place: Collections');
 		expect(other!.querySelector('a')!.getAttribute('href')).toBe(`/app/servers/${OTHER}/collections`);
 	});

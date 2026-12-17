@@ -27,7 +27,7 @@ const PAGE_KEYS: (keyof ServerPages)[] = [
 
 /**
  * Each of a server's pages, in the order the server list and the navigation
- * give them. The Minecraft pages are still the bot's own (Hono), not /app's,
+ * give them. The Minecraft servers' pages are still the bot's own (Hono), not /app's,
  * so they're plain links to the dashboard until each moves
  * (docs/plans/dashboard-pages-to-app.md).
  */
@@ -40,7 +40,7 @@ export const SERVER_PAGE_LINKS: readonly {
 	{ page: 'minecraft', label: 'Minecraft servers', href: (id) => `/servers/${id}/minecraft` },
 	{ page: 'settings', label: 'Settings', href: (id) => `/app/servers/${id}/settings` },
 	{ page: 'automations', label: 'Automations', href: (id) => `/app/servers/${id}/automations` },
-	{ page: 'minecraftAccounts', label: 'My Minecraft accounts', href: (id) => `/servers/${id}/minecraft/accounts` },
+	{ page: 'minecraftAccounts', label: 'My Minecraft accounts', href: (id) => `/app/servers/${id}/minecraft/accounts` },
 	{ page: 'ffxiv', label: 'FFXIV', href: (id) => `/app/servers/${id}/ffxiv` },
 	{ page: 'collections', label: 'Collections', href: (id) => `/app/servers/${id}/collections` },
 ];

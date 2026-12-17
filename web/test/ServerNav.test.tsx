@@ -78,7 +78,7 @@ describe('ServerNav', () => {
 			Reminders: `/app/servers/${GUILD}/reminders`,
 			'Minecraft servers': `/servers/${GUILD}/minecraft`,
 			Automations: `/app/servers/${GUILD}/automations`,
-			'My Minecraft accounts': `/servers/${GUILD}/minecraft/accounts`,
+			'My Minecraft accounts': `/app/servers/${GUILD}/minecraft/accounts`,
 			FFXIV: `/app/servers/${GUILD}/ffxiv`,
 			Collections: `/app/servers/${GUILD}/collections`,
 			'All your servers': '/app/',
