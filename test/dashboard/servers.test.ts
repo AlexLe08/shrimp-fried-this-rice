@@ -82,7 +82,10 @@ describe('servers', () => {
 	async function serverList(app: ReturnType<typeof serversApp>, userId = 'u1') {
 		const response = await app.request('/api/servers', { headers: signedIn(userId) });
 		expect(response.status).toBe(200);
-		return (await response.json()) as { user: { name: string }; servers: { id: string; name: string; pages: object }[] };
+		return (await response.json()) as {
+			user: { name: string };
+			servers: { id: string; name: string; pages: object }[];
+		};
 	}
 
 	describe('GET /api/servers (decision 0038)', () => {
@@ -195,7 +198,7 @@ describe('servers', () => {
 		});
 	});
 
-	it('serves no server list of its own any more: that is /app\'s home page', async () => {
+	it("serves no server list of its own any more: that is /app's home page", async () => {
 		expect((await serversApp().request('/servers', { headers: signedIn() })).status).toBe(404);
 	});
 

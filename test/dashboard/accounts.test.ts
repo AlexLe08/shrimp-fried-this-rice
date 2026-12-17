@@ -568,9 +568,11 @@ describe('My Minecraft accounts', () => {
 
 	describe('in the server list', () => {
 		const listed = async () =>
-			((await (await setup().app.request('/api/servers', { headers: signedIn() })).json()) as {
-				servers: { id: string; pages: Record<string, boolean> }[];
-			}).servers;
+			(
+				(await (await setup().app.request('/api/servers', { headers: signedIn() })).json()) as {
+					servers: { id: string; pages: Record<string, boolean> }[];
+				}
+			).servers;
 
 		it('lists a server with a Minecraft server to a plain member, with only their accounts', async () => {
 			pairedBridge();
