@@ -81,7 +81,8 @@ the workflow, indexed in its `README.md`.
   15). It logs in to Discord and puts the dashboard on the internet: ask before
   running it.
 - `scripts/cleanup-merged.sh [--apply]`: after a merge, lists (or with
-  `--apply` removes) worktrees and local branches whose PR merged.
+  `--apply` removes) worktrees and local branches whose PR merged,
+  stopping a development hostname running from one first.
 
 ## Architecture rules
 
@@ -306,6 +307,9 @@ the workflow, indexed in its `README.md`.
   merged (an ancestor of `origin/main`, or for a squash merge, no further
   than the head of a PR merged into `main`, asked of GitHub with `gh`). A
   dirty worktree is refused. It skips the worktree it is called from.
+  It stops a development hostname (`scripts/dev-hostname.sh`) running
+  from a worktree it removes, and keeps a worktree anything else still
+  runs from, naming it.
 - Scratch files (probe scripts, logs) go in the worktree's `.logs/`
   (gitignored).
 - Tests: never delete, skip, or loosen a test, or change its expected
