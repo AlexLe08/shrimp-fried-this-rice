@@ -43,6 +43,8 @@ export interface AutomationRouteOptions {
 	freshRights(c: Context<Env>): Promise<ServerRights | null>;
 	/** The member fetched afresh, for their roles and permissions; null if gone or Discord failed. */
 	freshMember(guild: DashboardGuild, userId: string): Promise<DashboardMember | null>;
+	/** Counts a read that fetches the member afresh against the account's Discord checks (decision 0039). */
+	asksDiscord: MiddlewareHandler<Env>;
 	notFound(c: Context): Response | Promise<Response>;
 	/** The body limit of the switch and delete, as the settings' own. */
 	switchLimit: MiddlewareHandler;
@@ -51,8 +53,18 @@ export interface AutomationRouteOptions {
 }
 
 export function registerAutomationRoutes(app: Hono<Env>, options: AutomationRouteOptions): void {
-	const { now, streams, guildIn, requireAdmin, freshRights, freshMember, notFound, switchLimit, seedAutomations } =
-		options;
+	const {
+		now,
+		streams,
+		guildIn,
+		requireAdmin,
+		freshRights,
+		freshMember,
+		asksDiscord,
+		notFound,
+		switchLimit,
+		seedAutomations,
+	} = options;
 
 	const automationIdOf = (c: Context) => {
 		const id = c.req.param('automationId') ?? '';
@@ -121,7 +133,7 @@ export function registerAutomationRoutes(app: Hono<Env>, options: AutomationRout
 		return c.json(automationsPageOf(guild, admin));
 	};
 
-	app.get('/api/servers/:guildId/automations', requireAdmin, async (c) => {
+	app.get('/api/servers/:guildId/automations', requireAdmin, asksDiscord, async (c) => {
 		const server = c.get('server');
 		const guild = guildIn(server.id);
 		// Read before Discord is asked, which may answer after shutdown has

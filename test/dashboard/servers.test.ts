@@ -5,6 +5,7 @@ import { PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
 import { __resetDownMarksForTests, markIfDown } from '../../src/minecraft/downMark.ts';
 import { discordError } from '../mocks.ts';
 import { ROUTE_ACCESS, createApp } from '../../src/dashboard/app.ts';
+import { USER_DISCORD_CHECKS_PER_MINUTE } from '../../src/dashboard/rateLimit.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
@@ -1838,6 +1839,46 @@ describe("a Minecraft server's settings", () => {
 	});
 });
 
+describe('the reads that ask Discord afresh (decision 0039)', () => {
+	const freshReads = [
+		'/api/servers/g1/settings/notices-channel',
+		'/api/servers/g1/automations',
+		'/api/servers/g1/ffxiv/follow-ups',
+		'/api/servers/g1/ffxiv/lodestone',
+		'/servers/g1/minecraft/new',
+	];
+
+	function adminApp() {
+		return createApp({
+			auth,
+			client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u1: false }, { c1: 'general' }, { ownerId: 'u1' })]),
+			now: () => NOW,
+		});
+	}
+
+	it(`count with writes, ${USER_DISCORD_CHECKS_PER_MINUTE} a minute between them, while other reads go on`, async () => {
+		const app = adminApp();
+		for (let i = 0; i < USER_DISCORD_CHECKS_PER_MINUTE; i++) {
+			const path = freshReads[i % freshReads.length]!;
+			expect((await app.request(path, { headers: signedIn() })).status, path).not.toBe(429);
+		}
+
+		for (const path of freshReads) {
+			expect((await app.request(path, { headers: signedIn() })).status, path).toBe(429);
+		}
+		const save = await app.request('/api/servers/g1/settings', {
+			method: 'POST',
+			headers: { ...signedIn(), origin: auth.origin, 'content-type': 'application/json' },
+			body: '{}',
+		});
+		expect(save.status).toBe(429);
+		expect((await app.request('/api/servers/g1/reminders', { headers: signedIn() })).status).toBe(200);
+		expect(await (await app.request('/servers/g1/minecraft/new', { headers: signedIn() })).text()).toContain(
+			'Too many requests from your account',
+		);
+	});
+});
+
 describe('who may manage Minecraft servers', () => {
 	// u1 owns g1; u2 has r-mc. Who the admins are is set on /app's settings page (decision 0025).
 	const serverRoles = { 'r-mods': 'Mods', 'r-mc': '<b>Minecraft</b>', g1: '@everyone' };
@@ -1903,7 +1944,7 @@ describe('route access', () => {
 		createApp({ auth, client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u2: true })]), now: () => NOW });
 	let app = newApp();
 	// A new app a test, so the rate limits count that test's requests alone:
-	// one app for every route ran past the 30 a minute an account may make.
+	// one app for every route ran past what an account may send a minute.
 	beforeEach(() => {
 		app = newApp();
 	});

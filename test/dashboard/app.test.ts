@@ -6,7 +6,7 @@ import { __resetForTests } from '../../src/core/database.ts';
 import { LOGINS_PER_MINUTE } from '../../src/dashboard/loginGate.ts';
 import {
 	USER_READS_PER_MINUTE,
-	USER_WRITES_PER_MINUTE,
+	USER_DISCORD_CHECKS_PER_MINUTE,
 	VISITOR_LOGIN_WINDOW_MS,
 	VISITOR_LOGINS_PER_WINDOW,
 	VISITOR_REQUESTS_PER_MINUTE,
@@ -482,7 +482,7 @@ describe('rate limits', () => {
 		}
 	});
 
-	it(`refuses an account's signed-in writes beyond ${USER_WRITES_PER_MINUTE} a minute, counted apart from its reads`, async () => {
+	it(`refuses an account's signed-in writes beyond ${USER_DISCORD_CHECKS_PER_MINUTE} a minute, counted apart from its reads`, async () => {
 		const app = createApp({ auth, now: () => NOW });
 		const cookie = `__Host-session=${startSession({ id: 'u1', username: 'Alex' }, NOW).token}`;
 		const save = () =>
@@ -491,7 +491,7 @@ describe('rate limits', () => {
 				headers: { Cookie: cookie, origin: auth.origin, 'content-type': 'application/json' },
 				body: '{}',
 			});
-		for (let i = 0; i < USER_WRITES_PER_MINUTE; i++) {
+		for (let i = 0; i < USER_DISCORD_CHECKS_PER_MINUTE; i++) {
 			// No client: the server guard's 404, past the account's count.
 			expect((await save()).status).toBe(404);
 		}
@@ -501,5 +501,21 @@ describe('rate limits', () => {
 		expect(refused.status).toBe(429);
 		expect(await refused.json()).toEqual({ error: 'too-many-requests' });
 		expect((await app.request('/api/servers', { headers: { Cookie: cookie } })).status).toBe(200);
+	});
+
+	it("leaves an account's writes open after more reads than it may write", async () => {
+		const app = createApp({ auth, now: () => NOW });
+		const cookie = `__Host-session=${startSession({ id: 'u1', username: 'Alex' }, NOW).token}`;
+		for (let i = 0; i <= USER_DISCORD_CHECKS_PER_MINUTE; i++) {
+			expect((await app.request('/api/servers', { headers: { Cookie: cookie } })).status).toBe(200);
+		}
+
+		const save = await app.request('/api/servers/g1/settings', {
+			method: 'POST',
+			headers: { Cookie: cookie, origin: auth.origin, 'content-type': 'application/json' },
+			body: '{}',
+		});
+
+		expect(save.status).toBe(404);
 	});
 });

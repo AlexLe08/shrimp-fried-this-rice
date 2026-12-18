@@ -8,9 +8,11 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Updated: 2026-12-17 by claude
 - Issue: none (the owner's report: "Too many requests" after clicking
   through a server's `/app` pages)
-- Branch: `claude/fix-dashboard-read-rate-limit`: the account's limit
-  split into 120 reads and 30 writes a minute, the visitor's raised from
-  60 to 240. Committed; review and PR next.
+- Branch: `claude/fix-dashboard-read-rate-limit`: each account 120
+  reads a minute and 30 of what asks Discord afresh (writes and the
+  `asksDiscord` reads), each address 240 (was 60); decision 0039 drafted,
+  its Why `TODO(Alex)`. The reviewer's first pass asked for the
+  Discord-asking reads' budget and the record, both done; PR next.
 - Done: P5 is merged (#238) and deployed; the owner confirmed the
   Minecraft servers page works.
 - Next: the owner merges this fix; then P6, pairing. Track C's C-later

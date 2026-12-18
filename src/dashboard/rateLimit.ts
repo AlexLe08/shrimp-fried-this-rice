@@ -9,16 +9,18 @@ export const VISITOR_REQUESTS_PER_MINUTE = 240;
 // (decision 0012), so one visitor gets a few, not the whole dashboard's cap.
 export const VISITOR_LOGINS_PER_WINDOW = 5;
 export const VISITOR_LOGIN_WINDOW_MS = 10 * 60_000;
-// Across all of one account's sessions and addresses, for the requests that
-// may ask Discord about its servers, reads and writes counted apart. An /app
-// page loads two to four reads (the navigation's summary and its own data,
-// each a full page load), so clicking through a server's pages sends about
-// 18; 30 in all turned the owner away on the second pass (2026-12-17). Most
-// reads cost Discord nothing more, the member's rights being kept 30 s
-// (access.ts); a write asks Discord afresh (decision 0012), so writes keep
-// the old, lower cap.
+// Across all of one account's sessions and addresses (decision 0039). Every
+// signed-in read counts towards the first: an /app page loads two to four
+// (the navigation's summary and its own data, each link a full page load),
+// so clicking through a server's pages sends about 18, and 30 in all turned
+// the owner away on the second pass (2026-12-17). Most reads cost Discord
+// nothing more, the member's rights being kept 30 s (access.ts). The second
+// counts what asks Discord afresh, each a member fetch in the queue reminders
+// share (decision 0034's denial of service through fresh checks): every
+// write (decision 0012), and the reads that fetch the member for their own
+// permissions (`asksDiscord` in app.ts), so that cap stays where it was.
 export const USER_READS_PER_MINUTE = 120;
-export const USER_WRITES_PER_MINUTE = 30;
+export const USER_DISCORD_CHECKS_PER_MINUTE = 30;
 export const MINUTE_MS = 60_000;
 
 // Bounds memory when many addresses appear at once; past it, new keys share
