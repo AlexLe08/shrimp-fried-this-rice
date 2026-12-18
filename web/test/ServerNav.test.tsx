@@ -76,7 +76,7 @@ describe('ServerNav', () => {
 		);
 		expect(links).toEqual({
 			Reminders: `/app/servers/${GUILD}/reminders`,
-			'Minecraft servers': `/servers/${GUILD}/minecraft`,
+			'Minecraft servers': `/app/servers/${GUILD}/minecraft`,
 			Automations: `/app/servers/${GUILD}/automations`,
 			'My Minecraft accounts': `/app/servers/${GUILD}/minecraft/accounts`,
 			FFXIV: `/app/servers/${GUILD}/ffxiv`,

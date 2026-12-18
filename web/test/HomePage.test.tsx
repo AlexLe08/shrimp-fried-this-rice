@@ -104,7 +104,7 @@ describe('the home page', () => {
 		);
 		expect(links).toEqual({
 			Reminders: `/app/servers/${GUILD}/reminders`,
-			'Minecraft servers': `/servers/${GUILD}/minecraft`,
+			'Minecraft servers': `/app/servers/${GUILD}/minecraft`,
 			Settings: `/app/servers/${GUILD}/settings`,
 			Automations: `/app/servers/${GUILD}/automations`,
 			FFXIV: `/app/servers/${GUILD}/ffxiv`,

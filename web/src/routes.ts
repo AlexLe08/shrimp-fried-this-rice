@@ -2,6 +2,7 @@
 export type Route =
 	| { page: 'home' }
 	| { page: 'reminders'; guildId: string }
+	| { page: 'minecraft'; guildId: string }
 	| { page: 'minecraftAccounts'; guildId: string }
 	| { page: 'settings'; guildId: string }
 	| { page: 'automations'; guildId: string }
@@ -37,6 +38,7 @@ export function routeOf(pathname: string): Route {
 	if (rest.length === 3 && page === 'collection-settings') return { page: 'collections', guildId };
 	if (rest.length === 3 && page === 'collections') return { page: 'collections', guildId };
 	if (rest.length === 3 && page === 'reminders') return { page: 'reminders', guildId };
+	if (rest.length === 3 && page === 'minecraft') return { page: 'minecraft', guildId };
 	if (rest.length === 4 && page === 'minecraft' && rest[3] === 'accounts') {
 		return { page: 'minecraftAccounts', guildId };
 	}

@@ -333,6 +333,17 @@ Hono pages until then).
   development hostname runs each page under its policy.
 - **P5. The Minecraft list**: the bridges, their channels, whether chat
   reaches the game, and each server's state from `HelperHub.stateOf`.
+  Done (2026-12-17): at `/app/servers/<id>/minecraft`, each bridge in a
+  `PageSection` as the reminders are, not a table: each row is sentences
+  (its state, its channels, its chat), which a table's cells would
+  squeeze. The answer gives each state's `up`, `players` and `chat`
+  (null when the helper can't tell), not when it was reported, and only
+  the admin roles the server still has. The page takes a bridge's id
+  only in the bot's shape, as it goes into the links to the bridge's
+  pages. The Hono pages' "Back to its Minecraft servers" links and the
+  settings save's and removal's redirects go to `/app`'s page. The
+  Hono page's tabs go, the navigation linking both pages. Two requests
+  on load (the navigation's summary and the list).
 - **P6. Pairing**, with the one-time token and the config shown once.
 - **P7. A bridge's settings**: name, prefix, colour, default picture,
   the post kinds and the down mark, saved as today

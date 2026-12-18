@@ -5,7 +5,6 @@ import { GENERATED_AVATARS } from '../minecraft/bridge/avatars.ts';
 import { POST_KINDS, type PostKind } from '../minecraft/bridge/settings.ts';
 import type { ChannelChoice } from '../minecraft/dashboardPairing.ts';
 import type { BotPermission, HelperConfig, PairingRefusal } from '../minecraft/pairing.ts';
-import type { ServerState } from '../minecraft/serverState.ts';
 import { MAX_DOWN_NOTICE_GAP_MINUTES, MIN_DOWN_NOTICE_GAP_MINUTES } from '../minecraft/storage.ts';
 
 type Page = HtmlEscapedString | Promise<HtmlEscapedString>;
@@ -25,131 +24,8 @@ function layout(title: string, body: Page): Page {
 		</html>`;
 }
 
-function plural(count: number, unit: string): string {
-	return `${count} ${unit}${count === 1 ? '' : 's'}`;
-}
-
-/** A bridge as the Minecraft page shows it. A channel's `name` is null for one the bot can't see. */
-export interface BridgeView {
-	id: string;
-	serverName: string;
-	chat: { id: string; name: string | null };
-	alerts: { id: string; name: string | null };
-	/** The relay was announced in the chat channel, so its chat goes into the game (decision 0006). */
-	announced: boolean;
-	/** The Minecraft server's state as its helper last reported it, null for unknown (decision 0015). */
-	state: ServerState | null;
-}
-
 function channelText(channel: { id: string; name: string | null }): Page {
 	return channel.name === null ? html`a channel the bot can't see (ID ${channel.id})` : html`#${channel.name}`;
-}
-
-// No time beside it: the helper reports on each change, a join included, so
-// when the last report came isn't when the server went up or down.
-function serverStateText(state: ServerState | null): string {
-	if (state === null) {
-		return "Its state is unknown: its helper isn't connected, has only just connected, or is an older version that doesn't report it (update it to see it here).";
-	}
-	if (state.up === null) return "Its helper is connected but hasn't seen the server start or stop yet.";
-	if (!state.up) return 'The server is down.';
-	const on =
-		state.players.length === 0
-			? 'The server is up, with nobody on.'
-			: `The server is up, with ${plural(state.players.length, 'player')} on: ${state.players.join(', ')}.`;
-	// Its owner has the details, in the alerts channel (decision 0018).
-	return state.chat === false
-		? `${on} Messages from Discord aren't reaching the game: its alerts channel says why.`
-		: on;
-}
-
-function bridgeItem(serverId: string, bridge: BridgeView): Page {
-	const base = `/servers/${serverId}/minecraft/bridges/${bridge.id}`;
-	return html`<li>
-		<h2>${bridge.serverName}</h2>
-		<p>${serverStateText(bridge.state)}</p>
-		<p>Chat in ${channelText(bridge.chat)}, alerts in ${channelText(bridge.alerts)}.</p>
-		<p>
-			${
-				bridge.announced
-					? 'Messages posted in its chat channel go into the game.'
-					: "Messages posted in its chat channel don't go into the game yet: the bot announces it there when the server's helper first connects."
-			}
-		</p>
-		<p>
-			<a href="${base}">Change its settings</a> · <a href="${base}/regenerate">Regenerate its config</a> ·
-			<a href="${base}/remove">Remove it</a>
-		</p>
-	</li>`;
-}
-
-/** An admin role as the page shows it; `name` is null for a role no longer in the server. */
-export interface AdminRoleView {
-	id: string;
-	name: string | null;
-}
-
-// A role deleted while the bot was down stays in the settings until the next
-// save (settings/events/roleDelete.ts), and grants nothing meanwhile.
-function managersText(roles: AdminRoleView[]): Page | string {
-	const held = roles.flatMap((role) => (role.name === null ? [] : [`@${role.name}`]));
-	const who = held.length === 0 ? '' : html`, and members with ${held.join(', ')}`;
-	return html`The server's admins manage them: its owner, Administrators${who}.`;
-}
-
-/** A server's Minecraft bridges, for its admins (decision 0025). */
-/** The server's Minecraft pages, as tabs. */
-export type MinecraftTab = 'manage' | 'accounts';
-
-// Tabs across a server's Minecraft pages, each its own URL (the pages run no
-// scripts). The managers' tab is left out for a member without the right,
-// rather than shown greyed out, as they could never use it (the owner's call);
-// with one tab left there's nothing to switch between, so no bar.
-function minecraftTabs(server: { id: string; admin: boolean }, current: MinecraftTab): Page | string {
-	if (!server.admin) return '';
-	const tabs: [MinecraftTab, string, string][] = [
-		['manage', `/servers/${server.id}/minecraft`, 'Minecraft servers'],
-		['accounts', `/app/servers/${server.id}/minecraft/accounts`, 'My Minecraft accounts'],
-	];
-	return html`<nav aria-label="Minecraft">
-		<ul>
-			${tabs.map(([tab, href, label]) =>
-				tab === current
-					? html`<li><strong aria-current="page">${label}</strong></li>`
-					: html`<li><a href="${href}">${label}</a></li>`,
-			)}
-		</ul>
-	</nav>`;
-}
-
-export function minecraftPage(
-	server: { id: string; name: string; admin: boolean },
-	view: { bridges: BridgeView[]; max: number; adminRoles: AdminRoleView[] },
-): Page {
-	const managers = html`<p>
-		${managersText(view.adminRoles)}
-		<a href="/app/servers/${server.id}/settings">Server settings</a>
-	</p>`;
-	return layout(
-		`${server.name}: Minecraft servers`,
-		html`<h1>${server.name}: Minecraft servers</h1>
-			${minecraftTabs(server, 'manage')}
-			<p>${plural(view.bridges.length, 'Minecraft server')} of ${view.max} paired with this Discord server.</p>
-			${managers}
-			${
-				view.bridges.length === 0
-					? html`<p>No Minecraft servers paired yet.</p>`
-					: html`<ul>
-							${view.bridges.map((bridge) => bridgeItem(server.id, bridge))}
-						</ul>`
-			}
-			${
-				view.bridges.length < view.max
-					? html`<p><a href="/servers/${server.id}/minecraft/new">Add a Minecraft server</a></p>`
-					: ''
-			}
-			<p><a href="/app/">Your servers</a></p>`,
-	);
 }
 
 /** Why a bridge wasn't paired, for the form to say what to fix. */
@@ -218,7 +94,7 @@ function channelOptions(choices: ChannelChoice[], selected: string | undefined):
 /** The form that pairs a Minecraft server, or why it can't. */
 export function addBridgePage(server: { id: string; name: string }, view: AddBridgeView): Page {
 	const title = `${server.name}: add a Minecraft server`;
-	const back = html`<p><a href="/servers/${server.id}/minecraft">Back to its Minecraft servers</a></p>`;
+	const back = html`<p><a href="/app/servers/${server.id}/minecraft">Back to its Minecraft servers</a></p>`;
 	if (view.kind === 'sent') {
 		return layout(
 			title,
@@ -321,7 +197,7 @@ export function pairedPage(
 				Messages posted in the chat channel go into the game once the helper first connects, when the bot announces it
 				there. Consider telling the channel beforehand, and saying so in its topic.
 			</p>
-			<p><a href="/servers/${server.id}/minecraft">Back to its Minecraft servers</a></p>`,
+			<p><a href="/app/servers/${server.id}/minecraft">Back to its Minecraft servers</a></p>`,
 	);
 }
 
@@ -404,7 +280,7 @@ export type RegenerateView =
 
 /** Asks before regenerating a bridge's config, which stops its helper until the new one is in place. */
 export function regeneratePage(server: { id: string; name: string }, view: RegenerateView): Page {
-	const back = html`<p><a href="/servers/${server.id}/minecraft">Back to its Minecraft servers</a></p>`;
+	const back = html`<p><a href="/app/servers/${server.id}/minecraft">Back to its Minecraft servers</a></p>`;
 	if (view.kind === 'sent') {
 		const title = `${server.name}: regenerate a config`;
 		return layout(
@@ -460,7 +336,7 @@ export function regeneratedPage(
 				then restart <code>mcbridge</code>.
 			</p>
 			${configBox(view.config)}
-			<p><a href="/servers/${server.id}/minecraft">Back to its Minecraft servers</a></p>`,
+			<p><a href="/app/servers/${server.id}/minecraft">Back to its Minecraft servers</a></p>`,
 	);
 }
 
@@ -793,7 +669,7 @@ export function bridgeSettingsPage(server: { id: string; name: string }, view: B
 						</table>`
 					: html`<p>No one has linked a player yet.</p>`
 			}
-			<p><a href="/servers/${server.id}/minecraft">Back to its Minecraft servers</a></p>`,
+			<p><a href="/app/servers/${server.id}/minecraft">Back to its Minecraft servers</a></p>`,
 	);
 }
 
@@ -804,7 +680,7 @@ export type RemoveView =
 
 /** Asks before removing a bridge, or says what Discord left behind. */
 export function removePage(server: { id: string; name: string }, view: RemoveView): Page {
-	const back = html`<p><a href="/servers/${server.id}/minecraft">Back to its Minecraft servers</a></p>`;
+	const back = html`<p><a href="/app/servers/${server.id}/minecraft">Back to its Minecraft servers</a></p>`;
 	if (view.kind === 'removed') {
 		const title = `${server.name}: ${view.serverName} removed`;
 		return layout(
