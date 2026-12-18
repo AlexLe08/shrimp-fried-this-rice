@@ -11,7 +11,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Branch: `claude/fix-dashboard-read-rate-limit`: each account 120
   reads a minute and 30 of what asks Discord afresh (writes and the
   `asksDiscord` reads), each address 240 (was 60); decision 0039 drafted,
-  its Why `TODO(Alex)`; 0020, 0034 and 0038 marked superseded in part.
+  its Why written by the owner; 0020, 0034 and 0038 marked superseded in
+  part.
   The reviewer's two passes asked for the Discord-asking reads' budget
   (seven reads, the automations' and Lodestone streams' openings
   included), the record and the marks, all done; PR open. Then, at the

@@ -69,7 +69,7 @@ supersedes the rate-limit figures in 0034's threat model and 0038's
 Consequences, 0020's note that writes might get an allowance of their
 own, and 0020's leaving those two streams' openings uncounted.
 
-**Why:** TODO(Alex)
+**Why:** Raising the one limit would also have raised the calls the bot makes to Discord, which the 30-a-minute cap protects. The seven marked routes and their test are acceptable at this time for this number of pages. And with one of my servers having up to 2000 members, it's important to me to put more attention on these calls.
 
 ## Threat model
 
