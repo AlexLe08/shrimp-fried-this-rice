@@ -12,8 +12,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `/app/servers/<id>/minecraft/new`: the bot's JSON routes (a one-time
   token, the config only in the POST's answer), the React page
   (`web/src/PairingPage.tsx`, `pairing.ts`, `CopyText` in `ui.tsx`), the
-  Minecraft list's link, README, roadmap and plan. Next: the reviewer,
-  then the PR; the owner tries it on the development hostname.
+  Minecraft list's link, README, roadmap and plan. Reviewed (doc
+  findings fixed); PR #240 open. Next: the owner tries it on the
+  development hostname and merges.
 - Done: the dashboard's reads fix (#239) is merged.
 - Next: after P6, P7 (a bridge's settings). Track C's C-later
   (an event cover image, the Create event form pre-filled) is still
