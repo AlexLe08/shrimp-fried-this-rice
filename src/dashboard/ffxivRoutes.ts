@@ -53,6 +53,8 @@ export interface FfxivRouteOptions {
 	freshRights(c: Context<Env>): Promise<ServerRights | null>;
 	/** The member fetched afresh, for their roles and permissions; null if gone or Discord failed. */
 	freshMember(guild: DashboardGuild, userId: string): Promise<DashboardMember | null>;
+	/** Counts a read that fetches the member afresh against the account's Discord checks (decision 0039). */
+	asksDiscord: MiddlewareHandler<Env>;
 	notFound(c: Context): Response | Promise<Response>;
 	/** The settings' own body limit. */
 	settingsLimit: MiddlewareHandler;
@@ -61,13 +63,13 @@ export interface FfxivRouteOptions {
 }
 
 export function registerFfxivRoutes(app: Hono<Env>, options: FfxivRouteOptions): void {
-	const { guildIn, requireModerator, freshRights, freshMember, notFound, settingsLimit } = options;
+	const { guildIn, requireModerator, freshRights, freshMember, asksDiscord, notFound, settingsLimit } = options;
 
 	// Which channels and roles the moderator may choose depends on their own
 	// permissions, which the 30 s answer doesn't hold, so they're fetched
 	// afresh, as for the notices channel; asked on its own, so the page's
 	// other sections don't wait on Discord.
-	app.get('/api/servers/:guildId/ffxiv/follow-ups', requireModerator, async (c) => {
+	app.get('/api/servers/:guildId/ffxiv/follow-ups', requireModerator, asksDiscord, async (c) => {
 		const server = c.get('server');
 		const guild = guildIn(server.id);
 		// Read before Discord is asked, which may answer after shutdown has
@@ -107,8 +109,18 @@ export function registerFfxivRoutes(app: Hono<Env>, options: FfxivRouteOptions):
 const TEST_POSTS_PER_MINUTE = 1;
 
 function registerLodestoneRoutes(app: Hono<Env>, options: FfxivRouteOptions): void {
-	const { now, streams, guildIn, requireAdmin, requireModerator, freshRights, freshMember, notFound, settingsLimit } =
-		options;
+	const {
+		now,
+		streams,
+		guildIn,
+		requireAdmin,
+		requireModerator,
+		freshRights,
+		freshMember,
+		asksDiscord,
+		notFound,
+		settingsLimit,
+	} = options;
 	const testPosts = createRateLimiter(TEST_POSTS_PER_MINUTE, MINUTE_MS, now);
 
 	const pageOf = (guild: DashboardGuild, viewer: DashboardMember, canEdit: boolean) =>
@@ -129,7 +141,7 @@ function registerLodestoneRoutes(app: Hono<Env>, options: FfxivRouteOptions): vo
 		return guild && admin ? { guild, admin } : null;
 	};
 
-	app.get('/api/servers/:guildId/ffxiv/lodestone', requireModerator, async (c) => {
+	app.get('/api/servers/:guildId/ffxiv/lodestone', requireModerator, asksDiscord, async (c) => {
 		const server = c.get('server');
 		const guild = guildIn(server.id);
 		// Read before Discord is asked, which may answer after shutdown has
@@ -147,7 +159,7 @@ function registerLodestoneRoutes(app: Hono<Env>, options: FfxivRouteOptions): vo
 	// another admin's change, shows without a reload. The viewer is fetched as
 	// the stream opens and at each minute's recheck, which also catches a
 	// channel or role changed in Discord, which the topic doesn't hear of.
-	app.get('/api/servers/:guildId/ffxiv/lodestone/events', requireModerator, async (c) => {
+	app.get('/api/servers/:guildId/ffxiv/lodestone/events', requireModerator, asksDiscord, async (c) => {
 		const server = c.get('server');
 		const guild = guildIn(server.id);
 		const token = getCookie(c, SESSION_COOKIE, 'host');

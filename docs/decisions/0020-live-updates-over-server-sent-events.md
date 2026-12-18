@@ -1,6 +1,6 @@
 # 0020: The dashboard's pages get live updates from the bot over server-sent events
 
-Status: Accepted · 2026-12-04
+Status: Accepted · 2026-12-04; superseded in part by [0039](0039-account-reads-counted-apart-from-discord-checks.md) (the dashboard's rate-limit figures)
 
 ## Context
 

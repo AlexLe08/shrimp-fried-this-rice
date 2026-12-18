@@ -5,7 +5,8 @@ import { sessionFromToken, startSession } from '../../src/dashboard/sessions.ts'
 import { __resetForTests } from '../../src/core/database.ts';
 import { LOGINS_PER_MINUTE } from '../../src/dashboard/loginGate.ts';
 import {
-	USER_REQUESTS_PER_MINUTE,
+	USER_READS_PER_MINUTE,
+	USER_DISCORD_CHECKS_PER_MINUTE,
 	VISITOR_LOGIN_WINDOW_MS,
 	VISITOR_LOGINS_PER_WINDOW,
 	VISITOR_REQUESTS_PER_MINUTE,
@@ -428,10 +429,10 @@ describe('rate limits', () => {
 		expect((await callback('203.0.113.7')).status).toBe(302);
 	});
 
-	it(`refuses an account's signed-in requests beyond ${USER_REQUESTS_PER_MINUTE} a minute, whatever session or address`, async () => {
+	it(`refuses an account's signed-in reads beyond ${USER_READS_PER_MINUTE} a minute, whatever session or address`, async () => {
 		const app = createApp({ auth, now: () => NOW });
 		const session = () => `__Host-session=${startSession({ id: 'u1', username: 'Alex' }, NOW).token}`;
-		for (let i = 0; i < USER_REQUESTS_PER_MINUTE; i++) {
+		for (let i = 0; i < USER_READS_PER_MINUTE; i++) {
 			const response = await app.request('/api/servers', {
 				headers: { Cookie: session(), ...visitor(`198.51.100.${i}`) },
 			});
@@ -449,5 +450,72 @@ describe('rate limits', () => {
 		expect(await page.text()).toContain('Too many requests from your account');
 		const otherUser = `__Host-session=${startSession({ id: 'u2', username: 'Sam' }, NOW).token}`;
 		expect((await app.request('/api/servers', { headers: { Cookie: otherUser } })).status).toBe(200);
+	});
+
+	it(`loads the pages of clicking through a server's pages twice in a minute`, async () => {
+		const app = createApp({ auth, now: () => NOW });
+		const cookie = `__Host-session=${startSession({ id: 'u1', username: 'Alex' }, NOW).token}`;
+		// Reminders, Minecraft servers, Settings, Automations, My Minecraft accounts, FFXIV, Collections: each its summary and data.
+		const pass = [
+			'',
+			'reminders',
+			'',
+			'minecraft',
+			'',
+			'settings',
+			'settings/notices-channel',
+			'settings/command-access',
+			'',
+			'automations',
+			'',
+			'minecraft/accounts',
+			'',
+			'ffxiv/follow-ups',
+			'ffxiv/lodestone',
+			'',
+			'collections',
+		];
+
+		for (const path of [...pass, ...pass]) {
+			const response = await app.request(`/api/servers/g1${path && `/${path}`}`, { headers: { Cookie: cookie } });
+			expect(response.status, path).not.toBe(429);
+		}
+	});
+
+	it(`refuses an account's signed-in writes beyond ${USER_DISCORD_CHECKS_PER_MINUTE} a minute, counted apart from its reads`, async () => {
+		const app = createApp({ auth, now: () => NOW });
+		const cookie = `__Host-session=${startSession({ id: 'u1', username: 'Alex' }, NOW).token}`;
+		const save = () =>
+			app.request('/api/servers/g1/settings', {
+				method: 'POST',
+				headers: { Cookie: cookie, origin: auth.origin, 'content-type': 'application/json' },
+				body: '{}',
+			});
+		for (let i = 0; i < USER_DISCORD_CHECKS_PER_MINUTE; i++) {
+			// No client: the server guard's 404, past the account's count.
+			expect((await save()).status).toBe(404);
+		}
+
+		const refused = await save();
+
+		expect(refused.status).toBe(429);
+		expect(await refused.json()).toEqual({ error: 'too-many-requests' });
+		expect((await app.request('/api/servers', { headers: { Cookie: cookie } })).status).toBe(200);
+	});
+
+	it("leaves an account's writes open after more reads than it may write", async () => {
+		const app = createApp({ auth, now: () => NOW });
+		const cookie = `__Host-session=${startSession({ id: 'u1', username: 'Alex' }, NOW).token}`;
+		for (let i = 0; i <= USER_DISCORD_CHECKS_PER_MINUTE; i++) {
+			expect((await app.request('/api/servers', { headers: { Cookie: cookie } })).status).toBe(200);
+		}
+
+		const save = await app.request('/api/servers/g1/settings', {
+			method: 'POST',
+			headers: { Cookie: cookie, origin: auth.origin, 'content-type': 'application/json' },
+			body: '{}',
+		});
+
+		expect(save.status).toBe(404);
 	});
 });

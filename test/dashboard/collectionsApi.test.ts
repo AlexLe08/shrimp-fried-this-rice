@@ -13,7 +13,7 @@ import {
 	readNewItem,
 } from '../../src/dashboard/collectionsApi.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
-import { USER_REQUESTS_PER_MINUTE } from '../../src/dashboard/rateLimit.ts';
+import { USER_READS_PER_MINUTE } from '../../src/dashboard/rateLimit.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import {
 	MAX_ITEMS_PER_COLLECTION,
@@ -662,7 +662,7 @@ describe('/api/ rate limit', () => {
 	it("answers the account's limit in JSON, with Retry-After", async () => {
 		const app = collectionsApp();
 		const request = () => app.request('/api/servers/g1/collections', { headers: signedIn('id-plain-2222') });
-		for (let i = 0; i < USER_REQUESTS_PER_MINUTE; i++) expect((await request()).status).toBe(200);
+		for (let i = 0; i < USER_READS_PER_MINUTE; i++) expect((await request()).status).toBe(200);
 
 		const response = await request();
 

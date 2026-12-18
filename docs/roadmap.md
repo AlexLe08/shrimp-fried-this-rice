@@ -2252,6 +2252,15 @@ Later item), not a follow-up.
   until P6 to P9, which now link back to `/app`'s. Hono's page is gone,
   with no redirect; the server list and the navigation link the new
   page.
+- **The dashboard's reads counted apart from its writes** (2026-12-17,
+  a fix after P5): clicking through a server's `/app` pages twice in a
+  minute turned the owner away with "Too many requests", as each page
+  loads two to four reads against the account's 30 requests a minute.
+  An account now gets 120 reads a minute, and 30 of what asks Discord
+  afresh (writes, and the seven reads that fetch the member, marked
+  `asksDiscord`), so that cap stays where decision 0034 put it; each
+  visitor gets 240 requests (was 60), above one account's (decision
+  0039).
 
 ## Next up
 
@@ -2452,6 +2461,13 @@ them ahead of items 6 and 7.
   at once or isn't a collection's, so each needs its own answer: a
   notice per member, one notice naming them, or none (noticed
   2026-12-06, from the owner's Why for 0023).
+
+- Client-side navigation in `/app`: moving between a server's pages
+  swaps the page in place and keeps the navigation's summary, so one
+  pass down a server's pages costs about 11 requests rather than 18 and
+  each page appears faster (decision 0039's options, 2026-12-18; after
+  the dashboard-to-`/app` plan's P10, as it changes how every page is
+  reached). No change on the bot.
 
 New tooling waits for a real bug or real friction (CLAUDE.md), and a
 runtime dependency is the owner's decision.

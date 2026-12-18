@@ -5,6 +5,7 @@ import { PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
 import { __resetDownMarksForTests, markIfDown } from '../../src/minecraft/downMark.ts';
 import { discordError } from '../mocks.ts';
 import { ROUTE_ACCESS, createApp } from '../../src/dashboard/app.ts';
+import { USER_DISCORD_CHECKS_PER_MINUTE } from '../../src/dashboard/rateLimit.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
@@ -30,7 +31,7 @@ import { addItem, createCollection, joinCollection } from '../../src/collections
 import { setNewsGeneral } from '../../src/ffxiv/lodestone/storage.ts';
 import { fakeClient, fakeGuild, type FakeGuildPeople } from './fakeGuilds.ts';
 import { fakePairing } from './fakePairing.ts';
-import type { BridgePairing, PairAnswer } from '../../src/minecraft/dashboardPairing.ts';
+import { bridgePairing, type BridgePairing, type PairAnswer } from '../../src/minecraft/dashboardPairing.ts';
 import { HelperHub, LEASE_MS, MAX_HELD_MESSAGES } from '../../src/minecraft/helperHub.ts';
 import { TEST_KEYS, testBridge } from '../minecraft/testBridge.ts';
 import { setRoles } from '../settings/roles.ts';
@@ -1838,6 +1839,89 @@ describe("a Minecraft server's settings", () => {
 	});
 });
 
+describe('the reads that ask Discord afresh (decision 0039)', () => {
+	const freshReads = [
+		'/api/servers/g1/settings/notices-channel',
+		'/api/servers/g1/automations',
+		'/api/servers/g1/ffxiv/follow-ups',
+		'/api/servers/g1/ffxiv/lodestone',
+		'/servers/g1/minecraft/new',
+	];
+	const freshStreams = ['/api/servers/g1/automations/events', '/api/servers/g1/ffxiv/lodestone/events'];
+
+	function adminApp() {
+		return createApp({
+			auth,
+			client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u1: false }, { c1: 'general' }, { ownerId: 'u1' })]),
+			now: () => NOW,
+		});
+	}
+
+	it(`count with writes, ${USER_DISCORD_CHECKS_PER_MINUTE} a minute between them, while other reads go on`, async () => {
+		const app = adminApp();
+		for (let i = 0; i < USER_DISCORD_CHECKS_PER_MINUTE; i++) {
+			const path = freshReads[i % freshReads.length]!;
+			expect((await app.request(path, { headers: signedIn() })).status, path).not.toBe(429);
+		}
+
+		// The two live streams that fetch the member as they open, which 0020 left out of the account's count.
+		for (const path of [...freshReads, ...freshStreams]) {
+			const response = await app.request(path, { headers: signedIn() });
+			await response.body?.cancel();
+			expect(response.status, path).toBe(429);
+		}
+		const save = await app.request('/api/servers/g1/settings', {
+			method: 'POST',
+			headers: { ...signedIn(), origin: auth.origin, 'content-type': 'application/json' },
+			body: '{}',
+		});
+		expect(save.status).toBe(429);
+		expect((await app.request('/api/servers/g1/reminders', { headers: signedIn() })).status).toBe(200);
+		expect(await (await app.request('/servers/g1/minecraft/new', { headers: signedIn() })).text()).toContain(
+			'Too many requests from your account',
+		);
+	});
+
+	// Every GET route a member could load, asked as the server's owner with
+	// every kind of thing it names in place: those that fetch the member from
+	// Discord beyond the guard's 30 s answer must be the marked ones, so a new
+	// route that fetches afresh without asksDiscord fails here, not in review.
+	it('are exactly the GET routes that fetch the member beyond the guard', async () => {
+		const guild = fakeGuild('g1', 'Shrimp Hall', { u1: false }, { c1: 'general' }, { ownerId: 'u1' });
+		const client = fakeClient([guild]);
+		const app = createApp({
+			auth,
+			client,
+			now: () => NOW,
+			pairing: bridgePairing(client as never, { notify: vi.fn() }),
+		});
+		const bridge = testBridge({ now: NOW });
+		const collection = createCollection('g1', 'FF14 Mounts', NOW);
+		if (!collection.ok) throw new Error(collection.error);
+		const fresh = () =>
+			guild.members.fetch.mock.calls.filter(([options]) => (options as { force?: boolean })?.force === true).length;
+		// The guard's own fetch, kept 30 s, so each route's fetches below are its own.
+		expect((await app.request('/api/servers/g1', { headers: signedIn() })).status).toBe(200);
+
+		const asking: string[] = [];
+		for (const route of Object.keys(ROUTE_ACCESS)) {
+			const [method, path] = route.split(' ') as [string, string];
+			if (method !== 'GET' || !path.includes(':guildId')) continue;
+			const filled = path
+				.replace(':guildId', 'g1')
+				.replace(':bridgeId', bridge.id)
+				.replace(':collectionId', String(collection.value.id));
+			const before = fresh();
+			const response = await app.request(filled, { headers: signedIn() });
+			await response.body?.cancel();
+			expect(response.status, filled).not.toBe(429);
+			if (fresh() > before) asking.push(filled);
+		}
+
+		expect(asking.sort()).toEqual([...freshReads, ...freshStreams].sort());
+	});
+});
+
 describe('who may manage Minecraft servers', () => {
 	// u1 owns g1; u2 has r-mc. Who the admins are is set on /app's settings page (decision 0025).
 	const serverRoles = { 'r-mods': 'Mods', 'r-mc': '<b>Minecraft</b>', g1: '@everyone' };
@@ -1903,7 +1987,7 @@ describe('route access', () => {
 		createApp({ auth, client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u2: true })]), now: () => NOW });
 	let app = newApp();
 	// A new app a test, so the rate limits count that test's requests alone:
-	// one app for every route ran past the 30 a minute an account may make.
+	// one app for every route ran past what an account may send a minute.
 	beforeEach(() => {
 		app = newApp();
 	});

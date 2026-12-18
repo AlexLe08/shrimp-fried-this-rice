@@ -1,6 +1,6 @@
 # 0038: The dashboard's remaining pages and its bare address move to `/app`, tried first on a development hostname
 
-Status: Accepted · 2026-12-16
+Status: Accepted · 2026-12-16; superseded in part by [0039](0039-account-reads-counted-apart-from-discord-checks.md) (the dashboard's rate-limit figures)
 
 ## Context
 
