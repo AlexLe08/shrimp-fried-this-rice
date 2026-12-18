@@ -40,7 +40,18 @@ Options weighed:
 | Fold each page's reads together | Fewer requests per page (Settings to two, say) | Moves the point where clicking is refused rather than removing it; every page's route and client change |
 | Raise the one per-account cap | Clicking works | Raises what asks Discord afresh with it, the threat 0034 caps at 30 |
 | Count reads and writes apart | Reads 120, writes 30 | Leaves the seven reads that fetch the member under the read cap, quadrupling their Discord calls |
-| **Count reads apart from what asks Discord** | Every read counts towards 120; every write, and each of the seven reads, also towards 30 | A route that fetches afresh has to say so (`asksDiscord`) |
+| **Count reads apart from what asks Discord** | Every read counts towards 120; every write, and each of the seven reads, also towards 30 | A route that fetches afresh has to say so (`asksDiscord`), which a test checks |
+
+Considered after the first draft (the owner asked what else there was,
+2026-12-18), and left for later:
+
+| Option | What it does | Why not now |
+|---|---|---|
+| Client-side navigation in `/app` | Moving between a server's pages swaps the page in place, keeping the navigation's summary: one pass down the list from about 18 requests to about 11, and faster pages | Fixes the cause rather than the cap, with nothing changed on the bot, but a feature of its own (routing in `App.tsx`, the browser's history); on its own a quick third pass would still be refused, so it goes with this decision, not instead of it. On the roadmap's Later list |
+| Counting at the Discord call | The budget is taken inside the fresh-fetch helpers (`freshMember`, `channelChoices`), not by a route's middleware: only real calls count, and there's no mark to forget | Refuses halfway through a handler, and the counter has to reach four modules; the mark and its test do the same job for now |
+| A token bucket for each limit | A steady refill instead of a window that resets each minute, so a short burst isn't refused at second 50 when it would be at second 5 | Changes how every limit in `rateLimit.ts` behaves, not just this one; worth weighing if limits bite again |
+| A few seconds' cache of the member for the seven reads | Reloading one of those pages within the cache costs Discord nothing (writes still ask afresh) | Its counted requests stay the same, so it wouldn't have prevented the owner's 429; it only saves Discord calls, which the 30 already bounds, at the price of a channel or role picker up to that old, against 0012's "fresh" |
+| Caching the navigation's summary in the browser | No summary request after the first page | Every bot answer is `no-store` because it names the signed-in user; ruled out |
 
 ## Decision
 
@@ -64,7 +75,7 @@ own, and 0020's leaving those two streams' openings uncounted.
 
 | Threat | Mitigation | Residual risk |
 |---|---|---|
-| Denial of service through fresh checks (0034's row) | Every write and every `asksDiscord` read counts towards 30 a minute per account; a test refuses each of the seven reads past that | A read that fetches afresh and isn't marked counts only towards 120; a review checks a new route that calls `freshMember` or `channelChoices` |
+| Denial of service through fresh checks (0034's row) | Every write and every `asksDiscord` read counts towards 30 a minute per account; a test refuses each of the seven reads past that | A test loads every `GET` route under a server, with a bridge and a collection in place, and fails if one fetches the member beyond the guard's 30 s answer without being one of the marked seven; a fetch only some other state reaches would still slip past it |
 | Denial of service through cached reads | 120 a minute per account, 240 per address; each answered from the 30 s rights and the database | Four times the database reads an account could cause before; small next to SQLite's speed, still one process |
 | Many accounts behind one address | 240 a minute per address, before any account is looked up | One address with two busy accounts can use all of it; a third is turned away for the minute |
 
@@ -73,8 +84,9 @@ own, and 0020's leaving those two streams' openings uncounted.
 - Clicking through a server's pages several times a minute works: two
   passes are about 36 reads and 8 Discord checks.
 - A route that fetches the member afresh on a read has to add
-  `asksDiscord`; one that forgets it is counted as a cached read. The
-  test in `test/dashboard/servers.test.ts` names the seven there are.
+  `asksDiscord`. `test/dashboard/servers.test.ts` names the seven there
+  are, refuses each past the 30, and fails when any other `GET` route
+  fetches the member, so a new one can't be left out unnoticed.
 - `asksDiscord` runs before the handler, so a load that ends up not
   asking Discord (the pairing form with pairing off or at the bridge
   limit, the Lodestone section a moderator may not see) still counts:

@@ -14,7 +14,10 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   its Why `TODO(Alex)`; 0020, 0034 and 0038 marked superseded in part.
   The reviewer's two passes asked for the Discord-asking reads' budget
   (seven reads, the automations' and Lodestone streams' openings
-  included), the record and the marks, all done; PR open.
+  included), the record and the marks, all done; PR open. Then, at the
+  owner's ask (2026-12-18): a test that every GET route fetching the
+  member is one of the marked seven, 0039's other options, and
+  client-side navigation on the Later list.
 - Done: P5 is merged (#238) and deployed; the owner confirmed the
   Minecraft servers page works.
 - Next: the owner merges this fix; then P6, pairing. Track C's C-later

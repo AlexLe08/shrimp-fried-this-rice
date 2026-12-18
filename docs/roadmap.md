@@ -2462,6 +2462,13 @@ them ahead of items 6 and 7.
   notice per member, one notice naming them, or none (noticed
   2026-12-06, from the owner's Why for 0023).
 
+- Client-side navigation in `/app`: moving between a server's pages
+  swaps the page in place and keeps the navigation's summary, so one
+  pass down a server's pages costs about 11 requests rather than 18 and
+  each page appears faster (decision 0039's options, 2026-12-18; after
+  the dashboard-to-`/app` plan's P10, as it changes how every page is
+  reached). No change on the bot.
+
 New tooling waits for a real bug or real friction (CLAUDE.md), and a
 runtime dependency is the owner's decision.
 
