@@ -27,15 +27,12 @@ import {
 	visitorKey,
 } from './rateLimit.ts';
 import {
-	addBridgePage,
 	bridgeSettingsPage,
 	generatedPicturePath,
 	messagePage,
-	pairedPage,
 	regeneratePage,
 	regeneratedPage,
 	removePage,
-	type AddBridgeProblem,
 	type BridgeSettingsView,
 	type RegenerateProblem,
 	type RoleChoice,
@@ -197,8 +194,6 @@ export const ROUTE_ACCESS = {
 	'GET /login': 'public',
 	'GET /auth/callback': 'public',
 	'POST /logout': 'public',
-	'GET /servers/:guildId/minecraft/new': 'admin',
-	'POST /servers/:guildId/minecraft/new': 'admin',
 	'GET /servers/:guildId/minecraft/bridges/:bridgeId': 'admin',
 	'POST /servers/:guildId/minecraft/bridges/:bridgeId': 'admin',
 	'POST /servers/:guildId/minecraft/bridges/:bridgeId/pictures': 'admin',
@@ -227,6 +222,8 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/collections/:collectionId/events': 'member',
 	'GET /api/servers/:guildId/reminders': 'admin',
 	'GET /api/servers/:guildId/minecraft': 'admin',
+	'GET /api/servers/:guildId/minecraft/new': 'admin',
+	'POST /api/servers/:guildId/minecraft/new': 'admin',
 	'GET /api/servers/:guildId/minecraft/accounts': 'member',
 	'POST /api/servers/:guildId/minecraft/accounts/code': 'member',
 	'POST /api/servers/:guildId/minecraft/accounts/unlink': 'member',
@@ -362,6 +359,8 @@ const entriesLimit = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ er
 const settingsLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
 // My Minecraft accounts' writes: a bridge's id, a name of 16 letters and a picture's.
 const accountsLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+// Pairing: a token, two channel ids and a name of at most 80 characters.
+const pairingLimit = bodyLimit({ maxSize: 2048, onError: (c) => c.json({ error: 'too-large' }, 413) });
 // The server's settings: a flag and at most 10 role ids a tier, of 20 digits.
 const roleSettingsLimit = bodyLimit({ maxSize: 2048, onError: (c) => c.json({ error: 'too-large' }, 413) });
 
@@ -1332,72 +1331,81 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	const atLimit = (guildId: string) => getGuildBridges(guildId).length >= MAX_BRIDGES_PER_GUILD;
 	const pairForm = (guildId: string, userId: string) => `pair:${guildId}:${userId}`;
 
-	app.get('/servers/:guildId/minecraft/new', requires('admin'), asksDiscord, async (c) => {
+	// Pairing a Minecraft server from /app (decision 0038, P6). The secret is
+	// only in the POST's answer, so the GET issues a one-time token the POST
+	// uses up before anything changes (item 7): a second send of the same
+	// form, a double click or a retry after a lost answer, can't pair twice.
+	// The channels offered are asked of Discord, not the access cache, so the
+	// form offers exactly those pairing would accept from the member now.
+	const pairingForm = async (guildId: string, userId: string) => {
+		const choices = await options.pairing?.channelChoices(guildId, userId);
+		return choices ? { token: formTokens.issue(pairForm(guildId, userId)), choices } : null;
+	};
+
+	app.get('/api/servers/:guildId/minecraft/new', requires('admin'), asksDiscord, async (c) => {
 		const server = c.get('server');
-		if (!options.pairing) return pairingOff(c);
-		if (atLimit(server.id)) return c.html(addBridgePage(server, { kind: 'limit', max: MAX_BRIDGES_PER_GUILD }));
-		// Asked of Discord, not the access cache, so the form offers exactly the
-		// channels pairing would accept from them now.
-		const userId = c.get('session').user_id;
-		const choices = await options.pairing.channelChoices(server.id, userId);
-		if (!choices) return notFound(c);
-		const token = formTokens.issue(pairForm(server.id, userId));
-		return c.html(addBridgePage(server, { kind: 'form', token, choices }));
+		if (!options.pairing) return c.json({ error: 'pairing-off' }, 503);
+		if (atLimit(server.id)) return c.json({ error: 'bridge-limit', max: MAX_BRIDGES_PER_GUILD }, 409);
+		const form = await pairingForm(server.id, c.get('session').user_id);
+		return form ? c.json(form) : notFound(c);
 	});
 
-	app.post(
-		'/servers/:guildId/minecraft/new',
-		requires('admin'),
-		// The form has three short fields; anything much larger isn't it.
-		formLimit(8 * 1024),
-		async (c) => {
-			const server = c.get('server');
-			const pairing = options.pairing;
-			if (!pairing || !auth) return pairingOff(c);
-			const userId = c.get('session').user_id;
-			const body = await c.req.parseBody();
-			const field = (name: string) => formText(body, name).trim();
-			// Used up before anything else, synchronously, so a second submit of
-			// the same form (a reload, a double click) can't pair a second bridge.
-			if (!formTokens.take(field('form'), pairForm(server.id, userId))) {
-				return c.html(addBridgePage(server, { kind: 'sent' }), 409);
-			}
-			const values = { serverName: field('serverName'), chat: field('chat'), alerts: field('alerts') };
+	app.post('/api/servers/:guildId/minecraft/new', requires('admin'), pairingLimit, async (c) => {
+		const server = c.get('server');
+		const pairing = options.pairing;
+		if (!pairing || !auth) return c.json({ error: 'pairing-off' }, 503);
+		const userId = c.get('session').user_id;
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const fields = fieldsOf(body);
+		const text = (name: string) => {
+			const value = fields[name];
+			return typeof value === 'string' ? value.trim() : '';
+		};
+		// Used up before anything else, synchronously, so a second send of the
+		// same token can't pair a second bridge.
+		if (!formTokens.take(text('token'), pairForm(server.id, userId))) return c.json({ error: 'sent' }, 409);
 
-			// Only channels this member may pick are named, from their own choices:
-			// pairing refuses some channels before checking the member can see them.
-			const again = async (problem: AddBridgeProblem, status: 400 | 502) => {
-				const choices = await pairing.channelChoices(server.id, userId);
-				if (!choices) return notFound(c);
-				const token = formTokens.issue(pairForm(server.id, userId));
-				const channelName = (id: string) => choices.find((choice) => choice.id === id)?.name ?? null;
-				return c.html(addBridgePage(server, { kind: 'form', token, choices, values, problem, channelName }), status);
-			};
-			if (!values.chat || !values.alerts) return again({ reason: 'no-channel' }, 400);
+		// A refusal comes with a new token and the member's channels afresh.
+		// It names a channel by id alone, for the page to name from those
+		// choices: pairing refuses some channels before checking the member
+		// can see them, so the bot's cache could name one they can't.
+		const again = async (refusal: Record<string, unknown>, status: 400 | 502) => {
+			const form = await pairingForm(server.id, userId);
+			return form ? c.json({ ...refusal, ...form }, status) : notFound(c);
+		};
+		const chat = text('chat');
+		const alerts = text('alerts');
+		if (!chat || !alerts) return again({ error: 'no-channel' }, 400);
 
-			const answer = await pairing.pair({
-				guildId: server.id,
-				userId,
-				chatChannelId: values.chat,
-				alertsChannelId: values.alerts,
-				serverName: values.serverName,
-				dashboardUrl: auth.origin,
-			});
-			if (answer.ok) {
-				return c.html(pairedPage(server, { serverName: answer.bridge.server_name, config: answer.config }));
-			}
-			// Checked fresh, they may no longer: the same 404 as the guard's.
-			if (answer.reason === 'not-allowed') return notFound(c);
-			if (answer.reason === 'bridge-limit') {
-				return c.html(addBridgePage(server, { kind: 'limit', max: answer.max }), 400);
-			}
-			// Only regenerating gives these; pairing never should.
-			if (answer.reason === 'unknown-bridge' || answer.reason === 'bridge-changed') {
-				return again({ reason: 'error' }, 502);
-			}
-			return again(answer, answer.reason === 'error' ? 502 : 400);
-		},
-	);
+		const answer = await pairing.pair({
+			guildId: server.id,
+			userId,
+			chatChannelId: chat,
+			alertsChannelId: alerts,
+			serverName: text('serverName'),
+			dashboardUrl: auth.origin,
+		});
+		// Every bot answer is `no-store`, this one with the secret included.
+		if (answer.ok) return c.json({ serverName: answer.bridge.server_name, config: answer.config });
+		// Checked fresh, they may no longer: the same 404 as the guard's.
+		if (answer.reason === 'not-allowed') return notFound(c);
+		if (answer.reason === 'bridge-limit') return c.json({ error: 'bridge-limit', max: answer.max }, 409);
+		switch (answer.reason) {
+			case 'bad-name':
+				return again({ error: 'bad-name' }, 400);
+			case 'unusable-channel':
+			case 'member-cant-manage-channel':
+				return again({ error: answer.reason, channelId: answer.channelId }, 400);
+			case 'bot-missing-permissions':
+				return again({ error: answer.reason, channelId: answer.channelId, missing: answer.missing }, 400);
+			case 'webhook-limit':
+				return again({ error: answer.reason, channelId: answer.channelId, scope: answer.scope }, 400);
+			// Only regenerating gives the others; pairing never should.
+			default:
+				return again({ error: 'error' }, 502);
+		}
+	});
 
 	// The bridge in the path, if it's this server's: another server's is as
 	// unknown as one that doesn't exist, with the same 404.

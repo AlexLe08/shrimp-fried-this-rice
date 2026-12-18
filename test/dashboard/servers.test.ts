@@ -213,6 +213,8 @@ describe('servers', () => {
 
 	it('answers 404 with the same page for a non-manager, a non-member, a server the bot is not in, and another server', async () => {
 		const app = serversApp();
+		// A page the bot still serves under /servers/:guildId, for g1's own bridge.
+		const bridge = testBridge({ now: NOW });
 		const cases = [
 			['g1', 'u2'],
 			['g1', 'u3'],
@@ -221,7 +223,9 @@ describe('servers', () => {
 		] as const;
 
 		const responses = await Promise.all(
-			cases.map(([guildId, userId]) => app.request(`/servers/${guildId}/minecraft/new`, { headers: signedIn(userId) })),
+			cases.map(([guildId, userId]) =>
+				app.request(`/servers/${guildId}/minecraft/bridges/${bridge.id}`, { headers: signedIn(userId) }),
+			),
 		);
 
 		expect(responses.map((response) => response.status)).toEqual([404, 404, 404, 404]);
@@ -518,7 +522,8 @@ describe('GET /api/servers/:guildId/minecraft (decision 0038, P5)', () => {
 	});
 });
 
-describe('adding a Minecraft server', () => {
+describe('pairing a Minecraft server (decision 0038, P6)', () => {
+	const PATH = '/api/servers/g1/minecraft/new';
 	const owner = () =>
 		fakeGuild('g1', 'Shrimp Hall', { u1: false }, { c1: 'mc-chat', c2: '<i>alerts</i>' }, { ownerId: 'u1' });
 	// What the member may pick; the bot's cache names the same channels.
@@ -531,23 +536,22 @@ describe('adding a Minecraft server', () => {
 		return createApp({ auth, client: fakeClient([owner()]), now: () => NOW, ...(pairing && { pairing }) });
 	}
 
-	const form = (fields: Record<string, string>) => ({
+	const send = (fields: Record<string, unknown>, userId = 'u1') => ({
 		method: 'POST',
-		headers: { ...signedIn(), origin: auth.origin, 'content-type': 'application/x-www-form-urlencoded' },
-		body: new URLSearchParams(fields).toString(),
+		headers: { ...signedIn(userId), origin: auth.origin, 'content-type': 'application/json' },
+		body: JSON.stringify(fields),
 	});
 	const filled = { serverName: '  Survival  ', chat: 'c1', alerts: 'c2' };
 
 	async function formToken(app: ReturnType<typeof addApp>, userId = 'u1'): Promise<string> {
-		const text = await (await app.request('/servers/g1/minecraft/new', { headers: signedIn(userId) })).text();
-		const token = /name="form" value="([^"]+)"/.exec(text)?.[1];
-		if (!token) throw new Error('the form has no token');
-		return token;
+		const form = (await (await app.request(PATH, { headers: signedIn(userId) })).json()) as { token?: unknown };
+		if (typeof form.token !== 'string') throw new Error('the form has no token');
+		return form.token;
 	}
 
-	/** Loads the form, as a browser would, then sends it with its token. */
-	async function submit(app: ReturnType<typeof addApp>, fields: Record<string, string>) {
-		return app.request('/servers/g1/minecraft/new', form({ ...fields, form: await formToken(app) }));
+	/** Loads the form, as the page does, then sends it with its token. */
+	async function submit(app: ReturnType<typeof addApp>, fields: Record<string, unknown>) {
+		return app.request(PATH, send({ ...fields, token: await formToken(app) }));
 	}
 
 	function pairTenBridges() {
@@ -561,62 +565,61 @@ describe('adding a Minecraft server', () => {
 		}
 	}
 
-	it('offers the channels pairing would accept from the member, asked of Discord for them', async () => {
+	it('offers the channels pairing would accept from the member, asked of Discord for them, with a token', async () => {
 		const pairing = fakePairing({ choices: both });
 
-		const response = await addApp(pairing).request('/servers/g1/minecraft/new', { headers: signedIn() });
-		const text = await response.text();
+		const response = await addApp(pairing).request(PATH, { headers: signedIn() });
+		const body = (await response.json()) as Record<string, unknown>;
 
 		expect(response.status).toBe(200);
 		expect(pairing.channelChoices).toHaveBeenCalledWith('g1', 'u1');
-		expect(text).toContain('<form method="post" action="/servers/g1/minecraft/new">');
-		expect(text).toMatch(/<input type="hidden" name="form" value="[\w-]{22}" \/>/);
-		expect(text).toContain('<option value="c1" >#mc-chat</option>');
-		expect(text).toContain('#&lt;i&gt;alerts&lt;/i&gt;');
-		expect(text).not.toContain('<i>');
+		expect(Object.keys(body).sort()).toEqual(['choices', 'token']);
+		expect(body['token']).toMatch(/^[\w-]{22}$/);
+		expect(body['choices']).toEqual(both);
 	});
 
-	it('says why there is nothing to pick when the member can manage no channel', async () => {
-		const text = await (
-			await addApp(fakePairing({ choices: [] })).request('/servers/g1/minecraft/new', { headers: signedIn() })
-		).text();
+	it('offers no channel when the member can manage none, for the page to say why', async () => {
+		const response = await addApp(fakePairing({ choices: [] })).request(PATH, { headers: signedIn() });
 
-		expect(text).toContain("There's no channel to pick");
-		expect(text).not.toContain('<form');
+		expect(response.status).toBe(200);
+		expect(((await response.json()) as { choices: unknown }).choices).toEqual([]);
 	});
 
 	it('answers 404 when the member is gone by the time the form asks Discord', async () => {
-		const response = await addApp(fakePairing({ choices: null })).request('/servers/g1/minecraft/new', {
-			headers: signedIn(),
-		});
+		const response = await addApp(fakePairing({ choices: null })).request(PATH, { headers: signedIn() });
 
 		expect(response.status).toBe(404);
+		expect(await response.json()).toEqual({ error: 'not-found' });
 	});
 
 	it('says the server is at its limit instead of offering the form', async () => {
 		pairTenBridges();
 		const pairing = fakePairing();
 
-		const text = await (await addApp(pairing).request('/servers/g1/minecraft/new', { headers: signedIn() })).text();
+		const response = await addApp(pairing).request(PATH, { headers: signedIn() });
 
-		expect(text).toContain('already has 10 Minecraft servers paired');
-		expect(text).not.toContain('<form');
+		expect(response.status).toBe(409);
+		expect(await response.json()).toEqual({ error: 'bridge-limit', max: 10 });
 		expect(pairing.channelChoices).not.toHaveBeenCalled();
 	});
 
 	it('answers 503 without pairing', async () => {
 		const app = addApp(null);
 
-		expect((await app.request('/servers/g1/minecraft/new', { headers: signedIn() })).status).toBe(503);
-		expect((await app.request('/servers/g1/minecraft/new', form(filled))).status).toBe(503);
+		const form = await app.request(PATH, { headers: signedIn() });
+		const sent = await app.request(PATH, send({ ...filled, token: 'any' }));
+
+		expect(form.status).toBe(503);
+		expect(await form.json()).toEqual({ error: 'pairing-off' });
+		expect(sent.status).toBe(503);
+		expect(await sent.json()).toEqual({ error: 'pairing-off' });
 	});
 
-	it('pairs with the trimmed name, the channels and the public origin, and shows the config once', async () => {
+	it('pairs with the trimmed name, the channels and the public origin, and answers the config once', async () => {
 		const pairing = fakePairing();
 		const app = addApp(pairing);
 
 		const response = await submit(app, filled);
-		const text = await response.text();
 
 		expect(response.status).toBe(200);
 		expect(pairing.pair).toHaveBeenCalledWith({
@@ -627,53 +630,43 @@ describe('adding a Minecraft server', () => {
 			serverName: 'Survival',
 			dashboardUrl: auth.origin,
 		});
-		expect(text).toContain('<h1>Shrimp Hall: Survival paired</h1>');
-		expect(text).toContain('shown only this once');
-		expect(text).toContain(
-			"<code>npm run mcbridge -- init --server &lt;the server's folder&gt; --config mcbridge.json</code>",
-		);
-		expect(text).toContain('&quot;secret&quot;: &quot;the-secret&quot;');
-		expect(text).toContain('&quot;url&quot;: &quot;https://dash.example/minecraft/&quot;');
-		expect(text).toContain('<textarea readonly');
 		expect(response.headers.get('cache-control')).toBe('no-store');
+		const body = (await response.json()) as { serverName: string; config: { bot: Record<string, string> } };
+		expect(body.serverName).toBe('Survival');
+		expect(body.config.bot['secret']).toBe('the-secret');
+		expect(body.config.bot['url']).toBe('https://dash.example/minecraft/');
 		const list = (await (await app.request('/api/servers/g1/minecraft', { headers: signedIn() })).json()) as {
 			bridges: { serverName: string }[];
 		};
 		expect(list.bridges.map((bridge) => bridge.serverName)).toEqual(['Survival']);
 	});
 
-	it('pairs once for a form sent twice, as by a reload or a double click', async () => {
+	it('pairs once for a token sent twice, as by a double click or a retry', async () => {
 		const pairing = fakePairing();
 		const app = addApp(pairing);
-		const request = form({ ...filled, form: await formToken(app) });
+		const request = send({ ...filled, token: await formToken(app) });
 
-		const [first, second] = await Promise.all([
-			app.request('/servers/g1/minecraft/new', request),
-			app.request('/servers/g1/minecraft/new', request),
-		]);
+		const [first, second] = await Promise.all([app.request(PATH, request), app.request(PATH, request)]);
 		const statuses = [first.status, second.status].sort();
 
 		expect(statuses).toEqual([200, 409]);
 		expect(pairing.pair).toHaveBeenCalledTimes(1);
 		const refused = first.status === 409 ? first : second;
-		expect(await refused.text()).toContain('That form was already sent, or has expired.');
+		expect(await refused.json()).toEqual({ error: 'sent' });
 	});
 
-	it("refuses a form without a token, or with one issued to someone else's form", async () => {
+	it('refuses a send without a token, or with a made-up one', async () => {
 		const pairing = fakePairing();
-		const app = createApp({
-			auth,
-			client: fakeClient([fakeGuild('g1', 'Shrimp Hall', { u1: false, u2: false }, {}, { ownerId: 'u1' })]),
-			pairing,
-			now: () => NOW,
-		});
-		setRoles('g1', { admin: ['r-mc'] });
+		const app = addApp(pairing);
 
-		const none = await app.request('/servers/g1/minecraft/new', form(filled));
-		const forged = await app.request('/servers/g1/minecraft/new', form({ ...filled, form: 'made-up' }));
+		const none = await app.request(PATH, send(filled));
+		const forged = await app.request(PATH, send({ ...filled, token: 'made-up' }));
+		const notText = await app.request(PATH, send({ ...filled, token: 42 }));
 
-		expect(none.status).toBe(409);
-		expect(forged.status).toBe(409);
+		for (const response of [none, forged, notText]) {
+			expect(response.status).toBe(409);
+			expect(await response.json()).toEqual({ error: 'sent' });
+		}
 		expect(pairing.pair).not.toHaveBeenCalled();
 	});
 
@@ -690,18 +683,18 @@ describe('adding a Minecraft server', () => {
 		setRoles('g1', { admin: ['r-mc'] });
 		const theirs = await formToken(app, 'u2');
 
-		const response = await app.request('/servers/g1/minecraft/new', form({ ...filled, form: theirs }));
+		const response = await app.request(PATH, send({ ...filled, token: theirs }));
 
 		expect(response.status).toBe(409);
 		expect(pairing.pair).not.toHaveBeenCalled();
 	});
 
-	it('refuses a form from another site', async () => {
+	it('refuses a send from another site', async () => {
 		const pairing = fakePairing();
 		const app = addApp(pairing);
-		const request = form({ ...filled, form: await formToken(app) });
+		const request = send({ ...filled, token: await formToken(app) });
 
-		const response = await app.request('/servers/g1/minecraft/new', {
+		const response = await app.request(PATH, {
 			...request,
 			headers: { ...request.headers, origin: 'https://evil.example' },
 		});
@@ -710,104 +703,122 @@ describe('adding a Minecraft server', () => {
 		expect(pairing.pair).not.toHaveBeenCalled();
 	});
 
-	it('refuses a body far larger than the form', async () => {
+	it('refuses a body far larger than the form, or one not sent as JSON', async () => {
 		const pairing = fakePairing();
 		const app = addApp(pairing);
 
-		const response = await submit(app, { ...filled, serverName: 'x'.repeat(10_000) });
+		const large = await submit(app, { ...filled, serverName: 'x'.repeat(10_000) });
+		const form = await app.request(PATH, {
+			method: 'POST',
+			headers: { ...signedIn(), origin: auth.origin, 'content-type': 'application/x-www-form-urlencoded' },
+			body: new URLSearchParams({ ...filled, token: await formToken(app) }).toString(),
+		});
 
-		expect(response.status).toBe(413);
+		expect(large.status).toBe(413);
+		expect(form.status).toBe(415);
 		expect(pairing.pair).not.toHaveBeenCalled();
 	});
 
-	it('asks for both channels before pairing, keeping what was sent, with a new token', async () => {
+	it('asks for both channels before pairing, with a new token and the choices afresh', async () => {
 		const pairing = fakePairing({ choices: both });
 		const app = addApp(pairing);
 
 		const response = await submit(app, { serverName: 'Survival', chat: 'c1' });
-		const text = await response.text();
+		const body = (await response.json()) as { error: string; token: string; choices: unknown };
 
 		expect(response.status).toBe(400);
 		expect(pairing.pair).not.toHaveBeenCalled();
-		expect(text).toContain('Pick a chat channel and an alerts channel.');
-		expect(text).toContain('value="Survival"');
-		expect(text).toContain('<option value="c1" selected>#mc-chat</option>');
+		expect(body.error).toBe('no-channel');
+		expect(body.choices).toEqual(both);
+		expect(pairing.channelChoices).toHaveBeenCalledTimes(2);
 
-		const token = /name="form" value="([^"]+)"/.exec(text)?.[1] ?? '';
-		const retry = await app.request('/servers/g1/minecraft/new', form({ ...filled, form: token }));
+		const retry = await app.request(PATH, send({ ...filled, token: body.token }));
 		expect(retry.status).toBe(200);
 	});
 
 	it.each([
-		[{ reason: 'bad-name', problem: 'x' }, 400, 'The name must be 1 to 80 characters'],
-		[{ reason: 'unusable-channel', channelId: 'c9' }, 400, "the channel with ID c9 can't be used"],
+		[{ reason: 'bad-name', problem: 'x' }, 400, { error: 'bad-name' }],
+		[{ reason: 'unusable-channel', channelId: 'c9' }, 400, { error: 'unusable-channel', channelId: 'c9' }],
 		[
 			{ reason: 'member-cant-manage-channel', channelId: 'c1' },
 			400,
-			'You need View Channel and Manage Webhooks in #mc-chat',
+			{ error: 'member-cant-manage-channel', channelId: 'c1' },
 		],
 		[
 			{ reason: 'bot-missing-permissions', channelId: 'c2', missing: ['ManageWebhooks', 'ReadMessageHistory'] },
 			400,
-			'The bot needs Manage Webhooks, Read Message History',
+			{ error: 'bot-missing-permissions', channelId: 'c2', missing: ['ManageWebhooks', 'ReadMessageHistory'] },
 		],
-		[{ reason: 'webhook-limit', channelId: 'c1', scope: 'channel' }, 400, '#mc-chat already has 15 webhooks'],
-		[{ reason: 'webhook-limit', channelId: 'c1', scope: 'server' }, 400, 'already has 1000 webhooks'],
-		[{ reason: 'error' }, 502, 'nothing was paired'],
-		[{ reason: 'unknown-bridge' }, 502, 'nothing was paired'],
-		[{ reason: 'bridge-changed' }, 502, 'nothing was paired'],
-	] as const)('says what to fix when pairing refuses (%o)', async (refusal, status, words) => {
+		[
+			{ reason: 'webhook-limit', channelId: 'c1', scope: 'channel' },
+			400,
+			{ error: 'webhook-limit', channelId: 'c1', scope: 'channel' },
+		],
+		[
+			{ reason: 'webhook-limit', channelId: 'c1', scope: 'server' },
+			400,
+			{ error: 'webhook-limit', channelId: 'c1', scope: 'server' },
+		],
+		[{ reason: 'error' }, 502, { error: 'error' }],
+		[{ reason: 'unknown-bridge' }, 502, { error: 'error' }],
+		[{ reason: 'bridge-changed' }, 502, { error: 'error' }],
+	] as const)('says what to fix when pairing refuses (%o), with a new token', async (refusal, status, said) => {
 		const app = addApp(fakePairing({ choices: both, answer: { ok: false, ...refusal } as PairAnswer }));
 
 		const response = await submit(app, filled);
-		const text = await response.text();
+		const { token, choices, ...rest } = (await response.json()) as Record<string, unknown>;
 
 		expect(response.status).toBe(status);
-		expect(text).toContain('<p role="alert">');
-		expect(text).toContain(words);
-		expect(text).toContain('<form');
-		expect(text).not.toContain('<i>');
-	});
-
-	it('names a channel by its escaped name in a refusal', async () => {
-		const answer: PairAnswer = {
-			ok: false,
-			reason: 'bot-missing-permissions',
-			channelId: 'c2',
-			missing: ['ViewChannel'],
-		};
-
-		const text = await (await submit(addApp(fakePairing({ choices: both, answer })), filled)).text();
-
-		expect(text).toContain('#&lt;i&gt;alerts&lt;/i&gt;');
+		expect(rest).toEqual(said);
+		expect(token).toMatch(/^[\w-]{22}$/);
+		expect(choices).toEqual(both);
 	});
 
 	// Pairing refuses some channels before checking the member can see them,
-	// so a refusal naming one from the bot's cache would tell them its name.
-	it("names a channel the member can't pick only by the id they sent", async () => {
+	// so a refusal naming one from the bot's cache would tell them its name:
+	// the answer gives the id they sent, and the page names it only from their choices.
+	it("names no channel the member can't pick", async () => {
 		const answer: PairAnswer = { ok: false, reason: 'member-cant-manage-channel', channelId: 'c2' };
 		const pairing = fakePairing({ choices: [{ id: 'c1', name: 'mc-chat' }], answer });
 
 		const text = await (await submit(addApp(pairing), filled)).text();
 
-		expect(text).toContain('You need View Channel and Manage Webhooks in the channel with ID c2.');
-		expect(text).not.toContain('&lt;i&gt;alerts&lt;/i&gt;');
+		expect(JSON.parse(text)).toMatchObject({ channelId: 'c2', choices: [{ id: 'c1', name: 'mc-chat' }] });
+		expect(text).not.toContain('alerts');
+	});
+
+	// Decision 0038, item 8: the secret and the webhooks are in the pairing's answer alone.
+	it('gives no secret, key or webhook in the form or a refusal', async () => {
+		const answer: PairAnswer = { ok: false, reason: 'webhook-limit', channelId: 'c1', scope: 'channel' };
+		const app = addApp(fakePairing({ choices: both, answer }));
+		testBridge({ now: NOW });
+
+		const answers = [
+			(await (await app.request(PATH, { headers: signedIn() })).json()) as Record<string, unknown>,
+			(await (await submit(app, filled)).json()) as Record<string, unknown>,
+		];
+
+		for (const { token, ...rest } of answers) {
+			expect(token).toMatch(/^[\w-]{22}$/);
+			expect(JSON.stringify(rest)).not.toMatch(/secret|"webhooks"|discord\.com\/api|tok-|key/i);
+		}
 	});
 
 	it('answers 404 when the fresh check finds the member may no longer manage bridges', async () => {
-		const app = addApp(fakePairing({ answer: { ok: false, reason: 'not-allowed' } }));
+		const response = await submit(addApp(fakePairing({ answer: { ok: false, reason: 'not-allowed' } })), filled);
 
-		expect((await submit(app, filled)).status).toBe(404);
+		expect(response.status).toBe(404);
+		expect(await response.json()).toEqual({ error: 'not-found' });
 	});
 
-	it('shows the limit when pairing finds the server full', async () => {
+	it('says the server is full when pairing finds it so', async () => {
 		const response = await submit(
 			addApp(fakePairing({ answer: { ok: false, reason: 'bridge-limit', max: 10 } })),
 			filled,
 		);
 
-		expect(response.status).toBe(400);
-		expect(await response.text()).toContain('already has 10 Minecraft servers paired');
+		expect(response.status).toBe(409);
+		expect(await response.json()).toEqual({ error: 'bridge-limit', max: 10 });
 	});
 });
 
@@ -1845,7 +1856,7 @@ describe('the reads that ask Discord afresh (decision 0039)', () => {
 		'/api/servers/g1/automations',
 		'/api/servers/g1/ffxiv/follow-ups',
 		'/api/servers/g1/ffxiv/lodestone',
-		'/servers/g1/minecraft/new',
+		'/api/servers/g1/minecraft/new',
 	];
 	const freshStreams = ['/api/servers/g1/automations/events', '/api/servers/g1/ffxiv/lodestone/events'];
 
@@ -1877,9 +1888,9 @@ describe('the reads that ask Discord afresh (decision 0039)', () => {
 		});
 		expect(save.status).toBe(429);
 		expect((await app.request('/api/servers/g1/reminders', { headers: signedIn() })).status).toBe(200);
-		expect(await (await app.request('/servers/g1/minecraft/new', { headers: signedIn() })).text()).toContain(
-			'Too many requests from your account',
-		);
+		expect(await (await app.request('/api/servers/g1/minecraft/new', { headers: signedIn() })).json()).toEqual({
+			error: 'too-many-requests',
+		});
 	});
 
 	// Every GET route a member could load, asked as the server's owner with
@@ -2318,6 +2329,9 @@ describe('route access', () => {
 		// server, so the bridge named is none; accounts.test.ts sends real ones.
 		'POST /api/servers/:guildId/minecraft/accounts/code': 400,
 		'POST /api/servers/:guildId/minecraft/accounts/picture': 400,
+		// Reached, not the Origin check's 403: the walk's app has no pairing;
+		// the pairing tests above pair one.
+		'POST /api/servers/:guildId/minecraft/new': 503,
 	};
 
 	// requireServer lets in any member, so each route must check its own right
@@ -2374,6 +2388,9 @@ describe('route access', () => {
 			'POST /api/servers/:guildId/ffxiv/follow-ups': 400,
 			// Reached, not the guard's 404: the test post's category isn't turned on.
 			'POST /api/servers/:guildId/ffxiv/lodestone/test': 400,
+			// Reached, not the guard's 404: the walk sends no form token, so it
+			// counts as already sent; the pairing tests above pair one.
+			'POST /api/servers/:guildId/minecraft/new': 409,
 		};
 		const guarded = declared.filter((entry): entry is [string, keyof typeof levels] => entry[1] in levels);
 

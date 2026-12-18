@@ -5,23 +5,19 @@ The agent that just worked replaces the fields below in every commit
 (see "Handoff between agents" in [`AGENTS.md`](../AGENTS.md)); Git keeps
 the history. Plans live in [`roadmap.md`](roadmap.md).
 
-- Updated: 2026-12-17 by claude
-- Issue: none (the owner's report: "Too many requests" after clicking
-  through a server's `/app` pages)
-- Branch: `claude/fix-dashboard-read-rate-limit`: each account 120
-  reads a minute and 30 of what asks Discord afresh (writes and the
-  `asksDiscord` reads), each address 240 (was 60); decision 0039 drafted,
-  its Why written by the owner; 0020, 0034 and 0038 marked superseded in
-  part.
-  The reviewer's two passes asked for the Discord-asking reads' budget
-  (seven reads, the automations' and Lodestone streams' openings
-  included), the record and the marks, all done; PR open. Then, at the
-  owner's ask (2026-12-18): a test that every GET route fetching the
-  member is one of the marked seven, 0039's other options, and
-  client-side navigation on the Later list.
-- Done: P5 is merged (#238) and deployed; the owner confirmed the
-  Minecraft servers page works.
-- Next: the owner merges this fix; then P6, pairing. Track C's C-later
+- Updated: 2026-12-18 by claude
+- Issue: none (roadmap Next up item 5, P6 of
+  `docs/plans/dashboard-pages-to-app.md`)
+- Branch: `claude/feat-app-pairing`: pairing moves to
+  `/app/servers/<id>/minecraft/new`. Done so far: the bot's side,
+  `GET /api/servers/<id>/minecraft/new` (admin, `asksDiscord`: a one-time
+  token and the member's channels) and `POST` (token used up first, the
+  config only in its answer; a refusal comes with a new token and the
+  choices afresh, naming a channel by id alone), the Hono page and its
+  routes deleted, their tests moved to the JSON routes. Next: the React
+  page, the Minecraft list's link, README, roadmap, reviewer, PR.
+- Done: the dashboard's reads fix (#239) is merged.
+- Next: after P6, P7 (a bridge's settings). Track C's C-later
   (an event cover image, the Create event form pre-filled) is still
   open. The owner still tries maintenance events, the buttons and
   Automatic live, and F2 waits on the follow-ups section being tried

@@ -492,8 +492,12 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 
 		it("allows no images on the bot's own pages", async () => {
 			members['u1'] = true;
-			const response = await setup().app.request('/servers/g1/minecraft/new', { headers: signedIn() });
+			const bridge = pairedBridge();
+			const response = await setup().app.request(`/servers/g1/minecraft/bridges/${bridge.id}`, {
+				headers: signedIn(),
+			});
 
+			expect(response.status).toBe(200);
 			expect(response.headers.get('content-security-policy')).toContain("img-src 'none';");
 		});
 	});

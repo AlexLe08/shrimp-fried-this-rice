@@ -3,7 +3,6 @@ import type { HtmlEscapedString } from 'hono/utils/html';
 import type { PictureField, SettingsField } from '../minecraft/bridgeSettings.ts';
 import { GENERATED_AVATARS } from '../minecraft/bridge/avatars.ts';
 import { POST_KINDS, type PostKind } from '../minecraft/bridge/settings.ts';
-import type { ChannelChoice } from '../minecraft/dashboardPairing.ts';
 import type { BotPermission, HelperConfig, PairingRefusal } from '../minecraft/pairing.ts';
 import { MAX_DOWN_NOTICE_GAP_MINUTES, MIN_DOWN_NOTICE_GAP_MINUTES } from '../minecraft/storage.ts';
 
@@ -28,26 +27,11 @@ function channelText(channel: { id: string; name: string | null }): Page {
 	return channel.name === null ? html`a channel the bot can't see (ID ${channel.id})` : html`#${channel.name}`;
 }
 
-/** Why a bridge wasn't paired, for the form to say what to fix. */
-export type AddBridgeProblem =
-	| { reason: 'no-channel' }
-	| Exclude<PairingRefusal, { reason: 'not-allowed' | 'bridge-limit' | 'unknown-bridge' | 'bridge-changed' }>;
-
-export type AddBridgeView =
-	| { kind: 'limit'; max: number }
-	/** The form's one-time token was already used, or has expired. */
-	| { kind: 'sent' }
-	| {
-			kind: 'form';
-			/** Used up by the POST, so the form pairs once (formTokens.ts). */
-			token: string;
-			choices: ChannelChoice[];
-			/** What was sent, kept when the form comes back with a problem. */
-			values?: { serverName: string; chat: string; alerts: string };
-			problem?: AddBridgeProblem;
-			/** A channel's name from the bot's cache, null for one it can't see. */
-			channelName?: (id: string) => string | null;
-	  };
+/** Why a bridge's config wasn't regenerated, worded as pairing's refusals are (`/app` words pairing's own). */
+type AddBridgeProblem = Exclude<
+	PairingRefusal,
+	{ reason: 'not-allowed' | 'bridge-limit' | 'unknown-bridge' | 'bridge-changed' }
+>;
 
 const PERMISSION_NAMES: Record<BotPermission, string> = {
 	ViewChannel: 'View Channel',
@@ -62,8 +46,6 @@ function problemText(problem: AddBridgeProblem, channelName: (id: string) => str
 		return name === null ? html`the channel with ID ${id}` : html`#${name}`;
 	};
 	switch (problem.reason) {
-		case 'no-channel':
-			return 'Pick a chat channel and an alerts channel.';
 		case 'bad-name':
 			return 'The name must be 1 to 80 characters, without "clyde" or "discord" (Discord refuses those in a webhook\'s name).';
 		case 'unusable-channel':
@@ -83,122 +65,11 @@ function problemText(problem: AddBridgeProblem, channelName: (id: string) => str
 	}
 }
 
-function channelOptions(choices: ChannelChoice[], selected: string | undefined): Page {
-	return html`<option value="">Pick a channel</option>
-		${choices.map(
-			(choice) =>
-				html`<option value="${choice.id}" ${choice.id === selected ? 'selected' : ''}>#${choice.name}</option>`,
-		)}`;
-}
-
-/** The form that pairs a Minecraft server, or why it can't. */
-export function addBridgePage(server: { id: string; name: string }, view: AddBridgeView): Page {
-	const title = `${server.name}: add a Minecraft server`;
-	const back = html`<p><a href="/app/servers/${server.id}/minecraft">Back to its Minecraft servers</a></p>`;
-	if (view.kind === 'sent') {
-		return layout(
-			title,
-			html`<h1>${title}</h1>
-				<p>
-					That form was already sent, or has expired. If it paired a Minecraft server, it's listed on its Minecraft
-					page; otherwise, load the form again.
-				</p>
-				${back}`,
-		);
-	}
-	if (view.kind === 'limit') {
-		return layout(
-			title,
-			html`<h1>${title}</h1>
-				<p>This Discord server already has ${view.max} Minecraft servers paired, the most it may have.</p>
-				${back}`,
-		);
-	}
-	const values = view.values;
-	return layout(
-		title,
-		html`<h1>${title}</h1>
-			${view.problem ? html`<p role="alert">${problemText(view.problem, view.channelName ?? (() => null))}</p>` : ''}
-			${
-				view.choices.length === 0
-					? html`<p>
-							There's no channel to pick: you need View Channel and Manage Webhooks in a text or announcement channel.
-						</p>`
-					: html`<form method="post" action="/servers/${server.id}/minecraft/new">
-							<input type="hidden" name="form" value="${view.token}" />
-							<p>
-								<label
-									>Minecraft server's name, shown on its posts in Discord and in game
-									<input name="serverName" required maxlength="80" value="${values?.serverName ?? ''}"
-								/></label>
-							</p>
-							<p>
-								<label
-									>Chat channel, where game chat is posted and whose messages go into the game
-									<select name="chat" required>
-										${channelOptions(view.choices, values?.chat)}
-									</select></label
-								>
-							</p>
-							<p>
-								<label
-									>Alerts channel, for the server starting, stopping and crashing (may be the same channel)
-									<select name="alerts" required>
-										${channelOptions(view.choices, values?.alerts)}
-									</select></label
-								>
-							</p>
-							<p>
-								The bot needs View Channel and Manage Webhooks in both, and Read Message History and Add Reactions in
-								the chat channel. It makes a webhook in each, and reacts ⛔ to messages posted in the chat channel while
-								they can't reach the game: the server is down, its helper can't put them in, or its helper isn't
-								connected.
-							</p>
-							<p><button type="submit">Pair</button></p>
-						</form>`
-			}
-			${back}`,
-	);
-}
-
 // In a read-only box to copy, as the pages run no scripts.
 function configBox(config: HelperConfig): Page {
 	return html`<p>
 		<label>mcbridge.json <textarea readonly rows="16" cols="80">${JSON.stringify(config, null, 2)}</textarea></label>
 	</p>`;
-}
-
-/**
- * The helper's config, shown once: only the keys derived from its secret are
- * kept, so it can't be shown again.
- */
-export function pairedPage(
-	server: { id: string; name: string },
-	view: { serverName: string; config: HelperConfig },
-): Page {
-	const title = `${server.name}: ${view.serverName} paired`;
-	return layout(
-		title,
-		html`<h1>${title}</h1>
-			<p>
-				This is the config for <code>mcbridge</code>, the helper beside the Minecraft server.
-				<strong>It's shown only this once.</strong> Save it as <code>mcbridge.json</code>, fill in
-				<code>logPath</code> (the server's <code>logs/latest.log</code>), and keep it private (<code>chmod 600</code>):
-				anyone with it can post in its channels and receive its chat.
-			</p>
-			<p>
-				Or, once it's saved, run
-				<code>npm run mcbridge -- init --server &lt;the server's folder&gt; --config mcbridge.json</code> in the
-				repository folder: it fills in <code>logPath</code> and offers to turn on RCON in
-				<code>server.properties</code>, which two-way chat needs.
-			</p>
-			${configBox(view.config)}
-			<p>
-				Messages posted in the chat channel go into the game once the helper first connects, when the bot announces it
-				there. Consider telling the channel beforehand, and saying so in its topic.
-			</p>
-			<p><a href="/app/servers/${server.id}/minecraft">Back to its Minecraft servers</a></p>`,
-	);
 }
 
 /** A page for a login that didn't complete, or one that isn't there: what happened, and the way back. */
