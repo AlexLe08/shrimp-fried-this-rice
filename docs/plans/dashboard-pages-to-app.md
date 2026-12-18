@@ -357,6 +357,11 @@ Hono pages until then).
   too many requests keeps its token, as the rate limit answers before
   the token is used. Two requests on load (the navigation's summary and
   the form), the form's counted against the 30 that ask Discord.
+  About 750 changed lines of production code, over decision 0037's
+  600: 204 of them are the Hono page and routes deleted, which can't
+  stay once the page moves (no redirects), and its additions alone are
+  about 545; the routes without the page (or the reverse) wouldn't work
+  on their own.
 - **P7. A bridge's settings**: name, prefix, colour, default picture,
   the post kinds and the down mark, saved as today
   (`checkSettingsChange`) and queued to a connected helper.

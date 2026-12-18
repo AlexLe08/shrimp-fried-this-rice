@@ -27,7 +27,7 @@ function channelText(channel: { id: string; name: string | null }): Page {
 	return channel.name === null ? html`a channel the bot can't see (ID ${channel.id})` : html`#${channel.name}`;
 }
 
-/** Why a bridge's config wasn't regenerated, worded as pairing's refusals are (`/app` words pairing's own). */
+/** The refusals regenerating shares with pairing, worded here for the regenerate page until it moves (P9). */
 type AddBridgeProblem = Exclude<
 	PairingRefusal,
 	{ reason: 'not-allowed' | 'bridge-limit' | 'unknown-bridge' | 'bridge-changed' }

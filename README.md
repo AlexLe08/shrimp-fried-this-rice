@@ -426,9 +426,9 @@ web/                      # the dashboard's /app site (decision 0019): its own p
       base.css            # plain elements (buttons, inputs, fieldsets, tables, headings)
       components.css      # the classes ui.tsx writes, and no page does
       pages.css           # the shell's layout, then the styles one page names for itself (the automations, the grid)
-    ui.tsx                # the shared components pages are built from, and the only file writing layout class names: Button (its type required, a danger form), ButtonRow, Notice, FormOutcome, LoadProblem, StatusLines, PageHeader, PageSection, Field, Hint, ChoiceList, VisuallyHidden, ConnectionStatus, TableScroll
+    ui.tsx                # the shared components pages are built from, and the only file writing layout class names: Button (its type required, a danger form), ButtonRow, Notice, FormOutcome, LoadProblem, StatusLines, PageHeader, PageSection, Field, Hint, ChoiceList, VisuallyHidden, ConnectionStatus, TableScroll, CopyText (a read-only box of text to copy, such as a config shown once)
     App.tsx               # the page for the path, under whether the bot is reachable and a reload once it was redeployed
-    routes.ts             # which page a path is, matched by hand (no router library): /app, a server's reminders, its Minecraft servers, a member's Minecraft accounts, its settings, its automations, its FFXIV page, its collections (also at its old collection settings' path), one collection, its catalog, else not found
+    routes.ts             # which page a path is, matched by hand (no router library): /app, a server's reminders, its Minecraft servers, pairing one, a member's Minecraft accounts, its settings, its automations, its FFXIV page, its collections (also at its old collection settings' path), one collection, its catalog, else not found
     api.ts                # asking the bot's /api: askBot (unreachable, 401, 404, 429, then each module's own refusals), namedErrors, postJson, isRecord
     choices.ts            # the role and channel choices' types the settings and automations pages share
     serverNav.ts          # a server's pages, linked in one order by the server list and the navigation; its name and which of them the viewer may open, for the navigation; null on any failure
@@ -439,7 +439,9 @@ web/                      # the dashboard's /app site (decision 0019): its own p
     minecraftAccounts.ts  # My Minecraft accounts' routes' client: loads them, gets a code, unlinks and saves a picture, each refusal named
     MinecraftAccountsPage.tsx # a member's own Minecraft links: Unlink, each one's picture by name, Get a code (held in memory, shown once)
     minecraftServers.ts   # the Minecraft servers route's client: its answer checked (a bridge's id in the bot's shape), and how a server's state, a channel and its managers are worded
-    MinecraftServersPage.tsx # a server's Minecraft servers for its admins: each one's state, channels and chat, linking its pages and adding one, which are still the bot's
+    MinecraftServersPage.tsx # a server's Minecraft servers for its admins: each one's state, channels and chat, linking pairing one and each one's own pages, which are still the bot's
+    pairing.ts            # the pairing routes' client: loads the form (a one-time token and the channels), pairs, each refusal and stop read and worded, a channel named only from the admin's own choices
+    PairingPage.tsx       # pairing a Minecraft server for a server's admins: the name and channels, then the helper's config shown once, held in memory only
     RemindersPage.tsx     # a server's reminders for its admins, read-only (decision 0038): times worded from the bot's clock, the exact time in the viewer's zone as the tooltip
     serverSettings.ts     # the server settings' routes' client: loads and saves the admin and moderator roles and the switch, each refusal named
     ServerSettingsPage.tsx # a server's settings for its admins (decision 0025): each role's tier, the Manage Server switch, the admins greyed out for those who may not change them

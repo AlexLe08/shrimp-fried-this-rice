@@ -90,6 +90,8 @@ describe('the pairing page', () => {
 		expect(JSON.parse(box.value)).toEqual(CONFIG);
 		expect(screen.queryByRole('button', { name: 'Pair' })).toBeNull();
 		expect(window.location.href).toBe(before);
+		expect(localStorage.length).toBe(0);
+		expect(sessionStorage.length).toBe(0);
 		expect(back()).toBeTruthy();
 	});
 
