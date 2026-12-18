@@ -45,6 +45,14 @@ describe('routeOf', () => {
 		expect(routeOf('/app/servers/123456789012345678/minecraft/other')).toEqual({ page: 'not-found' });
 	});
 
+	it("is pairing a Minecraft server by the server's ID (P6)", () => {
+		const route = { page: 'pairing', guildId: '123456789012345678' };
+		expect(routeOf('/app/servers/123456789012345678/minecraft/new')).toEqual(route);
+		expect(routeOf('/app/servers/123456789012345678/minecraft/new/')).toEqual(route);
+		expect(routeOf('/app/servers/abc/minecraft/new')).toEqual({ page: 'not-found' });
+		expect(routeOf('/app/servers/123456789012345678/minecraft/new/1')).toEqual({ page: 'not-found' });
+	});
+
 	it("is a server's Minecraft servers by its ID (P5)", () => {
 		const route = { page: 'minecraft', guildId: '123456789012345678' };
 		expect(routeOf('/app/servers/123456789012345678/minecraft')).toEqual(route);

@@ -140,6 +140,18 @@ export function Field({ hint, children }: { hint?: ReactNode; children: ReactNod
 	);
 }
 
+/** Text to copy as it is, such as a config shown once: read-only, monospaced, as wide as the page. */
+export function CopyText({ label, text, rows }: { label: ReactNode; text: string; rows: number }) {
+	return (
+		<div className="field">
+			<label>
+				{label}
+				<textarea className="copy-text" readOnly rows={rows} spellCheck={false} value={text} />
+			</label>
+		</div>
+	);
+}
+
 /** A list of choices (checkboxes, radios, selects), scrolling when it's long. */
 export function ChoiceList({ children }: { children: ReactNode }) {
 	return <ul className="choices">{children}</ul>;

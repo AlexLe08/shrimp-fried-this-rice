@@ -6,6 +6,7 @@ import {
 	ButtonRow,
 	ChoiceList,
 	ConnectionStatus,
+	CopyText,
 	Field,
 	FormOutcome,
 	Hint,
@@ -115,6 +116,17 @@ describe('Field', () => {
 			</Field>,
 		);
 		expect(container.querySelector('.hint')).toBeNull();
+	});
+});
+
+describe('CopyText', () => {
+	it('is a read-only box named by its label, holding the text as it is', () => {
+		render(<CopyText label="mcbridge.json" rows={4} text={'{\n  "a": 1\n}'} />);
+		const box = screen.getByLabelText('mcbridge.json') as HTMLTextAreaElement;
+		expect(box.readOnly).toBe(true);
+		expect(box.value).toBe('{\n  "a": 1\n}');
+		expect(box.className).toBe('copy-text');
+		expect(box.closest('.field')).not.toBeNull();
 	});
 });
 

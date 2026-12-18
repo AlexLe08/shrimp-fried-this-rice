@@ -53,7 +53,7 @@ describe('the Minecraft servers page', () => {
 		expect(screen.getByRole('link', { name: 'Server settings' }).getAttribute('href')).toBe(
 			`/app/servers/${GUILD}/settings`,
 		);
-		expect(addLink()?.getAttribute('href')).toBe(`/servers/${GUILD}/minecraft/new`);
+		expect(addLink()?.getAttribute('href')).toBe(`/app/servers/${GUILD}/minecraft/new`);
 	});
 
 	it('names the admin roles the server has', async () => {

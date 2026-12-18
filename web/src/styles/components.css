@@ -88,6 +88,15 @@ button.button-danger:hover:not(:disabled) {
 	margin: var(--space-2) 0;
 }
 
+/* A config is copied whole: wide enough to read its lines, and no wider than the page. */
+.copy-text {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	font-family: ui-monospace, monospace;
+	font-size: var(--text-sm);
+}
+
 /* A server may have many roles: the list scrolls rather than pushing Save off the screen. */
 .choices {
 	list-style: none;

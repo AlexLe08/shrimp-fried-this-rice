@@ -9,13 +9,11 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Issue: none (roadmap Next up item 5, P6 of
   `docs/plans/dashboard-pages-to-app.md`)
 - Branch: `claude/feat-app-pairing`: pairing moves to
-  `/app/servers/<id>/minecraft/new`. Done so far: the bot's side,
-  `GET /api/servers/<id>/minecraft/new` (admin, `asksDiscord`: a one-time
-  token and the member's channels) and `POST` (token used up first, the
-  config only in its answer; a refusal comes with a new token and the
-  choices afresh, naming a channel by id alone), the Hono page and its
-  routes deleted, their tests moved to the JSON routes. Next: the React
-  page, the Minecraft list's link, README, roadmap, reviewer, PR.
+  `/app/servers/<id>/minecraft/new`: the bot's JSON routes (a one-time
+  token, the config only in the POST's answer), the React page
+  (`web/src/PairingPage.tsx`, `pairing.ts`, `CopyText` in `ui.tsx`), the
+  Minecraft list's link, README, roadmap and plan. Next: the reviewer,
+  then the PR; the owner tries it on the development hostname.
 - Done: the dashboard's reads fix (#239) is merged.
 - Next: after P6, P7 (a bridge's settings). Track C's C-later
   (an event cover image, the Create event form pre-filled) is still

@@ -31,7 +31,7 @@ function problemText(problem: RequestProblem): string {
 }
 
 // A bridge's own pages are still the bot's (Hono) until each moves
-// (docs/plans/dashboard-pages-to-app.md, P6 to P9), so plain links there.
+// (docs/plans/dashboard-pages-to-app.md, P7 to P9), so plain links there.
 const bridgePath = (guildId: string, bridgeId: string) => `/servers/${guildId}/minecraft/bridges/${bridgeId}`;
 
 function BridgeSection({ guildId, bridge }: { guildId: string; bridge: Bridge }) {
@@ -114,7 +114,7 @@ export function MinecraftServersPage({ guildId, fetchFn }: { guildId: string; fe
 			)}
 			{loaded.bridges.length < loaded.max && (
 				<p>
-					<a href={`/servers/${guildId}/minecraft/new`}>Add a Minecraft server</a>
+					<a href={`/app/servers/${guildId}/minecraft/new`}>Add a Minecraft server</a>
 				</p>
 			)}
 		</>

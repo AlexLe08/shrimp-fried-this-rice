@@ -2262,6 +2262,20 @@ Later item), not a follow-up.
   visitor gets 240 requests (was 60), above one account's (decision
   0039).
 
+- **Pairing a Minecraft server in `/app`** (2026-12-18, P6 of
+  [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
+  decision 0038, item 7): `/app/servers/<id>/minecraft/new`, for the
+  server's admins, pairs as the bot's page did. `GET
+  /api/servers/<id>/minecraft/new` gives the member's channels, asked of
+  Discord (`asksDiscord`), and a one-time token; `POST` uses the token up
+  before pairing and answers the helper's config, which the page holds
+  in memory only and shows once. A refusal comes with a new token and
+  the channels afresh, naming a channel by id alone, so the page names
+  it only from the member's own choices. A send whose answer never came,
+  or whose token was used, offers to load the form again rather than
+  send it again. The Minecraft list links the new page; Hono's page and
+  its two routes are gone, with no redirect.
+
 ## Next up
 
 Feature work, in this order unless the owner says otherwise. Schema
@@ -2423,7 +2437,7 @@ them ahead of items 6 and 7.
    its threat model (decision 0037, done: decision 0038), then P0b, a
    development hostname (the owner's call, 2026-12-15, moved here from
    Later; done, Done above, the tunnel's setup the owner's), so each
-   port is tried before it merges. P1, the style system, is done (P1a to P1c, every `/app` page on it), as are P2, the home page, the server list and the bare address (Done above; the Redirect Rule is the owner's to add after its deploy), P3, reminders, P4, My Minecraft accounts (P4a and P4b), and P5, the Minecraft list (Done above); next is P6, pairing. The owner asked to start it on
+   port is tried before it merges. P1, the style system, is done (P1a to P1c, every `/app` page on it), as are P2, the home page, the server list and the bare address (Done above; the Redirect Rule is the owner's to add after its deploy), P3, reminders, P4, My Minecraft accounts (P4a and P4b), P5, the Minecraft list, and P6, pairing (Done above); next is P7, a bridge's settings. The owner asked to start it on
    2026-12-15: what's left of items 1 to 4 is mostly the owner trying
    things live, F2 and Track C's C-later, which can go alongside.
 6. **File or audio attachments on reminders** (bundled sounds or user

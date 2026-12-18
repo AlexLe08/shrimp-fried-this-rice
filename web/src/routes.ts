@@ -4,6 +4,7 @@ export type Route =
 	| { page: 'reminders'; guildId: string }
 	| { page: 'minecraft'; guildId: string }
 	| { page: 'minecraftAccounts'; guildId: string }
+	| { page: 'pairing'; guildId: string }
 	| { page: 'settings'; guildId: string }
 	| { page: 'automations'; guildId: string }
 	| { page: 'ffxiv'; guildId: string }
@@ -42,6 +43,7 @@ export function routeOf(pathname: string): Route {
 	if (rest.length === 4 && page === 'minecraft' && rest[3] === 'accounts') {
 		return { page: 'minecraftAccounts', guildId };
 	}
+	if (rest.length === 4 && page === 'minecraft' && rest[3] === 'new') return { page: 'pairing', guildId };
 	if (rest.length === 3 && page === 'settings') return { page: 'settings', guildId };
 	if (rest.length === 3 && page === 'automations') return { page: 'automations', guildId };
 	if (rest.length === 3 && page === 'ffxiv') return { page: 'ffxiv', guildId };
