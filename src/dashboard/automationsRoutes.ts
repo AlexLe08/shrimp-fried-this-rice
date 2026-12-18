@@ -148,7 +148,7 @@ export function registerAutomationRoutes(app: Hono<Env>, options: AutomationRout
 	// The page's live updates (decision 0020), for this admin: fetched once as
 	// the stream opens and at each minute's recheck, not at every change, so a
 	// busy server's changes don't each cost a call to Discord per open page.
-	app.get('/api/servers/:guildId/automations/events', requireAdmin, async (c) => {
+	app.get('/api/servers/:guildId/automations/events', requireAdmin, asksDiscord, async (c) => {
 		const server = c.get('server');
 		const guild = guildIn(server.id);
 		const token = getCookie(c, SESSION_COOKIE, 'host');

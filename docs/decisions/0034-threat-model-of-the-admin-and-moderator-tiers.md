@@ -1,6 +1,6 @@
 # 0034: Threat model and limits of the admin and moderator tiers
 
-Status: Accepted · 2026-12-14
+Status: Accepted · 2026-12-14; superseded in part by [0039](0039-account-reads-counted-apart-from-discord-checks.md) (the dashboard's rate-limit figures)
 
 ## Context
 

@@ -408,7 +408,7 @@ Consequences.
   twice sends about 36 reads, and the owner was turned away.
   [Decision 0039](../decisions/0039-account-reads-counted-apart-from-discord-checks.md)
   gives each account 120 reads a minute and keeps 30 for what asks
-  Discord afresh (writes, and the five reads that fetch the member),
+  Discord afresh (writes, and the seven reads that fetch the member),
   and each address 240, rather than folding the reads, which would only
   move the point where clicking is refused. A port whose read fetches
   the member afresh marks it `asksDiscord`.

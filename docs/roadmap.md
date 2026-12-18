@@ -2257,7 +2257,7 @@ Later item), not a follow-up.
   minute turned the owner away with "Too many requests", as each page
   loads two to four reads against the account's 30 requests a minute.
   An account now gets 120 reads a minute, and 30 of what asks Discord
-  afresh (writes, and the five reads that fetch the member, marked
+  afresh (writes, and the seven reads that fetch the member, marked
   `asksDiscord`), so that cap stays where decision 0034 put it; each
   visitor gets 240 requests (was 60), above one account's. Decision 0039,
   its Why for the owner.

@@ -1847,6 +1847,7 @@ describe('the reads that ask Discord afresh (decision 0039)', () => {
 		'/api/servers/g1/ffxiv/lodestone',
 		'/servers/g1/minecraft/new',
 	];
+	const freshStreams = ['/api/servers/g1/automations/events', '/api/servers/g1/ffxiv/lodestone/events'];
 
 	function adminApp() {
 		return createApp({
@@ -1863,8 +1864,11 @@ describe('the reads that ask Discord afresh (decision 0039)', () => {
 			expect((await app.request(path, { headers: signedIn() })).status, path).not.toBe(429);
 		}
 
-		for (const path of freshReads) {
-			expect((await app.request(path, { headers: signedIn() })).status, path).toBe(429);
+		// The two live streams that fetch the member as they open, which 0020 left out of the account's count.
+		for (const path of [...freshReads, ...freshStreams]) {
+			const response = await app.request(path, { headers: signedIn() });
+			await response.body?.cancel();
+			expect(response.status, path).toBe(429);
 		}
 		const save = await app.request('/api/servers/g1/settings', {
 			method: 'POST',

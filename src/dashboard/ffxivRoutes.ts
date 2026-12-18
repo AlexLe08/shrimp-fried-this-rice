@@ -159,7 +159,7 @@ function registerLodestoneRoutes(app: Hono<Env>, options: FfxivRouteOptions): vo
 	// another admin's change, shows without a reload. The viewer is fetched as
 	// the stream opens and at each minute's recheck, which also catches a
 	// channel or role changed in Discord, which the topic doesn't hear of.
-	app.get('/api/servers/:guildId/ffxiv/lodestone/events', requireModerator, async (c) => {
+	app.get('/api/servers/:guildId/ffxiv/lodestone/events', requireModerator, asksDiscord, async (c) => {
 		const server = c.get('server');
 		const guild = guildIn(server.id);
 		const token = getCookie(c, SESSION_COOKIE, 'host');
