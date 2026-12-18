@@ -15,7 +15,7 @@ import {
 } from '../../src/dashboard/liveStreams.ts';
 import { ACCESS_CACHE_MS } from '../../src/dashboard/access.ts';
 import { endSession, startSession } from '../../src/dashboard/sessions.ts';
-import { USER_REQUESTS_PER_MINUTE } from '../../src/dashboard/rateLimit.ts';
+import { USER_READS_PER_MINUTE } from '../../src/dashboard/rateLimit.ts';
 import { __resetForTests, db } from '../../src/core/database.ts';
 import { __listenerCountForTests, notifyChange } from '../../src/core/liveUpdates.ts';
 import {
@@ -447,7 +447,7 @@ describe('caps on open streams', () => {
 	it("doesn't count opening one against the account's per-minute limit", async () => {
 		const { app, c } = setUp();
 		const token = session('id-plain-2222');
-		for (let i = 0; i < USER_REQUESTS_PER_MINUTE + 5; i++) {
+		for (let i = 0; i < USER_READS_PER_MINUTE + 5; i++) {
 			const { events } = await openStream(app, c, token);
 			await events!.next();
 			await events!.cancel();

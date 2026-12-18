@@ -404,6 +404,14 @@ Consequences.
   account and the 60 per visitor, each port counts its page's requests
   and says so in its PR; a page making more than three on load is a
   reason to fold its reads together.
+  It happened after P5 (2026-12-17): clicking down a server's pages
+  twice sends about 36 reads, and the owner was turned away. The
+  account's limit is now 120 reads and 30 writes a minute, counted
+  apart, and the visitor's 240, rather than folding the reads: most
+  reads cost Discord nothing more (the member's rights are kept 30 s),
+  and fewer requests per page would only move the point where clicking
+  is refused. Revisit when a read starts asking Discord afresh on every
+  load, as the notices channel's does.
 - **P1 changes how every `/app` page looks, with no visual tests.** Its
   PR lists the pages to look at, in both colour schemes and on a phone,
   and the owner looks at them on the development hostname before it

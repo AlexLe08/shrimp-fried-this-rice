@@ -1,8 +1,8 @@
 import type { Answer, CollectionsProblem, TickBatch, TickResult } from './collections.ts';
 
-// The account may make 30 requests a minute (USER_REQUESTS_PER_MINUTE in the
-// bot), the stream's opening and reconnects included: a batch every 5 s at
-// most is 12 of them, leaving room for a second tab or a reconnect or two.
+// The account may make 30 writes a minute (USER_WRITES_PER_MINUTE in the bot;
+// its reads, the stream's reloads, are counted apart): a batch every 5 s at
+// most is 12 of them, leaving room for a second tab and other saves.
 export const BATCH_EVERY_MS = 5_000;
 // A tick waits this long for the next ones, so a run of them is one batch.
 export const BATCH_AFTER_MS = 1_000;

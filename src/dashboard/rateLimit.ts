@@ -1,16 +1,24 @@
 import { isIPv4, isIPv6 } from 'node:net';
 
-// Far above what someone reading a few pages sends, even several people
-// behind one address; the dashboard's pages load nothing else.
-export const VISITOR_REQUESTS_PER_MINUTE = 60;
+// Above what one account may send (its reads and writes below), so several
+// people behind one address can each use theirs; the dashboard's pages load
+// nothing else from the bot.
+export const VISITOR_REQUESTS_PER_MINUTE = 240;
 // Each login calls Discord from the IP the bot shares (loginGate.ts), and
 // each new account it signs in adds Discord calls for access checks
 // (decision 0012), so one visitor gets a few, not the whole dashboard's cap.
 export const VISITOR_LOGINS_PER_WINDOW = 5;
 export const VISITOR_LOGIN_WINDOW_MS = 10 * 60_000;
-// Across all of one account's sessions and addresses, for the pages that
-// may ask Discord about its servers.
-export const USER_REQUESTS_PER_MINUTE = 30;
+// Across all of one account's sessions and addresses, for the requests that
+// may ask Discord about its servers, reads and writes counted apart. An /app
+// page loads two to four reads (the navigation's summary and its own data,
+// each a full page load), so clicking through a server's pages sends about
+// 18; 30 in all turned the owner away on the second pass (2026-12-17). Most
+// reads cost Discord nothing more, the member's rights being kept 30 s
+// (access.ts); a write asks Discord afresh (decision 0012), so writes keep
+// the old, lower cap.
+export const USER_READS_PER_MINUTE = 120;
+export const USER_WRITES_PER_MINUTE = 30;
 export const MINUTE_MS = 60_000;
 
 // Bounds memory when many addresses appear at once; past it, new keys share

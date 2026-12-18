@@ -15,7 +15,8 @@ import { createFormTokens } from './formTokens.ts';
 import { createLoginGate } from './loginGate.ts';
 import {
 	MINUTE_MS,
-	USER_REQUESTS_PER_MINUTE,
+	USER_READS_PER_MINUTE,
+	USER_WRITES_PER_MINUTE,
 	VISITOR_LOGIN_WINDOW_MS,
 	VISITOR_LOGINS_PER_WINDOW,
 	VISITOR_REQUESTS_PER_MINUTE,
@@ -389,7 +390,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	const formTokens = createFormTokens(now);
 	const visitorRequests = createRateLimiter(VISITOR_REQUESTS_PER_MINUTE, MINUTE_MS, now);
 	const visitorLogins = createRateLimiter(VISITOR_LOGINS_PER_WINDOW, VISITOR_LOGIN_WINDOW_MS, now);
-	const userRequests = createRateLimiter(USER_REQUESTS_PER_MINUTE, MINUTE_MS, now);
+	const userReads = createRateLimiter(USER_READS_PER_MINUTE, MINUTE_MS, now);
+	const userWrites = createRateLimiter(USER_WRITES_PER_MINUTE, MINUTE_MS, now);
 	const codeRequests = options.linkCodeRequests ?? createLinkCodeRequests(now);
 
 	const tooMany = (c: Context, waitMs: number, message: string) => {
@@ -542,7 +544,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const session = sessionFromToken(getCookie(c, SESSION_COOKIE, 'host'), now());
 		if (!session) return isApi(c) ? c.json({ error: 'signed-out' }, 401) : c.redirect(HOME, 302);
 		// Per account, whichever sessions and addresses it uses: its pages may ask Discord about its servers.
-		const wait = isStreamOpening(c) ? 0 : userRequests.take(session.user_id);
+		const counted = UNCHANGING_METHODS.has(c.req.method) ? userReads : userWrites;
+		const wait = isStreamOpening(c) ? 0 : counted.take(session.user_id);
 		if (wait > 0) return tooMany(c, wait, 'Too many requests from your account. Please try again in a minute.');
 		c.set('session', session);
 		return next();

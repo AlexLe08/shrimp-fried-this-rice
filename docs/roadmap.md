@@ -2252,6 +2252,13 @@ Later item), not a follow-up.
   until P6 to P9, which now link back to `/app`'s. Hono's page is gone,
   with no redirect; the server list and the navigation link the new
   page.
+- **The dashboard's reads counted apart from its writes** (2026-12-17,
+  a fix after P5): clicking through a server's `/app` pages twice in a
+  minute turned the owner away with "Too many requests", as each page
+  loads two to four reads against the account's 30 requests a minute.
+  An account now gets 120 reads and 30 writes a minute, counted apart,
+  and each visitor 240 requests (was 60), so the visitor's limit stays
+  above one account's.
 
 ## Next up
 
