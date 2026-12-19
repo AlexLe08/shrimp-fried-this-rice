@@ -14,8 +14,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   React page (`web/src/BridgeSettingsPage.tsx`, `bridgeSettings.ts`),
   the bot's page trimmed to players' pictures and links until P8, the
   Minecraft list's links, README, roadmap and plan. `scripts/check.sh`
-  passes. Next: the reviewer, then the PR; the owner tries it on the
-  development hostname and merges.
+  passes. Reviewed (nits fixed); PR #241 open. Next: the owner tries it
+  on the development hostname and merges.
 - Done: P6 (#240) is merged.
 - Next: after P7, P8 (players' pictures and members' links on the
   bridge's `/app` page, deleting the bot's page). Track C's C-later
