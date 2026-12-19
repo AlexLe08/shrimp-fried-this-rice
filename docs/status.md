@@ -5,20 +5,24 @@ The agent that just worked replaces the fields below in every commit
 (see "Handoff between agents" in [`AGENTS.md`](../AGENTS.md)); Git keeps
 the history. Plans live in [`roadmap.md`](roadmap.md).
 
-- Updated: 2026-12-18 by claude
-- Issue: none (roadmap Next up item 5, P7 of
+- Updated: 2026-12-19 by claude
+- Issue: none (roadmap Next up item 5, P8 of
   `docs/plans/dashboard-pages-to-app.md`)
-- Branch: `claude/feat-app-bridge-settings`: a bridge's settings move to
-  `/app/servers/<id>/minecraft/bridges/<bridgeId>`: the bot's JSON
-  routes (`GET` the settings field by field, `POST …/settings`), the
-  React page (`web/src/BridgeSettingsPage.tsx`, `bridgeSettings.ts`),
-  the bot's page trimmed to players' pictures and links until P8, the
-  Minecraft list's links, README, roadmap and plan. `scripts/check.sh`
-  passes. Reviewed (nits fixed); PR #241 open. Next: the owner tries it
+- Branch: `claude/feat-app-bridge-players`: players' pictures and
+  members' links move onto the bridge's `/app` page. Bot side done:
+  `GET /api/servers/<id>/minecraft/bridges/<bridgeId>/players` (links
+  named through `core/memberNames.ts`, leavers by the username Get User
+  gives, no user ID), `POST …/pictures`
+  and `POST …/links/remove`, answering the players afresh; the bot's
+  page and its two form routes deleted, their tests moved to the API.
+  Page side done: `web/src/BridgePlayersSection.tsx` (and `bridgePlayers.ts`)
+  under the settings on `BridgeSettingsPage`, the Minecraft list's link
+  merged into "Change its settings". README, roadmap and plan updated.
+  Reviewed; the findings fixed (leavers named by
+  username, README's structure). PR open; next: the owner tries it
   on the development hostname and merges.
-- Done: P6 (#240) is merged.
-- Next: after P7, P8 (players' pictures and members' links on the
-  bridge's `/app` page, deleting the bot's page). Track C's C-later
+- Done: P7 (#241) is merged.
+- Next: after P8, P9 (regenerate and remove as `/app` pages). Track C's C-later
   (an event cover image, the Create event form pre-filled) is still
   open. The owner still tries maintenance events, the buttons and
   Automatic live, and F2 waits on the follow-ups section being tried

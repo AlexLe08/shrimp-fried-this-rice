@@ -2289,6 +2289,21 @@ Later item), not a follow-up.
   page at the old address keeps players' pictures and members' links
   until P8, linked from the new page and the Minecraft list; its
   settings form and POST route are gone, with no redirect.
+- **A Minecraft server's players' pictures and members' links in
+  `/app`** (2026-12-19, P8 of
+  [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
+  decision 0038): under the settings on
+  `/app/servers/<id>/minecraft/bridges/<bridgeId>`, loaded on their own
+  from `GET …/players`, which names each link's member through
+  `core/memberNames.ts` (with their username, as only admins see it;
+  one who left by the username Discord gives for their ID, as the
+  collections page does; no user ID, decision 0021).
+  `POST …/pictures` sets or removes a player's picture by the helper's
+  rules and queues it to a connected helper; `POST …/links/remove`
+  removes any member's link and tells the helper; both answer the
+  players afresh. The bot's page at the old address and its two form
+  routes are gone, with no redirect; the Minecraft list's two links to
+  the bridge become one.
 
 ## Next up
 
@@ -2451,7 +2466,7 @@ them ahead of items 6 and 7.
    its threat model (decision 0037, done: decision 0038), then P0b, a
    development hostname (the owner's call, 2026-12-15, moved here from
    Later; done, Done above, the tunnel's setup the owner's), so each
-   port is tried before it merges. P1, the style system, is done (P1a to P1c, every `/app` page on it), as are P2, the home page, the server list and the bare address (Done above; the Redirect Rule is the owner's to add after its deploy), P3, reminders, P4, My Minecraft accounts (P4a and P4b), P5, the Minecraft list, P6, pairing, and P7, a bridge's settings (Done above); next is P8, players' pictures and members' links. The owner asked to start it on
+   port is tried before it merges. P1, the style system, is done (P1a to P1c, every `/app` page on it), as are P2, the home page, the server list and the bare address (Done above; the Redirect Rule is the owner's to add after its deploy), P3, reminders, P4, My Minecraft accounts (P4a and P4b), P5, the Minecraft list, P6, pairing, P7, a bridge's settings, and P8, players' pictures and members' links (Done above); next is P9, regenerate and remove. The owner asked to start it on
    2026-12-15: what's left of items 1 to 4 is mostly the owner trying
    things live, F2 and Track C's C-later, which can go alongside.
 6. **File or audio attachments on reminders** (bundled sounds or user
