@@ -41,7 +41,7 @@ export interface MinecraftServers {
 
 // As the bot makes them (src/minecraft/bridge/seal.ts): each goes into a link's
 // path, so nothing else, a `../` included, can point it elsewhere on the site.
-const BRIDGE_ID = /^[A-Za-z0-9_-]{22}$/;
+export const BRIDGE_ID = /^[A-Za-z0-9_-]{22}$/;
 
 const isNameOrNull = (value: unknown) => typeof value === 'string' || value === null;
 

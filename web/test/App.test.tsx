@@ -234,6 +234,49 @@ describe('the shell page', () => {
 		expect(screen.getByRole('link', { name: 'Minecraft servers' }).getAttribute('aria-current')).toBe('location');
 	});
 
+	it("shows a Minecraft server's settings at its path, within the server's Minecraft servers", async () => {
+		const pages = {
+			settings: true,
+			automations: true,
+			reminders: true,
+			minecraft: true,
+			minecraftAccounts: false,
+			ffxiv: true,
+			collections: true,
+		};
+		const settings = {
+			id: 'AbCdEfGhIjKlMnOpQr_-12',
+			settings: {
+				serverName: 'Survival',
+				prefix: '[Discord]',
+				colour: 'gold',
+				defaultPicture: '',
+				hiddenPosts: [],
+				down: { reactions: true, notice: true, noticeGapMinutes: 10, emoji: '⛔' },
+			},
+			gapMinutes: { min: 1, max: 1440 },
+			missingToMark: [],
+			markEmojiUnknown: false,
+		};
+		const fetchFn = vi.fn((url: string) =>
+			Promise.resolve(
+				url === '/health'
+					? new Response('ok')
+					: url === '/api/servers/123456789012345678'
+						? new Response(JSON.stringify({ name: 'Shrimp Hall', pages }))
+						: new Response(JSON.stringify(settings)),
+			),
+		) as unknown as typeof fetch;
+		render(<App fetchFn={fetchFn} path="/app/servers/123456789012345678/minecraft/bridges/AbCdEfGhIjKlMnOpQr_-12" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("Survival's settings");
+		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/minecraft/bridges/AbCdEfGhIjKlMnOpQr_-12', {
+			cache: 'no-store',
+		});
+		expect(screen.getByRole('link', { name: 'Minecraft servers' }).getAttribute('aria-current')).toBe('location');
+	});
+
 	it("shows a server's FFXIV page at its path, with its follow-ups and Lodestone sections loaded on their own", async () => {
 		const fetchFn = vi.fn((url: string) =>
 			Promise.resolve(url === '/health' ? new Response('ok') : new Response('{}', { status: 404 })),

@@ -1,3 +1,4 @@
+import { BridgeSettingsPage } from './BridgeSettingsPage.tsx';
 import { CatalogPage } from './CatalogPage.tsx';
 import { CollectionPage } from './CollectionPage.tsx';
 import { CollectionsListPage } from './CollectionsListPage.tsx';
@@ -47,6 +48,8 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 					<PairingPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
 				</>
 			);
+		case 'bridge':
+			return <BridgeSettingsPage guildId={route.guildId} bridgeId={route.bridgeId} {...(fetchFn && { fetchFn })} />;
 		case 'minecraftAccounts':
 			return (
 				<>
@@ -109,6 +112,7 @@ function serverPageOf(route: Route): { guildId: string; current: keyof ServerPag
 		case 'minecraft':
 			return { guildId: route.guildId, current: 'minecraft' };
 		case 'pairing':
+		case 'bridge':
 			return { guildId: route.guildId, current: 'minecraft', within: true };
 		case 'minecraftAccounts':
 			return { guildId: route.guildId, current: 'minecraftAccounts' };
