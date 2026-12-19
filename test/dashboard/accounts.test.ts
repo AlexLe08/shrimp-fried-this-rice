@@ -19,7 +19,6 @@ import {
 	updateBridgeSettings,
 } from '../../src/minecraft/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
-import { fakePairing } from './fakePairing.ts';
 import { testBridge } from '../minecraft/testBridge.ts';
 import { hashName } from '../../src/minecraft/bridge/avatars.ts';
 
@@ -492,20 +491,12 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 		});
 
 		it("allows no images on the bot's own pages", async () => {
-			members['u1'] = true;
-			const bridge = pairedBridge();
-			// Removing a bridge's page: one of the bot's own that's left, which asks for pairing.
-			const app = createApp({
-				auth,
-				client: fakeClient([fakeGuild('g1', 'Shrimp Hall', members)]),
-				now: () => time,
-				pairing: fakePairing(),
-			});
-			const response = await app.request(`/servers/g1/minecraft/bridges/${bridge.id}/remove`, {
-				headers: signedIn(),
-			});
+			const { app } = setup();
+			// A cancelled login's page: one of the bot's own that's left.
+			const response = await app.request('/auth/callback?error=access_denied');
 
-			expect(response.status).toBe(200);
+			expect(response.status).toBe(400);
+			expect(await response.text()).toContain('<h1>Login cancelled</h1>');
 			expect(response.headers.get('content-security-policy')).toContain("img-src 'none';");
 		});
 	});

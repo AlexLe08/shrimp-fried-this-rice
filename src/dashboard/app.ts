@@ -29,12 +29,7 @@ import {
 import {
 	generatedPicturePath,
 	messagePage,
-	regeneratePage,
-	regeneratedPage,
-	removePage,
-	type RegenerateProblem,
 	type RoleChoice,
-	type UndeletedWebhookView,
 } from './pages.ts';
 import {
 	collectionList,
@@ -199,10 +194,6 @@ export const ROUTE_ACCESS = {
 	'GET /login': 'public',
 	'GET /auth/callback': 'public',
 	'POST /logout': 'public',
-	'GET /servers/:guildId/minecraft/bridges/:bridgeId/regenerate': 'admin',
-	'POST /servers/:guildId/minecraft/bridges/:bridgeId/regenerate': 'admin',
-	'GET /servers/:guildId/minecraft/bridges/:bridgeId/remove': 'admin',
-	'POST /servers/:guildId/minecraft/bridges/:bridgeId/remove': 'admin',
 	'GET /api/servers': 'signed-in',
 	'GET /api/servers/:guildId': 'member',
 	'GET /api/servers/:guildId/collections': 'member',
@@ -230,6 +221,9 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/minecraft/bridges/:bridgeId/players': 'admin',
 	'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/pictures': 'admin',
 	'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/links/remove': 'admin',
+	'GET /api/servers/:guildId/minecraft/bridges/:bridgeId/regenerate': 'admin',
+	'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/regenerate': 'admin',
+	'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/remove': 'admin',
 	'GET /api/servers/:guildId/minecraft/accounts': 'member',
 	'POST /api/servers/:guildId/minecraft/accounts/code': 'member',
 	'POST /api/servers/:guildId/minecraft/accounts/unlink': 'member',
@@ -307,12 +301,6 @@ function sameState(a: string, b: string): boolean {
 	return left.length === right.length && timingSafeEqual(left, right);
 }
 
-// A form field's text; empty when it's missing, or a file.
-function formText(body: Record<string, unknown>, name: string): string {
-	const value = body[name];
-	return typeof value === 'string' ? value : '';
-}
-
 // /app's home page: the server list, or Login (decision 0038).
 const HOME = '/app/';
 
@@ -350,10 +338,6 @@ const LINK_PICTURES: readonly LinkPicture[] = ['discord', 'skin', 'generated', '
 
 const bridgeRef = (bridge: MinecraftBridge) => ({ id: bridge.id, serverName: bridge.server_name });
 
-// Bounds what's read of a form; each route's limit is well above its fields.
-const formLimit = (maxSize: number) =>
-	bodyLimit({ maxSize, onError: (c) => c.html(messagePage('Too large', 'That form was too large.'), 413) });
-const smallForm = formLimit(1024);
 // A CSV import (B8g), as the command takes: its file's bytes.
 const importLimit = bodyLimit({ maxSize: MAX_IMPORT_BYTES, onError: (c) => c.json({ error: 'too-large' }, 413) });
 // The rows left out an import's answer names; how many there were is `invalid`.
@@ -366,6 +350,7 @@ const settingsLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error:
 // My Minecraft accounts' writes: a bridge's id, a name of 16 letters and a picture's.
 const accountsLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
 // Pairing: a token, two channel ids and a name of at most 80 characters.
+// Regenerating a config takes the token alone, and removing a bridge nothing.
 const pairingLimit = bodyLimit({ maxSize: 2048, onError: (c) => c.json({ error: 'too-large' }, 413) });
 // The server's settings: a flag and at most 10 role ids a tier, of 20 digits.
 const roleSettingsLimit = bodyLimit({ maxSize: 2048, onError: (c) => c.json({ error: 'too-large' }, 413) });
@@ -1338,8 +1323,6 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		latestNews: options.lodestoneNews ?? lastRead,
 	});
 
-	const pairingOff = (c: Context) =>
-		c.html(messagePage('Pairing unavailable', "Minecraft servers can't be paired on this bot."), 503);
 	const atLimit = (guildId: string) => getGuildBridges(guildId).length >= MAX_BRIDGES_PER_GUILD;
 	const pairForm = (guildId: string, userId: string) => `pair:${guildId}:${userId}`;
 
@@ -1426,7 +1409,9 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return bridge && bridge.guild_id === c.get('server').id ? bridge : undefined;
 	};
 	const channelNameIn = (guildId: string) => (id: string) => guildIn(guildId)?.channels.cache.get(id)?.name ?? null;
-	const undeletedIn = (guildId: string, webhooks: { channelId: string; webhookId: string }[]): UndeletedWebhookView[] =>
+	// An old webhook Discord wouldn't delete still posts for anyone with the
+	// old config, so it's named for the admin to delete by hand.
+	const undeletedIn = (guildId: string, webhooks: { channelId: string; webhookId: string }[]) =>
 		webhooks.map(({ channelId, webhookId }) => ({
 			channel: { id: channelId, name: channelNameIn(guildId)(channelId) },
 			webhookId,
@@ -1729,77 +1714,92 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return c.json(accountsOf(fresh, userId));
 	});
 
-	app.get('/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requires('admin'), (c) => {
-		const server = c.get('server');
+	// Regenerating a bridge's config from /app (decision 0038, P9). As with
+	// pairing, the new secret is only in the POST's answer, so the GET issues a
+	// one-time token the POST uses up before anything changes (item 7): a
+	// second send would revoke the config the first one showed.
+	app.get('/api/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requires('admin'), (c) => {
 		// As its POST: the new config names the dashboard's public origin.
-		if (!options.pairing || !auth) return pairingOff(c);
+		if (!options.pairing || !auth) return c.json({ error: 'pairing-off' }, 503);
 		const bridge = bridgeIn(c);
 		if (!bridge) return notFound(c);
-		const token = formTokens.issue(regenerateForm(server.id, c.get('session').user_id, bridge.id));
-		return c.html(regeneratePage(server, { kind: 'confirm', bridge: bridgeRef(bridge), token }));
+		const token = formTokens.issue(regenerateForm(c.get('server').id, c.get('session').user_id, bridge.id));
+		return c.json({ serverName: bridge.server_name, token });
 	});
 
-	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requires('admin'), smallForm, async (c) => {
-		const server = c.get('server');
-		const pairing = options.pairing;
-		if (!pairing || !auth) return pairingOff(c);
-		const bridge = bridgeIn(c);
-		if (!bridge) return notFound(c);
-		const userId = c.get('session').user_id;
-		const body = await c.req.parseBody();
-		const token = formText(body, 'form');
-		// As with pairing: the new secret is only in this answer, so a second
-		// submit would revoke the config the first one showed.
-		if (!formTokens.take(token, regenerateForm(server.id, userId, bridge.id))) {
-			return c.html(regeneratePage(server, { kind: 'sent' }), 409);
-		}
+	app.post(
+		'/api/servers/:guildId/minecraft/bridges/:bridgeId/regenerate',
+		requires('admin'),
+		pairingLimit,
+		async (c) => {
+			const server = c.get('server');
+			const pairing = options.pairing;
+			if (!pairing || !auth) return c.json({ error: 'pairing-off' }, 503);
+			const body = await jsonBody(c);
+			if (body === undefined) return notJson(c);
+			const bridge = bridgeIn(c);
+			if (!bridge) return notFound(c);
+			const userId = c.get('session').user_id;
+			const { token } = fieldsOf(body);
+			// Used up before anything else, synchronously, so a second send of the
+			// same token can't regenerate twice.
+			if (!formTokens.take(typeof token === 'string' ? token : '', regenerateForm(server.id, userId, bridge.id))) {
+				return c.json({ error: 'sent' }, 409);
+			}
 
-		const answer = await pairing.regenerate({
-			guildId: server.id,
-			userId,
-			bridgeId: bridge.id,
-			dashboardUrl: auth.origin,
-		});
-		if (answer.ok) {
-			// Its helper's poll held with the old keys would still get chat.
-			hub.end(bridge.id);
-			return c.html(
-				regeneratedPage(server, {
+			const answer = await pairing.regenerate({
+				guildId: server.id,
+				userId,
+				bridgeId: bridge.id,
+				dashboardUrl: auth.origin,
+			});
+			if (answer.ok) {
+				// Its helper's poll held with the old keys would still get chat.
+				hub.end(bridge.id);
+				// Every bot answer is `no-store`, this one with the secret included.
+				return c.json({
 					serverName: answer.bridge.server_name,
 					config: answer.config,
 					undeleted: undeletedIn(server.id, answer.undeletedWebhooks),
-				}),
-			);
-		}
-		// Checked fresh, they may no longer, or it was removed meanwhile.
-		if (answer.reason === 'not-allowed' || answer.reason === 'unknown-bridge') return notFound(c);
-		// Only pairing gives these; regenerating never should.
-		const problem: RegenerateProblem =
-			answer.reason === 'bad-name' || answer.reason === 'bridge-limit' ? { reason: 'error' } : answer;
-		return c.html(
-			regeneratePage(server, {
-				kind: 'confirm',
-				bridge: bridgeRef(bridge),
-				token: formTokens.issue(regenerateForm(server.id, userId, bridge.id)),
-				problem,
-				channelName: channelNameIn(server.id),
-			}),
-			problem.reason === 'error' ? 502 : 400,
-		);
-	});
-
-	app.get('/servers/:guildId/minecraft/bridges/:bridgeId/remove', requires('admin'), (c) => {
-		if (!options.pairing) return pairingOff(c);
-		const bridge = bridgeIn(c);
-		if (!bridge) return notFound(c);
-		return c.html(removePage(c.get('server'), { kind: 'confirm', bridge: bridgeRef(bridge) }));
-	});
+				});
+			}
+			// Checked fresh, they may no longer, or it was removed meanwhile.
+			if (answer.reason === 'not-allowed' || answer.reason === 'unknown-bridge') return notFound(c);
+			// A refusal comes with a new token, to try again. Its channel is one of
+			// the bridge's own, named from the bot's cache as its Minecraft list
+			// names them: unlike pairing's, the admin didn't pick it.
+			const again = formTokens.issue(regenerateForm(server.id, userId, bridge.id));
+			const channel = (id: string) => ({ id, name: channelNameIn(server.id)(id) });
+			switch (answer.reason) {
+				case 'unusable-channel':
+				case 'member-cant-manage-channel':
+					return c.json({ error: answer.reason, channel: channel(answer.channelId), token: again }, 400);
+				case 'bot-missing-permissions':
+					return c.json(
+						{ error: answer.reason, channel: channel(answer.channelId), missing: answer.missing, token: again },
+						400,
+					);
+				case 'webhook-limit':
+					return c.json(
+						{ error: answer.reason, channel: channel(answer.channelId), scope: answer.scope, token: again },
+						400,
+					);
+				case 'bridge-changed':
+					return c.json({ error: answer.reason, token: again }, 400);
+				// Only pairing gives the others; regenerating never should.
+				default:
+					return c.json({ error: 'error', token: again }, 502);
+			}
+		},
+	);
 
 	// No one-time token: nothing in the answer is secret, and removing twice
-	// finds nothing the second time.
-	app.post('/servers/:guildId/minecraft/bridges/:bridgeId/remove', requires('admin'), smallForm, async (c) => {
+	// finds nothing the second time. A JSON body, though it carries nothing, as
+	// /api's other writes take: a page elsewhere can't send one unasked.
+	app.post('/api/servers/:guildId/minecraft/bridges/:bridgeId/remove', requires('admin'), pairingLimit, async (c) => {
 		const server = c.get('server');
-		if (!options.pairing) return pairingOff(c);
+		if (!options.pairing) return c.json({ error: 'pairing-off' }, 503);
+		if ((await jsonBody(c)) === undefined) return notJson(c);
 		const bridge = bridgeIn(c);
 		if (!bridge) return notFound(c);
 		const answer = await options.pairing.remove({
@@ -1809,25 +1809,12 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		});
 		if (answer.ok) {
 			hub.end(bridge.id);
-			if (answer.undeletedWebhooks.length === 0) return c.redirect(`/app/servers/${server.id}/minecraft`, 303);
-			return c.html(
-				removePage(server, {
-					kind: 'removed',
-					serverName: answer.bridge.server_name,
-					undeleted: undeletedIn(server.id, answer.undeletedWebhooks),
-				}),
-			);
+			return c.json({
+				serverName: answer.bridge.server_name,
+				undeleted: undeletedIn(server.id, answer.undeletedWebhooks),
+			});
 		}
-		if (answer.reason === 'error') {
-			return c.html(
-				removePage(server, {
-					kind: 'confirm',
-					bridge: bridgeRef(bridge),
-					problem: 'error',
-				}),
-				502,
-			);
-		}
+		if (answer.reason === 'error') return c.json({ error: 'error' }, 502);
 		return notFound(c);
 	});
 

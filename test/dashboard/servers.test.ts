@@ -214,9 +214,9 @@ describe('servers', () => {
 		expect(guild.members.fetch).toHaveBeenCalledTimes(1);
 	});
 
-	it('answers 404 with the same page for a non-manager, a non-member, a server the bot is not in, and another server', async () => {
+	it('answers 404 with the same answer for a non-manager, a non-member, a server the bot is not in, and another server', async () => {
 		const app = serversApp();
-		// A page the bot still serves under /servers/:guildId, for g1's own bridge.
+		// An admin's route under /api/servers/:guildId, for g1's own bridge.
 		const bridge = testBridge({ now: NOW });
 		const cases = [
 			['g1', 'u2'],
@@ -227,13 +227,13 @@ describe('servers', () => {
 
 		const responses = await Promise.all(
 			cases.map(([guildId, userId]) =>
-				app.request(`/servers/${guildId}/minecraft/bridges/${bridge.id}/regenerate`, { headers: signedIn(userId) }),
+				app.request(`/api/servers/${guildId}/minecraft/bridges/${bridge.id}`, { headers: signedIn(userId) }),
 			),
 		);
 
 		expect(responses.map((response) => response.status)).toEqual([404, 404, 404, 404]);
 		const bodies = await Promise.all(responses.map((response) => response.text()));
-		expect(bodies[0]).toContain('<h1>Not found</h1>');
+		expect(JSON.parse(bodies[0]!)).toEqual({ error: 'not-found' });
 		expect(new Set(bodies).size).toBe(1);
 	});
 });
@@ -825,7 +825,7 @@ describe('pairing a Minecraft server (decision 0038, P6)', () => {
 	});
 });
 
-describe("regenerating and removing a Minecraft server's config", () => {
+describe("regenerating and removing a Minecraft server's config (decision 0038, P9)", () => {
 	// u1 owns g1; the bot's cache names its channels.
 	const guilds = () => [
 		fakeGuild('g1', 'Shrimp Hall', { u1: false }, { c1: 'mc-chat', c2: '<i>alerts</i>' }, { ownerId: 'u1' }),
@@ -851,20 +851,21 @@ describe("regenerating and removing a Minecraft server's config", () => {
 		});
 	}
 
-	const post = (fields: Record<string, string> = {}, origin = auth.origin) => ({
+	const post = (body: Record<string, unknown> = {}, origin = auth.origin) => ({
 		method: 'POST',
-		headers: { ...signedIn(), origin, 'content-type': 'application/x-www-form-urlencoded' },
-		body: new URLSearchParams(fields).toString(),
+		headers: { ...signedIn(), origin, 'content-type': 'application/json' },
+		body: JSON.stringify(body),
 	});
 	const regeneratePath = (bridgeId: string, guildId = 'g1') =>
-		`/servers/${guildId}/minecraft/bridges/${bridgeId}/regenerate`;
-	const removePath = (bridgeId: string, guildId = 'g1') => `/servers/${guildId}/minecraft/bridges/${bridgeId}/remove`;
+		`/api/servers/${guildId}/minecraft/bridges/${bridgeId}/regenerate`;
+	const removePath = (bridgeId: string, guildId = 'g1') => `/api/servers/${guildId}/minecraft/bridges/${bridgeId}/remove`;
 
 	async function regenerateToken(app: ReturnType<typeof bridgeApp>, bridgeId: string): Promise<string> {
-		const text = await (await app.request(regeneratePath(bridgeId), { headers: signedIn() })).text();
-		const token = /name="form" value="([^"]+)"/.exec(text)?.[1];
-		if (!token) throw new Error('the form has no token');
-		return token;
+		const body = (await (await app.request(regeneratePath(bridgeId), { headers: signedIn() })).json()) as {
+			token?: unknown;
+		};
+		if (typeof body.token !== 'string') throw new Error('the form has no token');
+		return body.token;
 	}
 
 	it('answers 404 for an unknown bridge and for another server’s, though the user manages both', async () => {
@@ -872,9 +873,13 @@ describe("regenerating and removing a Minecraft server's config", () => {
 		const pairing = fakePairing();
 		const app = bridgeApp(pairing);
 
-		for (const path of [regeneratePath('nope'), regeneratePath(theirs.id), removePath('nope'), removePath(theirs.id)]) {
+		for (const path of [regeneratePath('nope'), regeneratePath(theirs.id)]) {
 			expect((await app.request(path, { headers: signedIn() })).status).toBe(404);
-			expect((await app.request(path, post())).status).toBe(404);
+		}
+		for (const path of [regeneratePath('nope'), regeneratePath(theirs.id), removePath('nope'), removePath(theirs.id)]) {
+			const response = await app.request(path, post({ token: 'x' }));
+			expect(response.status).toBe(404);
+			expect(await response.json()).toEqual({ error: 'not-found' });
 		}
 		expect(pairing.regenerate).not.toHaveBeenCalled();
 		expect(pairing.remove).not.toHaveBeenCalled();
@@ -884,24 +889,54 @@ describe("regenerating and removing a Minecraft server's config", () => {
 		const bridge = pairedBridge();
 		const app = bridgeApp(null);
 
-		for (const path of [regeneratePath(bridge.id), removePath(bridge.id)]) {
-			expect((await app.request(path, { headers: signedIn() })).status).toBe(503);
-			expect((await app.request(path, post())).status).toBe(503);
+		const responses = [
+			await app.request(regeneratePath(bridge.id), { headers: signedIn() }),
+			await app.request(regeneratePath(bridge.id), post()),
+			await app.request(removePath(bridge.id), post()),
+		];
+
+		for (const response of responses) {
+			expect(response.status).toBe(503);
+			expect(await response.json()).toEqual({ error: 'pairing-off' });
 		}
 	});
 
+	it('refuses a body not sent as JSON', async () => {
+		const bridge = pairedBridge();
+		const pairing = fakePairing();
+		const app = bridgeApp(pairing);
+		const form = (path: string, body: string) =>
+			app.request(path, {
+				method: 'POST',
+				headers: { ...signedIn(), origin: auth.origin, 'content-type': 'application/x-www-form-urlencoded' },
+				body,
+			});
+
+		const regenerated = await form(regeneratePath(bridge.id), `form=${await regenerateToken(app, bridge.id)}`);
+		const removed = await form(removePath(bridge.id), '');
+
+		expect([regenerated.status, removed.status]).toEqual([415, 415]);
+		expect(pairing.regenerate).not.toHaveBeenCalled();
+		expect(pairing.remove).not.toHaveBeenCalled();
+	});
+
 	describe('regenerating', () => {
-		it('asks first, saying the helper stops until the new config is in place', async () => {
-			const bridge = pairedBridge('g1', '<b>Survival</b>');
+		it("gives the bridge's name and a token, field by field, nothing of its webhooks or keys", async () => {
+			const bridge = testBridge({ now: NOW, serverName: '<b>Survival</b>' });
 
-			const text = await (await bridgeApp().request(regeneratePath(bridge.id), { headers: signedIn() })).text();
+			const response = await bridgeApp().request(regeneratePath(bridge.id), { headers: signedIn() });
+			const body = (await response.json()) as Record<string, unknown>;
 
-			expect(text).toContain('<h1>Shrimp Hall: regenerate &lt;b&gt;Survival&lt;/b&gt;&#39;s config</h1>');
-			expect(text).toContain('stops posting in Discord and reaching the bot');
-			expect(text).toContain(`<form method="post" action="${regeneratePath(bridge.id)}">`);
+			expect(response.status).toBe(200);
+			expect(Object.keys(body).sort()).toEqual(['serverName', 'token']);
+			expect(body['serverName']).toBe('<b>Survival</b>');
+			const text = JSON.stringify(body);
+			for (const secret of ['wh-chat', 'tok-chat', 'wh-alerts', 'tok-alerts', TEST_KEYS.request.toString('base64')]) {
+				expect(text).not.toContain(secret);
+			}
 		});
 
-		it('regenerates as the member with the public origin, shows the new config once, and ends the old helper’s poll', async () => {
+		it('regenerates as the member with the public origin, answers the new config once, and ends the old helper’s poll', async () => {
 			const bridge = pairedBridge();
 			const pairing = fakePairing();
 			const app = bridgeApp(pairing);
@@ -909,9 +944,9 @@ describe("regenerating and removing a Minecraft server's config", () => {
 
 			const response = await app.request(
 				regeneratePath(bridge.id),
-				post({ form: await regenerateToken(app, bridge.id) }),
+				post({ token: await regenerateToken(app, bridge.id) }),
 			);
-			const text = await response.text();
+			const body = (await response.json()) as { serverName: string; config: Record<string, unknown>; undeleted: [] };
 
 			expect(response.status).toBe(200);
 			expect(pairing.regenerate).toHaveBeenCalledWith({
@@ -920,31 +955,32 @@ describe("regenerating and removing a Minecraft server's config", () => {
 				bridgeId: bridge.id,
 				dashboardUrl: auth.origin,
 			});
-			expect(text).toContain('<h1>Shrimp Hall: Survival&#39;s config regenerated</h1>');
-			expect(text).toContain('shown only this once');
-			expect(text).toContain('&quot;secret&quot;: &quot;the-new-secret&quot;');
-			expect(text).not.toContain('role="alert"');
+			expect(body.serverName).toBe('Survival');
+			expect(body.config).toMatchObject({ bot: { secret: 'the-new-secret' } });
+			expect(body.undeleted).toEqual([]);
 			expect(response.headers.get('cache-control')).toBe('no-store');
 			await expect(held).resolves.toEqual({ kind: 'session-ended' });
 		});
 
-		it('names an old webhook Discord kept, as it still posts', async () => {
+		it('names an old webhook Discord kept, as it still posts, its channel from the cache', async () => {
 			const bridge = pairedBridge();
 			const app = bridgeApp(fakePairing({ undeleted: [{ channelId: 'c2', webhookId: '902' }] }));
 
 			const response = await app.request(
 				regeneratePath(bridge.id),
-				post({ form: await regenerateToken(app, bridge.id) }),
+				post({ token: await regenerateToken(app, bridge.id) }),
 			);
 
-			expect(await response.text()).toMatch(/can still post through it[\s\S]*ID 902 in #&lt;i&gt;alerts&lt;\/i&gt;/);
+			expect(await response.json()).toMatchObject({
+				undeleted: [{ channel: { id: 'c2', name: '<i>alerts</i>' }, webhookId: '902' }],
+			});
 		});
 
-		it('regenerates once for a form sent twice, as by a reload or a double click', async () => {
+		it('regenerates once for a token sent twice, as by a double click or a retry', async () => {
 			const bridge = pairedBridge();
 			const pairing = fakePairing();
 			const app = bridgeApp(pairing);
-			const request = post({ form: await regenerateToken(app, bridge.id) });
+			const request = post({ token: await regenerateToken(app, bridge.id) });
 
 			const [first, second] = await Promise.all([
 				app.request(regeneratePath(bridge.id), request),
@@ -954,22 +990,23 @@ describe("regenerating and removing a Minecraft server's config", () => {
 			expect([first.status, second.status].sort()).toEqual([200, 409]);
 			expect(pairing.regenerate).toHaveBeenCalledTimes(1);
 			const refused = first.status === 409 ? first : second;
-			expect(await refused.text()).toContain('That form was already sent, or has expired.');
+			expect(await refused.json()).toEqual({ error: 'sent' });
 		});
 
-		it("refuses a form without a token, or with one for another bridge's form", async () => {
+		it("refuses a send without a token, or with one for another bridge's form", async () => {
 			const bridge = pairedBridge();
 			const other = pairedBridge('g1', 'Creative');
 			const pairing = fakePairing();
 			const app = bridgeApp(pairing);
 
 			expect((await app.request(regeneratePath(bridge.id), post())).status).toBe(409);
+			expect((await app.request(regeneratePath(bridge.id), post({ token: 42 }))).status).toBe(409);
 			const token = await regenerateToken(app, other.id);
-			expect((await app.request(regeneratePath(bridge.id), post({ form: token }))).status).toBe(409);
+			expect((await app.request(regeneratePath(bridge.id), post({ token }))).status).toBe(409);
 			expect(pairing.regenerate).not.toHaveBeenCalled();
 		});
 
-		it('says what to fix, naming the channel escaped, with a new token, and leaves the helper connected', async () => {
+		it('says what to fix, naming the channel from the cache, with a new token, and leaves the helper connected', async () => {
 			const bridge = pairedBridge();
 			const app = bridgeApp(
 				fakePairing({ regenerateAnswer: { ok: false, reason: 'member-cant-manage-channel', channelId: 'c2' } }),
@@ -977,66 +1014,71 @@ describe("regenerating and removing a Minecraft server's config", () => {
 			const session = hub.connect(bridge.id);
 			const first = await regenerateToken(app, bridge.id);
 
-			const response = await app.request(regeneratePath(bridge.id), post({ form: first }));
-			const text = await response.text();
+			const response = await app.request(regeneratePath(bridge.id), post({ token: first }));
+			const body = (await response.json()) as Record<string, unknown>;
 
 			expect(response.status).toBe(400);
-			expect(text).toContain('You need View Channel and Manage Webhooks in #&lt;i&gt;alerts&lt;/i&gt;.');
-			const again = /name="form" value="([^"]+)"/.exec(text)?.[1];
-			expect(again).toBeDefined();
-			expect(again).not.toBe(first);
+			expect(body).toMatchObject({
+				error: 'member-cant-manage-channel',
+				channel: { id: 'c2', name: '<i>alerts</i>' },
+			});
+			expect(typeof body['token']).toBe('string');
+			expect(body['token']).not.toBe(first);
+			const retry = await app.request(regeneratePath(bridge.id), post({ token: body['token'] }));
+			expect(retry.status).toBe(400);
 			hub.deliver(bridge.id, 'still connected');
 			await expect(hub.poll(bridge.id, session)).resolves.toEqual({ kind: 'messages', messages: ['still connected'] });
 		});
 
-		it('says a channel that is gone means pairing again, and that a failure kept the old config', async () => {
+		it.each([
+			[{ reason: 'unusable-channel', channelId: 'c9' }, 400, { error: 'unusable-channel', channel: { id: 'c9', name: null } }],
+			[
+				{ reason: 'bot-missing-permissions', channelId: 'c1', missing: ['ManageWebhooks'] },
+				400,
+				{ error: 'bot-missing-permissions', channel: { id: 'c1', name: 'mc-chat' }, missing: ['ManageWebhooks'] },
+			],
+			[
+				{ reason: 'webhook-limit', channelId: 'c1', scope: 'channel' },
+				400,
+				{ error: 'webhook-limit', channel: { id: 'c1', name: 'mc-chat' }, scope: 'channel' },
+			],
+			[{ reason: 'bridge-changed' }, 400, { error: 'bridge-changed' }],
+			[{ reason: 'error' }, 502, { error: 'error' }],
+			// Only pairing gives these; regenerating never should.
+			[{ reason: 'bad-name', problem: 'x' }, 502, { error: 'error' }],
+			[{ reason: 'bridge-limit', max: 10 }, 502, { error: 'error' }],
+		] as const)('answers the refusal %j as %i, with a new token', async (refusal, status, expected) => {
 			const bridge = pairedBridge();
-			const gone = bridgeApp(
-				fakePairing({ regenerateAnswer: { ok: false, reason: 'unusable-channel', channelId: 'c9' } }),
-			);
-			const failed = bridgeApp(fakePairing({ regenerateAnswer: { ok: false, reason: 'error' } }));
-
-			const goneResponse = await gone.request(
-				regeneratePath(bridge.id),
-				post({ form: await regenerateToken(gone, bridge.id) }),
-			);
-			const failedResponse = await failed.request(
-				regeneratePath(bridge.id),
-				post({ form: await regenerateToken(failed, bridge.id) }),
-			);
-
-			expect(goneResponse.status).toBe(400);
-			expect(await goneResponse.text()).toContain('the channel with ID c9 is gone');
-			expect(failedResponse.status).toBe(502);
-			expect(await failedResponse.text()).toContain('the old config still works');
-		});
-
-		it('answers 404 when the fresh check finds the member may no longer manage bridges', async () => {
-			const bridge = pairedBridge();
-			const app = bridgeApp(fakePairing({ regenerateAnswer: { ok: false, reason: 'not-allowed' } }));
+			const app = bridgeApp(fakePairing({ regenerateAnswer: { ok: false, ...refusal } as never }));
 
 			const response = await app.request(
 				regeneratePath(bridge.id),
-				post({ form: await regenerateToken(app, bridge.id) }),
+				post({ token: await regenerateToken(app, bridge.id) }),
 			);
+			const { token, ...body } = (await response.json()) as Record<string, unknown>;
 
-			expect(response.status).toBe(404);
+			expect(response.status).toBe(status);
+			expect(body).toEqual(expected);
+			expect(typeof token).toBe('string');
+		});
+
+		it('answers 404 when the fresh check finds the member may no longer manage bridges, or it was removed', async () => {
+			const bridge = pairedBridge();
+			for (const reason of ['not-allowed', 'unknown-bridge'] as const) {
+				const app = bridgeApp(fakePairing({ regenerateAnswer: { ok: false, reason } }));
+
+				const response = await app.request(
+					regeneratePath(bridge.id),
+					post({ token: await regenerateToken(app, bridge.id) }),
+				);
+
+				expect(response.status).toBe(404);
+			}
 		});
 	});
 
 	describe('removing', () => {
-		it('asks first, saying what goes with it', async () => {
-			const bridge = pairedBridge();
-
-			const text = await (await bridgeApp().request(removePath(bridge.id), { headers: signedIn() })).text();
-
-			expect(text).toContain('<h1>Shrimp Hall: remove Survival</h1>');
-			expect(text).toContain("This can't be undone");
-			expect(text).toContain(`<form method="post" action="${removePath(bridge.id)}">`);
-			expect(text).toContain('<a href="/app/servers/g1/minecraft">Back to its Minecraft servers</a>');
-		});
-
-		it('removes as the member, ends the helper’s poll, and goes back to the list without it', async () => {
+		it('removes as the member, ends the helper’s poll, and leaves the list without it', async () => {
 			const bridge = pairedBridge();
 			const pairing = fakePairing();
 			const app = bridgeApp(pairing);
@@ -1044,24 +1086,25 @@ describe("regenerating and removing a Minecraft server's config", () => {
 
 			const response = await app.request(removePath(bridge.id), post());
 
-			expect(response.status).toBe(303);
-			expect(response.headers.get('location')).toBe('/app/servers/g1/minecraft');
+			expect(response.status).toBe(200);
+			expect(await response.json()).toEqual({ serverName: 'Survival', undeleted: [] });
 			expect(pairing.remove).toHaveBeenCalledWith({ guildId: 'g1', userId: 'u1', bridgeId: bridge.id });
 			await expect(held).resolves.toEqual({ kind: 'session-ended' });
 			const list = await (await app.request('/api/servers/g1/minecraft', { headers: signedIn() })).json();
 			expect(list).toMatchObject({ bridges: [] });
 		});
 
-		it('names a webhook Discord kept instead of going back to the list', async () => {
+		it('names a webhook Discord kept, its channel from the cache', async () => {
 			const bridge = pairedBridge();
 			const app = bridgeApp(fakePairing({ undeleted: [{ channelId: 'c1', webhookId: '901' }] }));
 
 			const response = await app.request(removePath(bridge.id), post());
-			const text = await response.text();
 
 			expect(response.status).toBe(200);
-			expect(text).toContain('<h1>Shrimp Hall: Survival removed</h1>');
-			expect(text).toContain('ID 901 in #mc-chat');
+			expect(await response.json()).toEqual({
+				serverName: 'Survival',
+				undeleted: [{ channel: { id: 'c1', name: 'mc-chat' }, webhookId: '901' }],
+			});
 		});
 
 		it('says nothing was removed when the bot failed, and answers 404 when the member may no longer', async () => {
@@ -1076,11 +1119,11 @@ describe("regenerating and removing a Minecraft server's config", () => {
 			);
 
 			expect(failed.status).toBe(502);
-			expect(await failed.text()).toContain('nothing was removed');
+			expect(await failed.json()).toEqual({ error: 'error' });
 			expect(refused.status).toBe(404);
 		});
 
-		it('refuses a form from another site', async () => {
+		it('refuses a send from another site', async () => {
 			const bridge = pairedBridge();
 			const pairing = fakePairing();
 
@@ -2391,6 +2434,10 @@ describe('route access', () => {
 		'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/settings': 404,
 		'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/pictures': 404,
 		'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/links/remove': 404,
+		// Reached, not the Origin check's 403: the walk's app has no pairing;
+		// the regenerating and removing tests above have one.
+		'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/regenerate': 503,
+		'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/remove': 503,
 	};
 
 	// requireServer lets in any member, so each route must check its own right
@@ -2425,9 +2472,11 @@ describe('route access', () => {
 		// Someone with a right, but not this one. Every admin right includes
 		// the moderators', so for theirs it's a member with none.
 		const other = { admin: 'u-mod', moderator: 'u-none' } as const;
-		// What a route answers when it's done: removing a bridge redirects.
+		// What a route answers when it's done.
 		const success: Record<string, number> = {
-			'POST /servers/:guildId/minecraft/bridges/:bridgeId/remove': 303,
+			// Reached, not the guard's 404: the walk sends no token, so it counts
+			// as already sent; the regenerating tests above send one.
+			'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/regenerate': 409,
 			// Reached, not the guard's 404: the walk's body names no player.
 			'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/pictures': 400,
 			// Reached, not the guard's 404: a batch of ticks names no member.
