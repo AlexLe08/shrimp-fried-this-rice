@@ -387,6 +387,26 @@ Hono pages until then).
   on their own.
 - **P8. Players' pictures and members' links** on the bridge's page,
   links named through `core/memberNames.ts`. May be two PRs.
+  Done (2026-12-19) in one: under the settings on
+  `/app/servers/<id>/minecraft/bridges/<bridgeId>`, from
+  `GET …/players`, loaded apart from the settings so they don't wait on
+  Discord naming members, and `POST …/pictures` and
+  `POST …/links/remove`, each answering the players afresh. A link's
+  member comes with their username (the page is the admins', decision
+  0029), as "has left" once Discord says so, or as not named yet; the
+  bot's page showed their user ID, which the site never carries
+  (decision 0021), so it goes. No Discord pictures on the links, so
+  `_headers` needs no entry for the page. A picture left out of the
+  body is refused rather than read as empty, which would remove it.
+  The Hono page's rules move to the routes' tests (a name compared
+  without case, the most pictures, a bridge removed while the body was
+  read, Discord asked afresh). Three requests on load (the navigation's
+  summary, the settings and the players), none counted against the 30
+  that ask Discord. About 740 changed lines of production code, over
+  decision 0037's 600: 237 of them are the bot's page and routes
+  deleted, which can't stay once the page moves (no redirects), and its
+  additions alone are about 490; pictures without links (or the
+  reverse) would leave the other on a page of its own for a deploy.
 - **P9. Regenerate and remove**, each a confirmation page, regenerating
   with its one-time token and the config shown once, and naming any old
   webhook Discord kept.

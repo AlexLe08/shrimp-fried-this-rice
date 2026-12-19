@@ -16,8 +16,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   page and its two form routes deleted, their tests moved to the API.
   Page side done: `web/src/BridgePlayers.tsx` (and `bridgePlayers.ts`)
   under the settings on `BridgeSettingsPage`, the Minecraft list's link
-  merged into "Change its settings". Left: README, roadmap and plan,
-  then review and the PR.
+  merged into "Change its settings". README, roadmap and plan updated.
+  Left: `scripts/check.sh`, review and the PR.
 - Done: P7 (#241) is merged.
 - Next: after P8, P9 (regenerate and remove as `/app` pages). Track C's C-later
   (an event cover image, the Create event form pre-filled) is still
