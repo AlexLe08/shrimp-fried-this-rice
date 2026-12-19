@@ -432,7 +432,14 @@ Hono pages until then).
   only `/logout` left, and the `/servers/:guildId/*` guard and the
   signed-out walk over the bot's own pages (`servers.test.ts`) guard
   nothing. Two requests on load each (the navigation's summary and the
-  page's own).
+  page's own). About 990 changed lines of production code, over decision
+  0037's 600: 321 of them are the bot's pages, routes and form helpers
+  deleted, which can't stay once the pages move (no redirects), and its
+  additions alone are about 670. Remove could have shipped alone, but
+  the two share their client (`bridgeConfig.ts`) and the webhooks
+  Discord kept (`UndeletedWebhooks.tsx`), and together they take the
+  bot's last form route and its form plumbing in one deploy rather than
+  two approvals; the plan has listed them as one PR since P0.
 - **P10. Cleanup**: `pages.ts` (or all of it but the minimal message
   page, if P2 kept one), `formTokens.ts` (unless P6 and P9 keep it for
   the API's tokens), the form CSRF middleware narrowed to `/logout` (or

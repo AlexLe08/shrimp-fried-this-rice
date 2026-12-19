@@ -17,11 +17,13 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   deleted, their tests moved to the API. Page side: `RegeneratePage.tsx`,
   `RemoveBridgePage.tsx`, `UndeletedWebhooks.tsx` and `bridgeConfig.ts`,
   routed under the bridge's path; the Minecraft list links them in
-  `/app`. README, roadmap and plan updated. Next: `scripts/check.sh`, the
-  reviewer, then the PR; then the owner tries it on the development
-  hostname and merges.
+  `/app`. README, roadmap and plan updated. `scripts/check.sh` passes;
+  reviewed, its findings fixed (the plan's size note, this file). PR
+  open; next: the owner tries it on the development hostname and merges.
 - Done: P8 (#242) is merged.
-- Next: after P8, P9 (regenerate and remove as `/app` pages). Track C's C-later
+- Next: after P9, P10 (the cleanup: `pages.ts` but its message page,
+  the form CSRF middleware narrowed to `/logout`, the `/servers/:guildId/*`
+  guard, the per-page CSP code, `collectionSettings`). Track C's C-later
   (an event cover image, the Create event form pre-filled) is still
   open. The owner still tries maintenance events, the buttons and
   Automatic live, and F2 waits on the follow-ups section being tried
