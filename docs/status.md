@@ -19,7 +19,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   under the settings on `BridgeSettingsPage`, the Minecraft list's link
   merged into "Change its settings". README, roadmap and plan updated.
   Reviewed; the findings fixed (leavers named by
-  username, README's structure). Left: push and the PR.
+  username, README's structure). PR open; next: the owner tries it
+  on the development hostname and merges.
 - Done: P7 (#241) is merged.
 - Next: after P8, P9 (regenerate and remove as `/app` pages). Track C's C-later
   (an event cover image, the Create event form pre-filled) is still

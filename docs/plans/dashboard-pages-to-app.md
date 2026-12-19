@@ -405,10 +405,10 @@ Hono pages until then).
   without case, the most pictures, a bridge removed while the body was
   read, Discord asked afresh). Three requests on load (the navigation's
   summary, the settings and the players), none counted against the 30
-  that ask Discord. About 740 changed lines of production code, over
+  that ask Discord. About 750 changed lines of production code, over
   decision 0037's 600: 237 of them are the bot's page and routes
   deleted, which can't stay once the page moves (no redirects), and its
-  additions alone are about 490; pictures without links (or the
+  additions alone are about 500; pictures without links (or the
   reverse) would leave the other on a page of its own for a deploy.
 - **P9. Regenerate and remove**, each a confirmation page, regenerating
   with its one-time token and the config shown once, and naming any old
