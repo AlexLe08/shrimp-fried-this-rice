@@ -14,7 +14,7 @@ import {
 	type SettingsField,
 	type SettingsForm,
 } from './bridgeSettings.ts';
-import { BridgePlayers } from './BridgePlayers.tsx';
+import { BridgePlayersSection } from './BridgePlayersSection.tsx';
 import { HOME_PATH } from './routes.ts';
 import { Button, Field, FormOutcome, LoadProblem, Notice, PageHeader } from './ui.tsx';
 
@@ -262,7 +262,7 @@ export function BridgeSettingsPage({
 				</Button>
 				<FormOutcome outcome={outcomeOf(outcome, bridge)} />
 			</form>
-			<BridgePlayers guildId={guildId} bridgeId={bridgeId} {...(fetchFn && { fetchFn })} />
+			<BridgePlayersSection guildId={guildId} bridgeId={bridgeId} {...(fetchFn && { fetchFn })} />
 			<p>
 				<a href={minecraftPath}>Back to its Minecraft servers</a>
 			</p>

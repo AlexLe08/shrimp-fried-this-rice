@@ -34,7 +34,7 @@ function LinkedOn({ at }: { at: number }) {
  * so one runs at a time: an answer arriving last would bring back what
  * another changed.
  */
-export function BridgePlayers({
+export function BridgePlayersSection({
 	guildId,
 	bridgeId,
 	fetchFn,

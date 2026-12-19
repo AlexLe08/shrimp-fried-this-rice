@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BridgePlayers } from '../src/BridgePlayers.tsx';
+import { BridgePlayersSection } from '../src/BridgePlayersSection.tsx';
 import type { BridgePlayers as Players } from '../src/bridgePlayers.ts';
 
 const GUILD = '123456789012345678';
@@ -36,7 +36,7 @@ const sent = (fetchFn: ReturnType<typeof vi.fn>, path: string) =>
 		.map(([, init]) => JSON.parse((init as RequestInit).body as string) as Record<string, unknown>);
 
 async function renderPlayers(fetchFn: typeof fetch) {
-	render(<BridgePlayers guildId={GUILD} bridgeId={BRIDGE} fetchFn={fetchFn} />);
+	render(<BridgePlayersSection guildId={GUILD} bridgeId={BRIDGE} fetchFn={fetchFn} />);
 	await screen.findByRole('heading', { name: 'Pictures for players' });
 }
 
@@ -166,7 +166,7 @@ describe("a Minecraft server's players, on its page", () => {
 
 	it('offers Try again when they didn’t load', async () => {
 		const fetchFn = answering(new Error('offline'), json(200, players()));
-		render(<BridgePlayers guildId={GUILD} bridgeId={BRIDGE} fetchFn={fetchFn} />);
+		render(<BridgePlayersSection guildId={GUILD} bridgeId={BRIDGE} fetchFn={fetchFn} />);
 
 		fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
 

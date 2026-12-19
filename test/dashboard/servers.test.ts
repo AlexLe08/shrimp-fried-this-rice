@@ -1857,7 +1857,10 @@ describe("a Minecraft server's settings", () => {
 			link(bridge.id, 'Steve', '111');
 			const app = settingsApp();
 
-			const crossSite = await app.request(removePath(bridge.id), saveJson({ name: 'Steve' }, 'u1', 'https://evil.example'));
+			const crossSite = await app.request(
+				removePath(bridge.id),
+				saveJson({ name: 'Steve' }, 'u1', 'https://evil.example'),
+			);
 			const form = await app.request(removePath(bridge.id), save({ name: 'Steve' }));
 			const large = await app.request(removePath(bridge.id), saveJson({ name: 'Steve', pad: 'x'.repeat(2000) }));
 
