@@ -2505,6 +2505,16 @@ runtime dependency is the owner's decision.
   reachable", while the bot is down, cleared on log-out (decision 0019's
   Consequences: the site loads without the bot, its data doesn't).
   Offered while planning B6 (2026-12-04), not taken yet.
+- **Exploring a schema library for the dashboard's JSON** (zod or
+  valibot; the owner, 2026-12-19, low priority, after reviewing P7's
+  PR). Today each `/api/` route reads its body with a hand-written
+  reader (`readSettingsForm`, `readFollowUpChange`) and each `web/src`
+  client checks the bot's answer with hand-written type guards. A
+  schema per shape would give its type and its check together and cut
+  that boilerplate on both sides. To weigh first: bundle size on
+  `/app`, Node's type stripping on the bot (decision 0019), and that
+  it's a runtime dependency, so the owner's call, likely with a record;
+  then one area moved per PR.
 - mcskin.me as a fallback when mc-heads.net fails for a player's skin,
   on the dashboard and in webhook avatars (the owner, 2026-12-15, after
   reports of users not getting their skin): what to find out first, and
