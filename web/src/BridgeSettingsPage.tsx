@@ -14,6 +14,7 @@ import {
 	type SettingsField,
 	type SettingsForm,
 } from './bridgeSettings.ts';
+import { BridgePlayers } from './BridgePlayers.tsx';
 import { HOME_PATH } from './routes.ts';
 import { Button, Field, FormOutcome, LoadProblem, Notice, PageHeader } from './ui.tsx';
 
@@ -41,7 +42,8 @@ function outcomeOf(outcome: Outcome | null, bridge: BridgeSettings) {
  * admins: its name, the prefix and colour of Discord's messages in game, its
  * players' default picture, the kinds of post, and what the bot does with chat
  * that can't reach the game. Saved whole, as the bot's own page saved them, and
- * queued to its helper if it's connected.
+ * queued to its helper if it's connected. Its players' pictures and members'
+ * links follow (P8), loaded on their own.
  */
 export function BridgeSettingsPage({
 	guildId,
@@ -260,10 +262,7 @@ export function BridgeSettingsPage({
 				</Button>
 				<FormOutcome outcome={outcomeOf(outcome, bridge)} />
 			</form>
-			<p>
-				{/* The bot's own page until P8 moves them here (docs/plans/dashboard-pages-to-app.md). */}
-				<a href={`/servers/${guildId}/minecraft/bridges/${bridgeId}`}>Players' pictures and linked players</a>
-			</p>
+			<BridgePlayers guildId={guildId} bridgeId={bridgeId} {...(fetchFn && { fetchFn })} />
 			<p>
 				<a href={minecraftPath}>Back to its Minecraft servers</a>
 			</p>

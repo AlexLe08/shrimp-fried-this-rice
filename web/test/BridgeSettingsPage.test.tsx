@@ -185,12 +185,10 @@ describe("a Minecraft server's settings page", () => {
 		expect(screen.queryByText(/^The bot needs/)).toBeNull();
 	});
 
-	it("links its players' pictures and links, still the bot's own page, and its Minecraft servers", async () => {
+	it("links its Minecraft servers, and no longer the bot's own page for its players (P8)", async () => {
 		await renderPage(answering(json(200, settings())));
 
-		expect(screen.getByRole('link', { name: "Players' pictures and linked players" }).getAttribute('href')).toBe(
-			`/servers/${GUILD}/minecraft/bridges/${BRIDGE}`,
-		);
+		expect(screen.queryByRole('link', { name: "Players' pictures and linked players" })).toBeNull();
 		expect(screen.getByRole('link', { name: 'Back to its Minecraft servers' }).getAttribute('href')).toBe(
 			`/app/servers/${GUILD}/minecraft`,
 		);
