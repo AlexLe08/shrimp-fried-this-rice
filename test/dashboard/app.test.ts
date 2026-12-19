@@ -440,7 +440,7 @@ describe('rate limits', () => {
 		}
 
 		const response = await app.request('/api/servers', { headers: { Cookie: session(), ...visitor('203.0.113.7') } });
-		const page = await app.request('/servers/g1/minecraft/new', {
+		const page = await app.request('/servers/g1/minecraft/bridges/b1', {
 			headers: { Cookie: session(), ...visitor('203.0.113.8') },
 		});
 

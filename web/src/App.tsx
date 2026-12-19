@@ -6,6 +6,7 @@ import { FollowUpsSection } from './FollowUpsSection.tsx';
 import { LodestoneSection } from './LodestoneSection.tsx';
 import { MinecraftAccountsPage } from './MinecraftAccountsPage.tsx';
 import { MinecraftServersPage } from './MinecraftServersPage.tsx';
+import { PairingPage } from './PairingPage.tsx';
 import { RemindersPage } from './RemindersPage.tsx';
 import { ServerSettingsPage } from './ServerSettingsPage.tsx';
 import { HomePage } from './HomePage.tsx';
@@ -37,6 +38,13 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 				<>
 					<PageHeader title="Minecraft servers" />
 					<MinecraftServersPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
+				</>
+			);
+		case 'pairing':
+			return (
+				<>
+					<PageHeader title="Add a Minecraft server" />
+					<PairingPage guildId={route.guildId} {...(fetchFn && { fetchFn })} />
 				</>
 			);
 		case 'minecraftAccounts':
@@ -100,6 +108,8 @@ function serverPageOf(route: Route): { guildId: string; current: keyof ServerPag
 			return { guildId: route.guildId, current: 'reminders' };
 		case 'minecraft':
 			return { guildId: route.guildId, current: 'minecraft' };
+		case 'pairing':
+			return { guildId: route.guildId, current: 'minecraft', within: true };
 		case 'minecraftAccounts':
 			return { guildId: route.guildId, current: 'minecraftAccounts' };
 		case 'settings':

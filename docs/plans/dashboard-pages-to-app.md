@@ -345,6 +345,23 @@ Hono pages until then).
   Hono page's tabs go, the navigation linking both pages. Two requests
   on load (the navigation's summary and the list).
 - **P6. Pairing**, with the one-time token and the config shown once.
+  Done (2026-12-18): `GET /api/servers/<id>/minecraft/new` gives the
+  member's channels and a token, `POST` uses it up first and answers the
+  config; a refusal (400, or 502 when Discord or the bot failed) carries
+  a new token and the channels afresh, naming a channel by id only, as
+  the Hono page's rule had it. `formTokens.ts` stays for the API's
+  tokens, keyed as before. The config is shown in `CopyText`, a
+  read-only box in `ui.tsx` that P9's regenerate reuses. A send left
+  unanswered, or refused as already sent, offers "Load the form again"
+  rather than resending, as the bot may have paired it; one refused for
+  too many requests keeps its token, as the rate limit answers before
+  the token is used. Two requests on load (the navigation's summary and
+  the form), the form's counted against the 30 that ask Discord.
+  About 750 changed lines of production code, over decision 0037's
+  600: 204 of them are the Hono page and routes deleted, which can't
+  stay once the page moves (no redirects), and its additions alone are
+  about 545; the routes without the page (or the reverse) wouldn't work
+  on their own.
 - **P7. A bridge's settings**: name, prefix, colour, default picture,
   the post kinds and the down mark, saved as today
   (`checkSettingsChange`) and queued to a connected helper.
