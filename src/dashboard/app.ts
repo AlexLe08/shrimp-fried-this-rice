@@ -96,7 +96,7 @@ import {
 	checkPictureChange,
 	checkSettingsChange,
 	hiddenPostsOf,
-	type DownMarkForm,
+	readSettingsForm,
 } from '../minecraft/bridgeSettings.ts';
 import type { BridgePairing } from '../minecraft/dashboardPairing.ts';
 import { HelperHub, LEASE_MS, POLL_HOLD_MS } from '../minecraft/helperHub.ts';
@@ -104,7 +104,6 @@ import { registerHelperRoutes } from '../minecraft/helperRoutes.ts';
 import { MARK_PERMISSIONS, isUnknownEmoji } from '../minecraft/downMark.ts';
 import { BOT_PERMISSIONS, type BotPermission } from '../minecraft/pairing.ts';
 import { queueLinkChanged } from '../minecraft/linkedPictures.ts';
-import { POST_KINDS } from '../minecraft/bridge/settings.ts';
 import { isPlayerName } from '../minecraft/bridge/shapes.ts';
 import { GENERATED_AVATARS, hashName, skinUrl } from '../minecraft/bridge/avatars.ts';
 import { LINK_CODE_TTL_MS, LinkCodes } from '../minecraft/linking.ts';
@@ -375,24 +374,6 @@ const roleSettingsLimit = bodyLimit({ maxSize: 2048, onError: (c) => c.json({ er
 // A bridge's settings: four short fields, the post switches and the down
 // mark (an emoji is at most a few dozen bytes); far under 4 KiB.
 const bridgeLimit = bodyLimit({ maxSize: 4 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
-
-/** A JSON body's text field, '' when it's missing or not text, for the checks to refuse. */
-const textIn = (fields: Record<string, unknown>, name: string) => {
-	const value = fields[name];
-	return typeof value === 'string' ? value : '';
-};
-
-/** The down mark's settings as the page sends them; undefined (keep what's saved) if it sent none. */
-function downFormOf(value: unknown): DownMarkForm | undefined {
-	if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-	const fields = value as Record<string, unknown>;
-	return {
-		reactions: fields['reactions'] === true,
-		notice: fields['notice'] === true,
-		noticeGapMinutes: textIn(fields, 'noticeGapMinutes'),
-		emoji: textIn(fields, 'emoji'),
-	};
-}
 
 // /app's data (decision 0019): its guards answer in JSON, which fetch can act on.
 const isApi = (c: Context) => c.req.path.startsWith('/api/');
@@ -1534,9 +1515,8 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	});
 
 	// No one-time token: saving the same settings twice changes nothing, and
-	// the answer holds nothing secret. A field missing is refused, as an empty
-	// one is; the post switches and the down mark missing keep what's saved,
-	// as a page loaded before either existed sends neither.
+	// the answer holds nothing secret. readSettingsForm types the body, so a
+	// field missing is refused as an empty one is.
 	app.post('/api/servers/:guildId/minecraft/bridges/:bridgeId/settings', requires('admin'), bridgeLimit, async (c) => {
 		const body = await jsonBody(c);
 		if (body === undefined) return notJson(c);
@@ -1545,18 +1525,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		// Looked up after that await, as it may have been removed meanwhile.
 		const bridge = bridgeIn(c);
 		if (!bridge) return notFound(c);
-		const fields = fieldsOf(body);
-		const posts = fields['hiddenPosts'];
-		const hiddenPosts = Array.isArray(posts) ? POST_KINDS.filter((kind) => posts.includes(kind)) : undefined;
-		const down = downFormOf(fields['down']);
-		const checked = checkSettingsChange({
-			serverName: textIn(fields, 'serverName'),
-			prefix: textIn(fields, 'prefix'),
-			colour: textIn(fields, 'colour'),
-			defaultPicture: textIn(fields, 'defaultPicture'),
-			...(hiddenPosts ? { hiddenPosts } : {}),
-			...(down ? { down } : {}),
-		});
+		const checked = checkSettingsChange(readSettingsForm(fieldsOf(body)));
 		if (!checked.ok) return c.json({ error: 'refused', refused: checked.refused }, 400);
 		const updated = updateBridgeSettings(bridge.id, checked.change);
 		if (!updated) return notFound(c);

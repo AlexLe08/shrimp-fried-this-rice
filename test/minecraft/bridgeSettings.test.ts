@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkPictureChange, checkSettingsChange } from '../../src/minecraft/bridgeSettings.ts';
+import { checkPictureChange, checkSettingsChange, readSettingsForm } from '../../src/minecraft/bridgeSettings.ts';
 import { readSettings } from '../../src/minecraft/bridge/settings.ts';
 
 const valid = { serverName: 'Survival', prefix: '[Discord]', colour: '#5865F2', defaultPicture: '' };
@@ -97,6 +97,57 @@ describe('checkSettingsChange', () => {
 			});
 		}
 		expect(logs).toEqual([]);
+	});
+});
+
+describe('readSettingsForm', () => {
+	it("types the page's JSON as sent, the gap as text", () => {
+		expect(
+			readSettingsForm({
+				serverName: 'Survival',
+				prefix: '[DC]',
+				colour: 'gold',
+				defaultPicture: 'skin',
+				hiddenPosts: ['deaths'],
+				down: { reactions: true, notice: false, noticeGapMinutes: '45', emoji: '🚫' },
+			}),
+		).toEqual({
+			serverName: 'Survival',
+			prefix: '[DC]',
+			colour: 'gold',
+			defaultPicture: 'skin',
+			hiddenPosts: ['deaths'],
+			down: { reactions: true, notice: false, noticeGapMinutes: '45', emoji: '🚫' },
+		});
+	});
+
+	it('gives a field missing or not text as empty, for the checks to refuse', () => {
+		expect(readSettingsForm({ serverName: 5, prefix: null, colour: ['gold'] })).toEqual({
+			serverName: '',
+			prefix: '',
+			colour: '',
+			defaultPicture: '',
+		});
+	});
+
+	it('drops a kind of post the helper doesn’t know, keeping its own order', () => {
+		expect(readSettingsForm({ hiddenPosts: ['me', 'fishing', 7, 'joins'] }).hiddenPosts).toEqual(['joins', 'me']);
+	});
+
+	it('leaves out the switches and the down mark when sent as anything else, so what’s saved is kept', () => {
+		const form = readSettingsForm({ hiddenPosts: 'deaths', down: ['on'] });
+
+		expect(form).not.toHaveProperty('hiddenPosts');
+		expect(form).not.toHaveProperty('down');
+	});
+
+	it('takes only true as on, and a gap or emoji not text as empty', () => {
+		expect(readSettingsForm({ down: { reactions: 'yes', notice: 1, noticeGapMinutes: 45, emoji: {} } }).down).toEqual({
+			reactions: false,
+			notice: false,
+			noticeGapMinutes: '',
+			emoji: '',
+		});
 	});
 });
 
