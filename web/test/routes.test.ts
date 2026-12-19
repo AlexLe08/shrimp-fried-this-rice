@@ -53,6 +53,19 @@ describe('routeOf', () => {
 		expect(routeOf('/app/servers/123456789012345678/minecraft/new/1')).toEqual({ page: 'not-found' });
 	});
 
+	it("is a Minecraft server's settings by the server's ID and the bridge's, in the bot's shape (P7)", () => {
+		const path = '/app/servers/123456789012345678/minecraft/bridges/AbCdEfGhIjKlMnOpQr_-12';
+		const route = { page: 'bridge', guildId: '123456789012345678', bridgeId: 'AbCdEfGhIjKlMnOpQr_-12' };
+		expect(routeOf(path)).toEqual(route);
+		expect(routeOf(`${path}/`)).toEqual(route);
+		expect(routeOf('/app/servers/123456789012345678/minecraft/bridges/short')).toEqual({ page: 'not-found' });
+		expect(routeOf('/app/servers/123456789012345678/minecraft/bridges/..%2F..%2Fsettings1234')).toEqual({
+			page: 'not-found',
+		});
+		expect(routeOf('/app/servers/123456789012345678/minecraft/bridges')).toEqual({ page: 'not-found' });
+		expect(routeOf(`${path}/remove`)).toEqual({ page: 'not-found' });
+	});
+
 	it("is a server's Minecraft servers by its ID (P5)", () => {
 		const route = { page: 'minecraft', guildId: '123456789012345678' };
 		expect(routeOf('/app/servers/123456789012345678/minecraft')).toEqual(route);

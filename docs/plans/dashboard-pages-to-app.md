@@ -277,8 +277,9 @@ Hono pages until then).
   - **Channel and role pickers** (a channel marked "the bot can't post
     here" or with what the bot lacks; a role marked "takes Mention
     Everyone"), in Notices channel, Follow-ups and Lodestone: specific to
-    Discord, so outside `ui.tsx`, taken out of those sections by P7,
-    whose bridge settings need the channel picker.
+    Discord, so outside `ui.tsx`, to be taken out of those sections by
+    the first page that needs one (not P7: a bridge's settings choose no
+    channel).
   - **The config shown once**, by P6, and **a table that scrolls
     sideways** (the grid's `table-scroll`), by P5 for the bridges list.
 - **P2. The landing page, the server list and the bare address.**
@@ -365,6 +366,25 @@ Hono pages until then).
 - **P7. A bridge's settings**: name, prefix, colour, default picture,
   the post kinds and the down mark, saved as today
   (`checkSettingsChange`) and queued to a connected helper.
+  Done (2026-12-18): at `/app/servers/<id>/minecraft/bridges/<bridgeId>`,
+  from `GET /api/servers/<id>/minecraft/bridges/<bridgeId>` (no
+  `asksDiscord`: it reads the cache only) and `POST …/settings`, which
+  answers the settings afresh or every field refused. Split from P8 by
+  what an admin can't do without, as P4 was: the bot's page keeps
+  players' pictures and members' links at its address until P8, its
+  settings form and POST route deleted, linked from the new page and the
+  Minecraft list, so nothing goes missing between the two deploys. A
+  JSON body without `hiddenPosts` or `down` keeps what's saved, as the
+  form's markers did. The kinds of post are copied into
+  `web/src/bridgeSettings.ts`, which a root test pins to the helper's.
+  No channel picker: a bridge's settings choose no channel, so taking
+  it out of the FFXIV and settings sections waits for a page that needs
+  it. Two requests on load (the navigation's summary and the settings).
+  About 870 changed lines of production code, over decision 0037's
+  600: 258 of them are the bot's form and route deleted, which can't
+  stay once the page moves (no redirects), and its additions alone are
+  about 610; the routes without the page (or the reverse) wouldn't work
+  on their own.
 - **P8. Players' pictures and members' links** on the bridge's page,
   links named through `core/memberNames.ts`. May be two PRs.
 - **P9. Regenerate and remove**, each a confirmation page, regenerating
