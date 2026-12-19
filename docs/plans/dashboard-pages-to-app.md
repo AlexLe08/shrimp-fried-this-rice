@@ -393,9 +393,12 @@ Hono pages until then).
   Discord naming members, and `POST …/pictures` and
   `POST …/links/remove`, each answering the players afresh. A link's
   member comes with their username (the page is the admins', decision
-  0029), as "has left" once Discord says so, or as not named yet; the
-  bot's page showed their user ID, which the site never carries
-  (decision 0021), so it goes. No Discord pictures on the links, so
+  0029), as having left once Discord says so, or as not named yet. The
+  bot's page showed their user ID, which the site never carries (the
+  owner's call of 2026-12-08, with decision 0021), so it goes; for one
+  who left, the username Discord gives for their ID (Get User, asked
+  only about leavers, within the same 1.5 s wait) tells an admin who
+  they were instead, as on the collections page. No Discord pictures on the links, so
   `_headers` needs no entry for the page. A picture left out of the
   body is refused rather than read as empty, which would remove it.
   The Hono page's rules move to the routes' tests (a name compared

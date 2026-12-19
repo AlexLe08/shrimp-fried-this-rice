@@ -11,13 +11,15 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Branch: `claude/feat-app-bridge-players`: players' pictures and
   members' links move onto the bridge's `/app` page. Bot side done:
   `GET /api/servers/<id>/minecraft/bridges/<bridgeId>/players` (links
-  named through `core/memberNames.ts`, no user ID), `POST …/pictures`
+  named through `core/memberNames.ts`, leavers by the username Get User
+  gives, no user ID), `POST …/pictures`
   and `POST …/links/remove`, answering the players afresh; the bot's
   page and its two form routes deleted, their tests moved to the API.
   Page side done: `web/src/BridgePlayersSection.tsx` (and `bridgePlayers.ts`)
   under the settings on `BridgeSettingsPage`, the Minecraft list's link
   merged into "Change its settings". README, roadmap and plan updated.
-  `scripts/check.sh` passes. Left: review and the PR.
+  Reviewed; the findings fixed (leavers named by
+  username, README's structure). Left: push and the PR.
 - Done: P7 (#241) is merged.
 - Next: after P8, P9 (regenerate and remove as `/app` pages). Track C's C-later
   (an event cover image, the Create event form pre-filled) is still

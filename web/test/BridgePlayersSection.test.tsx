@@ -73,8 +73,9 @@ describe("a Minecraft server's players, on its page", () => {
 					member: { displayName: '<b>Stevie</b>', username: 'stevie_b' },
 					linkedAt: Date.UTC(2026, 10, 25),
 				},
-				{ name: 'alex', member: 'left', linkedAt: 1 },
+				{ name: 'alex', member: { left: true, username: null }, linkedAt: 1 },
 				{ name: 'Notch', member: null, linkedAt: 1 },
+				{ name: 'jeb', member: { left: true, username: '<i>jeb</i>' }, linkedAt: 1 },
 			],
 		});
 		await renderPlayers(answering(json(200, answer)));
@@ -86,8 +87,9 @@ describe("a Minecraft server's players, on its page", () => {
 		expect(links.getByText('<b>Stevie</b> (@stevie_b)')).toBeTruthy();
 		expect(links.getByText('Has left the Discord server')).toBeTruthy();
 		expect(links.getByText(/^Not named by Discord yet/)).toBeTruthy();
+		expect(links.getByText('@<i>jeb</i>, who has left the Discord server')).toBeTruthy();
 		expect(links.getByRole('button', { name: "Remove alex's link" })).toBeTruthy();
-		expect(document.querySelector('b')).toBeNull();
+		expect(document.querySelector('b, i')).toBeNull();
 		// No user ID is answered, so none can show.
 		expect(links.queryByText(/\d{17}/)).toBeNull();
 	});
@@ -135,7 +137,7 @@ describe("a Minecraft server's players, on its page", () => {
 	});
 
 	it("removes a member's link by the player's name, holding other changes until it's answered", async () => {
-		const linked = players({ links: [{ name: 'alex', member: 'left', linkedAt: 1 }] });
+		const linked = players({ links: [{ name: 'alex', member: { left: true, username: null }, linkedAt: 1 }] });
 		let answer: (response: Response) => void = () => {};
 		const fetchFn = vi.fn((url: string) =>
 			url === `${URL}/links/remove`
@@ -155,7 +157,7 @@ describe("a Minecraft server's players, on its page", () => {
 	});
 
 	it('says when the bot didn’t answer a removal, keeping the list', async () => {
-		const linked = players({ links: [{ name: 'alex', member: 'left', linkedAt: 1 }] });
+		const linked = players({ links: [{ name: 'alex', member: { left: true, username: null }, linkedAt: 1 }] });
 		await renderPlayers(answering(json(200, linked), new Error('offline')));
 
 		fireEvent.click(screen.getByRole('button', { name: "Remove alex's link" }));

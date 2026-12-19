@@ -20,7 +20,8 @@ const PLAYERS: BridgePlayers = {
 	generatedPictures: 10,
 	links: [
 		{ name: 'alex', member: { displayName: 'Alex', username: 'alex_b' }, linkedAt: 1 },
-		{ name: 'Herobrine', member: 'left', linkedAt: 2 },
+		{ name: 'Herobrine', member: { left: true, username: null }, linkedAt: 2 },
+		{ name: 'jeb', member: { left: true, username: 'jeb_' }, linkedAt: 2 },
 		{ name: 'Notch', member: null, linkedAt: 3 },
 	],
 };
@@ -36,7 +37,8 @@ describe("a bridge's players' client", () => {
 		expect(await loadPlayers(GUILD, BRIDGE, fetchFn)).toEqual({ ok: true, value: PLAYERS });
 		expect(fetchFn).toHaveBeenCalledWith(`${URL}/players`, { cache: 'no-store' });
 		for (const wrong of [
-			{ ...PLAYERS, links: [{ name: 'alex', member: 'gone', linkedAt: 1 }] },
+			{ ...PLAYERS, links: [{ name: 'alex', member: 'left', linkedAt: 1 }] },
+			{ ...PLAYERS, links: [{ name: 'alex', member: { left: true }, linkedAt: 1 }] },
 			{ ...PLAYERS, links: [{ name: 'alex', member: { displayName: 'Alex' }, linkedAt: 1 }] },
 			{ ...PLAYERS, pictures: [{ name: 'Steve' }] },
 			{ ...PLAYERS, generatedPictures: '10' },
@@ -97,7 +99,8 @@ describe("a bridge's players' client", () => {
 		expect(pictureRefusedText('limit', 100)).toContain('at most 100 players');
 		expect(pictureRefusedText('name', 100)).toContain('1 to 16 letters');
 		expect(memberText({ displayName: 'Alex', username: 'alex_b' })).toBe('Alex (@alex_b)');
-		expect(memberText('left')).toBe('Has left the Discord server');
+		expect(memberText({ left: true, username: null })).toBe('Has left the Discord server');
+		expect(memberText({ left: true, username: 'alex_b' })).toBe('@alex_b, who has left the Discord server');
 		expect(memberText(null)).toMatch(/^Not named by Discord yet/);
 	});
 });

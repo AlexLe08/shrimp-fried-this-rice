@@ -2296,7 +2296,8 @@ Later item), not a follow-up.
   `/app/servers/<id>/minecraft/bridges/<bridgeId>`, loaded on their own
   from `GET …/players`, which names each link's member through
   `core/memberNames.ts` (with their username, as only admins see it;
-  "has left" once Discord says so; no user ID, decision 0021).
+  one who left by the username Discord gives for their ID, as the
+  collections page does; no user ID, decision 0021).
   `POST …/pictures` sets or removes a player's picture by the helper's
   rules and queues it to a connected helper; `POST …/links/remove`
   removes any member's link and tells the helper; both answer the

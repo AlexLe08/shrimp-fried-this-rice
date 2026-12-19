@@ -2,11 +2,12 @@ import { askBot, isRecord, postJson, type BotAnswer, type RequestProblem } from 
 import { bridgeSettingsUrl } from './bridgeSettings.ts';
 
 /**
- * The member a player is linked to, as Discord named them: 'left' once it said
- * they aren't in the server, null while it hasn't named them yet (it names a
- * hundred at a time, and few a minute, so soon after the bot restarts).
+ * The member a player is linked to, as Discord named them: `left` once it said
+ * they aren't in the server, with their username once it's known (asked by ID,
+ * a few a minute); null while it hasn't named them yet (it names a hundred at
+ * a time, and few a minute, so soon after the bot restarts).
  */
-export type LinkMember = { displayName: string; username: string } | 'left' | null;
+export type LinkMember = { displayName: string; username: string } | { left: true; username: string | null } | null;
 
 export interface PlayerLink {
 	name: string;
@@ -43,11 +44,10 @@ export type PictureAnswer =
 const playersUrl = (guildId: string, bridgeId: string) => `${bridgeSettingsUrl(guildId, bridgeId)}/players`;
 
 function isMember(value: unknown): value is LinkMember {
-	return (
-		value === null ||
-		value === 'left' ||
-		(isRecord(value) && typeof value['displayName'] === 'string' && typeof value['username'] === 'string')
-	);
+	if (value === null) return true;
+	if (!isRecord(value)) return false;
+	if (value['left'] === true) return value['username'] === null || typeof value['username'] === 'string';
+	return typeof value['displayName'] === 'string' && typeof value['username'] === 'string';
 }
 
 function isPlayers(value: unknown): value is BridgePlayers {
@@ -138,7 +138,11 @@ export function pictureRefusedText(refusal: PictureRefusal, maxPictures: number)
 
 /** Who a link's member is, for the table. */
 export function memberText(member: LinkMember): string {
-	if (member === 'left') return 'Has left the Discord server';
 	if (member === null) return 'Not named by Discord yet: reload in a minute';
+	if ('left' in member) {
+		return member.username === null
+			? 'Has left the Discord server'
+			: `@${member.username}, who has left the Discord server`;
+	}
 	return `${member.displayName} (@${member.username})`;
 }

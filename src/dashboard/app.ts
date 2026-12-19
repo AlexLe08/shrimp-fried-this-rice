@@ -1482,12 +1482,20 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const pictures = getPlayerPictures(bridge.id).map(({ name, picture }) => ({ name, picture }));
 		const links = getBridgeLinks(bridge.id);
 		const guild = guildIn(bridge.guild_id);
+		const started = performance.now();
 		const memberOf = guild
 			? await memberNames.lookup(
 					guild,
 					links.map((link) => link.user_id),
 				)
 			: () => undefined;
+		// Only those Discord said have left are asked about by ID (Get User), as
+		// on the collections page (decision 0021): with no user ID shown, a
+		// username is what tells an admin who they were. One wait for both, so
+		// the answer stays within the dashboard's 2 s grace at shutdown.
+		const left = links.map((link) => link.user_id).filter((userId) => memberOf(userId) === null);
+		const usernameOf =
+			left.length > 0 ? await usernames.lookup(left, LOOKUP_WAIT_MS - (performance.now() - started)) : () => undefined;
 		return {
 			id: bridge.id,
 			serverName: bridge.server_name,
@@ -1498,11 +1506,12 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 				const member = memberOf(link.user_id);
 				return {
 					name: link.name,
-					// 'left' once Discord said they aren't in the server; null while it hasn't named them yet.
+					// `left` once Discord said they aren't in the server, with their
+					// username once it's known; null while it hasn't named them yet.
 					member: member
 						? { displayName: member.displayName, username: member.user.username }
 						: member === null
-							? ('left' as const)
+							? { left: true as const, username: usernameOf(link.user_id) ?? null }
 							: null,
 					linkedAt: link.linked_at,
 				};

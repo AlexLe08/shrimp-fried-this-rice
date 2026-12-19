@@ -5,7 +5,8 @@ import { PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
 import { __resetDownMarksForTests, markIfDown } from '../../src/minecraft/downMark.ts';
 import { discordError } from '../mocks.ts';
 import { ROUTE_ACCESS, createApp, type AppOptions } from '../../src/dashboard/app.ts';
-import type { MemberNames } from '../../src/core/memberNames.ts';
+import { LOOKUP_WAIT_MS, type MemberNames } from '../../src/core/memberNames.ts';
+import type { Usernames } from '../../src/core/usernames.ts';
 import { GENERATED_AVATARS } from '../../src/minecraft/bridge/avatars.ts';
 import { USER_DISCORD_CHECKS_PER_MINUTE } from '../../src/dashboard/rateLimit.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
@@ -1103,7 +1104,10 @@ describe("a Minecraft server's settings", () => {
 		setRoles('g1', { admin: ['r-mc'] });
 	});
 
-	function settingsApp(cached: FakeGuildPeople['cached'] = {}, extra: Pick<AppOptions, 'memberNames'> = {}) {
+	function settingsApp(
+		cached: FakeGuildPeople['cached'] = {},
+		extra: Pick<AppOptions, 'memberNames' | 'usernames'> = {},
+	) {
 		return createApp({
 			...extra,
 			auth,
@@ -1530,7 +1534,7 @@ describe("a Minecraft server's settings", () => {
 				{ name: 'Steve', picture: 'generated:3' },
 			]);
 			expect(links).toEqual([
-				{ name: 'alex', member: 'left', linkedAt: NOW },
+				{ name: 'alex', member: { left: true, username: null }, linkedAt: NOW },
 				{
 					name: 'Steve',
 					member: { displayName: '<b>Stevie</b>', username: 'stevie_b' },
@@ -1539,14 +1543,30 @@ describe("a Minecraft server's settings", () => {
 			]);
 		});
 
-		it("gives a member Discord hasn't named yet as null, not as having left", async () => {
+		it('gives the username of a member who left, asking Discord only about those who left', async () => {
+			const bridge = pairedBridge();
+			link(bridge.id, 'Steve', 'u2');
+			link(bridge.id, 'alex', 'gone');
+			const lookup = vi.fn<Usernames['lookup']>(async () => (userId) => (userId === 'gone' ? 'alex_gone' : undefined));
+
+			const { links } = await playersOf(settingsApp({}, { usernames: { lookup } }), bridge.id);
+
+			expect(links).toContainEqual({ name: 'alex', member: { left: true, username: 'alex_gone' }, linkedAt: NOW });
+			expect(lookup).toHaveBeenCalledOnce();
+			expect(lookup.mock.calls[0]![0]).toEqual(['gone']);
+			expect(lookup.mock.calls[0]![1]).toBeLessThanOrEqual(LOOKUP_WAIT_MS);
+		});
+
+		it("gives a member Discord hasn't named yet as null, not as having left, and asks nothing by ID", async () => {
 			const bridge = pairedBridge();
 			link(bridge.id, 'Steve', 'u2');
 			const memberNames: MemberNames = { lookup: async () => () => undefined };
+			const lookup = vi.fn<Usernames['lookup']>(async () => () => undefined);
 
-			const { links } = await playersOf(settingsApp({}, { memberNames }), bridge.id);
+			const { links } = await playersOf(settingsApp({}, { memberNames, usernames: { lookup } }), bridge.id);
 
 			expect(links).toEqual([{ name: 'Steve', member: null, linkedAt: NOW }]);
+			expect(lookup).not.toHaveBeenCalled();
 		});
 
 		it('gives no user ID, webhook, token or key', async () => {
@@ -1788,7 +1808,7 @@ describe("a Minecraft server's settings", () => {
 			const again = await app.request(removePath(bridge.id), saveJson({ name: 'STEVE' }, 'u2'));
 
 			expect([response.status, again.status]).toEqual([200, 200]);
-			expect(await response.json()).toMatchObject({ links: [{ name: 'alex', member: 'left' }] });
+			expect(await response.json()).toMatchObject({ links: [{ name: 'alex', member: { left: true } }] });
 			expect(linked(bridge.id)).toEqual([{ name: 'alex', user_id: '222' }]);
 		});
 
