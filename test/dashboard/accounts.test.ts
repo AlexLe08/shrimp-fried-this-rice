@@ -19,6 +19,7 @@ import {
 	updateBridgeSettings,
 } from '../../src/minecraft/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
+import { fakePairing } from './fakePairing.ts';
 import { testBridge } from '../minecraft/testBridge.ts';
 import { hashName } from '../../src/minecraft/bridge/avatars.ts';
 
@@ -493,7 +494,14 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 		it("allows no images on the bot's own pages", async () => {
 			members['u1'] = true;
 			const bridge = pairedBridge();
-			const response = await setup().app.request(`/servers/g1/minecraft/bridges/${bridge.id}`, {
+			// Removing a bridge's page: one of the bot's own that's left, which asks for pairing.
+			const app = createApp({
+				auth,
+				client: fakeClient([fakeGuild('g1', 'Shrimp Hall', members)]),
+				now: () => time,
+				pairing: fakePairing(),
+			});
+			const response = await app.request(`/servers/g1/minecraft/bridges/${bridge.id}/remove`, {
 				headers: signedIn(),
 			});
 

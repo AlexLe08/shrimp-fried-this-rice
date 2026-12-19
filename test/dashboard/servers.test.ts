@@ -4,7 +4,9 @@ import type { AutomationSpec } from '../../src/automations/spec.ts';
 import { PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
 import { __resetDownMarksForTests, markIfDown } from '../../src/minecraft/downMark.ts';
 import { discordError } from '../mocks.ts';
-import { ROUTE_ACCESS, createApp } from '../../src/dashboard/app.ts';
+import { ROUTE_ACCESS, createApp, type AppOptions } from '../../src/dashboard/app.ts';
+import type { MemberNames } from '../../src/core/memberNames.ts';
+import { GENERATED_AVATARS } from '../../src/minecraft/bridge/avatars.ts';
 import { USER_DISCORD_CHECKS_PER_MINUTE } from '../../src/dashboard/rateLimit.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
@@ -224,7 +226,7 @@ describe('servers', () => {
 
 		const responses = await Promise.all(
 			cases.map(([guildId, userId]) =>
-				app.request(`/servers/${guildId}/minecraft/bridges/${bridge.id}`, { headers: signedIn(userId) }),
+				app.request(`/servers/${guildId}/minecraft/bridges/${bridge.id}/regenerate`, { headers: signedIn(userId) }),
 			),
 		);
 
@@ -1101,8 +1103,9 @@ describe("a Minecraft server's settings", () => {
 		setRoles('g1', { admin: ['r-mc'] });
 	});
 
-	function settingsApp(cached: FakeGuildPeople['cached'] = {}) {
+	function settingsApp(cached: FakeGuildPeople['cached'] = {}, extra: Pick<AppOptions, 'memberNames'> = {}) {
 		return createApp({
+			...extra,
 			auth,
 			client: fakeClient([
 				fakeGuild('g1', 'Shrimp Hall', members, {}, { ownerId: 'u1', roles: { u2: ['r-mc'] }, cached }),
@@ -1123,8 +1126,8 @@ describe("a Minecraft server's settings", () => {
 		});
 	}
 
-	const playersPath = (bridgeId: string, guildId = 'g1') => `/servers/${guildId}/minecraft/bridges/${bridgeId}`;
 	const apiPath = (bridgeId: string, guildId = 'g1') => `/api/servers/${guildId}/minecraft/bridges/${bridgeId}`;
+	const playersPath = (bridgeId: string, guildId = 'g1') => `${apiPath(bridgeId, guildId)}/players`;
 	const savePath = (bridgeId: string, guildId = 'g1') => `${apiPath(bridgeId, guildId)}/settings`;
 	const save = (fields: Record<string, string>, userId = 'u1', origin = auth.origin) => ({
 		method: 'POST',
@@ -1142,6 +1145,11 @@ describe("a Minecraft server's settings", () => {
 		const response = await app.request(apiPath(bridgeId), { headers: signedIn(userId) });
 		expect(response.status).toBe(200);
 		return (await response.json()) as Record<string, unknown> & { settings: Record<string, unknown> };
+	}
+	async function playersOf(app: ReturnType<typeof settingsApp>, bridgeId: string, userId = 'u1') {
+		const response = await app.request(playersPath(bridgeId), { headers: signedIn(userId) });
+		expect(response.status).toBe(200);
+		return (await response.json()) as Record<string, unknown> & { pictures: unknown[]; links: unknown[] };
 	}
 
 	describe('GET /api/servers/:guildId/minecraft/bridges/:bridgeId (decision 0038, P7)', () => {
@@ -1490,66 +1498,114 @@ describe("a Minecraft server's settings", () => {
 		});
 	});
 
-	describe("the bot's own page, until players' pictures and links move (P8)", () => {
-		it("links the bridge's settings in /app, and has no settings form", async () => {
+	describe('GET …/bridges/:bridgeId/players (decision 0038, P8)', () => {
+		const link = (bridgeId: string, name: string, userId: string, now = NOW) =>
+			saveLink({ bridgeId, name, userId, uuid: `uuid-${name}`, now });
+
+		it('gives none of either, the most pictures and how many generated pictures the helper has', async () => {
 			const bridge = pairedBridge('g1', '<b>Survival</b>');
 
-			const response = await settingsApp().request(playersPath(bridge.id), { headers: signedIn('u2') });
-			const text = await response.text();
-
-			expect(response.status).toBe(200);
-			expect(text).toContain('<h1>Shrimp Hall: &lt;b&gt;Survival&lt;/b&gt;&#39;s players</h1>');
-			expect(text).toContain(`href="/app/servers/g1/minecraft/bridges/${bridge.id}"`);
-			expect(text).not.toContain('name="serverName"');
-			expect(text).not.toContain('<b>');
-		});
-	});
-
-	describe('pictures for players', () => {
-		const picturesPath = (bridgeId: string, guildId = 'g1') => `${playersPath(bridgeId, guildId)}/pictures`;
-		const pictures = (bridgeId: string) => getPlayerPictures(bridgeId).map(({ name, picture }) => ({ name, picture }));
-
-		it('says when none are set, and offers each picture the helper takes', async () => {
-			const bridge = pairedBridge();
-
-			const text = await (await settingsApp().request(playersPath(bridge.id), { headers: signedIn() })).text();
-
-			expect(text).toContain('<h2>Pictures for players</h2>');
-			expect(text).toContain('<p>None yet.</p>');
-			expect(text).toContain(`<form method="post" action="${picturesPath(bridge.id)}">`);
-			for (const value of ['generated', 'generated:0', 'generated:9', 'skin', 'none']) {
-				expect(text).toContain(`<option value="${value}"`);
-			}
-			expect(text).not.toContain('<option value="generated:10"');
-			expect(text).not.toContain('<option value="discord"');
+			expect(await playersOf(settingsApp(), bridge.id, 'u2')).toEqual({
+				id: bridge.id,
+				serverName: '<b>Survival</b>',
+				pictures: [],
+				maxPictures: MAX_PICTURES_PER_BRIDGE,
+				generatedPictures: GENERATED_AVATARS,
+				links: [],
+			});
 		});
 
-		it('lists the pictures set, each with a button to remove it', async () => {
+		it("gives each player's picture by name, and each link with its member, named as Discord answers", async () => {
 			const bridge = pairedBridge();
 			setPlayerPicture(bridge.id, 'Steve', 'generated:3');
 			setPlayerPicture(bridge.id, 'alex', 'skin');
+			link(bridge.id, 'Steve', 'u2', Date.UTC(2026, 10, 25, 14, 30));
+			link(bridge.id, 'alex', 'gone');
+			const cached = { u2: { displayName: '<b>Stevie</b>', username: 'stevie_b' } };
 
-			const text = await (await settingsApp().request(playersPath(bridge.id), { headers: signedIn('u2') })).text();
+			const { pictures, links } = await playersOf(settingsApp(cached), bridge.id);
 
-			expect(text).toMatch(/<td>alex<\/td>\s*<td>Their skin&#39;s face/);
-			expect(text).toMatch(/<td>Steve<\/td>\s*<td>Generated picture 4<\/td>/);
-			expect(text).toContain('<input type="hidden" name="name" value="Steve" />');
-			expect(text).toContain('<input type="hidden" name="picture" value="" />');
-			expect(text).not.toContain('None yet.');
+			expect(pictures).toEqual([
+				{ name: 'alex', picture: 'skin' },
+				{ name: 'Steve', picture: 'generated:3' },
+			]);
+			expect(links).toEqual([
+				{ name: 'alex', member: 'left', linkedAt: NOW },
+				{
+					name: 'Steve',
+					member: { displayName: '<b>Stevie</b>', username: 'stevie_b' },
+					linkedAt: Date.UTC(2026, 10, 25, 14, 30),
+				},
+			]);
 		});
 
-		it('sets a picture, trimming the name, sends it to a connected helper, and goes back to the settings', async () => {
+		it("gives a member Discord hasn't named yet as null, not as having left", async () => {
+			const bridge = pairedBridge();
+			link(bridge.id, 'Steve', 'u2');
+			const memberNames: MemberNames = { lookup: async () => () => undefined };
+
+			const { links } = await playersOf(settingsApp({}, { memberNames }), bridge.id);
+
+			expect(links).toEqual([{ name: 'Steve', member: null, linkedAt: NOW }]);
+		});
+
+		it('gives no user ID, webhook, token or key', async () => {
+			const bridge = testBridge({ now: NOW });
+			link(bridge.id, 'Steve', '123456789012345678');
+
+			const text = JSON.stringify(await playersOf(settingsApp(), bridge.id));
+
+			for (const secret of [
+				'123456789012345678',
+				'uuid-Steve',
+				'wh-chat',
+				'tok-chat',
+				'wh-alerts',
+				'tok-alerts',
+				TEST_KEYS.request.toString('base64'),
+			]) {
+				expect(text).not.toContain(secret);
+			}
+		});
+
+		it('answers 404 for an unknown bridge and for another server’s, though the user manages both', async () => {
+			const theirs = pairedBridge('g2');
+			const app = settingsApp();
+
+			for (const bridgeId of ['nope', theirs.id]) {
+				const response = await app.request(playersPath(bridgeId), { headers: signedIn() });
+				expect(response.status).toBe(404);
+				expect(await response.json()).toEqual({ error: 'not-found' });
+			}
+		});
+
+		it("answers 404 to a member who isn't one of the server's admins", async () => {
+			const bridge = pairedBridge();
+			members['u3'] = false;
+			setRoles('g1', { admin: [] });
+
+			const response = await settingsApp().request(playersPath(bridge.id), { headers: signedIn('u2') });
+
+			expect(response.status).toBe(404);
+		});
+	});
+
+	describe('POST …/bridges/:bridgeId/pictures (decision 0038, P8)', () => {
+		const picturesPath = (bridgeId: string, guildId = 'g1') => `${apiPath(bridgeId, guildId)}/pictures`;
+		const pictures = (bridgeId: string) => getPlayerPictures(bridgeId).map(({ name, picture }) => ({ name, picture }));
+
+		it('sets a picture, trimming the name, sends it to a connected helper, and answers the players afresh', async () => {
 			const bridge = pairedBridge();
 			const session = hub.connect(bridge.id);
 			const poll = hub.poll(bridge.id, session);
 
 			const response = await settingsApp().request(
 				picturesPath(bridge.id),
-				save({ name: ' Steve ', picture: 'generated:9' }, 'u2'),
+				saveJson({ name: ' Steve ', picture: 'generated:9' }, 'u2'),
 			);
 
-			expect(response.status).toBe(303);
-			expect(response.headers.get('location')).toBe(playersPath(bridge.id));
+			expect(response.status).toBe(200);
+			expect(await response.json()).toMatchObject({ pictures: [{ name: 'Steve', picture: 'generated:9' }] });
 			expect(pictures(bridge.id)).toEqual([{ name: 'Steve', picture: 'generated:9' }]);
 			expect(await poll).toEqual({
 				kind: 'messages',
@@ -1573,9 +1629,9 @@ describe("a Minecraft server's settings", () => {
 			const session = hub.connect(bridge.id);
 			const app = settingsApp();
 
-			await app.request(picturesPath(bridge.id), save({ name: 'STEVE', picture: 'none' }));
+			await app.request(picturesPath(bridge.id), saveJson({ name: 'STEVE', picture: 'none' }));
 			expect(pictures(bridge.id)).toEqual([{ name: 'STEVE', picture: 'none' }]);
-			await app.request(picturesPath(bridge.id), save({ name: 'steve', picture: '' }));
+			await app.request(picturesPath(bridge.id), saveJson({ name: 'steve', picture: '' }));
 			expect(pictures(bridge.id)).toEqual([]);
 
 			expect(await hub.poll(bridge.id, session)).toMatchObject({
@@ -1586,38 +1642,43 @@ describe("a Minecraft server's settings", () => {
 			});
 		});
 
-		it('says what to fix, keeping what was sent, and saves and sends nothing', async () => {
+		it('answers every field refused, and saves and sends nothing', async () => {
 			const bridge = pairedBridge();
 			const session = hub.connect(bridge.id);
+			const app = settingsApp();
 
-			const response = await settingsApp().request(
+			const both = await app.request(
 				picturesPath(bridge.id),
-				save({ name: '<b>Steve</b>', picture: 'https://example.com/a.png' }),
+				saveJson({ name: '<b>Steve</b>', picture: 'https://example.com/a.png' }),
 			);
-			const text = await response.text();
+			const name = await app.request(picturesPath(bridge.id), saveJson({ name: 'Steve-2', picture: 'skin' }));
+			const discord = await app.request(picturesPath(bridge.id), saveJson({ name: 'Steve', picture: 'discord' }));
+			const tooMany = await app.request(picturesPath(bridge.id), saveJson({ name: 'Steve', picture: 'generated:10' }));
 
-			expect(response.status).toBe(400);
-			expect(text).toContain("That picture wasn't saved");
-			expect(text).toContain('A player’s name is 1 to 16 letters');
-			expect(text).toContain('Pick a picture from the list.');
-			expect(text).toContain('name="name" required maxlength="16" value="&lt;b&gt;Steve&lt;/b&gt;"');
-			expect(text).not.toContain('<b>Steve');
-			expect(text).not.toContain('Nothing was saved');
+			expect([both.status, name.status, discord.status, tooMany.status]).toEqual([400, 400, 400, 400]);
+			expect(await both.json()).toEqual({ error: 'refused', refused: ['name', 'picture'] });
+			expect(await name.json()).toEqual({ error: 'refused', refused: ['name'] });
+			expect(await discord.json()).toEqual({ error: 'refused', refused: ['picture'] });
+			expect(await tooMany.json()).toEqual({ error: 'refused', refused: ['picture'] });
 			expect(pictures(bridge.id)).toEqual([]);
 			hub.close();
 			expect(await hub.poll(bridge.id, session)).toEqual({ kind: 'messages', messages: [] });
 		});
 
-		it('keeps the picture chosen when only the name is refused', async () => {
+		// An empty picture removes one, so a body without it mustn't read as empty.
+		it('refuses a picture left out, or not text, rather than removing the one saved', async () => {
 			const bridge = pairedBridge();
+			setPlayerPicture(bridge.id, 'Steve', 'skin');
+			const app = settingsApp();
 
-			const response = await settingsApp().request(picturesPath(bridge.id), save({ name: 'Steve-2', picture: 'skin' }));
-			const text = await response.text();
+			const missing = await app.request(picturesPath(bridge.id), saveJson({ name: 'Steve' }));
+			const number = await app.request(picturesPath(bridge.id), saveJson({ name: 'Steve', picture: 3 }));
+			const neither = await app.request(picturesPath(bridge.id), saveJson({}));
 
-			expect(response.status).toBe(400);
-			expect(text).toContain('A player’s name is 1 to 16 letters');
-			expect(text).not.toContain('Pick a picture from the list.');
-			expect(text).toMatch(/<option value="skin" selected>/);
+			expect(await missing.json()).toEqual({ error: 'refused', refused: ['picture'] });
+			expect(await number.json()).toEqual({ error: 'refused', refused: ['picture'] });
+			expect(await neither.json()).toEqual({ error: 'refused', refused: ['name', 'picture'] });
+			expect(pictures(bridge.id)).toEqual([{ name: 'Steve', picture: 'skin' }]);
 		});
 
 		it('refuses a new name once the bridge has the most, but still changes one it has', async () => {
@@ -1625,14 +1686,12 @@ describe("a Minecraft server's settings", () => {
 			for (let i = 0; i < MAX_PICTURES_PER_BRIDGE; i++) setPlayerPicture(bridge.id, `player${i}`, 'skin');
 			const app = settingsApp();
 
-			const refused = await app.request(picturesPath(bridge.id), save({ name: 'Steve', picture: 'skin' }));
-			const changed = await app.request(picturesPath(bridge.id), save({ name: 'player0', picture: 'none' }));
+			const refused = await app.request(picturesPath(bridge.id), saveJson({ name: 'Steve', picture: 'skin' }));
+			const changed = await app.request(picturesPath(bridge.id), saveJson({ name: 'player0', picture: 'none' }));
 
 			expect(refused.status).toBe(400);
-			expect(await refused.text()).toContain(
-				`A Minecraft server can have pictures for at most ${MAX_PICTURES_PER_BRIDGE} players.`,
-			);
-			expect(changed.status).toBe(303);
+			expect(await refused.json()).toEqual({ error: 'refused', refused: ['limit'] });
+			expect(changed.status).toBe(200);
 			expect(getPlayerPictures(bridge.id)).toHaveLength(MAX_PICTURES_PER_BRIDGE);
 			expect(getPlayerPictures(bridge.id).find((p) => p.name_key === 'player0')?.picture).toBe('none');
 		});
@@ -1642,22 +1701,22 @@ describe("a Minecraft server's settings", () => {
 			const app = settingsApp();
 
 			for (const path of [picturesPath('nope'), picturesPath(theirs.id)]) {
-				expect((await app.request(path, save({ name: 'Steve', picture: 'skin' }))).status).toBe(404);
+				expect((await app.request(path, saveJson({ name: 'Steve', picture: 'skin' }))).status).toBe(404);
 			}
 			expect(pictures(theirs.id)).toEqual([]);
 		});
 
-		// The body arrives after the fresh check; a bridge removed while it's
+		// The body arrives before the fresh check; a bridge removed while it's
 		// read must not get a picture row that nothing would delete.
-		it('saves and sends nothing for a bridge removed while the form was being read', async () => {
+		it('saves and sends nothing for a bridge removed while the body was being read', async () => {
 			const bridge = pairedBridge();
 			const session = hub.connect(bridge.id);
-			const form = new TextEncoder().encode('name=Steve&picture=skin');
+			const json = new TextEncoder().encode(JSON.stringify({ name: 'Steve', picture: 'skin' }));
 			const body = new ReadableStream<Uint8Array>(
 				{
 					pull(controller) {
 						deleteBridge(bridge.id);
-						controller.enqueue(form);
+						controller.enqueue(json);
 						controller.close();
 					},
 					// Not before it's read: by default a stream pulls once as it's made.
@@ -1670,9 +1729,9 @@ describe("a Minecraft server's settings", () => {
 				headers: {
 					...signedIn(),
 					origin: auth.origin,
-					'content-type': 'application/x-www-form-urlencoded',
+					'content-type': 'application/json',
 					// As a browser sends it: without it, bodyLimit reads the body before the route.
-					'content-length': String(form.length),
+					'content-length': String(json.length),
 				},
 				body,
 				duplex: 'half',
@@ -1690,76 +1749,46 @@ describe("a Minecraft server's settings", () => {
 
 			const response = await settingsApp().request(
 				picturesPath(bridge.id),
-				save({ name: 'Steve', picture: 'skin' }, 'u2'),
+				saveJson({ name: 'Steve', picture: 'skin' }, 'u2'),
 			);
 
 			expect(response.status).toBe(404);
 			expect(pictures(bridge.id)).toEqual([]);
 		});
 
-		it('refuses a form from another site, and a body far larger than the form', async () => {
+		it('refuses a request from another site, one not in JSON, and a body far larger than it needs', async () => {
 			const bridge = pairedBridge();
 			const app = settingsApp();
 
 			const crossSite = await app.request(
 				picturesPath(bridge.id),
-				save({ name: 'Steve', picture: 'skin' }, 'u1', 'https://evil.example'),
+				saveJson({ name: 'Steve', picture: 'skin' }, 'u1', 'https://evil.example'),
 			);
-			const large = await app.request(picturesPath(bridge.id), save({ name: 'x'.repeat(2000), picture: 'skin' }));
+			const form = await app.request(picturesPath(bridge.id), save({ name: 'Steve', picture: 'skin' }));
+			const large = await app.request(picturesPath(bridge.id), saveJson({ name: 'x'.repeat(2000), picture: 'skin' }));
 
-			expect(crossSite.status).toBe(403);
-			expect(large.status).toBe(413);
+			expect([crossSite.status, form.status, large.status]).toEqual([403, 415, 413]);
 			expect(pictures(bridge.id)).toEqual([]);
 		});
 	});
-	describe("members' links", () => {
-		const removePath = (bridgeId: string, guildId = 'g1') => `${playersPath(bridgeId, guildId)}/links/remove`;
+
+	describe('POST …/bridges/:bridgeId/links/remove (decision 0038, P8)', () => {
+		const removePath = (bridgeId: string, guildId = 'g1') => `${apiPath(bridgeId, guildId)}/links/remove`;
 		const linked = (bridgeId: string) => getBridgeLinks(bridgeId).map(({ name, user_id }) => ({ name, user_id }));
 		const link = (bridgeId: string, name: string, userId: string, now = NOW) =>
 			saveLink({ bridgeId, name, userId, uuid: `uuid-${name}`, now });
 
-		it('says when no one has linked a player', async () => {
-			const bridge = pairedBridge();
-
-			const text = await (await settingsApp().request(playersPath(bridge.id), { headers: signedIn() })).text();
-
-			expect(text).toContain('<h2>Linked players</h2>');
-			expect(text).toContain('<p>No one has linked a player yet.</p>');
-			expect(text).not.toContain(`action="${removePath(bridge.id)}"`);
-		});
-
-		it('lists each link with its member, named only when the bot has met them, and a button to remove it', async () => {
-			const bridge = pairedBridge();
-			link(bridge.id, 'Steve', '111', Date.UTC(2026, 10, 25, 14, 30));
-			link(bridge.id, 'alex', '222');
-			const cached = { '111': { displayName: '<b>Stevie</b>', username: 'stevie_b' } };
-
-			const response = await settingsApp(cached).request(playersPath(bridge.id), { headers: signedIn('u2') });
-			const text = await response.text();
-
-			expect(response.status).toBe(200);
-			expect(text).toMatch(
-				/<td>Steve<\/td>\s*<td>\s*&lt;b&gt;Stevie&lt;\/b&gt; \(@stevie_b\)\s*<\/td>\s*<td>111<\/td>\s*<td><time datetime="2026-11-25T14:30:00.000Z" title="2026-11-25 14:30 UTC">2026-11-25<\/time><\/td>/,
-			);
-			expect(text).toMatch(/<td>alex<\/td>\s*<td>\s*Not seen since the bot last restarted\s*<\/td>\s*<td>222<\/td>/);
-			expect(text).toContain(`<form method="post" action="${removePath(bridge.id)}">`);
-			expect(text).toContain('<input type="hidden" name="name" value="alex" />');
-			expect(text).not.toContain('<b>Stevie');
-			expect(text).not.toContain('No one has linked a player yet.');
-		});
-
-		it('removes one link whatever the name’s case, keeping the rest, and goes back to the settings', async () => {
+		it('removes one link whatever the name’s case, keeping the rest, and answers the players afresh', async () => {
 			const bridge = pairedBridge();
 			link(bridge.id, 'Steve', '111');
 			link(bridge.id, 'alex', '222');
 			const app = settingsApp();
 
-			const response = await app.request(removePath(bridge.id), save({ name: 'STEVE' }, 'u2'));
-			const again = await app.request(removePath(bridge.id), save({ name: 'STEVE' }, 'u2'));
+			const response = await app.request(removePath(bridge.id), saveJson({ name: 'STEVE' }, 'u2'));
+			const again = await app.request(removePath(bridge.id), saveJson({ name: 'STEVE' }, 'u2'));
 
-			expect(response.status).toBe(303);
-			expect(response.headers.get('location')).toBe(playersPath(bridge.id));
-			expect(again.status).toBe(303);
+			expect([response.status, again.status]).toEqual([200, 200]);
+			expect(await response.json()).toMatchObject({ links: [{ name: 'alex', member: 'left' }] });
 			expect(linked(bridge.id)).toEqual([{ name: 'alex', user_id: '222' }]);
 		});
 
@@ -1769,9 +1798,9 @@ describe("a Minecraft server's settings", () => {
 			link(bridge.id, 'Steve', '111');
 			const app = settingsApp();
 
-			await app.request(removePath(bridge.id), save({ name: 'STEVE' }, 'u2'));
-			await app.request(removePath(bridge.id), save({ name: 'STEVE' }, 'u2'));
-			await app.request(removePath(other.id), save({ name: 'Steve' }, 'u2'));
+			await app.request(removePath(bridge.id), saveJson({ name: 'STEVE' }, 'u2'));
+			await app.request(removePath(bridge.id), saveJson({ name: 'STEVE' }, 'u2'));
+			await app.request(removePath(other.id), saveJson({ name: 'Steve' }, 'u2'));
 
 			const hangUp = new AbortController();
 			const poll = (bridgeId: string) => hub.poll(bridgeId, hub.connect(bridgeId), hangUp.signal);
@@ -1781,7 +1810,7 @@ describe("a Minecraft server's settings", () => {
 			expect(await untold).toEqual({ kind: 'messages', messages: [] });
 		});
 
-		it('changes nothing for a name not linked, a form without one, or the same name on another bridge', async () => {
+		it('changes nothing for a name not linked, a body without one, or the same name on another bridge', async () => {
 			const bridge = pairedBridge();
 			const other = pairedBridge('g1', 'Creative');
 			link(bridge.id, 'Steve', '111');
@@ -1789,11 +1818,11 @@ describe("a Minecraft server's settings", () => {
 			link(other.id, 'alex', '333');
 			const app = settingsApp();
 
-			const unknown = await app.request(removePath(bridge.id), save({ name: 'Nobody' }));
-			const empty = await app.request(removePath(bridge.id), save({}));
-			const removed = await app.request(removePath(bridge.id), save({ name: 'Steve' }));
+			const unknown = await app.request(removePath(bridge.id), saveJson({ name: 'Nobody' }));
+			const empty = await app.request(removePath(bridge.id), saveJson({}));
+			const removed = await app.request(removePath(bridge.id), saveJson({ name: 'Steve' }));
 
-			expect([unknown.status, empty.status, removed.status]).toEqual([303, 303, 303]);
+			expect([unknown.status, empty.status, removed.status]).toEqual([200, 200, 200]);
 			expect(linked(bridge.id)).toEqual([]);
 			expect(linked(other.id)).toEqual([
 				{ name: 'alex', user_id: '333' },
@@ -1807,7 +1836,7 @@ describe("a Minecraft server's settings", () => {
 			const app = settingsApp();
 
 			for (const path of [removePath('nope'), removePath(theirs.id)]) {
-				expect((await app.request(path, save({ name: 'Steve' }))).status).toBe(404);
+				expect((await app.request(path, saveJson({ name: 'Steve' }))).status).toBe(404);
 			}
 			expect(linked(theirs.id)).toEqual([{ name: 'Steve', user_id: '111' }]);
 		});
@@ -1817,24 +1846,36 @@ describe("a Minecraft server's settings", () => {
 			link(bridge.id, 'Steve', '111');
 			members['u2'] = 'timed out';
 
-			const response = await settingsApp().request(removePath(bridge.id), save({ name: 'Steve' }, 'u2'));
+			const response = await settingsApp().request(removePath(bridge.id), saveJson({ name: 'Steve' }, 'u2'));
 
 			expect(response.status).toBe(404);
 			expect(linked(bridge.id)).toEqual([{ name: 'Steve', user_id: '111' }]);
 		});
 
-		it('refuses a form from another site, and a body far larger than the form', async () => {
+		it('refuses a request from another site, one not in JSON, and a body far larger than it needs', async () => {
 			const bridge = pairedBridge();
 			link(bridge.id, 'Steve', '111');
 			const app = settingsApp();
 
-			const crossSite = await app.request(removePath(bridge.id), save({ name: 'Steve' }, 'u1', 'https://evil.example'));
-			const large = await app.request(removePath(bridge.id), save({ name: 'Steve', pad: 'x'.repeat(2000) }));
+			const crossSite = await app.request(removePath(bridge.id), saveJson({ name: 'Steve' }, 'u1', 'https://evil.example'));
+			const form = await app.request(removePath(bridge.id), save({ name: 'Steve' }));
+			const large = await app.request(removePath(bridge.id), saveJson({ name: 'Steve', pad: 'x'.repeat(2000) }));
 
-			expect(crossSite.status).toBe(403);
-			expect(large.status).toBe(413);
+			expect([crossSite.status, form.status, large.status]).toEqual([403, 415, 413]);
 			expect(linked(bridge.id)).toEqual([{ name: 'Steve', user_id: '111' }]);
 		});
+	});
+
+	it("leaves no page of the bot's at the bridge's old address, nor its forms' routes", async () => {
+		const bridge = pairedBridge();
+		const app = settingsApp();
+		const old = `/servers/g1/minecraft/bridges/${bridge.id}`;
+
+		const page = await app.request(old, { headers: signedIn() });
+		const picture = await app.request(`${old}/pictures`, save({ name: 'Steve', picture: 'skin' }));
+		const unlink = await app.request(`${old}/links/remove`, save({ name: 'Steve' }));
+
+		expect([page.status, picture.status, unlink.status]).toEqual([404, 404, 404]);
 	});
 });
 
@@ -2325,6 +2366,8 @@ describe('route access', () => {
 		// Reached, not the Origin check's 403: the walk pairs no Minecraft
 		// server, so the bridge named is none; the settings tests above save one.
 		'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/settings': 404,
+		'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/pictures': 404,
+		'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/links/remove': 404,
 	};
 
 	// requireServer lets in any member, so each route must check its own right
@@ -2359,11 +2402,11 @@ describe('route access', () => {
 		// Someone with a right, but not this one. Every admin right includes
 		// the moderators', so for theirs it's a member with none.
 		const other = { admin: 'u-mod', moderator: 'u-none' } as const;
-		// What a route answers when it's done: the role, settings, pictures and links forms save, then redirect.
+		// What a route answers when it's done: removing a bridge redirects.
 		const success: Record<string, number> = {
-			'POST /servers/:guildId/minecraft/bridges/:bridgeId/pictures': 303,
-			'POST /servers/:guildId/minecraft/bridges/:bridgeId/links/remove': 303,
 			'POST /servers/:guildId/minecraft/bridges/:bridgeId/remove': 303,
+			// Reached, not the guard's 404: the walk's body names no player.
+			'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/pictures': 400,
 			// Reached, not the guard's 404: a batch of ticks names no member.
 			'POST /api/servers/:guildId/collections/:collectionId/members/entries': 400,
 			// Reached, not the guard's 404: the test's body names no member.
