@@ -366,7 +366,7 @@ Hono pages until then).
 - **P7. A bridge's settings**: name, prefix, colour, default picture,
   the post kinds and the down mark, saved as today
   (`checkSettingsChange`) and queued to a connected helper.
-  Done (2026-12-19): at `/app/servers/<id>/minecraft/bridges/<bridgeId>`,
+  Done (2026-12-18): at `/app/servers/<id>/minecraft/bridges/<bridgeId>`,
   from `GET /api/servers/<id>/minecraft/bridges/<bridgeId>` (no
   `asksDiscord`: it reads the cache only) and `POST …/settings`, which
   answers the settings afresh or every field refused. Split from P8 by

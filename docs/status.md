@@ -5,7 +5,7 @@ The agent that just worked replaces the fields below in every commit
 (see "Handoff between agents" in [`AGENTS.md`](../AGENTS.md)); Git keeps
 the history. Plans live in [`roadmap.md`](roadmap.md).
 
-- Updated: 2026-12-19 by claude
+- Updated: 2026-12-18 by claude
 - Issue: none (roadmap Next up item 5, P7 of
   `docs/plans/dashboard-pages-to-app.md`)
 - Branch: `claude/feat-app-bridge-settings`: a bridge's settings move to

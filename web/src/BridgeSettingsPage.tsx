@@ -108,6 +108,7 @@ export function BridgeSettingsPage({
 	const togglePost = (kind: (typeof POST_KINDS)[number], shown: boolean) =>
 		edit({ hiddenPosts: shown ? form.hiddenPosts.filter((hidden) => hidden !== kind) : [...form.hiddenPosts, kind] });
 
+	// The fields are locked while saving, as the answer replaces the form.
 	const onSubmit = async (event: FormEvent) => {
 		event.preventDefault();
 		setSaving(true);
@@ -143,6 +144,7 @@ export function BridgeSettingsPage({
 						<input
 							required
 							maxLength={80}
+							disabled={saving}
 							value={form.serverName}
 							onChange={(event) => edit({ serverName: event.target.value })}
 						/>
@@ -154,6 +156,7 @@ export function BridgeSettingsPage({
 						<input
 							required
 							maxLength={24}
+							disabled={saving}
 							value={form.prefix}
 							onChange={(event) => edit({ prefix: event.target.value })}
 						/>
@@ -165,6 +168,7 @@ export function BridgeSettingsPage({
 						<input
 							required
 							maxLength={12}
+							disabled={saving}
 							value={form.colour}
 							onChange={(event) => edit({ colour: event.target.value })}
 						/>
@@ -173,7 +177,11 @@ export function BridgeSettingsPage({
 				<Field>
 					<label>
 						Players' picture in Discord, for players without one of their own{' '}
-						<select value={form.defaultPicture} onChange={(event) => edit({ defaultPicture: event.target.value })}>
+						<select
+							disabled={saving}
+							value={form.defaultPicture}
+							onChange={(event) => edit({ defaultPicture: event.target.value })}
+						>
 							{PICTURE_CHOICES.map(([value, label]) => (
 								<option key={value} value={value}>
 									{label}
@@ -182,7 +190,7 @@ export function BridgeSettingsPage({
 						</select>
 					</label>
 				</Field>
-				<fieldset>
+				<fieldset disabled={saving}>
 					<legend>Posted in its chat channel, besides chat (alerts have their own channel)</legend>
 					{POST_KINDS.map((kind) => (
 						<Field key={kind}>
@@ -197,7 +205,7 @@ export function BridgeSettingsPage({
 						</Field>
 					))}
 				</fieldset>
-				<fieldset>
+				<fieldset disabled={saving}>
 					<legend>
 						While messages posted in its chat channel can't reach the game (the server is down, its helper can't put
 						them in through RCON, or its helper hasn't been connected to the bot for a minute or more)

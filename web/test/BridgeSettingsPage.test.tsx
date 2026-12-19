@@ -111,6 +111,26 @@ describe("a Minecraft server's settings page", () => {
 		expect(checkbox(/^React to each message/).checked).toBe(true);
 	});
 
+	it('locks the form while saving, as the answer replaces it', async () => {
+		let answer: (response: Response) => void = () => {};
+		const fetchFn = vi.fn((url: string) =>
+			url === SAVE_URL
+				? new Promise<Response>((resolve) => (answer = resolve))
+				: Promise.resolve(json(200, settings())),
+		) as unknown as typeof fetch;
+		await renderPage(fetchFn);
+
+		save();
+
+		expect(input(/^Name/).disabled).toBe(true);
+		// Disabled by its fieldset, which the property doesn't reflect.
+		expect(checkbox(/^Players joining/).matches(':disabled')).toBe(true);
+		expect(screen.getByRole('button', { name: 'Saving…' })).toBeTruthy();
+		answer(json(200, settings()));
+		expect(await screen.findByText(/^Saved\./)).toBeTruthy();
+		expect(input(/^Name/).disabled).toBe(false);
+	});
+
 	it('says every field refused, keeping what was typed and switched', async () => {
 		const fetchFn = answering(
 			json(200, settings()),

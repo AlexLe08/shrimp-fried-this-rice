@@ -2275,7 +2275,7 @@ Later item), not a follow-up.
   or whose token was used, offers to load the form again rather than
   send it again. The Minecraft list links the new page; Hono's page and
   its two routes are gone, with no redirect.
-- **A Minecraft server's settings in `/app`** (2026-12-19, P7 of
+- **A Minecraft server's settings in `/app`** (2026-12-18, P7 of
   [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
   decision 0038): `/app/servers/<id>/minecraft/bridges/<bridgeId>`, for
   the server's admins, changes what the bot's form did (name, prefix,
