@@ -27,16 +27,15 @@ import {
 	visitorKey,
 } from './rateLimit.ts';
 import {
-	bridgeSettingsPage,
+	bridgePlayersPage,
 	generatedPicturePath,
 	messagePage,
 	regeneratePage,
 	regeneratedPage,
 	removePage,
-	type BridgeSettingsView,
+	type BridgePlayersView,
 	type RegenerateProblem,
 	type RoleChoice,
-	type SettingsValues,
 	type UndeletedWebhookView,
 } from './pages.ts';
 import {
@@ -92,7 +91,13 @@ import { fieldsOf, jsonBody, notJson } from './requestBody.ts';
 import { commandAccessIn, type AccessRole, type CommandOverridesReader } from '../settings/commandAccess.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
-import { bridgeSettings, checkPictureChange, checkSettingsChange, hiddenPostsOf } from '../minecraft/bridgeSettings.ts';
+import {
+	bridgeSettings,
+	checkPictureChange,
+	checkSettingsChange,
+	hiddenPostsOf,
+	type DownMarkForm,
+} from '../minecraft/bridgeSettings.ts';
 import type { BridgePairing } from '../minecraft/dashboardPairing.ts';
 import { HelperHub, LEASE_MS, POLL_HOLD_MS } from '../minecraft/helperHub.ts';
 import { registerHelperRoutes } from '../minecraft/helperRoutes.ts';
@@ -112,6 +117,8 @@ import {
 	getBridgeLinks,
 	getGuildBridges,
 	getMemberLinks,
+	MAX_DOWN_NOTICE_GAP_MINUTES,
+	MIN_DOWN_NOTICE_GAP_MINUTES,
 	downMarkSettingsOf,
 	getPlayerPictures,
 	setLinkPicture,
@@ -195,7 +202,6 @@ export const ROUTE_ACCESS = {
 	'GET /auth/callback': 'public',
 	'POST /logout': 'public',
 	'GET /servers/:guildId/minecraft/bridges/:bridgeId': 'admin',
-	'POST /servers/:guildId/minecraft/bridges/:bridgeId': 'admin',
 	'POST /servers/:guildId/minecraft/bridges/:bridgeId/pictures': 'admin',
 	'POST /servers/:guildId/minecraft/bridges/:bridgeId/links/remove': 'admin',
 	'GET /servers/:guildId/minecraft/bridges/:bridgeId/regenerate': 'admin',
@@ -224,6 +230,8 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/minecraft': 'admin',
 	'GET /api/servers/:guildId/minecraft/new': 'admin',
 	'POST /api/servers/:guildId/minecraft/new': 'admin',
+	'GET /api/servers/:guildId/minecraft/bridges/:bridgeId': 'admin',
+	'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/settings': 'admin',
 	'GET /api/servers/:guildId/minecraft/accounts': 'member',
 	'POST /api/servers/:guildId/minecraft/accounts/code': 'member',
 	'POST /api/servers/:guildId/minecraft/accounts/unlink': 'member',
@@ -363,6 +371,28 @@ const accountsLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error:
 const pairingLimit = bodyLimit({ maxSize: 2048, onError: (c) => c.json({ error: 'too-large' }, 413) });
 // The server's settings: a flag and at most 10 role ids a tier, of 20 digits.
 const roleSettingsLimit = bodyLimit({ maxSize: 2048, onError: (c) => c.json({ error: 'too-large' }, 413) });
+
+// A bridge's settings: four short fields, the post switches and the down
+// mark (an emoji is at most a few dozen bytes); far under 4 KiB.
+const bridgeLimit = bodyLimit({ maxSize: 4 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+
+/** A JSON body's text field, '' when it's missing or not text, for the checks to refuse. */
+const textIn = (fields: Record<string, unknown>, name: string) => {
+	const value = fields[name];
+	return typeof value === 'string' ? value : '';
+};
+
+/** The down mark's settings as the page sends them; undefined (keep what's saved) if it sent none. */
+function downFormOf(value: unknown): DownMarkForm | undefined {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+	const fields = value as Record<string, unknown>;
+	return {
+		reactions: fields['reactions'] === true,
+		notice: fields['notice'] === true,
+		noticeGapMinutes: textIn(fields, 'noticeGapMinutes'),
+		emoji: textIn(fields, 'emoji'),
+	};
+}
 
 // /app's data (decision 0019): its guards answer in JSON, which fetch can act on.
 const isApi = (c: Context) => c.req.path.startsWith('/api/');
@@ -1432,28 +1462,38 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return ours ? MARK_PERMISSIONS.filter((name) => !ours.has(BOT_PERMISSIONS[name])) : [];
 	};
 
-	const downFormOf = (bridge: MinecraftBridge): SettingsValues['down'] => {
+	// A bridge's settings for `/app` (decision 0038, P7), built field by field:
+	// the row also holds its webhooks' URLs and tokens and the keys derived from
+	// its pairing secret, none of which may leave the bot here.
+	const bridgeSettingsOf = (bridge: MinecraftBridge) => {
 		const down = downMarkSettingsOf(bridge);
-		return { ...down, noticeGapMinutes: String(down.noticeGapMinutes) };
+		return {
+			id: bridge.id,
+			settings: {
+				serverName: bridge.server_name,
+				prefix: bridge.prefix,
+				colour: bridge.colour,
+				// '' leaves it to the helper's config, as the select offers it.
+				defaultPicture: bridge.default_picture ?? '',
+				hiddenPosts: hiddenPostsOf(bridge),
+				down: {
+					reactions: down.reactions,
+					notice: down.notice,
+					noticeGapMinutes: down.noticeGapMinutes,
+					emoji: down.emoji,
+				},
+			},
+			gapMinutes: { min: MIN_DOWN_NOTICE_GAP_MINUTES, max: MAX_DOWN_NOTICE_GAP_MINUTES },
+			missingToMark: missingToMark(bridge),
+			markEmojiUnknown: bridge.down_reactions === 1 && isUnknownEmoji(bridge.down_emoji),
+		};
 	};
 
-	const settingsView = (
+	const playersView = (
 		bridge: MinecraftBridge,
-		form: Pick<BridgeSettingsView, 'refused' | 'pictureForm'> & { values?: SettingsValues } = {},
-	): BridgeSettingsView => ({
+		form: Pick<BridgePlayersView, 'pictureForm'> = {},
+	): BridgePlayersView => ({
 		bridge: bridgeRef(bridge),
-		missingToMark: missingToMark(bridge),
-		markEmoji: bridge.down_emoji,
-		markEmojiUnknown: bridge.down_reactions === 1 && isUnknownEmoji(bridge.down_emoji),
-		values: form.values ?? {
-			serverName: bridge.server_name,
-			prefix: bridge.prefix,
-			colour: bridge.colour,
-			defaultPicture: bridge.default_picture ?? '',
-			hiddenPosts: hiddenPostsOf(bridge),
-			down: downFormOf(bridge),
-		},
-		...(form.refused ? { refused: form.refused } : {}),
 		pictures: getPlayerPictures(bridge.id).map(({ name, picture }) => ({ name, picture })),
 		maxPictures: MAX_PICTURES_PER_BRIDGE,
 		...(form.pictureForm ? { pictureForm: form.pictureForm } : {}),
@@ -1480,71 +1520,49 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		}
 	};
 
+	// Players' pictures and members' links, the bot's own page until they move
+	// to `/app` too (decision 0038, P8); the settings are `/app`'s since P7.
 	app.get('/servers/:guildId/minecraft/bridges/:bridgeId', requires('admin'), (c) => {
 		const bridge = bridgeIn(c);
 		if (!bridge) return notFound(c);
-		return c.html(bridgeSettingsPage(c.get('server'), settingsView(bridge)));
+		return c.html(bridgePlayersPage(c.get('server'), playersView(bridge)));
+	});
+
+	app.get('/api/servers/:guildId/minecraft/bridges/:bridgeId', requires('admin'), (c) => {
+		const bridge = bridgeIn(c);
+		return bridge ? c.json(bridgeSettingsOf(bridge)) : notFound(c);
 	});
 
 	// No one-time token: saving the same settings twice changes nothing, and
-	// the answer holds nothing secret.
-	app.post(
-		'/servers/:guildId/minecraft/bridges/:bridgeId',
-		requires('admin'),
-		// Four short fields, the post switches and the down section (an emoji is at most about 130 bytes
-		// percent-encoded); a name of 80 characters percent-encoded is under 1 KiB.
-		formLimit(4 * 1024),
-		async (c) => {
-			const server = c.get('server');
-			const fresh = await freshRights(c);
-			if (!fresh?.admin) return notFound(c);
-			// Looked up after that await, as it may have been removed meanwhile.
-			const bridge = bridgeIn(c);
-			if (!bridge) return notFound(c);
-			const body = await c.req.parseBody();
-			const field = (name: string) => formText(body, name);
-			// A box left unticked isn't sent at all, so without the form's marker
-			// (a page loaded before the switches existed) nothing is turned off.
-			const hiddenPosts =
-				field('posts') === '1' ? POST_KINDS.filter((kind) => field(`post-${kind}`) === '') : undefined;
-			// The same marker for the down section, so an older page's form keeps it as saved.
-			const down =
-				field('down') === '1'
-					? {
-							reactions: field('downReactions') !== '',
-							notice: field('downNotice') !== '',
-							noticeGapMinutes: field('downNoticeGapMinutes'),
-							emoji: field('downEmoji'),
-						}
-					: undefined;
-			const values = {
-				serverName: field('serverName'),
-				prefix: field('prefix'),
-				colour: field('colour'),
-				defaultPicture: field('defaultPicture'),
-			};
-			const checked = checkSettingsChange({
-				...values,
-				...(hiddenPosts ? { hiddenPosts } : {}),
-				...(down ? { down } : {}),
-			});
-			if (!checked.ok) {
-				const shown = {
-					...values,
-					hiddenPosts: hiddenPosts ?? hiddenPostsOf(bridge),
-					down: down ?? downFormOf(bridge),
-				};
-				return c.html(
-					bridgeSettingsPage(server, settingsView(bridge, { values: shown, refused: checked.refused })),
-					400,
-				);
-			}
-			const updated = updateBridgeSettings(bridge.id, checked.change);
-			if (!updated) return notFound(c);
-			queueSettings(updated);
-			return c.redirect(`/app/servers/${server.id}/minecraft`, 303);
-		},
-	);
+	// the answer holds nothing secret. A field missing is refused, as an empty
+	// one is; the post switches and the down mark missing keep what's saved,
+	// as a page loaded before either existed sends neither.
+	app.post('/api/servers/:guildId/minecraft/bridges/:bridgeId/settings', requires('admin'), bridgeLimit, async (c) => {
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const fresh = await freshRights(c);
+		if (!fresh?.admin) return notFound(c);
+		// Looked up after that await, as it may have been removed meanwhile.
+		const bridge = bridgeIn(c);
+		if (!bridge) return notFound(c);
+		const fields = fieldsOf(body);
+		const posts = fields['hiddenPosts'];
+		const hiddenPosts = Array.isArray(posts) ? POST_KINDS.filter((kind) => posts.includes(kind)) : undefined;
+		const down = downFormOf(fields['down']);
+		const checked = checkSettingsChange({
+			serverName: textIn(fields, 'serverName'),
+			prefix: textIn(fields, 'prefix'),
+			colour: textIn(fields, 'colour'),
+			defaultPicture: textIn(fields, 'defaultPicture'),
+			...(hiddenPosts ? { hiddenPosts } : {}),
+			...(down ? { down } : {}),
+		});
+		if (!checked.ok) return c.json({ error: 'refused', refused: checked.refused }, 400);
+		const updated = updateBridgeSettings(bridge.id, checked.change);
+		if (!updated) return notFound(c);
+		queueSettings(updated);
+		return c.json(bridgeSettingsOf(updated));
+	});
 
 	// One player's picture, set or removed (an empty picture). No token, as
 	// for the settings: sending it twice changes nothing.
@@ -1562,13 +1580,13 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const checked = checkPictureChange(values);
 		if (!checked.ok) {
 			return c.html(
-				bridgeSettingsPage(server, settingsView(bridge, { pictureForm: { values, refused: checked.refused } })),
+				bridgePlayersPage(server, playersView(bridge, { pictureForm: { values, refused: checked.refused } })),
 				400,
 			);
 		}
 		if (!setPlayerPicture(bridge.id, checked.change.name, checked.change.picture)) {
 			return c.html(
-				bridgeSettingsPage(server, settingsView(bridge, { pictureForm: { values, refused: ['limit'] } })),
+				bridgePlayersPage(server, playersView(bridge, { pictureForm: { values, refused: ['limit'] } })),
 				400,
 			);
 		}
