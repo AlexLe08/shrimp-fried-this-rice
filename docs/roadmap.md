@@ -2275,6 +2275,20 @@ Later item), not a follow-up.
   or whose token was used, offers to load the form again rather than
   send it again. The Minecraft list links the new page; Hono's page and
   its two routes are gone, with no redirect.
+- **A Minecraft server's settings in `/app`** (2026-12-18, P7 of
+  [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
+  decision 0038): `/app/servers/<id>/minecraft/bridges/<bridgeId>`, for
+  the server's admins, changes what the bot's form did (name, prefix,
+  colour, default picture, the kinds of post, the down mark) and says
+  what the bot lacks to react and when Discord refused the emoji.
+  `GET /api/servers/<id>/minecraft/bridges/<bridgeId>` gives them field
+  by field (no webhook, token or key); `POST …/settings` checks them
+  afresh with `checkSettingsChange`, answers every field refused, and
+  queues them to a connected helper. The page stays on itself after a
+  save, saying so, where the bot's form went back to the list. The bot's
+  page at the old address keeps players' pictures and members' links
+  until P8, linked from the new page and the Minecraft list; its
+  settings form and POST route are gone, with no redirect.
 
 ## Next up
 
@@ -2437,7 +2451,7 @@ them ahead of items 6 and 7.
    its threat model (decision 0037, done: decision 0038), then P0b, a
    development hostname (the owner's call, 2026-12-15, moved here from
    Later; done, Done above, the tunnel's setup the owner's), so each
-   port is tried before it merges. P1, the style system, is done (P1a to P1c, every `/app` page on it), as are P2, the home page, the server list and the bare address (Done above; the Redirect Rule is the owner's to add after its deploy), P3, reminders, P4, My Minecraft accounts (P4a and P4b), P5, the Minecraft list, and P6, pairing (Done above); next is P7, a bridge's settings. The owner asked to start it on
+   port is tried before it merges. P1, the style system, is done (P1a to P1c, every `/app` page on it), as are P2, the home page, the server list and the bare address (Done above; the Redirect Rule is the owner's to add after its deploy), P3, reminders, P4, My Minecraft accounts (P4a and P4b), P5, the Minecraft list, P6, pairing, and P7, a bridge's settings (Done above); next is P8, players' pictures and members' links. The owner asked to start it on
    2026-12-15: what's left of items 1 to 4 is mostly the owner trying
    things live, F2 and Track C's C-later, which can go alongside.
 6. **File or audio attachments on reminders** (bundled sounds or user
@@ -2491,6 +2505,16 @@ runtime dependency is the owner's decision.
   reachable", while the bot is down, cleared on log-out (decision 0019's
   Consequences: the site loads without the bot, its data doesn't).
   Offered while planning B6 (2026-12-04), not taken yet.
+- **Exploring a schema library for the dashboard's JSON** (zod or
+  valibot; the owner, 2026-12-19, low priority, after reviewing P7's
+  PR). Today each `/api/` route reads its body with a hand-written
+  reader (`readSettingsForm`, `readFollowUpChange`) and each `web/src`
+  client checks the bot's answer with hand-written type guards. A
+  schema per shape would give its type and its check together and cut
+  that boilerplate on both sides. To weigh first: bundle size on
+  `/app`, Node's type stripping on the bot (decision 0019), and that
+  it's a runtime dependency, so the owner's call, likely with a record;
+  then one area moved per PR.
 - mcskin.me as a fallback when mc-heads.net fails for a player's skin,
   on the dashboard and in webhook avatars (the owner, 2026-12-15, after
   reports of users not getting their skin): what to find out first, and

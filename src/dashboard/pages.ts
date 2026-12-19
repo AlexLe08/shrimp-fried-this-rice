@@ -1,10 +1,8 @@
 import { html } from 'hono/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
-import type { PictureField, SettingsField } from '../minecraft/bridgeSettings.ts';
+import type { PictureField } from '../minecraft/bridgeSettings.ts';
 import { GENERATED_AVATARS } from '../minecraft/bridge/avatars.ts';
-import { POST_KINDS, type PostKind } from '../minecraft/bridge/settings.ts';
 import type { BotPermission, HelperConfig, PairingRefusal } from '../minecraft/pairing.ts';
-import { MAX_DOWN_NOTICE_GAP_MINUTES, MIN_DOWN_NOTICE_GAP_MINUTES } from '../minecraft/storage.ts';
 
 type Page = HtmlEscapedString | Promise<HtmlEscapedString>;
 
@@ -211,48 +209,6 @@ export function regeneratedPage(
 	);
 }
 
-/** A bridge's settings as its form shows them: saved, or as sent when some were refused. */
-export interface SettingsValues {
-	serverName: string;
-	prefix: string;
-	colour: string;
-	/** '' leaves it to the helper's config. */
-	defaultPicture: string;
-	hiddenPosts: readonly PostKind[];
-	/** What the bot does with chat posted while the server is down (decision 0017), as the form has it. */
-	down: { reactions: boolean; notice: boolean; noticeGapMinutes: string; emoji: string };
-}
-
-const POST_LABELS: Record<PostKind, string> = {
-	status: "The server starting and stopping (off, nothing says that chat from Discord waits while it's down)",
-	joins: 'Players joining',
-	leaves: 'Players leaving',
-	deaths: "Players' deaths",
-	'named-deaths': 'Deaths of mobs with a name (pets, name-tagged mobs)',
-	advancements: 'Advancements, challenges and goals',
-	say: 'Announcements made with /say',
-	me: 'Actions with /me',
-};
-
-const REFUSED_TEXT: Record<SettingsField, string> = {
-	serverName:
-		'The name must be 1 to 80 characters, without "clyde" or "discord" (Discord refuses those in a webhook\'s name).',
-	prefix:
-		'The prefix must be 1 to 24 characters: letters A to Z, digits, spaces and [ ] ( ) { } - . : | * # ! ~, starting with one of those symbols, and not [Not Secure].',
-	colour:
-		'The colour must be a hex colour, like #5865F2, or one of Minecraft’s colour names, like gold or dark_aqua (with an underscore).',
-	defaultPicture: 'Pick a picture from the list.',
-	downNoticeGapMinutes: `The time between two "server is down" posts must be a whole number of minutes, from ${MIN_DOWN_NOTICE_GAP_MINUTES} to ${MAX_DOWN_NOTICE_GAP_MINUTES} (a day).`,
-	downEmoji: "The reaction must be one standard emoji, like ⛔ or 🚫 (not a server's own emoji).",
-};
-
-const PICTURE_CHOICES = [
-	['', "As the helper's config says (a generated picture if it says nothing)"],
-	['generated', 'A generated picture, the same one for a player each time'],
-	['skin', "The player's skin's face (a generated picture on an offline-mode server)"],
-	['none', "None: the webhook's own picture"],
-] as const;
-
 // A player's own picture: the generated ones by number, as the helper names them.
 const PLAYER_PICTURE_CHOICES: readonly (readonly [string, string])[] = [
 	['generated', 'A generated picture, picked by their name'],
@@ -265,16 +221,9 @@ const PLAYER_PICTURE_LABELS: ReadonlyMap<string, string> = new Map(PLAYER_PICTUR
 /** Why a player's picture wasn't saved: a field the helper would refuse, or the bridge has the most. */
 export type PictureProblem = PictureField | 'limit';
 
-export interface BridgeSettingsView {
+/** A bridge's players' pictures and members' links; its settings are `/app`'s (decision 0038, P7). */
+export interface BridgePlayersView {
 	bridge: { id: string; serverName: string };
-	/** What the bot lacks in the chat channel to react while the server is down (decision 0015). */
-	missingToMark: BotPermission[];
-	/** The saved reaction, for the page to name. */
-	markEmoji: string;
-	/** Discord refused the saved reaction as unknown, so ⛔ stands in (decision 0017). */
-	markEmojiUnknown: boolean;
-	values: SettingsValues;
-	refused?: SettingsField[];
 	/** The pictures set for players, by name. */
 	pictures: { name: string; picture: string }[];
 	maxPictures: number;
@@ -308,137 +257,24 @@ function pictureProblemText(problem: PictureProblem, max: number): string {
 	}
 }
 
-/** A bridge's settings, which its helper applies when the bot sends them. */
-export function bridgeSettingsPage(server: { id: string; name: string }, view: BridgeSettingsView): Page {
-	const title = `${server.name}: ${view.bridge.serverName}'s settings`;
-	const values = view.values;
-	const refused = view.refused ?? [];
+/** A bridge's players' pictures and members' links, until they move to `/app` (decision 0038, P8). */
+export function bridgePlayersPage(server: { id: string; name: string }, view: BridgePlayersView): Page {
+	const title = `${server.name}: ${view.bridge.serverName}'s players`;
 	const picturesAction = `/servers/${server.id}/minecraft/bridges/${view.bridge.id}/pictures`;
 	const pictureForm = view.pictureForm;
 	const linksAction = `/servers/${server.id}/minecraft/bridges/${view.bridge.id}/links/remove`;
 	return layout(
 		title,
 		html`<h1>${title}</h1>
-			${
-				refused.length > 0
-					? html`<div role="alert">
-							<p>Nothing was saved:</p>
-							<ul>
-								${refused.map((field) => html`<li>${REFUSED_TEXT[field]}</li>`)}
-							</ul>
-						</div>`
-					: ''
-			}
-			${
-				view.markEmojiUnknown
-					? html`<p role="alert">
-							Discord doesn't know ${view.markEmoji} as an emoji, so the bot reacts ⛔ instead. Pick another one below.
-						</p>`
-					: ''
-			}
-			${
-				view.missingToMark.length > 0
-					? html`<p role="alert">
-							The bot needs ${view.missingToMark.map((name) => PERMISSION_NAMES[name]).join(' and ')} in its chat
-							channel to react ${view.markEmoji} to messages posted there while they can't reach the game (the server is
-							down, its helper can't put them in, or its helper isn't connected). Allow
-							${view.missingToMark.length === 1 ? 'it' : 'them'} for the bot in the channel's permissions. If the bot
-							was already refused there, the ${view.markEmoji} comes back within 10 minutes.
-						</p>`
-					: ''
-			}
 			<p>
-				Its helper applies these as soon as it's connected to the bot, over its <code>mcbridge.json</code>'s name and
-				picture and the default prefix and colour, and keeps them for when the bot is away.
+				Its name, prefix, colour, default picture and posts are on
+				<a href="/app/servers/${server.id}/minecraft/bridges/${view.bridge.id}">its settings page</a>.
 			</p>
-			<form method="post" action="/servers/${server.id}/minecraft/bridges/${view.bridge.id}">
-				<p>
-					<label
-						>Name, shown in its alerts in Discord and as the sender of posts that can't use a player's name
-						<input name="serverName" required maxlength="80" value="${values.serverName}"
-					/></label>
-				</p>
-				<p>
-					<label
-						>Prefix, shown in game before each message from Discord, like [Discord]
-						<input name="prefix" required maxlength="24" value="${values.prefix}"
-					/></label>
-				</p>
-				<p>
-					<label
-						>Colour of that prefix in game: a hex colour, like #5865F2, or a Minecraft colour name, like gold or
-						dark_aqua <input name="colour" required maxlength="12" value="${values.colour}"
-					/></label>
-				</p>
-				<p>
-					<label
-						>Players' picture in Discord, for players without one of their own
-						<select name="defaultPicture">
-							${PICTURE_CHOICES.map(
-								([value, label]) =>
-									html`<option value="${value}" ${value === values.defaultPicture ? 'selected' : ''}>${label}</option>`,
-							)}
-						</select></label
-					>
-				</p>
-				<fieldset>
-					<legend>Posted in its chat channel, besides chat (alerts have their own channel)</legend>
-					<input type="hidden" name="posts" value="1" />
-					${POST_KINDS.map(
-						(kind) =>
-							html`<p>
-								<label
-									><input type="checkbox" name="post-${kind}" ${values.hiddenPosts.includes(kind) ? '' : 'checked'} />
-									${POST_LABELS[kind]}</label
-								>
-							</p>`,
-					)}
-				</fieldset>
-				<fieldset>
-					<legend>
-						While messages posted in its chat channel can't reach the game (the server is down, its helper can't put
-						them in through RCON, or its helper hasn't been connected to the bot for a minute or more)
-					</legend>
-					<input type="hidden" name="down" value="1" />
-					<p>
-						<label
-							><input type="checkbox" name="downReactions" ${values.down.reactions ? 'checked' : ''} /> React to each
-							message posted there</label
-						>
-					</p>
-					<p>
-						<label
-							>With this emoji
-							<input name="downEmoji" maxlength="32" value="${values.down.emoji}" />
-						</label>
-					</p>
-					<p>
-						<label
-							><input type="checkbox" name="downNotice" ${values.down.notice ? 'checked' : ''} /> Say in the channel
-							that they can't reach the game, and why, at the first message posted there while it is</label
-						>
-					</p>
-					<p>
-						<label
-							>At most once every
-							<input
-								type="number"
-								name="downNoticeGapMinutes"
-								required
-								min="${MIN_DOWN_NOTICE_GAP_MINUTES}"
-								max="${MAX_DOWN_NOTICE_GAP_MINUTES}"
-								value="${values.down.noticeGapMinutes}"
-							/>
-							minutes, however often that happens</label
-						>
-					</p>
-				</fieldset>
-				<p><button type="submit">Save</button></p>
-			</form>
 			<h2>Pictures for players</h2>
 			<p>
-				A player listed here gets their picture instead of the one above, over any the helper's config sets for them,
-				unless they've linked their account and chosen their own. At most ${view.maxPictures} players.
+				A player listed here gets their picture instead of the default on its settings page, over any the helper's
+				config sets for them, unless they've linked their account and chosen their own. At most ${view.maxPictures}
+				players.
 			</p>
 			${
 				view.pictures.length > 0

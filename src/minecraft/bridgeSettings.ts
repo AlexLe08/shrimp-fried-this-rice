@@ -1,5 +1,5 @@
 import { serverNameProblem } from './bridge/config.ts';
-import { isPostKind, isSettingsPicture, type PostKind } from './bridge/settings.ts';
+import { POST_KINDS, isPostKind, isSettingsPicture, type PostKind } from './bridge/settings.ts';
 import { isPlayerName } from './bridge/shapes.ts';
 import { isColour, isPrefix } from './bridge/toMinecraft.ts';
 import { DOWN_MARK } from './downMark.ts';
@@ -81,21 +81,59 @@ const ONE_EMOJI = /^\p{RGI_Emoji}$/v;
 
 const DEFAULT_PICTURES: ReadonlySet<string> = new Set(['generated', 'skin', 'none'] satisfies DefaultPicture[]);
 
+/** The settings form as sent, each field typed, for checkSettingsChange to judge. */
+export interface SettingsForm {
+	serverName: string;
+	prefix: string;
+	colour: string;
+	defaultPicture: string;
+	/** The switches can't be refused: each is on or off. Undefined keeps what's saved. */
+	hiddenPosts?: PostKind[];
+	/** Undefined keeps what's saved. */
+	down?: DownMarkForm;
+}
+
+const textOf = (value: unknown) => (typeof value === 'string' ? value : '');
+
+/**
+ * The settings form from the page's JSON body (`/app`, decision 0038, P7),
+ * typed here so nothing past it handles an unknown: a field missing or not
+ * text is '', which the checks refuse; a kind of post the helper doesn't know
+ * is dropped. `hiddenPosts` or `down` sent as something else, or not at all,
+ * keeps what's saved, as a page loaded before either existed sends neither.
+ */
+export function readSettingsForm(body: Record<string, unknown>): SettingsForm {
+	const { hiddenPosts, down } = body;
+	const downFields =
+		typeof down === 'object' && down !== null && !Array.isArray(down) ? (down as Record<string, unknown>) : null;
+	return {
+		serverName: textOf(body['serverName']),
+		prefix: textOf(body['prefix']),
+		colour: textOf(body['colour']),
+		defaultPicture: textOf(body['defaultPicture']),
+		...(Array.isArray(hiddenPosts) ? { hiddenPosts: POST_KINDS.filter((kind) => hiddenPosts.includes(kind)) } : {}),
+		...(downFields
+			? {
+					down: {
+						reactions: downFields['reactions'] === true,
+						notice: downFields['notice'] === true,
+						noticeGapMinutes: textOf(downFields['noticeGapMinutes']),
+						emoji: textOf(downFields['emoji']),
+					},
+				}
+			: {}),
+	};
+}
+
 /**
  * Checks the settings form by the helper's own rules (bridge/settings.ts),
  * as the helper ignores a field it would refuse and keeps its config's:
  * saving one would show the manager a setting that never applies. Every
  * refused field is named, so the form can say all that's wrong at once.
  */
-export function checkSettingsChange(form: {
-	serverName: string;
-	prefix: string;
-	colour: string;
-	defaultPicture: string;
-	/** The switches can't be refused: each is on or off. */
-	hiddenPosts?: PostKind[];
-	down?: DownMarkForm;
-}): { ok: true; change: SettingsChange } | { ok: false; refused: SettingsField[] } {
+export function checkSettingsChange(
+	form: SettingsForm,
+): { ok: true; change: SettingsChange } | { ok: false; refused: SettingsField[] } {
 	const serverName = form.serverName.trim();
 	const prefix = form.prefix.trim();
 	// Hex colours mean the same in either case; named ones are lowercase only.

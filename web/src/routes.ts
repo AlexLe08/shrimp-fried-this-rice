@@ -1,3 +1,5 @@
+import { BRIDGE_ID } from './minecraftServers.ts';
+
 /** The app's pages, by path. Cloudflare serves index.html for every path under /app (wrangler.jsonc). */
 export type Route =
 	| { page: 'home' }
@@ -5,6 +7,7 @@ export type Route =
 	| { page: 'minecraft'; guildId: string }
 	| { page: 'minecraftAccounts'; guildId: string }
 	| { page: 'pairing'; guildId: string }
+	| { page: 'bridge'; guildId: string; bridgeId: string }
 	| { page: 'settings'; guildId: string }
 	| { page: 'automations'; guildId: string }
 	| { page: 'ffxiv'; guildId: string }
@@ -44,6 +47,9 @@ export function routeOf(pathname: string): Route {
 		return { page: 'minecraftAccounts', guildId };
 	}
 	if (rest.length === 4 && page === 'minecraft' && rest[3] === 'new') return { page: 'pairing', guildId };
+	if (rest.length === 5 && page === 'minecraft' && rest[3] === 'bridges' && BRIDGE_ID.test(rest[4] ?? '')) {
+		return { page: 'bridge', guildId, bridgeId: rest[4] as string };
+	}
 	if (rest.length === 3 && page === 'settings') return { page: 'settings', guildId };
 	if (rest.length === 3 && page === 'automations') return { page: 'automations', guildId };
 	if (rest.length === 3 && page === 'ffxiv') return { page: 'ffxiv', guildId };

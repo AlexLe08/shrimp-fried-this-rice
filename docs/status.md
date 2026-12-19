@@ -6,17 +6,19 @@ The agent that just worked replaces the fields below in every commit
 the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-18 by claude
-- Issue: none (roadmap Next up item 5, P6 of
+- Issue: none (roadmap Next up item 5, P7 of
   `docs/plans/dashboard-pages-to-app.md`)
-- Branch: `claude/feat-app-pairing`: pairing moves to
-  `/app/servers/<id>/minecraft/new`: the bot's JSON routes (a one-time
-  token, the config only in the POST's answer), the React page
-  (`web/src/PairingPage.tsx`, `pairing.ts`, `CopyText` in `ui.tsx`), the
-  Minecraft list's link, README, roadmap and plan. Reviewed (doc
-  findings fixed); PR #240 open. Next: the owner tries it on the
-  development hostname and merges.
-- Done: the dashboard's reads fix (#239) is merged.
-- Next: after P6, P7 (a bridge's settings). Track C's C-later
+- Branch: `claude/feat-app-bridge-settings`: a bridge's settings move to
+  `/app/servers/<id>/minecraft/bridges/<bridgeId>`: the bot's JSON
+  routes (`GET` the settings field by field, `POST …/settings`), the
+  React page (`web/src/BridgeSettingsPage.tsx`, `bridgeSettings.ts`),
+  the bot's page trimmed to players' pictures and links until P8, the
+  Minecraft list's links, README, roadmap and plan. `scripts/check.sh`
+  passes. Reviewed (nits fixed); PR #241 open. Next: the owner tries it
+  on the development hostname and merges.
+- Done: P6 (#240) is merged.
+- Next: after P7, P8 (players' pictures and members' links on the
+  bridge's `/app` page, deleting the bot's page). Track C's C-later
   (an event cover image, the Create event form pre-filled) is still
   open. The owner still tries maintenance events, the buttons and
   Automatic live, and F2 waits on the follow-ups section being tried

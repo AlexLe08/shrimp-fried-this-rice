@@ -1123,32 +1123,97 @@ describe("a Minecraft server's settings", () => {
 		});
 	}
 
-	const settingsPath = (bridgeId: string, guildId = 'g1') => `/servers/${guildId}/minecraft/bridges/${bridgeId}`;
-	const filled = { serverName: 'Creative', prefix: '[DC]', colour: 'gold', defaultPicture: 'skin' };
-	const save = (fields: Record<string, string> = filled, userId = 'u1', origin = auth.origin) => ({
+	const playersPath = (bridgeId: string, guildId = 'g1') => `/servers/${guildId}/minecraft/bridges/${bridgeId}`;
+	const apiPath = (bridgeId: string, guildId = 'g1') => `/api/servers/${guildId}/minecraft/bridges/${bridgeId}`;
+	const savePath = (bridgeId: string, guildId = 'g1') => `${apiPath(bridgeId, guildId)}/settings`;
+	const save = (fields: Record<string, string>, userId = 'u1', origin = auth.origin) => ({
 		method: 'POST',
 		headers: { ...signedIn(userId), origin, 'content-type': 'application/x-www-form-urlencoded' },
 		body: new URLSearchParams(fields).toString(),
 	});
-
-	it('shows the saved settings in the form, escaped, with the config’s default picture chosen', async () => {
-		const bridge = pairedBridge('g1', '<b>Survival</b>');
-
-		const response = await settingsApp().request(settingsPath(bridge.id), { headers: signedIn('u2') });
-		const text = await response.text();
-
+	const filled = { serverName: 'Creative', prefix: '[DC]', colour: 'gold', defaultPicture: 'skin' };
+	const saveJson = (body: Record<string, unknown> = filled, userId = 'u1', origin = auth.origin) => ({
+		method: 'POST',
+		headers: { ...signedIn(userId), origin, 'content-type': 'application/json' },
+		body: JSON.stringify(body),
+	});
+	const DEFAULT_DOWN = { reactions: true, notice: true, noticeGapMinutes: 10, emoji: '⛔' };
+	async function settingsOf(app: ReturnType<typeof settingsApp>, bridgeId: string, userId = 'u1') {
+		const response = await app.request(apiPath(bridgeId), { headers: signedIn(userId) });
 		expect(response.status).toBe(200);
-		expect(text).toContain('<h1>Shrimp Hall: &lt;b&gt;Survival&lt;/b&gt;&#39;s settings</h1>');
-		expect(text).toContain('name="serverName" required maxlength="80" value="&lt;b&gt;Survival&lt;/b&gt;"');
-		expect(text).toContain('value="[Discord]"');
-		expect(text).toContain('value="#5865F2"');
-		expect(text).toMatch(/<option value="" selected>As the helper/);
-		expect(text).not.toContain('<b>');
+		return (await response.json()) as Record<string, unknown> & { settings: Record<string, unknown> };
+	}
+
+	describe('GET /api/servers/:guildId/minecraft/bridges/:bridgeId (decision 0038, P7)', () => {
+		it('gives the saved settings field by field, the default picture left to the config as empty', async () => {
+			const bridge = pairedBridge('g1', '<b>Survival</b>');
+
+			const body = await settingsOf(settingsApp(), bridge.id, 'u2');
+
+			expect(body).toEqual({
+				id: bridge.id,
+				settings: {
+					serverName: '<b>Survival</b>',
+					prefix: '[Discord]',
+					colour: '#5865F2',
+					defaultPicture: '',
+					hiddenPosts: [],
+					down: DEFAULT_DOWN,
+				},
+				gapMinutes: { min: 1, max: 1440 },
+				missingToMark: [],
+				markEmojiUnknown: false,
+			});
+		});
+
+		it('gives no webhook, token or key of the bridge', async () => {
+			const bridge = testBridge({ now: NOW });
+
+			const text = JSON.stringify(await settingsOf(settingsApp(), bridge.id));
+
+			for (const secret of ['wh-chat', 'tok-chat', 'wh-alerts', 'tok-alerts', TEST_KEYS.request.toString('base64')]) {
+				expect(text).not.toContain(secret);
+			}
+		});
+
+		it('gives a default picture, the kinds of post turned off and the down mark as saved', async () => {
+			const bridge = pairedBridge();
+			updateBridgeSettings(bridge.id, {
+				defaultPicture: 'none',
+				hiddenPosts: ['deaths', 'me'],
+				down: { reactions: false, notice: true, noticeGapMinutes: 60, emoji: '🛑' },
+			});
+
+			const { settings } = await settingsOf(settingsApp(), bridge.id);
+
+			expect(settings).toMatchObject({
+				defaultPicture: 'none',
+				hiddenPosts: ['deaths', 'me'],
+				down: { reactions: false, notice: true, noticeGapMinutes: 60, emoji: '🛑' },
+			});
+		});
+
+		it('answers 404 for an unknown bridge and for another server’s, though the user manages both', async () => {
+			const theirs = pairedBridge('g2');
+			const app = settingsApp();
+
+			for (const bridgeId of ['nope', theirs.id]) {
+				const read = await app.request(apiPath(bridgeId), { headers: signedIn() });
+				const saved = await app.request(savePath(bridgeId), saveJson());
+				expect([read.status, saved.status]).toEqual([404, 404]);
+				expect(await saved.json()).toEqual({ error: 'not-found' });
+			}
+			expect(getBridge(theirs.id)?.server_name).toBe('Survival');
+		});
 	});
 
 	describe('what the bot lacks to mark chat sent while the server is down (decision 0015)', () => {
-		async function settingsText(botCan?: Record<string, bigint[]>) {
+		async function missing(
+			botCan?: Record<string, bigint[]>,
+			down?: Parameters<typeof updateBridgeSettings>[1]['down'],
+		) {
 			const bridge = pairedBridge();
+			if (down) updateBridgeSettings(bridge.id, { down });
 			const app = createApp({
 				auth,
 				client: fakeClient([
@@ -1163,180 +1228,28 @@ describe("a Minecraft server's settings", () => {
 				now: () => NOW,
 				helpers: hub,
 			});
-			return (await app.request(settingsPath(bridge.id), { headers: signedIn() })).text();
+			return (await settingsOf(app as ReturnType<typeof settingsApp>, bridge.id))['missingToMark'];
 		}
 
 		it('names what to grant in the chat channel, for a bridge paired before pairing asked for it', async () => {
-			const text = await settingsText({ c1: [PermissionFlagsBits.ReadMessageHistory] });
-
-			expect(text).toMatch(
-				/<p role="alert">\s*The bot needs Add Reactions in\s+its\s+chat\s+channel[\s\S]*Allow\s+it\s+for the bot[\s\S]*comes\s+back\s+within\s+10\s+minutes/,
-			);
+			expect(await missing({ c1: [PermissionFlagsBits.ReadMessageHistory] })).toEqual(['AddReactions']);
 		});
 
 		it('names both when it lacks both', async () => {
-			const text = await settingsText({ c1: [] });
-
-			expect(text).toContain('The bot needs Read Message History and Add Reactions');
-			expect(text).toMatch(/Allow\s+them\s+for the bot/);
+			expect(await missing({ c1: [] })).toEqual(['ReadMessageHistory', 'AddReactions']);
 		});
 
-		it("says nothing when the bot has them, or when it can't tell", async () => {
-			const has = await settingsText({
-				c1: [PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AddReactions],
-			});
-
-			expect(has).not.toContain('The bot needs');
-			expect(await settingsText()).not.toContain('The bot needs');
-		});
-	});
-
-	it('shows a default picture set before as chosen', async () => {
-		const bridge = pairedBridge();
-		updateBridgeSettings(bridge.id, { defaultPicture: 'none' });
-
-		const text = await (await settingsApp().request(settingsPath(bridge.id), { headers: signedIn() })).text();
-
-		expect(text).toMatch(/<option value="none" selected>/);
-		expect(text).not.toMatch(/<option value="" selected>/);
-	});
-
-	it('answers 404 for an unknown bridge and for another server’s, though the user manages both', async () => {
-		const theirs = pairedBridge('g2');
-		const app = settingsApp();
-
-		for (const path of [settingsPath('nope'), settingsPath(theirs.id)]) {
-			expect((await app.request(path, { headers: signedIn() })).status).toBe(404);
-			expect((await app.request(path, save())).status).toBe(404);
-		}
-		expect(getBridge(theirs.id)?.server_name).toBe('Survival');
-	});
-
-	it('saves the settings, trimmed, and goes back to the list', async () => {
-		const bridge = pairedBridge();
-
-		const response = await settingsApp().request(
-			settingsPath(bridge.id),
-			save({ serverName: ' Creative ', prefix: '[DC]', colour: '#00FF00', defaultPicture: '' }, 'u2'),
-		);
-
-		expect(response.status).toBe(303);
-		expect(response.headers.get('location')).toBe('/app/servers/g1/minecraft');
-		expect(getBridge(bridge.id)).toMatchObject({
-			server_name: 'Creative',
-			prefix: '[DC]',
-			colour: '#00ff00',
-			default_picture: null,
-		});
-	});
-
-	it('shows a switch per kind of post, ticked unless turned off', async () => {
-		const bridge = pairedBridge();
-		updateBridgeSettings(bridge.id, { hiddenPosts: ['deaths'] });
-
-		const text = await (await settingsApp().request(settingsPath(bridge.id), { headers: signedIn() })).text();
-
-		expect(text).toContain('<input type="hidden" name="posts" value="1" />');
-		expect(text).toMatch(/name="post-joins" checked \/>\s*Players joining/);
-		expect(text).toMatch(/name="post-deaths" {2}\/>\s*Players&#39; deaths/);
-		expect(text.match(/type="checkbox" name="post-/g)).toHaveLength(8);
-	});
-
-	it('turns off the kinds left unticked, and tells a connected helper', async () => {
-		const bridge = pairedBridge();
-		const session = hub.connect(bridge.id);
-		const poll = hub.poll(bridge.id, session);
-
-		const response = await settingsApp().request(
-			settingsPath(bridge.id),
-			save({ ...filled, posts: '1', 'post-status': 'on', 'post-joins': 'on', 'post-leaves': 'on', 'post-say': 'on' }),
-		);
-
-		expect(response.status).toBe(303);
-		expect(getBridge(bridge.id)?.hidden_posts).toBe('deaths,named-deaths,advancements,me');
-		expect(await poll).toMatchObject({
-			messages: [{ kind: 'settings', hiddenPosts: ['deaths', 'named-deaths', 'advancements', 'me'] }],
-		});
-	});
-
-	describe('while the server is down (decision 0017)', () => {
-		it("shows the bridge's down mark in the form, the defaults for a new one", async () => {
-			const bridge = pairedBridge();
-
-			const text = await (await settingsApp().request(settingsPath(bridge.id), { headers: signedIn() })).text();
-
-			expect(text).toContain('<input type="hidden" name="down" value="1" />');
-			expect(text).toMatch(/name="downReactions" checked \/>/);
-			expect(text).toMatch(/name="downNotice" checked \/>/);
-			// Not required: a bridge that doesn't react needs none.
-			expect(text).toContain('name="downEmoji" maxlength="32" value="⛔"');
-			expect(text).toMatch(/name="downNoticeGapMinutes"[\s\S]*?value="10"/);
-		});
-
-		it('saves the switches left unticked as off, with the emoji and gap sent', async () => {
-			const bridge = pairedBridge();
-
-			const response = await settingsApp().request(
-				settingsPath(bridge.id),
-				save({ ...filled, down: '1', downNotice: 'on', downNoticeGapMinutes: '45', downEmoji: '🚫' }),
+		it("names nothing when the bot has them, or when it can't tell", async () => {
+			expect(await missing({ c1: [PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AddReactions] })).toEqual(
+				[],
 			);
-
-			expect(response.status).toBe(303);
-			expect(getBridge(bridge.id)).toMatchObject({
-				down_reactions: 0,
-				down_notice: 1,
-				down_notice_gap_minutes: 45,
-				down_emoji: '🚫',
-			});
+			expect(await missing()).toEqual([]);
 		});
 
-		it('keeps the down mark as saved when a form from before it is saved', async () => {
-			const bridge = pairedBridge();
-			updateBridgeSettings(bridge.id, { down: { reactions: false, notice: false, noticeGapMinutes: 60, emoji: '🛑' } });
-
-			await settingsApp().request(settingsPath(bridge.id), save());
-
-			expect(getBridge(bridge.id)).toMatchObject({
-				down_reactions: 0,
-				down_notice: 0,
-				down_notice_gap_minutes: 60,
-				down_emoji: '🛑',
-			});
-		});
-
-		it('saves nothing and says why for a gap or emoji it refuses, keeping what was sent', async () => {
-			const bridge = pairedBridge();
-
-			const response = await settingsApp().request(
-				settingsPath(bridge.id),
-				save({ ...filled, down: '1', downReactions: 'on', downNoticeGapMinutes: '0', downEmoji: '<b>x</b>' }),
+		it('asks for no permission to react while reactions are off', async () => {
+			expect(await missing({ c1: [] }, { reactions: false, notice: true, noticeGapMinutes: 10, emoji: '⛔' })).toEqual(
+				[],
 			);
-			const text = await response.text();
-
-			expect(response.status).toBe(400);
-			expect(text).toContain('whole number of minutes, from 1 to 1440');
-			expect(text).toContain('one standard emoji');
-			expect(text).toContain('value="&lt;b&gt;x&lt;/b&gt;"');
-			expect(text).not.toMatch(/name="downNotice" checked/);
-			expect(getBridge(bridge.id)).toMatchObject({ server_name: 'Survival', down_notice_gap_minutes: 10 });
-		});
-
-		it('names the emoji chosen in the missing-permission notice', async () => {
-			const bridge = pairedBridge();
-			updateBridgeSettings(bridge.id, { down: { reactions: true, notice: true, noticeGapMinutes: 10, emoji: '🚫' } });
-			const app = createApp({
-				auth,
-				client: fakeClient([
-					fakeGuild('g1', 'Shrimp Hall', members, { c1: 'mc-chat' }, { ownerId: 'u1', botCan: { c1: [] } }),
-				]),
-				now: () => NOW,
-				helpers: hub,
-			});
-
-			const text = await (await app.request(settingsPath(bridge.id), { headers: signedIn() })).text();
-
-			expect(text).toMatch(/to react 🚫 to messages[\s\S]*the 🚫 comes back/);
-			expect(text).not.toContain('Discord doesn&#39;t know');
 		});
 
 		it('says when Discord refused the emoji chosen as unknown, so ⛔ stands in', async () => {
@@ -1348,183 +1261,258 @@ describe("a Minecraft server's settings", () => {
 				if (emoji === '🫨') throw discordError(RESTJSONErrorCodes.UnknownEmoji, 400);
 				return {};
 			});
-			vi.spyOn(console, 'warn').mockImplementation(() => {});
 			markIfDown({ channelId: 'c1', react } as never, [getBridge(bridge.id)!], hub);
 			await vi.waitFor(() => expect(react).toHaveBeenCalledTimes(2));
 
-			const text = await (await settingsApp().request(settingsPath(bridge.id), { headers: signedIn() })).text();
+			const body = await settingsOf(settingsApp(), bridge.id);
 			__resetDownMarksForTests();
 
-			expect(text).toContain("Discord doesn't know 🫨 as an emoji, so the bot reacts ⛔ instead.");
+			expect(body['markEmojiUnknown']).toBe(true);
+			expect(body.settings['down']).toMatchObject({ emoji: '🫨' });
 		});
+	});
 
-		it('asks for no permission to react while reactions are off', async () => {
+	describe('POST …/bridges/:bridgeId/settings (decision 0038, P7)', () => {
+		it('saves the settings, trimmed, and answers them afresh', async () => {
 			const bridge = pairedBridge();
-			updateBridgeSettings(bridge.id, { down: { reactions: false, notice: true, noticeGapMinutes: 10, emoji: '⛔' } });
-			const app = createApp({
-				auth,
-				client: fakeClient([
-					fakeGuild('g1', 'Shrimp Hall', members, { c1: 'mc-chat' }, { ownerId: 'u1', botCan: { c1: [] } }),
-				]),
-				now: () => NOW,
-				helpers: hub,
+
+			const response = await settingsApp().request(
+				savePath(bridge.id),
+				saveJson({ serverName: ' Creative ', prefix: '[DC]', colour: '#00FF00', defaultPicture: '' }, 'u2'),
+			);
+
+			expect(response.status).toBe(200);
+			expect(await response.json()).toMatchObject({
+				id: bridge.id,
+				settings: { serverName: 'Creative', prefix: '[DC]', colour: '#00ff00', defaultPicture: '' },
 			});
-
-			const text = await (await app.request(settingsPath(bridge.id), { headers: signedIn() })).text();
-
-			expect(text).not.toContain('The bot needs');
+			expect(getBridge(bridge.id)).toMatchObject({
+				server_name: 'Creative',
+				prefix: '[DC]',
+				colour: '#00ff00',
+				default_picture: null,
+			});
 		});
-	});
 
-	it('keeps the kinds turned off when a form from before the switches is saved', async () => {
-		const bridge = pairedBridge();
-		updateBridgeSettings(bridge.id, { hiddenPosts: ['deaths'] });
+		it('turns off the kinds of post sent, ignoring any it doesn’t know, and tells a connected helper', async () => {
+			const bridge = pairedBridge();
+			const session = hub.connect(bridge.id);
+			const poll = hub.poll(bridge.id, session);
 
-		await settingsApp().request(settingsPath(bridge.id), save());
+			const response = await settingsApp().request(
+				savePath(bridge.id),
+				saveJson({ ...filled, hiddenPosts: ['me', 'deaths', 'fishing', 'advancements', 'named-deaths'] }),
+			);
 
-		expect(getBridge(bridge.id)).toMatchObject({ server_name: 'Creative', hidden_posts: 'deaths' });
-	});
+			expect(response.status).toBe(200);
+			expect(getBridge(bridge.id)?.hidden_posts).toBe('deaths,named-deaths,advancements,me');
+			expect(await poll).toMatchObject({
+				messages: [{ kind: 'settings', hiddenPosts: ['deaths', 'named-deaths', 'advancements', 'me'] }],
+			});
+		});
 
-	it('keeps the switches as sent when another field is refused', async () => {
-		const bridge = pairedBridge();
+		it('keeps the kinds turned off, and the down mark, as saved when a send has neither', async () => {
+			const bridge = pairedBridge();
+			const down = { reactions: false, notice: false, noticeGapMinutes: 60, emoji: '🛑' };
+			updateBridgeSettings(bridge.id, { hiddenPosts: ['deaths'], down });
 
-		const response = await settingsApp().request(
-			settingsPath(bridge.id),
-			save({ ...filled, colour: 'not a colour', posts: '1', 'post-joins': 'on' }),
-		);
-		const text = await response.text();
+			const response = await settingsApp().request(savePath(bridge.id), saveJson());
 
-		expect(response.status).toBe(400);
-		expect(text).toMatch(/name="post-joins" checked \/>/);
-		expect(text).toMatch(/name="post-leaves" {2}\/>/);
-		expect(getBridge(bridge.id)?.hidden_posts).toBe('');
-	});
+			expect(response.status).toBe(200);
+			expect(getBridge(bridge.id)).toMatchObject({
+				server_name: 'Creative',
+				hidden_posts: 'deaths',
+				down_reactions: 0,
+				down_notice: 0,
+				down_notice_gap_minutes: 60,
+				down_emoji: '🛑',
+			});
+		});
 
-	it('sends the new settings to a connected helper at once', async () => {
-		const bridge = pairedBridge();
-		const session = hub.connect(bridge.id);
-		const poll = hub.poll(bridge.id, session);
+		it('saves the down mark sent (decision 0017)', async () => {
+			const bridge = pairedBridge();
 
-		await settingsApp().request(settingsPath(bridge.id), save());
+			const response = await settingsApp().request(
+				savePath(bridge.id),
+				saveJson({ ...filled, down: { reactions: false, notice: true, noticeGapMinutes: '45', emoji: '🚫' } }),
+			);
 
-		expect(await poll).toEqual({
-			kind: 'messages',
-			messages: [
-				{
-					kind: 'settings',
+			expect(response.status).toBe(200);
+			expect(getBridge(bridge.id)).toMatchObject({
+				down_reactions: 0,
+				down_notice: 1,
+				down_notice_gap_minutes: 45,
+				down_emoji: '🚫',
+			});
+		});
+
+		it('saves ⛔ for an empty emoji while reactions are off', async () => {
+			const bridge = pairedBridge();
+
+			await settingsApp().request(
+				savePath(bridge.id),
+				saveJson({ ...filled, down: { reactions: false, notice: true, noticeGapMinutes: '10', emoji: ' ' } }),
+			);
+
+			expect(getBridge(bridge.id)?.down_emoji).toBe('⛔');
+		});
+
+		it('names every field it refuses, and saves and sends nothing', async () => {
+			const bridge = pairedBridge();
+			const session = hub.connect(bridge.id);
+
+			const response = await settingsApp().request(
+				savePath(bridge.id),
+				saveJson({
 					serverName: 'Creative',
-					prefix: '[DC]',
-					colour: 'gold',
+					prefix: '<b>',
+					colour: 'pink',
 					defaultPicture: 'skin',
-					pictures: [],
-					hiddenPosts: [],
-				},
-			],
+					hiddenPosts: ['joins'],
+					down: { reactions: true, notice: false, noticeGapMinutes: '0', emoji: '<b>x</b>' },
+				}),
+			);
+
+			expect(response.status).toBe(400);
+			expect(await response.json()).toEqual({
+				error: 'refused',
+				refused: ['prefix', 'colour', 'downNoticeGapMinutes', 'downEmoji'],
+			});
+			expect(getBridge(bridge.id)).toMatchObject({
+				server_name: 'Survival',
+				prefix: '[Discord]',
+				hidden_posts: '',
+				down_notice: 1,
+				down_notice_gap_minutes: 10,
+			});
+			hub.close();
+			expect(await hub.poll(bridge.id, session)).toEqual({ kind: 'messages', messages: [] });
+		});
+
+		it('refuses a field missing, or not text, as an empty one, and a default picture the helper wouldn’t take', async () => {
+			const bridge = pairedBridge();
+
+			const response = await settingsApp().request(
+				savePath(bridge.id),
+				saveJson({ serverName: 'Creative', prefix: 5, defaultPicture: 'https://example.com/a.png' }),
+			);
+
+			expect(response.status).toBe(400);
+			expect(await response.json()).toEqual({ error: 'refused', refused: ['prefix', 'colour', 'defaultPicture'] });
+			expect(getBridge(bridge.id)?.server_name).toBe('Survival');
+		});
+
+		it('sends the new settings to a connected helper at once', async () => {
+			const bridge = pairedBridge();
+			const session = hub.connect(bridge.id);
+			const poll = hub.poll(bridge.id, session);
+
+			await settingsApp().request(savePath(bridge.id), saveJson());
+
+			expect(await poll).toEqual({
+				kind: 'messages',
+				messages: [
+					{
+						kind: 'settings',
+						serverName: 'Creative',
+						prefix: '[DC]',
+						colour: 'gold',
+						defaultPicture: 'skin',
+						pictures: [],
+						hiddenPosts: [],
+					},
+				],
+			});
+		});
+
+		// A helper backing off after a failed poll keeps its session for up to
+		// LEASE_MS, and wouldn't connect again to get them.
+		it('holds the settings for a connected helper that polls only after chat would have been dropped', async () => {
+			let time = NOW;
+			hub = new HelperHub(() => time);
+			const bridge = pairedBridge();
+			const session = hub.connect(bridge.id);
+
+			await settingsApp().request(savePath(bridge.id), saveJson());
+			time += LEASE_MS - 1000;
+
+			expect(await hub.poll(bridge.id, session)).toMatchObject({
+				kind: 'messages',
+				messages: [{ kind: 'settings', serverName: 'Creative' }],
+			});
+		});
+
+		it('logs settings saved but not queued when too many messages are waiting', async () => {
+			const bridge = pairedBridge();
+			for (let i = 0; i < MAX_HELD_MESSAGES; i++) hub.deliver(bridge.id, { kind: 'chat' });
+			const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+			const response = await settingsApp().request(savePath(bridge.id), saveJson());
+
+			expect(response.status).toBe(200);
+			expect(getBridge(bridge.id)?.server_name).toBe('Creative');
+			expect(error).toHaveBeenCalledWith(
+				expect.stringContaining(`bridge ${bridge.id}'s settings were saved but not queued`),
+			);
+		});
+
+		it('asks Discord afresh before saving, so a member who lost the role is refused', async () => {
+			const bridge = pairedBridge();
+			const app = settingsApp();
+			expect((await app.request(apiPath(bridge.id), { headers: signedIn('u2') })).status).toBe(200);
+
+			members['u2'] = 'timed out';
+			const response = await app.request(savePath(bridge.id), saveJson(filled, 'u2'));
+
+			expect(response.status).toBe(404);
+			expect(getBridge(bridge.id)?.server_name).toBe('Survival');
+		});
+
+		it('refuses a send from another site, one not sent as JSON, and a body far larger than the form', async () => {
+			const bridge = pairedBridge();
+			const app = settingsApp();
+
+			const crossSite = await app.request(savePath(bridge.id), saveJson(filled, 'u1', 'https://evil.example'));
+			const form = await app.request(savePath(bridge.id), save(filled));
+			const large = await app.request(savePath(bridge.id), saveJson({ ...filled, serverName: 'x'.repeat(10_000) }));
+
+			expect([crossSite.status, form.status, large.status]).toEqual([403, 415, 413]);
+			expect(getBridge(bridge.id)?.server_name).toBe('Survival');
+		});
+
+		it("no longer takes the bot's own page's form, which /app's page replaces", async () => {
+			const bridge = pairedBridge();
+
+			const response = await settingsApp().request(playersPath(bridge.id), save(filled));
+
+			expect(response.status).toBe(404);
+			expect(getBridge(bridge.id)?.server_name).toBe('Survival');
 		});
 	});
 
-	it('says what to fix, keeping what was sent, and saves and sends nothing', async () => {
-		const bridge = pairedBridge();
-		const session = hub.connect(bridge.id);
+	describe("the bot's own page, until players' pictures and links move (P8)", () => {
+		it("links the bridge's settings in /app, and has no settings form", async () => {
+			const bridge = pairedBridge('g1', '<b>Survival</b>');
 
-		const response = await settingsApp().request(
-			settingsPath(bridge.id),
-			save({ serverName: 'Creative', prefix: '<b>', colour: 'pink', defaultPicture: 'skin' }),
-		);
-		const text = await response.text();
+			const response = await settingsApp().request(playersPath(bridge.id), { headers: signedIn('u2') });
+			const text = await response.text();
 
-		expect(response.status).toBe(400);
-		expect(text).toContain('Nothing was saved');
-		expect(text).toContain('The prefix must be');
-		expect(text).toContain('The colour must be');
-		expect(text).not.toContain('The name must be');
-		expect(text).toContain('value="&lt;b&gt;"');
-		expect(text).toContain('value="pink"');
-		expect(text).toMatch(/<option value="skin" selected>/);
-		expect(getBridge(bridge.id)).toMatchObject({ server_name: 'Survival', prefix: '[Discord]' });
-		hub.close();
-		expect(await hub.poll(bridge.id, session)).toEqual({ kind: 'messages', messages: [] });
-	});
-
-	it('refuses a form missing a field, naming it, and sends nothing', async () => {
-		const bridge = pairedBridge();
-		const session = hub.connect(bridge.id);
-		const withoutColour = { serverName: 'Creative', prefix: '[DC]', defaultPicture: 'skin' };
-
-		const response = await settingsApp().request(settingsPath(bridge.id), save(withoutColour));
-		const text = await response.text();
-
-		expect(response.status).toBe(400);
-		expect(text).toContain('The colour must be');
-		expect(text).not.toContain('The prefix must be');
-		expect(getBridge(bridge.id)?.server_name).toBe('Survival');
-		hub.close();
-		expect(await hub.poll(bridge.id, session)).toEqual({ kind: 'messages', messages: [] });
-	});
-
-	// A helper backing off after a failed poll keeps its session for up to
-	// LEASE_MS, and wouldn't connect again to get them.
-	it('holds the settings for a connected helper that polls only after chat would have been dropped', async () => {
-		let time = NOW;
-		hub = new HelperHub(() => time);
-		const bridge = pairedBridge();
-		const session = hub.connect(bridge.id);
-
-		await settingsApp().request(settingsPath(bridge.id), save());
-		time += LEASE_MS - 1000;
-
-		expect(await hub.poll(bridge.id, session)).toMatchObject({
-			kind: 'messages',
-			messages: [{ kind: 'settings', serverName: 'Creative' }],
+			expect(response.status).toBe(200);
+			expect(text).toContain('<h1>Shrimp Hall: &lt;b&gt;Survival&lt;/b&gt;&#39;s players</h1>');
+			expect(text).toContain(`href="/app/servers/g1/minecraft/bridges/${bridge.id}"`);
+			expect(text).not.toContain('name="serverName"');
+			expect(text).not.toContain('<b>');
 		});
-	});
-
-	it('logs settings saved but not queued when too many messages are waiting', async () => {
-		const bridge = pairedBridge();
-		for (let i = 0; i < MAX_HELD_MESSAGES; i++) hub.deliver(bridge.id, { kind: 'chat' });
-		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-
-		const response = await settingsApp().request(settingsPath(bridge.id), save());
-
-		expect(response.status).toBe(303);
-		expect(getBridge(bridge.id)?.server_name).toBe('Creative');
-		expect(error).toHaveBeenCalledWith(
-			expect.stringContaining(`bridge ${bridge.id}'s settings were saved but not queued`),
-		);
-	});
-
-	it('asks Discord afresh before saving, so a member who lost the role is refused', async () => {
-		const bridge = pairedBridge();
-		const app = settingsApp();
-		expect((await app.request(settingsPath(bridge.id), { headers: signedIn('u2') })).status).toBe(200);
-
-		members['u2'] = 'timed out';
-		const response = await app.request(settingsPath(bridge.id), save(filled, 'u2'));
-
-		expect(response.status).toBe(404);
-		expect(getBridge(bridge.id)?.server_name).toBe('Survival');
-	});
-
-	it('refuses a form from another site, and a body far larger than the form', async () => {
-		const bridge = pairedBridge();
-		const app = settingsApp();
-
-		const crossSite = await app.request(settingsPath(bridge.id), save(filled, 'u1', 'https://evil.example'));
-		const large = await app.request(settingsPath(bridge.id), save({ ...filled, serverName: 'x'.repeat(10_000) }));
-
-		expect(crossSite.status).toBe(403);
-		expect(large.status).toBe(413);
-		expect(getBridge(bridge.id)?.server_name).toBe('Survival');
 	});
 
 	describe('pictures for players', () => {
-		const picturesPath = (bridgeId: string, guildId = 'g1') => `${settingsPath(bridgeId, guildId)}/pictures`;
+		const picturesPath = (bridgeId: string, guildId = 'g1') => `${playersPath(bridgeId, guildId)}/pictures`;
 		const pictures = (bridgeId: string) => getPlayerPictures(bridgeId).map(({ name, picture }) => ({ name, picture }));
 
 		it('says when none are set, and offers each picture the helper takes', async () => {
 			const bridge = pairedBridge();
 
-			const text = await (await settingsApp().request(settingsPath(bridge.id), { headers: signedIn() })).text();
+			const text = await (await settingsApp().request(playersPath(bridge.id), { headers: signedIn() })).text();
 
 			expect(text).toContain('<h2>Pictures for players</h2>');
 			expect(text).toContain('<p>None yet.</p>');
@@ -1541,7 +1529,7 @@ describe("a Minecraft server's settings", () => {
 			setPlayerPicture(bridge.id, 'Steve', 'generated:3');
 			setPlayerPicture(bridge.id, 'alex', 'skin');
 
-			const text = await (await settingsApp().request(settingsPath(bridge.id), { headers: signedIn('u2') })).text();
+			const text = await (await settingsApp().request(playersPath(bridge.id), { headers: signedIn('u2') })).text();
 
 			expect(text).toMatch(/<td>alex<\/td>\s*<td>Their skin&#39;s face/);
 			expect(text).toMatch(/<td>Steve<\/td>\s*<td>Generated picture 4<\/td>/);
@@ -1561,7 +1549,7 @@ describe("a Minecraft server's settings", () => {
 			);
 
 			expect(response.status).toBe(303);
-			expect(response.headers.get('location')).toBe(settingsPath(bridge.id));
+			expect(response.headers.get('location')).toBe(playersPath(bridge.id));
 			expect(pictures(bridge.id)).toEqual([{ name: 'Steve', picture: 'generated:9' }]);
 			expect(await poll).toEqual({
 				kind: 'messages',
@@ -1725,7 +1713,7 @@ describe("a Minecraft server's settings", () => {
 		});
 	});
 	describe("members' links", () => {
-		const removePath = (bridgeId: string, guildId = 'g1') => `${settingsPath(bridgeId, guildId)}/links/remove`;
+		const removePath = (bridgeId: string, guildId = 'g1') => `${playersPath(bridgeId, guildId)}/links/remove`;
 		const linked = (bridgeId: string) => getBridgeLinks(bridgeId).map(({ name, user_id }) => ({ name, user_id }));
 		const link = (bridgeId: string, name: string, userId: string, now = NOW) =>
 			saveLink({ bridgeId, name, userId, uuid: `uuid-${name}`, now });
@@ -1733,7 +1721,7 @@ describe("a Minecraft server's settings", () => {
 		it('says when no one has linked a player', async () => {
 			const bridge = pairedBridge();
 
-			const text = await (await settingsApp().request(settingsPath(bridge.id), { headers: signedIn() })).text();
+			const text = await (await settingsApp().request(playersPath(bridge.id), { headers: signedIn() })).text();
 
 			expect(text).toContain('<h2>Linked players</h2>');
 			expect(text).toContain('<p>No one has linked a player yet.</p>');
@@ -1746,7 +1734,7 @@ describe("a Minecraft server's settings", () => {
 			link(bridge.id, 'alex', '222');
 			const cached = { '111': { displayName: '<b>Stevie</b>', username: 'stevie_b' } };
 
-			const response = await settingsApp(cached).request(settingsPath(bridge.id), { headers: signedIn('u2') });
+			const response = await settingsApp(cached).request(playersPath(bridge.id), { headers: signedIn('u2') });
 			const text = await response.text();
 
 			expect(response.status).toBe(200);
@@ -1770,7 +1758,7 @@ describe("a Minecraft server's settings", () => {
 			const again = await app.request(removePath(bridge.id), save({ name: 'STEVE' }, 'u2'));
 
 			expect(response.status).toBe(303);
-			expect(response.headers.get('location')).toBe(settingsPath(bridge.id));
+			expect(response.headers.get('location')).toBe(playersPath(bridge.id));
 			expect(again.status).toBe(303);
 			expect(linked(bridge.id)).toEqual([{ name: 'alex', user_id: '222' }]);
 		});
@@ -2110,13 +2098,15 @@ describe('route access', () => {
 							? JSON.stringify({ items: [itemId] })
 							: path.endsWith('/collections') || path.endsWith('/rename')
 								? JSON.stringify({ name: 'Mounts' })
-								: path.endsWith('/settings')
-									? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
-									: path.endsWith('/notices-channel')
-										? JSON.stringify({ channelId: null })
-										: path.endsWith('/ffxiv/follow-ups')
-											? JSON.stringify({ channelId: '100000000000000001', pingRoleId: null, followUpDays: 30 })
-											: JSON.stringify({ obtained: [itemId], missing: [] });
+								: path.includes('/minecraft/bridges/')
+									? JSON.stringify({ serverName: 'Survival', prefix: '[Discord]', colour: 'gold', defaultPicture: '' })
+									: path.endsWith('/settings')
+										? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
+										: path.endsWith('/notices-channel')
+											? JSON.stringify({ channelId: null })
+											: path.endsWith('/ffxiv/follow-ups')
+												? JSON.stringify({ channelId: '100000000000000001', pingRoleId: null, followUpDays: 30 })
+												: JSON.stringify({ obtained: [itemId], missing: [] });
 	// A category turned off, the region and toggle as they are, events off,
 	// and a test post of a category the server hasn't turned on.
 	const lodestoneBody = (path: string) =>
@@ -2332,6 +2322,9 @@ describe('route access', () => {
 		// Reached, not the Origin check's 403: the walk's app has no pairing;
 		// the pairing tests above pair one.
 		'POST /api/servers/:guildId/minecraft/new': 503,
+		// Reached, not the Origin check's 403: the walk pairs no Minecraft
+		// server, so the bridge named is none; the settings tests above save one.
+		'POST /api/servers/:guildId/minecraft/bridges/:bridgeId/settings': 404,
 	};
 
 	// requireServer lets in any member, so each route must check its own right
@@ -2368,7 +2361,6 @@ describe('route access', () => {
 		const other = { admin: 'u-mod', moderator: 'u-none' } as const;
 		// What a route answers when it's done: the role, settings, pictures and links forms save, then redirect.
 		const success: Record<string, number> = {
-			'POST /servers/:guildId/minecraft/bridges/:bridgeId': 303,
 			'POST /servers/:guildId/minecraft/bridges/:bridgeId/pictures': 303,
 			'POST /servers/:guildId/minecraft/bridges/:bridgeId/links/remove': 303,
 			'POST /servers/:guildId/minecraft/bridges/:bridgeId/remove': 303,
