@@ -8,6 +8,8 @@ import { LodestoneSection } from './LodestoneSection.tsx';
 import { MinecraftAccountsPage } from './MinecraftAccountsPage.tsx';
 import { MinecraftServersPage } from './MinecraftServersPage.tsx';
 import { PairingPage } from './PairingPage.tsx';
+import { RegeneratePage } from './RegeneratePage.tsx';
+import { RemoveBridgePage } from './RemoveBridgePage.tsx';
 import { RemindersPage } from './RemindersPage.tsx';
 import { ServerSettingsPage } from './ServerSettingsPage.tsx';
 import { HomePage } from './HomePage.tsx';
@@ -50,6 +52,10 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 			);
 		case 'bridge':
 			return <BridgeSettingsPage guildId={route.guildId} bridgeId={route.bridgeId} {...(fetchFn && { fetchFn })} />;
+		case 'regenerate':
+			return <RegeneratePage guildId={route.guildId} bridgeId={route.bridgeId} {...(fetchFn && { fetchFn })} />;
+		case 'removeBridge':
+			return <RemoveBridgePage guildId={route.guildId} bridgeId={route.bridgeId} {...(fetchFn && { fetchFn })} />;
 		case 'minecraftAccounts':
 			return (
 				<>
@@ -113,6 +119,8 @@ function serverPageOf(route: Route): { guildId: string; current: keyof ServerPag
 			return { guildId: route.guildId, current: 'minecraft' };
 		case 'pairing':
 		case 'bridge':
+		case 'regenerate':
+		case 'removeBridge':
 			return { guildId: route.guildId, current: 'minecraft', within: true };
 		case 'minecraftAccounts':
 			return { guildId: route.guildId, current: 'minecraftAccounts' };

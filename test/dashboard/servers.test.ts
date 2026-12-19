@@ -858,7 +858,8 @@ describe("regenerating and removing a Minecraft server's config (decision 0038, 
 	});
 	const regeneratePath = (bridgeId: string, guildId = 'g1') =>
 		`/api/servers/${guildId}/minecraft/bridges/${bridgeId}/regenerate`;
-	const removePath = (bridgeId: string, guildId = 'g1') => `/api/servers/${guildId}/minecraft/bridges/${bridgeId}/remove`;
+	const removePath = (bridgeId: string, guildId = 'g1') =>
+		`/api/servers/${guildId}/minecraft/bridges/${bridgeId}/remove`;
 
 	async function regenerateToken(app: ReturnType<typeof bridgeApp>, bridgeId: string): Promise<string> {
 		const body = (await (await app.request(regeneratePath(bridgeId), { headers: signedIn() })).json()) as {
@@ -1031,7 +1032,11 @@ describe("regenerating and removing a Minecraft server's config (decision 0038, 
 		});
 
 		it.each([
-			[{ reason: 'unusable-channel', channelId: 'c9' }, 400, { error: 'unusable-channel', channel: { id: 'c9', name: null } }],
+			[
+				{ reason: 'unusable-channel', channelId: 'c9' },
+				400,
+				{ error: 'unusable-channel', channel: { id: 'c9', name: null } },
+			],
 			[
 				{ reason: 'bot-missing-permissions', channelId: 'c1', missing: ['ManageWebhooks'] },
 				400,

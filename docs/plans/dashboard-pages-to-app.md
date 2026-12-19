@@ -413,6 +413,26 @@ Hono pages until then).
 - **P9. Regenerate and remove**, each a confirmation page, regenerating
   with its one-time token and the config shown once, and naming any old
   webhook Discord kept.
+  Done (2026-12-19): at `/app/servers/<id>/minecraft/bridges/<bridgeId>/regenerate`
+  and `…/remove`, from `GET`/`POST /api/…/regenerate` (the name and a
+  token, then the config and the webhooks Discord kept) and
+  `POST …/remove`. Each page is the confirmation, so the shared
+  confirmation the plan's P1 list left for before P9 (ask, then the
+  danger button and Cancel, focus moved) isn't needed here: that's for
+  asking inside a page. A regenerate refusal names its channel from the
+  bot's cache, as the Hono page did and the Minecraft list does, not by
+  ID alone as pairing's: the channel is one of the bridge's own, not one
+  the admin picked. Removing ends on "removed" with the way back, rather
+  than the bot's redirect to the list when Discord kept nothing, so the
+  page says what happened. Without pairing on the bot, the three routes
+  answer `pairing-off` (503); the remove page loads the bridge's name
+  from its settings' route, which doesn't, so it says so on Remove. The
+  bot's pages, their four routes, `formText` and the form body limit go
+  with them, and so the last form route: P10's form CSRF middleware has
+  only `/logout` left, and the `/servers/:guildId/*` guard and the
+  signed-out walk over the bot's own pages (`servers.test.ts`) guard
+  nothing. Two requests on load each (the navigation's summary and the
+  page's own).
 - **P10. Cleanup**: `pages.ts` (or all of it but the minimal message
   page, if P2 kept one), `formTokens.ts` (unless P6 and P9 keep it for
   the API's tokens), the form CSRF middleware narrowed to `/logout` (or

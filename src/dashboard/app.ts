@@ -26,11 +26,7 @@ import {
 	type RateLimiter,
 	visitorKey,
 } from './rateLimit.ts';
-import {
-	generatedPicturePath,
-	messagePage,
-	type RoleChoice,
-} from './pages.ts';
+import { generatedPicturePath, messagePage, type RoleChoice } from './pages.ts';
 import {
 	collectionList,
 	collectionMemberIds,

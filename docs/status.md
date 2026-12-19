@@ -9,13 +9,17 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Issue: none (roadmap Next up item 5, P9 of
   `docs/plans/dashboard-pages-to-app.md`)
 - Branch: `claude/feat-app-bridge-regenerate-remove`: regenerating a
-  bridge's config and removing a bridge move to `/app` pages. Bot side
-  done: `GET`/`POST /api/servers/<id>/minecraft/bridges/<bridgeId>/regenerate`
+  bridge's config and removing a bridge move to `/app` pages. Bot side:
+  `GET`/`POST /api/servers/<id>/minecraft/bridges/<bridgeId>/regenerate`
   (a one-time token, then the config shown once and any old webhook
   Discord kept; a refusal carries a new token, its channel named from the
   cache) and `POST …/remove`; the bot's two pages and four form routes
-  deleted, their tests moved to the API. Next: the two `/app` pages, the
-  Minecraft list's links, README, roadmap and plan.
+  deleted, their tests moved to the API. Page side: `RegeneratePage.tsx`,
+  `RemoveBridgePage.tsx`, `UndeletedWebhooks.tsx` and `bridgeConfig.ts`,
+  routed under the bridge's path; the Minecraft list links them in
+  `/app`. README, roadmap and plan updated. Next: `scripts/check.sh`, the
+  reviewer, then the PR; then the owner tries it on the development
+  hostname and merges.
 - Done: P8 (#242) is merged.
 - Next: after P8, P9 (regenerate and remove as `/app` pages). Track C's C-later
   (an event cover image, the Create event form pre-filled) is still

@@ -30,13 +30,9 @@ function problemText(problem: RequestProblem): string {
 	}
 }
 
-// Regenerating and removing are still the bot's own (Hono) pages until they
-// move (docs/plans/dashboard-pages-to-app.md, P9), so plain links there.
-const botBridgePath = (guildId: string, bridgeId: string) => `/servers/${guildId}/minecraft/bridges/${bridgeId}`;
-
 function BridgeSection({ guildId, bridge }: { guildId: string; bridge: Bridge }) {
 	const headingId = useId();
-	const base = botBridgePath(guildId, bridge.id);
+	const base = `/app/servers/${guildId}/minecraft/bridges/${bridge.id}`;
 	return (
 		<PageSection headingId={headingId} title={bridge.serverName}>
 			<p>{stateText(bridge.state)}</p>
@@ -49,10 +45,8 @@ function BridgeSection({ guildId, bridge }: { guildId: string; bridge: Bridge })
 					: "Messages posted in its chat channel don't go into the game yet: the bot announces it there when the server's helper first connects."}
 			</p>
 			<p>
-				<a href={`/app/servers/${guildId}/minecraft/bridges/${bridge.id}`}>
-					Change its settings, players' pictures and linked players
-				</a>{' '}
-				· <a href={`${base}/regenerate`}>Regenerate its config</a> · <a href={`${base}/remove`}>Remove it</a>
+				<a href={base}>Change its settings, players' pictures and linked players</a> ·{' '}
+				<a href={`${base}/regenerate`}>Regenerate its config</a> · <a href={`${base}/remove`}>Remove it</a>
 			</p>
 		</PageSection>
 	);
