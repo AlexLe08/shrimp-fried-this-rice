@@ -8,7 +8,11 @@ read it when starting a task. Where the work in progress stands lives in
 `docs/status.md` (see Handoff between agents). `README.md` is the
 reference for features, commands, behaviour, setup and deployment; read
 it before changing any of those, and update it in the same PR when they
-change.
+change. Its Project Structure names every file in `src/`, `test/`,
+`web/src/` and `web/test/` under its own folder (a folder with nothing
+under it, or one whose comment says "one file per", sums its files up);
+`test/projectStructure.test.ts` fails on a file left out or a name that
+no longer exists.
 
 ## What this is
 
