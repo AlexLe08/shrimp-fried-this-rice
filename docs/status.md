@@ -10,12 +10,12 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   recent sessions, one PR each, in this order: attribution off,
   `scripts/pr-size.sh`, a test of the README's Project Structure, a
   `/start-task` skill)
-- Branch: `claude/chore-pr-size-script` (2 of 4). Done:
-  `scripts/pr-size.sh`, the reviewer counting with it, AGENTS.md's
-  Commands and README's Available Scripts. Next: PR, then the owner
-  merges.
+- Branch: `claude/chore-start-task-skill` (4 of 4), stacked on
+  `claude/chore-pr-size-script`, as the skill runs `scripts/pr-size.sh`.
+  Done: `.claude/skills/start-task/SKILL.md`, noted in `CLAUDE.md`.
+  Next: PR, then the owner merges, after the size script's PR.
 - Done: client-side navigation in `/app` (#245) is merged.
-- Next: the other workflow PRs; then roadmap Next up's items 1 to 4
+- Next: once the four workflow PRs merge, roadmap Next up's items 1 to 4
   (mostly the owner trying things live, F2 and Track C's C-later), then
   attachments on reminders.
 - Open questions: whether the
