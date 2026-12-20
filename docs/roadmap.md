@@ -2368,9 +2368,9 @@ Later item), not a follow-up.
   turned off in `.claude/settings.json`, as sessions kept writing and
   deleting it; `scripts/pr-size.sh` counting a branch's production code
   as decision 0037 does, which the reviewer now uses; a test that the
-  README's Project Structure names every file in `src/`, `test/`,
-  `web/src/` and `web/test/` (it found ten missing); and a
-  `/start-task` skill putting AGENTS.md's steps for a task in order.
+  README's Project Structure names every file in `src/`, `test/` and
+  `web/src/` (it found ten missing); and a `/start-task` skill putting
+  AGENTS.md's steps for a task in order.
 
 ## Next up
 
