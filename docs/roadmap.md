@@ -2350,6 +2350,15 @@ Later item), not a follow-up.
   clears every table SQLite lists, leaving out SQLite's own `sqlite_`
   tables, in one transaction, instead of a hand-kept list, so a new
   table can't be missed and leak rows between tests (decision 0004).
+- **A startup schema check** (2026-12-20, from the Later list, in the
+  same PR at the owner's ask; decisions 0002 and 0003): once migrated,
+  `core/database.ts` builds a new in-memory database by the same steps
+  and compares `bot.db` with it, so there's no second copy of the schema
+  to keep. A missing table or column, or an extra column NOT NULL without
+  a default, makes the bot exit naming each, and the deploy's login check
+  fail, instead of the first query failing later while the bot looks
+  healthy. Types, defaults and column order aren't compared, as none
+  makes a query fail.
 
 ## Next up
 
@@ -2570,11 +2579,6 @@ runtime dependency is the owner's decision.
   paired in a server the owner doesn't run: a reset would then delete
   other people's webhooks, keys and links. The owner's call; from
   reviewing the decisions' consequences (2026-11-23).
-- A startup schema check: after migrations, query each table once (or
-  compare its columns with the row interfaces), so a decision 0003 reset
-  deployed without deleting the database, or any drift, makes the bot
-  exit and the deploy's login check fail, instead of the first query
-  failing later while the bot looks healthy (decisions 0002 and 0003).
 - `npm run deploycommands` opens `bot.db` (the command files import
   storage, so `core/database.ts`), and the deploy runs it right after
   restarting the bot: on a deploy with a migration, both race to migrate

@@ -57,7 +57,7 @@ db.pragma('journal_mode = WAL');
 // existing table, so these stay as they are and every later column comes from
 // MIGRATIONS below; a new database and production's go through the same steps.
 // Booleans are INTEGER 0/1; labels are unique per server.
-db.exec(`
+const FIRST_TABLES = `
 	CREATE TABLE IF NOT EXISTS guild_settings (
 		guild_id TEXT PRIMARY KEY,
 		master_enabled INTEGER NOT NULL DEFAULT 1
@@ -86,7 +86,8 @@ db.exec(`
         channel_id TEXT NOT NULL,
         message_id TEXT NOT NULL
     );
-`);
+`;
+db.exec(FIRST_TABLES);
 
 // Migration n (from 0) takes PRAGMA user_version from n to n + 1. Append
 // only: production's database has already run the ones here
@@ -463,6 +464,88 @@ if (schemaVersion < MIGRATIONS.length) {
 		db.pragma(`user_version = ${MIGRATIONS.length}`);
 	})();
 }
+
+/** A table's columns, by name: what a query needs of it. */
+export type Schema = Map<string, Map<string, { notNull: boolean; hasDefault: boolean }>>;
+
+function schemaOf(database: Database.Database): Schema {
+	const tables = database
+		.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'`)
+		.pluck()
+		.all() as string[];
+	const schema: Schema = new Map();
+	for (const table of tables) {
+		const columns = database.pragma(`table_info("${table}")`) as {
+			name: string;
+			notnull: number;
+			dflt_value: string | null;
+			pk: number;
+		}[];
+		schema.set(
+			table,
+			new Map(
+				columns.map((column) => [
+					column.name,
+					// A primary key is filled in by SQLite (a rowid) or by every insert, like the other columns it names.
+					{ notNull: column.notnull === 1, hasDefault: column.dflt_value !== null || column.pk > 0 },
+				]),
+			),
+		);
+	}
+	return schema;
+}
+
+/**
+ * What would make a query on `actual` fail where it works on `expected`: a
+ * table or column missing, or an extra column every insert would have to fill
+ * (NOT NULL without a default), which the code's inserts don't name. Column
+ * types, defaults and order are left out: SQLite doesn't enforce the types,
+ * and none of them makes a query fail, so a difference there isn't worth
+ * the bot refusing to start.
+ */
+export function schemaProblems(actual: Schema, expected: Schema): string[] {
+	const problems: string[] = [];
+	for (const [table, columns] of expected) {
+		const found = actual.get(table);
+		if (!found) {
+			problems.push(`table ${table} is missing`);
+			continue;
+		}
+		for (const column of columns.keys()) {
+			if (!found.has(column)) problems.push(`${table}.${column} is missing`);
+		}
+		for (const [column, { notNull, hasDefault }] of found) {
+			if (!columns.has(column) && notNull && !hasDefault) {
+				problems.push(`${table}.${column} isn't the code's and needs a value in every insert`);
+			}
+		}
+	}
+	return problems;
+}
+
+// The schema the code expects: the same steps on a new, empty database, so
+// there's no second copy of the schema to keep in step. Checked once the
+// migrations have run, so a decision 0003 reset deployed without deleting
+// bot.db (its tables kept, its migrations skipped), or any other drift, stops
+// the bot here: the deploy's login check fails, rather than the first query
+// on the missing column failing later while the bot looks healthy.
+function checkSchema(): void {
+	const expected = new Database(':memory:');
+	try {
+		expected.exec(FIRST_TABLES);
+		for (const migration of MIGRATIONS) expected.exec(migration);
+		const problems = schemaProblems(schemaOf(db), schemaOf(expected));
+		if (problems.length > 0) {
+			throw new Error(
+				`The database at ${dbPath} doesn't match the schema this code expects (a reset deployed without deleting it, decision 0003?): ${problems.join('; ')}`,
+			);
+		}
+	} finally {
+		expected.close();
+	}
+}
+
+checkSchema();
 
 export function closeDatabase(): void {
 	db.close();
