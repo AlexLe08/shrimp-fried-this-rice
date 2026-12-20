@@ -10,13 +10,15 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   recent sessions, one PR each, in this order: attribution off,
   `scripts/pr-size.sh`, a test of the README's Project Structure, a
   `/start-task` skill)
-- Branch: `claude/test-readme-project-structure` (3 of 4). Done:
-  `test/projectStructure.test.ts`, the ten files the README's tree had
-  missed, AGENTS.md's note; reviewed, fixes made. Next: PR, then the
-  owner merges.
-- Done: client-side navigation in `/app` (#245) is merged.
-- Next: the other workflow PRs; then roadmap Next up's items 1 to 4
-  (mostly the owner trying things live, F2 and Track C's C-later), then
+- Branch: `claude/chore-start-task-skill` (4 of 4, PR #249). Done:
+  `.claude/skills/start-task/SKILL.md`, noted in `CLAUDE.md`, and the
+  series' roadmap Done entry; reviewed, fixes made; `main` merged in
+  after #247 and #248. Next: the owner merges.
+- Done: #246 (attribution off), #247 (`scripts/pr-size.sh`, and the
+  catalog's flaky focus test) and #248 (the Project Structure test) are
+  merged.
+- Next: roadmap Next up's items 1 to 4 (mostly the owner trying things
+  live, F2 and Track C's C-later), then
   attachments on reminders.
 - Open questions: whether the
   preview should apply `_headers`' policy (taken as yes in P4b, as
