@@ -2363,6 +2363,14 @@ Later item), not a follow-up.
   fail, instead of the first query failing later while the bot looks
   healthy. Types, defaults and column order aren't compared, as none
   makes a query fail.
+- **Workflow fixes from a review of recent sessions** (2026-12-20, four
+  PRs at the owner's ask, this the last). Claude Code's attribution
+  turned off in `.claude/settings.json`, as sessions kept writing and
+  deleting it; `scripts/pr-size.sh` counting a branch's production code
+  as decision 0037 does, which the reviewer now uses; a test that the
+  README's Project Structure names every file in `src/`, `test/`,
+  `web/src/` and `web/test/` (it found ten missing); and a
+  `/start-task` skill putting AGENTS.md's steps for a task in order.
 
 ## Next up
 

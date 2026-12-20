@@ -30,12 +30,15 @@ Where this and AGENTS.md differ, AGENTS.md wins; say so.
   holds only merged branches. Run it from the main checkout or a
   worktree, never one it should remove (it skips the one it is called
   from).
-- It keeps a worktree something still runs from, naming the process.
-  Report those and stop one only if the owner asked you to stop
-  leftover processes, or asks now. It may be the owner's own dev bot or a
-  live session, and two processes on one token double every reminder.
-- Don't use `ps`, `lsof` or `kill` to look for anything more. The script
-  already does that.
+- If the dry run says it would stop a development hostname
+  (`scripts/dev-hostname.sh`), tell the owner before `--apply`: the
+  script stops it itself.
+- It keeps any other worktree something still runs from, naming the
+  process. Report those. Stopping one is the owner's call (ask, unless
+  they asked you to stop leftover processes): it may be their own dev
+  bot or a live session, and two processes on one token double every
+  reminder (README's warning; AGENTS.md, Hard constraints). The script
+  already looks for them, so there's no need for `ps` or `lsof`.
 
 ## 3. Check the task is unblocked
 
@@ -53,12 +56,17 @@ Where this and AGENTS.md differ, AGENTS.md wins; say so.
   PR title's (AGENTS.md, Workflow).
 - `scripts/new-worktree.sh <branch>`, then EnterWorktree with the path it
   prints. From then on run git only inside it.
+- Stacked on an open branch instead: the script branches only from
+  `origin/main`, so run it, then `git reset --hard <base-branch>` in the
+  new worktree before the first commit, and say so in the PR.
 
 ## 5. Plan, then build
 
 - Say what you'll change and why, as the owner's preferences ask:
   - the realistic options, with one picked and the reason;
-  - the cut, one behaviour with its bot side and its page together;
+  - the cut: one behaviour with its bot side and its page together, or a
+    first part useful on its own, with the plan saying so (AGENTS.md,
+    Workflow);
   - a size estimate in production lines. Past 600, the plan says why it
     can't be thinner.
 - Then start, unless a choice is the owner's: a new dependency, a schema
@@ -72,8 +80,11 @@ Where this and AGENTS.md differ, AGENTS.md wins; say so.
 - `scripts/check.sh` passes. Read its exit status
   (`scripts/check.sh; echo $?`), not the last line of a pipe: a piped
   `tail` returns 0 even when a step failed.
-- `scripts/pr-size.sh`: past 600, the plan's reason is in the PR.
-- README (Features, Commands, Design notes, Project Structure) and the
+- `scripts/pr-size.sh` (`scripts/pr-size.sh <base-branch>` when
+  stacked, or it counts the base's lines too): past 600, the plan's
+  reason is in the PR.
+- The README sections the change touches (Features, Commands, Design
+  notes, Project Structure, Testing, setup, Production Deployment) and the
   roadmap's Done entry, with its Next up or Later item moved, in this
   PR.
 - The `reviewer` subagent, given the worktree's path and the task. Fix
@@ -81,10 +92,13 @@ Where this and AGENTS.md differ, AGENTS.md wins; say so.
 - `git push -u origin <branch>`, then `gh pr create`:
   - Use `.github/pull_request_template.md`, with a conventional-commit
     title.
-  - The Deploys line comes from the diff. Anything outside `web/` but
-    Markdown restarts the bot and re-registers commands. A change in
-    `web/` publishes the site. With both, the bot restarts first and the
-    site publishes after, so say what users see in between.
+  - The Deploys line comes from the diff (AGENTS.md, Workflow, and the
+    deploy job in `.github/workflows/ci.yml`). Anything outside `web/`
+    but Markdown restarts the bot and re-registers commands. A change in
+    `web/` publishes the site, only once the bot's part has succeeded.
+    With both, the bot restarts first and the site publishes after, so
+    say what users see in between. Name a changed command definition
+    or a schema change, as the template asks.
   - The Not verified section names anything not tried against a live
     Discord server.
 - Stop there: the owner merges and approves the deploy.
