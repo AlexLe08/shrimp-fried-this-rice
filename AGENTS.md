@@ -137,10 +137,11 @@ the workflow, indexed in its `README.md`.
   listed in `ROUTE_ACCESS` (`src/dashboard/app.ts`) as public, signed-in,
   admin, moderator, member or helper (the Minecraft helper's sealed routes under
   `/minecraft/`, `src/minecraft/helperRoutes.ts`), which a test checks. `/app`'s data is JSON under
-  `/api/servers/:guildId` (`src/dashboard/collectionsApi.ts`), with the same levels and guards,
-  which answer there in JSON (401 signed out, not a redirect), chosen by the path; one `Origin`
-  check covers every `/api/` request that changes something (decision 0019); a page about one server goes under
-  `/servers/:guildId`, where the guard admits any member there
+  `/api/servers/:guildId` (`src/dashboard/collectionsApi.ts`), and the bot serves no page of its
+  own but its message page (`src/dashboard/pages.ts`, decision 0038); its guards answer in JSON
+  (401 signed out); one `Origin` check covers every `/api/` request that changes something
+  (decision 0019), and Hono's form CSRF check covers `/logout` alone; a route about one server
+  goes under `/api/servers/:guildId`, where the guard admits any member there
   ([decision 0014](docs/decisions/0014-any-member-reaches-their-own-minecraft-accounts.md))
   before its handler runs, and the route itself requires its own:
   `requires('admin')` (the server's admins: its owner, Administrators,

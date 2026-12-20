@@ -18,7 +18,7 @@ function layout(title: string, body: Page): Page {
 		</html>`;
 }
 
-/** A page for a login that didn't complete, or one that isn't there: what happened, and the way back. */
+/** The bot's one page (decision 0038): a login that didn't complete, or too many requests outside /api/; what happened, and the way back. */
 export function messagePage(title: string, message: string): Page {
 	return layout(
 		title,
@@ -26,15 +26,4 @@ export function messagePage(title: string, message: string): Page {
 			<p>${message}</p>
 			<p><a href="/app/">Back to the dashboard</a></p>`,
 	);
-}
-
-/** A role offered for a setting: not @everyone, nor one an integration holds. */
-export interface RoleChoice {
-	id: string;
-	name: string;
-}
-
-/** Where the generated pictures are served: the dashboard's own copies, as its CSP allows images only from listed places. */
-export function generatedPicturePath(index: number): string {
-	return `/pictures/generated/${index}.png`;
 }

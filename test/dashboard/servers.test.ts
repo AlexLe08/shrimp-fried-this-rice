@@ -2114,13 +2114,20 @@ describe('route access', () => {
 	it('registers nothing for every method but the middleware', () => {
 		const everyMethod = new Set(app.routes.filter((r) => r.method === 'ALL').map((r) => r.path));
 
-		expect([...everyMethod].sort()).toEqual([
-			'/*',
-			'/api/*',
-			'/api/servers',
-			'/api/servers/:guildId/*',
-			'/servers/:guildId/*',
-		]);
+		expect([...everyMethod].sort()).toEqual(['/*', '/api/*', '/api/servers', '/api/servers/:guildId/*', '/logout']);
+	});
+
+	// No page of the bot's is left under /servers/ (decision 0038, P10), so
+	// nothing guards it: an old link gets Hono's plain 404, signed in or not,
+	// not a redirect to log in first.
+	it.each([
+		['signed out', {}],
+		['signed in', signedIn('u2')],
+	])('answers 404 at an old /servers/ address, %s', async (_case, headers) => {
+		const response = await app.request('/servers/g1/minecraft', { headers });
+
+		expect(response.status).toBe(404);
+		expect(await response.text()).toBe('404 Not Found');
 	});
 
 	// Cloudflare answers /app and /app/* from the Worker before the tunnel
@@ -2132,9 +2139,9 @@ describe('route access', () => {
 		expect(paths.filter((path) => path?.startsWith('/app'))).toEqual([]);
 	});
 
-	it('keeps every server route under /servers/:guildId, where the guard runs', () => {
+	it('keeps every server route under /api/servers/:guildId, where the guard runs', () => {
 		for (const [route, access] of declared) {
-			if (access === 'admin') expect(route.split(' ')[1]).toMatch(/^(\/api)?\/servers\/:guildId(\/|$)/);
+			if (access === 'admin') expect(route.split(' ')[1]).toMatch(/^\/api\/servers\/:guildId(\/|$)/);
 		}
 	});
 
@@ -2259,20 +2266,6 @@ describe('route access', () => {
 		}
 	});
 
-	// /api/'s admin routes answer in JSON, below with the other /api/ routes.
-	it.each(
-		declared
-			.filter(([route, access]) => (access === 'signed-in' || access === 'admin') && !isApiPath(route.split(' ')[1]!))
-			.map(([route]) => route),
-	)("sends a signed-out visitor of %s to /app's home page", async (route) => {
-		const { method, path } = withGuild(route);
-
-		const response = await app.request(path, send(method));
-
-		expect(response.status).toBe(302);
-		expect(response.headers.get('location')).toBe('/app/');
-	});
-
 	it.each(declared.filter(([, access]) => access === 'helper').map(([route]) => route))(
 		'refuses %s without a sealed body, even from a signed-in visitor',
 		async (route) => {
@@ -2301,10 +2294,10 @@ describe('route access', () => {
 
 	const underGuard = (access: string) => access === 'moderator' || access === 'member';
 
-	it('keeps every moderator and member route under /servers/:guildId or /api/servers/:guildId, where the guard runs', () => {
+	it('keeps every moderator and member route under /api/servers/:guildId, where the guard runs', () => {
 		for (const [route, access] of declared) {
-			// The guard's wildcard matches the server's own path too, as for its admin page.
-			if (underGuard(access)) expect(route.split(' ')[1]).toMatch(/^(\/api)?\/servers\/:guildId(\/|$)/);
+			// The guard's wildcard matches the server's own path too.
+			if (underGuard(access)) expect(route.split(' ')[1]).toMatch(/^\/api\/servers\/:guildId(\/|$)/);
 		}
 	});
 
@@ -2319,25 +2312,19 @@ describe('route access', () => {
 		expect(outsideGuard).toEqual([['GET /api/servers', 'signed-in']]);
 	});
 
-	// Every route behind the server guard but a page's admin routes, tried above.
-	const guardedJsonOrSub = ([route, access]: [string, string]) =>
-		underGuard(access) || (access === 'admin' && isApiPath(route.split(' ')[1]!));
+	// Every route behind the server guard, all of them /app's data.
+	const guarded = ([, access]: [string, string]) => underGuard(access) || access === 'admin';
 
-	it.each(declared.filter(guardedJsonOrSub).map(([route]) => route))(
-		"sends a signed-out visitor of %s to /app's home page (/api/: 401), and answers 404 to a manager of another server",
+	it.each(declared.filter(guarded).map(([route]) => route))(
+		'answers a signed-out visitor of %s 401, and a manager of another server 404',
 		async (route) => {
 			const { method, path } = withGuild(route);
 
 			const signedOut = await app.request(path, requestTo(path, method));
 			const other = await app.request(path, requestTo(path, method, signedIn('u1')));
 
-			if (isApiPath(path)) {
-				expect(signedOut.status).toBe(401);
-				expect(await signedOut.json()).toEqual({ error: 'signed-out' });
-			} else {
-				expect(signedOut.status).toBe(302);
-				expect(signedOut.headers.get('location')).toBe('/app/');
-			}
+			expect(signedOut.status).toBe(401);
+			expect(await signedOut.json()).toEqual({ error: 'signed-out' });
 			await expectNotFound(path, other);
 		},
 	);

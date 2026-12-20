@@ -26,7 +26,7 @@ import {
 	type RateLimiter,
 	visitorKey,
 } from './rateLimit.ts';
-import { generatedPicturePath, messagePage, type RoleChoice } from './pages.ts';
+import { messagePage } from './pages.ts';
 import {
 	collectionList,
 	collectionMemberIds,
@@ -161,8 +161,6 @@ export type Env = {
 	Variables: {
 		session: DashboardSession;
 		server: ServerRights;
-		/** The CSP's img-src for this response; without it, no images. */
-		imageSources?: string;
 	};
 };
 
@@ -170,18 +168,18 @@ export type Env = {
  * Who may reach each route, which a test checks against the app's routes, so
  * a new route can't be added without saying (decision 0009: deny by default).
  * `signed-in` routes go through requireSession. `admin`, `moderator` and
- * `member` routes are under /servers/:guildId, or /api/servers/:guildId for
- * `/app`'s data (decision 0019), where requireServer checks the user is a
- * member of that server before any handler runs, then the route's own
+ * `member` routes are `/app`'s data under /api/servers/:guildId (decisions
+ * 0019 and 0038), where requireServer checks the user is a member of that
+ * server before any handler runs, then the route's own
  * `requires` checks the right it needs: the server's admins for `admin` (its
  * settings, reminders and Minecraft bridges, decision 0025; who the admins are
  * is checked within the settings route, for the owner and Administrators), the
  * admins and moderator roles for `moderator`, and nothing more for `member` (a member's own
  * Minecraft accounts, decision 0014). `helper`
  * routes are the Minecraft helper's, which open only with a bridge's keys
- * (minecraft/helperRoutes.ts). Under /api/ the guards answer in JSON (a 401
- * signed out, not a redirect), chosen by the path, not the level, so a right
- * means the same on a page and in `/app`'s data.
+ * (minecraft/helperRoutes.ts). The guards answer in JSON (a 401 signed out,
+ * a 404 for a server or a right the user lacks), as the bot serves no pages
+ * of its own but its message page (decision 0038).
  */
 export const ROUTE_ACCESS = {
 	'GET /health': 'public',
@@ -268,6 +266,11 @@ function generatedPicture(index: number): Buffer | undefined {
 	return generatedPictures[index];
 }
 
+/** Where the generated pictures are served: the dashboard's own copies, as `/app`'s CSP allows images only from listed places. */
+function generatedPicturePath(index: number): string {
+	return `/pictures/generated/${index}.png`;
+}
+
 // A day: the pictures change only with a deploy, and a page shows several.
 const PICTURE_MAX_AGE_S = 86_400;
 
@@ -332,6 +335,12 @@ function serverPreview(picture: string | null, link: { uuid: string; name: strin
 /** The pictures a linked member may choose, in the order offered. */
 const LINK_PICTURES: readonly LinkPicture[] = ['discord', 'skin', 'generated', 'default'];
 
+/** A role offered for a setting: not @everyone, nor one an integration holds. */
+interface RoleChoice {
+	id: string;
+	name: string;
+}
+
 const bridgeRef = (bridge: MinecraftBridge) => ({ id: bridge.id, serverName: bridge.server_name });
 
 // A CSV import (B8g), as the command takes: its file's bytes.
@@ -386,9 +395,16 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	const userDiscordChecks = createRateLimiter(USER_DISCORD_CHECKS_PER_MINUTE, MINUTE_MS, now);
 	const codeRequests = options.linkCodeRequests ?? createLinkCodeRequests(now);
 
-	const tooMany = (c: Context, waitMs: number, message: string) => {
+	// For an account's limits, which count only /api/'s requests.
+	const tooManyFromAccount = (c: Context, waitMs: number) => {
 		setRetryAfter(c, waitMs);
-		if (isApi(c)) return c.json({ error: 'too-many-requests' }, 429);
+		return c.json({ error: 'too-many-requests' }, 429);
+	};
+	// A path outside /api/ (a login, an old address) has no /app page to show
+	// a 429 on, so it gets the message page (decision 0038).
+	const tooMany = (c: Context, waitMs: number, message: string) => {
+		if (isApi(c)) return tooManyFromAccount(c, waitMs);
+		setRetryAfter(c, waitMs);
 		return c.html(messagePage('Too many requests', message), 429);
 	};
 	const guildIn = (guildId: string) => options.client?.guilds.cache.get(guildId);
@@ -409,14 +425,9 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	app.use(async (c, next) => {
 		await next();
 		if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
-		// Set here rather than by secureHeaders, which fixes its value before the
-		// route runs: the pages have no scripts or styles and post forms only to
-		// the dashboard, and show images only where the route says (none now: My
-		// Minecraft accounts, the one that did, is /app's; the plumbing goes in P10).
-		c.header(
-			'Content-Security-Policy',
-			`default-src 'none'; img-src ${c.get('imageSources') ?? "'none'"}; form-action 'self'; frame-ancestors 'none'`,
-		);
+		// The bot's one page, the message page, has no scripts, styles, images
+		// or forms (decision 0038); /app's policy is the Worker's (`_headers`).
+		c.header('Content-Security-Policy', "default-src 'none'; form-action 'none'; frame-ancestors 'none'");
 	});
 	// Without a usable address every visitor shares one count, which would
 	// look like the dashboard turning everyone away, so say so once.
@@ -440,12 +451,12 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (wait > 0) return tooMany(c, wait, 'Too many requests from your network. Please try again in a minute.');
 		return next();
 	});
-	// Form posts only from the dashboard's own pages. Either check lets one
-	// through: an Origin of the exact public origin (behind the tunnel the
-	// request's own URL is 127.0.0.1's), or Sec-Fetch-Site: same-origin. A
-	// sibling site under alexle.dev has its own Origin and is same-site, so it
-	// passes neither.
-	app.use(csrf({ origin: auth ? auth.origin : [], secFetchSite: 'same-origin' }));
+	// Log out is the one form post left, from /app's pages (decision 0038).
+	// Either check lets it through: an Origin of the exact public origin
+	// (behind the tunnel the request's own URL is 127.0.0.1's), or
+	// Sec-Fetch-Site: same-origin. A sibling site under alexle.dev has its own
+	// Origin and is same-site, so it passes neither.
+	app.use('/logout', csrf({ origin: auth ? auth.origin : [], secFetchSite: 'same-origin' }));
 	// That check looks only at form-like content types, and /app sends JSON.
 	// So every /api/ request that changes something passes the same rule
 	// here, whatever it sends: one check for all of /api/, so a new route
@@ -525,20 +536,16 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return c.redirect(HOME, 302);
 	});
 
-	const notFound = (c: Context) =>
-		isApi(c)
-			? c.json({ error: 'not-found' }, 404)
-			: c.html(messagePage('Not found', "There's nothing here, or it isn't yours to see."), 404);
+	const notFound = (c: Context) => c.json({ error: 'not-found' }, 404);
 
-	// Signed out, a page goes back to /app's home page, which offers login; /app's
-	// data gets a status it can act on.
+	// /app's data gets a status it can act on: signed out, its page offers login.
 	const requireSession: MiddlewareHandler<Env> = async (c, next) => {
 		const session = sessionFromToken(getCookie(c, SESSION_COOKIE, 'host'), now());
-		if (!session) return isApi(c) ? c.json({ error: 'signed-out' }, 401) : c.redirect(HOME, 302);
+		if (!session) return c.json({ error: 'signed-out' }, 401);
 		// Per account, whichever sessions and addresses it uses: its pages may ask Discord about its servers.
 		const counted = UNCHANGING_METHODS.has(c.req.method) ? userReads : userDiscordChecks;
 		const wait = isStreamOpening(c) ? 0 : counted.take(session.user_id);
-		if (wait > 0) return tooMany(c, wait, 'Too many requests from your account. Please try again in a minute.');
+		if (wait > 0) return tooManyFromAccount(c, wait);
 		c.set('session', session);
 		return next();
 	};
@@ -549,7 +556,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// the read the session check counted.
 	const asksDiscord: MiddlewareHandler<Env> = async (c, next) => {
 		const wait = userDiscordChecks.take(c.get('session').user_id);
-		if (wait > 0) return tooMany(c, wait, 'Too many requests from your account. Please try again in a minute.');
+		if (wait > 0) return tooManyFromAccount(c, wait);
 		return next();
 	};
 
@@ -575,9 +582,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 	// The server list: signed-in, outside the server guard (decision 0038), so
 	// its own registration, for this exact path.
 	app.use('/api/servers', requireSession);
-	// The wildcard matches /servers/:guildId itself too, so an old link to it
-	// is checked like any page there before its 404.
-	app.use('/servers/:guildId/*', requireSession, requireServer);
+	// The wildcard matches /api/servers/:guildId itself too.
 	app.use('/api/servers/:guildId/*', requireSession, requireServer);
 
 	// Who is signed in and the servers they may open a page of, for /app's home
@@ -610,13 +615,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		const server = c.get('server');
 		return c.json({
 			name: server.name,
-			pages: {
-				...pagesIn(server, getGuildBridges(server.id).length > 0, getCollections(server.id).length > 0),
-				// Its page went with decision 0029, but a site built before then
-				// drops the whole navigation without the key: the deploy restarts
-				// the bot before it publishes the site. Remove once that site is gone.
-				collectionSettings: false,
-			},
+			pages: pagesIn(server, getGuildBridges(server.id).length > 0, getCollections(server.id).length > 0),
 		});
 	});
 
