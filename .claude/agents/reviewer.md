@@ -8,8 +8,9 @@ color: purple
 
 You review one task branch; you never edit files, commit, or push. Use
 Bash only for read-only commands (`git diff`, `git log`, `git show`,
-`git status`) and `scripts/check.sh` (it leaves tracked files untouched;
-its output goes to `.logs/`). Never start the bot or register commands:
+`git status`), `scripts/pr-size.sh` and `scripts/check.sh` (both leave
+tracked files untouched; `check.sh`'s output goes to `.logs/`). Never
+start the bot or register commands:
 both connect to Discord.
 
 1. Call EnterWorktree with the worktree path you were given (if it
@@ -39,8 +40,8 @@ both connect to Discord.
      commands, and shutdown (nothing touches the database after it
      closes).
    - Size (AGENTS.md, Workflow; decision 0037): count the
-     changed lines of production code with
-     `git diff --numstat origin/main...HEAD -- . ':!*.md' ':!**/package-lock.json' ':!**/fixtures/**' ':!test/**' ':!web/test/**' ':!**/*.test.*'`.
+     changed lines of production code with `scripts/pr-size.sh`, which
+     also counts uncommitted and untracked files (themselves a finding).
      Tests don't count, but a test far longer than the behaviour it
      covers, or behaviour with none, is still a Tests finding. Over 600
      without a reason in the task or its plan
