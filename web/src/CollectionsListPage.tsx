@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button, LoadProblem, Notice, PageSection } from './ui.tsx';
 import { MAX_COLLECTION_NAME_LENGTH, catalogPagePath, catalogProblemText, createCollection } from './catalog.ts';
+import { navigate as navigateTo } from './navigation.ts';
 import { collectionPagePath, loadCollections, type CollectionList, type CollectionsProblem } from './collections.ts';
 import { problemText } from './problemText.ts';
 import { HOME_PATH } from './routes.ts';
@@ -9,8 +10,8 @@ type Loaded =
 	{ state: 'loading' } | { state: 'problem'; problem: CollectionsProblem } | ({ state: 'ready' } & CollectionList);
 
 // One function for every render: it's among the loading effect's dependencies.
-const replaceLocation = (path: string) => window.location.replace(path);
-const assignLocation = (path: string) => window.location.assign(path);
+const replaceLocation = (path: string) => void navigateTo(path, { replace: true });
+const assignLocation = (path: string) => void navigateTo(path);
 
 function plural(count: number, unit: string): string {
 	return `${count} ${unit}${count === 1 ? '' : 's'}`;
