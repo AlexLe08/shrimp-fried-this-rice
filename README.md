@@ -320,6 +320,7 @@ src/
     csv.ts                # a small CSV parser (quoted fields, CRLF or LF, a byte order mark), each row with its line
     catalog.ts            # a catalog import's items from CSV (name,category), naming the rows left out, then added through storage.ts
     exportCsv.ts          # a collection as CSV for /collectionadmin export: a row per member, a column per item, formulas made text
+    messages.ts           # how collections read in messages: names in bold with markdown escaped, item counts, and the notices of a moderator taking a member out and of a moderator's Save on the dashboard, the latter cut to Discord's limit
     commands/
       collectionadmin.ts  # /collectionadmin: its subcommand list (in groups item, entry and member), autocomplete, and routing to a subcommand
     admin/                # one file per /collectionadmin subcommand (create, rename, item add, ...): its options and its handler
@@ -495,6 +496,7 @@ test/
   mocks.ts                        # shared fake Client/guild/channel/user builders and Discord API errors (scheduler, embed + command tests)
   mockInteraction.ts               # shared fake ChatInputCommandInteraction/AutocompleteInteraction builder (command + event tests)
   deployCommands.test.ts           # a failed registration sets a nonzero exit code; the registered definitions match a snapshot (mocked REST and dotenv)
+  projectStructure.test.ts         # every file in src/, test/ and web/src/ is in this tree, under its own folder, and everything the tree names exists
   __snapshots__/                   # Vitest snapshots: every command's registered definition
   core/
     database/
@@ -502,6 +504,8 @@ test/
       migrations.test.ts            # migrations on a database built like production's before them, and on a new one; the snapshot taken first
       databasePath.test.ts          # the default database path is bot.db in the project root
       filePermissions.test.ts       # bot.db and its -wal and -shm files are made owner-only, new or existing; a failed chmod is logged
+      resetForTests.test.ts         # __resetForTests empties every table SQLite lists, one a later migration adds included, and keeps the tables
+      schemaCheck.test.ts           # schemaProblems: a missing table or column, an extra column every insert would have to fill; extra tables and self-filling columns let be
     loadCommands.test.ts            # which command and event files are found, and the commands they load
     clientOptions.test.ts           # the intents and partials asked for (Guild Scheduled Events among them), and no message cached
     gatewayClose.test.ts            # the refused intent's log line names the switches
@@ -577,6 +581,7 @@ test/
     embeds.test.ts                  # the view and list embeds, and Discord's limits with 500 items, long names and many categories
     csv.test.ts                     # quoted fields, doubled quotes, CRLF, LF and CR, the byte order mark, blank lines, line numbers, lenient cases
     catalog.test.ts                 # header rows, optional categories, rows left out by line, and the import's counts
+    messages.test.ts                # the notices of a moderator's change: only the kind made, with its undo, markdown escaped, a whole collection's Save cut to fit; a member taken out, from the command or the dashboard
     exportCsv.test.ts               # the export's rows and columns in order, quoting read back by the parser, formulas made text, file names
     commands/
       collectionadmin.test.ts       # every /collectionadmin subcommand and error, the confirmations, the import's download (stubbed fetch), autocomplete
@@ -598,6 +603,9 @@ test/
     automationsApi.test.ts          # the Automations routes: the page for an admin, creating, each refusal named (the spec's field, channels, roles, @everyone, roles above them), which roles the bot can give, a loop refused (a switched-off automation in it too), editing (steps changing end the runs), seeding (a watched role unseeded, retried after a failure, one at a time), a refusal afresh within the 30 s answer, the switch clearing a pause and checking roles when on, deleting twice, live updates told; role positions tied; a post in a channel the admin can't view hidden from them, not editable, still switchable; the stream: its page as it opens and after a change, each admin's own, the minute's recheck (members part way through sent, nothing when nothing changed, Discord failing to answer kept, signed out or no longer an admin ended)
     ffxivApi.test.ts                # the FFXIV page's follow-ups routes: for moderators and admins (Manage Server once counted), saving and resuming, each refusal, channels and roles not named, asking afresh; the Lodestone section's: moderators kept out until the toggle and read-only after, each category saved, refused, paused and resumed, the region and toggle, the test post and its limit, live updates
     collectionsApi.test.ts          # /app's collections data: the list, a page as a plain member (no IDs or usernames anywhere) and as the owner, batches of ticks (applied, items checked against the collection, a stale batch undoing nothing, refusals, not joined, the fresh check), joining (once, telling open pages, another server's collection, the fresh check, timeout), the ticks' bitsets, who sees usernames (the owner, admin and moderator roles, Manage Server counted or not, a plain member, and the old settings route gone), a member who left named by username for those who see usernames (the owner here) (asked of Discord, an account gone giving none), JSON 429s
+    catalog.test.ts                 # the catalog routes for admins: creating (names taken in any case, the cap), a catalog's items and counts without anyone's entries, renaming, deleting, items added, edited and removed, CSV import and export, and every write refused afresh for an admin in timeout or whose role was taken
+    moderatorEntries.test.ts        # a moderator saving a member's entries: the batch applied with the moderator recorded, the member told once, nothing for no change, the notice refused, no IDs back, a role or timeout since the guard's answer
+    moderatorRemove.test.ts         # a moderator taking a member out with their entries: told once, the notice refused, no IDs back, an admin without the role, a role or timeout since the guard's answer, another server's collection
     liveStreams.test.ts             # with fake timers: a page's stream opening with the data route's data, after changes (one for a burst), usernames for the owner only, comments, re-checks (logged out, left, at its own offset, usernames shown or hidden by the owner's setting, nothing sent when nothing changed), a deleted collection, the caps, shutdown, one build a change shared by the streams (a stream's opening read, and a change during a build, building afresh)
     requestBody.test.ts             # a body's fields, and the automations and settings readers refusing a body that isn't an object
     sharedReads.test.ts             # a read shared only when asked and while its topic hasn't changed, keys apart, a read under way shared, a failed one not kept
@@ -626,6 +634,7 @@ test/
   minecraft/
     helperHub.test.ts               # with fake timers: held polls, messages kept 30 s and dropped past the cap, taking over, the lease, hanging up, ending a bridge's session, closing, the server's state (unknown before a report, without a live session, after a new connect or an end), when its outage began (kept across a reconnect, new after an up report), a helper away (not in the bot's first 2 minutes, from the lapse, not while a poll is held, until it connects, after an end)
     pairing.test.ts                 # who may pair, the channel and permission checks, cleaning up webhooks on every failure, regenerating (overlapping ones too), removing (links and pictures too, webhooks Discord kept, a database failure)
+    linking.test.ts                 # link codes (six digits, a bridge and name each, 10 minutes, voided after wrong tries) and a `!link` report read and answered
     dashboardPairing.test.ts        # the channels a member may pick, and pairing, regenerating and removing as them, all fetched fresh; a member gone or Discord failing
     bridgeSettings.test.ts          # the settings form typed from the page's JSON (fields not text as empty, unknown kinds of post dropped), a settings change, and a player's picture, trimmed and checked by the helper's rules, every refused field named, and what they save passing the helper's check
     helperRoutes.test.ts            # the endpoint through app.request, sealed as the helper does: the settings with a connect, sessions, 409 and 410, each refusal in order, the clock, the rate limits, the announcer asked on sealed requests only, a player's login answered with their linked picture, link-changed after a link, a state report kept or refused
@@ -667,6 +676,8 @@ test/
       shapes.test.ts                # JSON objects, player names and canonical UUIDs, taken and refused
       seal.test.ts                  # pinned keys and wire format, round trips, every tampering refused (ciphertext, tag, IV, key, bridge, route, direction, reply), envelope checks, the replay window
       bridge.test.ts                # a real log's posts, stack traces flushed when quiet, summaries, the backlog scan, `!link` lines (chat until paired, then reported), crash reports, read errors, the game relay at start and stop and the stop line, linked pictures (asked at live logins only, used first, never in offline mode, forgotten at start and stop, changed names)
+      linkReports.test.ts           # a `!link` report's answer shown to the player alone: the bot's, the helper's own without one, nothing while stopping, a tell that fails logged
+      linkedPictures.test.ts        # pictures asked at login and kept for the UUID asked with, an hour, a minute after no answer, never for offline UUIDs, forgotten on a changed name or a new run
 ```
 
 Repository workflow (for AI agents and contributors) lives in `AGENTS.md` (Claude Code reads it through `CLAUDE.md`), `docs/status.md` (where the work in progress stands, for the next agent), `scripts/` (worktrees, `check.sh` mirroring CI, `pr-size.sh` counting a PR's code, cleanup after merges), `docs/decisions/`, and `docs/roadmap.md` (status and next steps). Setting up the Minecraft bridge: `docs/MINECRAFT_BRIDGE.md`.

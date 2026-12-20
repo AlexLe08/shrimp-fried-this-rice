@@ -10,16 +10,15 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   recent sessions, one PR each, in this order: attribution off,
   `scripts/pr-size.sh`, a test of the README's Project Structure, a
   `/start-task` skill)
-- Branch: `claude/chore-start-task-skill` (4 of 4, PR #249), stacked on
-  `claude/chore-pr-size-script` (#247), as the skill runs
-  `scripts/pr-size.sh`. Done: `.claude/skills/start-task/SKILL.md`,
-  noted in `CLAUDE.md`, and the series' roadmap Done entry; reviewed,
-  fixes made; #247's branch merged in after #246, and again for its
-  catalog test fix. Next: the owner merges,
-  after #247.
-- Done: #246 (Claude Code's attribution turned off) is merged.
-- Next: once #247, #248 and this PR merge, roadmap Next up's items 1 to
-  4 (mostly the owner trying things live, F2 and Track C's C-later), then
+- Branch: `claude/chore-start-task-skill` (4 of 4, PR #249). Done:
+  `.claude/skills/start-task/SKILL.md`, noted in `CLAUDE.md`, and the
+  series' roadmap Done entry; reviewed, fixes made; `main` merged in
+  after #247 and #248. Next: the owner merges.
+- Done: #246 (attribution off), #247 (`scripts/pr-size.sh`, and the
+  catalog's flaky focus test) and #248 (the Project Structure test) are
+  merged.
+- Next: roadmap Next up's items 1 to 4 (mostly the owner trying things
+  live, F2 and Track C's C-later), then
   attachments on reminders.
 - Open questions: whether the
   preview should apply `_headers`' policy (taken as yes in P4b, as
