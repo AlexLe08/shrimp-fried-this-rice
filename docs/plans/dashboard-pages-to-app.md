@@ -449,6 +449,22 @@ Hono pages until then).
   them. `AGENTS.md`'s architecture rules (the pages under
   `/servers/:guildId`, `ROUTE_ACCESS`'s levels), the README's dashboard
   section, and 0009's and 0019's statuses.
+  Done (2026-12-19): `pages.ts` is `messagePage` alone (P2 kept it), with
+  `RoleChoice` and `generatedPicturePath` moved into `app.ts`, their one
+  user; `formTokens.ts` stays, as P6 and P9 use it for the API's tokens;
+  Hono's `csrf` runs on `/logout` alone, as P0 decided, so the helper's
+  routes answer a form or untyped body with their own 415 (`json-only`)
+  rather than its 403, still refused; the Content-Security-Policy is one
+  fixed value with no `img-src` and `form-action 'none'`, as the message
+  page has no form; the `/servers/:guildId/*` guard went with its last
+  page, so an old address gets Hono's plain 404 signed in or out, rather
+  than a redirect to log in first, and `notFound`, the session check and
+  the account's rate limits answer only in JSON, every route behind them
+  being `/api/`'s; and `collectionSettings` left `GET /api/servers/<id>`.
+  Their tests went with them (the signed-out redirect for the bot's
+  pages, the HTML 429 for an account's limit); new ones check the plain
+  404 at an old address and CSRF on `/logout` alone. 0009's and 0019's
+  statuses already named 0038 (P0), so they're unchanged.
 
 Each PR's Deploys line says whether it restarts the bot, publishes the
 site, or both. A PR that adds a route and the page that calls it does

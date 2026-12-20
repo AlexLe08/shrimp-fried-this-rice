@@ -299,16 +299,20 @@ describe("the Minecraft helper's endpoint", () => {
 			expect(await response.json()).toEqual({ error: 'malformed' });
 		});
 
-		it('takes JSON only', async () => {
-			const { app } = setup();
-			const bridge = pairedBridge();
-			const body = JSON.stringify(seal(bridge.keys, 'request', { bridgeId: bridge.id, route: 'connect' }, {}, time));
+		// Form-like types too: Hono's CSRF check is log-out's alone (decision 0038).
+		it.each(['application/xml', 'application/x-www-form-urlencoded', 'text/plain'])(
+			'takes JSON only, refusing %s',
+			async (type) => {
+				const { app } = setup();
+				const bridge = pairedBridge();
+				const body = JSON.stringify(seal(bridge.keys, 'request', { bridgeId: bridge.id, route: 'connect' }, {}, time));
 
-			// Hono's CSRF check answers form-like types first (403); anything else gets 415 here.
-			const response = await post(app, 'connect', body, { 'content-type': 'application/xml' });
+				const response = await post(app, 'connect', body, { 'content-type': type });
 
-			expect(response.status).toBe(415);
-		});
+				expect(response.status).toBe(415);
+				expect(await response.json()).toEqual({ error: 'json-only' });
+			},
+		);
 
 		it('refuses a body over MAX_REQUEST_BYTES by its Content-Length', async () => {
 			const { app } = setup();

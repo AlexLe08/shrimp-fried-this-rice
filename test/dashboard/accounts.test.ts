@@ -497,7 +497,10 @@ describe('My Minecraft accounts (decision 0038, P4)', () => {
 
 			expect(response.status).toBe(400);
 			expect(await response.text()).toContain('<h1>Login cancelled</h1>');
-			expect(response.headers.get('content-security-policy')).toContain("img-src 'none';");
+			// No img-src of its own, so default-src 'none' covers images too.
+			const policy = response.headers.get('content-security-policy');
+			expect(policy).toMatch(/^default-src 'none';/);
+			expect(policy).not.toContain('img-src');
 		});
 	});
 

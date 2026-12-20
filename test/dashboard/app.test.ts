@@ -91,7 +91,7 @@ describe('dashboard app', () => {
 		expect(response.headers.get('x-frame-options')).toBe('SAMEORIGIN');
 		expect(response.headers.get('x-content-type-options')).toBe('nosniff');
 		expect(response.headers.get('content-security-policy')).toBe(
-			"default-src 'none'; img-src 'none'; form-action 'self'; frame-ancestors 'none'",
+			"default-src 'none'; form-action 'none'; frame-ancestors 'none'",
 		);
 	});
 
@@ -347,6 +347,16 @@ describe('/logout', () => {
 		expect(response.status).toBe(403);
 		expect(sessionFromToken(token, NOW)).toBeDefined();
 	});
+	// Log out is the bot's last form route (decision 0038): any other path's
+	// form post goes on to its route, here none, rather than the CSRF check's 403.
+	it('checks form posts on /logout alone', async () => {
+		const response = await loginApp().request('/nothing-here', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: 'https://evil.example' },
+		});
+
+		expect(response.status).toBe(404);
+	});
 });
 
 describe('rate limits', () => {
@@ -440,14 +450,9 @@ describe('rate limits', () => {
 		}
 
 		const response = await app.request('/api/servers', { headers: { Cookie: session(), ...visitor('203.0.113.7') } });
-		const page = await app.request('/servers/g1/minecraft/bridges/b1', {
-			headers: { Cookie: session(), ...visitor('203.0.113.8') },
-		});
 
 		expect(response.status).toBe(429);
 		expect(await response.json()).toEqual({ error: 'too-many-requests' });
-		expect(page.status).toBe(429);
-		expect(await page.text()).toContain('Too many requests from your account');
 		const otherUser = `__Host-session=${startSession({ id: 'u2', username: 'Sam' }, NOW).token}`;
 		expect((await app.request('/api/servers', { headers: { Cookie: otherUser } })).status).toBe(200);
 	});

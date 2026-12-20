@@ -2318,6 +2318,20 @@ Later item), not a follow-up.
   list, as the bot's page did. The bot's two pages and four form routes
   are gone, with no redirect; no page of the bot's is left but its
   message pages.
+- **The dashboard's cleanup after its pages moved to `/app`**
+  (2026-12-19, P10, the last of
+  [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md),
+  decision 0038): every page the dashboard shows is `/app`'s, and the bot
+  keeps only its message page (login's errors, a 429 outside `/api/`).
+  `pages.ts` is that page alone; the bot's Content-Security-Policy is one
+  fixed policy allowing nothing (`default-src 'none'; form-action 'none';
+  frame-ancestors 'none'`), with no per-route images; Hono's form CSRF
+  check covers `/logout` alone, so the helper's routes refuse a non-JSON
+  body with their own 415 rather than its 403; the `/servers/:guildId`
+  guard is gone, so an old address there gets Hono's plain 404, signed in
+  or not; the guards and the account's rate limits answer only in JSON;
+  and `GET /api/servers/<id>` no longer sends `collectionSettings`.
+  `formTokens.ts` stays, for the API's one-time tokens.
 
 ## Next up
 
@@ -2328,7 +2342,7 @@ Items 1 to 4 are designed in
 [`plans/minecraft-ff14-features.md`](plans/minecraft-ff14-features.md),
 which has their PR order (its "Suggested pull request order"), the inputs
 to ask the owner for, and which facts are still unverified. The owner put
-them ahead of items 6 and 7.
+them ahead of items 5 and 6.
 
 1. **Minecraft bridge, what's left** ([Track A](plans/minecraft-ff14-features.md#track-a-minecraft-bridge)).
    The first version, crash reports and player avatars are done and tested
@@ -2469,26 +2483,12 @@ them ahead of items 6 and 7.
    try. Decision 0036's follow-ups are done (redirects refused, links
    kept to the Lodestone's hosts, a cap on news a day; Done above), so
    Track C's C-later is what's left for Lodestone.
-5. **The dashboard's remaining pages, and its bare address, in `/app`**
-   (the owner's ask, 2026-12-15), planned in
-   [`plans/dashboard-pages-to-app.md`](plans/dashboard-pages-to-app.md):
-   the landing page, server list, reminders and every Minecraft page
-   move from Hono to the React site, onto a small style system built
-   first, and `/` goes to `/app`. Pages move as they are, with no
-   redirects from the old addresses; editing reminders and live updates
-   come after. Its PR order is P0 to P10, P0 the decision record with
-   its threat model (decision 0037, done: decision 0038), then P0b, a
-   development hostname (the owner's call, 2026-12-15, moved here from
-   Later; done, Done above, the tunnel's setup the owner's), so each
-   port is tried before it merges. P1, the style system, is done (P1a to P1c, every `/app` page on it), as are P2, the home page, the server list and the bare address (Done above; the Redirect Rule is the owner's to add after its deploy), P3, reminders, P4, My Minecraft accounts (P4a and P4b), P5, the Minecraft list, P6, pairing, P7, a bridge's settings, P8, players' pictures and members' links, and P9, regenerate and remove (Done above); next is P10, the cleanup. The owner asked to start it on
-   2026-12-15: what's left of items 1 to 4 is mostly the owner trying
-   things live, F2 and Track C's C-later, which can go alongside.
-6. **File or audio attachments on reminders** (bundled sounds or user
+5. **File or audio attachments on reminders** (bundled sounds or user
    uploads). Open questions first: where uploads live (the VM's disk, or
    Discord's own CDN by re-posting the attachment URL, which expires),
    size limits, and the free tier. Likely a design note or decision record
    before code.
-7. **Rework `/remindme`** (brainstorm in its own session first). One
+6. **Rework `/remindme`** (brainstorm in its own session first). One
    command does everything through optional options: view (no options),
    update (`enabled`, `interval`, `message`, `embed`), snooze, and `reset`,
    with rules about which combine. Options to weigh include subcommands
@@ -2522,9 +2522,9 @@ them ahead of items 6 and 7.
 - Client-side navigation in `/app`: moving between a server's pages
   swaps the page in place and keeps the navigation's summary, so one
   pass down a server's pages costs about 11 requests rather than 18 and
-  each page appears faster (decision 0039's options, 2026-12-18; after
-  the dashboard-to-`/app` plan's P10, as it changes how every page is
-  reached). No change on the bot.
+  each page appears faster (decision 0039's options, 2026-12-18; it
+  waited for the dashboard-to-`/app` plan's P10, now done, as it changes
+  how every page is reached). No change on the bot.
 
 New tooling waits for a real bug or real friction (CLAUDE.md), and a
 runtime dependency is the owner's decision.
