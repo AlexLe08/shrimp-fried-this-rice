@@ -13,7 +13,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Branch: `claude/chore-pr-size-script` (2 of 4, PR #247). Done:
   `scripts/pr-size.sh`, the reviewer counting with it, AGENTS.md's
   Commands and README's Available Scripts; reviewed, fixes made; `main`
-  merged in after #246. Next: the owner merges.
+  merged in after #246; at the owner's ask, the flaky after-Save focus
+  check in `web/test/CatalogPage.test.tsx` now waits for focus. Next: the
+  owner merges.
 - Done: #246 (Claude Code's attribution turned off) is merged.
 - Next: #248 (the Project Structure test) and #249 (`/start-task`,
   stacked on this PR); then roadmap Next up's items 1 to 4 (mostly the
