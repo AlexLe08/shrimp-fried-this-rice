@@ -63,7 +63,17 @@ describe('routeOf', () => {
 			page: 'not-found',
 		});
 		expect(routeOf('/app/servers/123456789012345678/minecraft/bridges')).toEqual({ page: 'not-found' });
-		expect(routeOf(`${path}/remove`)).toEqual({ page: 'not-found' });
+		expect(routeOf(`${path}/players`)).toEqual({ page: 'not-found' });
+	});
+
+	it("is a Minecraft server's regenerate and remove pages, under its settings' path (P9)", () => {
+		const path = '/app/servers/123456789012345678/minecraft/bridges/AbCdEfGhIjKlMnOpQr_-12';
+		const ids = { guildId: '123456789012345678', bridgeId: 'AbCdEfGhIjKlMnOpQr_-12' };
+		expect(routeOf(`${path}/regenerate`)).toEqual({ page: 'regenerate', ...ids });
+		expect(routeOf(`${path}/regenerate/`)).toEqual({ page: 'regenerate', ...ids });
+		expect(routeOf(`${path}/remove`)).toEqual({ page: 'removeBridge', ...ids });
+		expect(routeOf('/app/servers/123456789012345678/minecraft/bridges/short/remove')).toEqual({ page: 'not-found' });
+		expect(routeOf(`${path}/remove/1`)).toEqual({ page: 'not-found' });
 	});
 
 	it("is a server's Minecraft servers by its ID (P5)", () => {

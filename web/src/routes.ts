@@ -8,6 +8,8 @@ export type Route =
 	| { page: 'minecraftAccounts'; guildId: string }
 	| { page: 'pairing'; guildId: string }
 	| { page: 'bridge'; guildId: string; bridgeId: string }
+	| { page: 'regenerate'; guildId: string; bridgeId: string }
+	| { page: 'removeBridge'; guildId: string; bridgeId: string }
 	| { page: 'settings'; guildId: string }
 	| { page: 'automations'; guildId: string }
 	| { page: 'ffxiv'; guildId: string }
@@ -47,8 +49,11 @@ export function routeOf(pathname: string): Route {
 		return { page: 'minecraftAccounts', guildId };
 	}
 	if (rest.length === 4 && page === 'minecraft' && rest[3] === 'new') return { page: 'pairing', guildId };
-	if (rest.length === 5 && page === 'minecraft' && rest[3] === 'bridges' && BRIDGE_ID.test(rest[4] ?? '')) {
-		return { page: 'bridge', guildId, bridgeId: rest[4] as string };
+	if (page === 'minecraft' && rest[3] === 'bridges' && BRIDGE_ID.test(rest[4] ?? '')) {
+		const bridgeId = rest[4] as string;
+		if (rest.length === 5) return { page: 'bridge', guildId, bridgeId };
+		if (rest.length === 6 && rest[5] === 'regenerate') return { page: 'regenerate', guildId, bridgeId };
+		if (rest.length === 6 && rest[5] === 'remove') return { page: 'removeBridge', guildId, bridgeId };
 	}
 	if (rest.length === 3 && page === 'settings') return { page: 'settings', guildId };
 	if (rest.length === 3 && page === 'automations') return { page: 'automations', guildId };

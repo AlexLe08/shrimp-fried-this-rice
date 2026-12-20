@@ -91,16 +91,16 @@ describe('the Minecraft servers page', () => {
 		expect(creative).toContain('Messages posted in its chat channel go into the game.');
 	});
 
-	it("links each bridge's settings and players in /app, and its regenerate and remove pages, still the bot's own", async () => {
+	it("links each bridge's settings and players, and its regenerate and remove pages, all in /app (P9)", async () => {
 		const survival = bridge('Survival');
 		await renderPage(answering(answer([survival])));
 
-		const base = `/servers/${GUILD}/minecraft/bridges/${survival.id}`;
+		const base = `/app/servers/${GUILD}/minecraft/bridges/${survival.id}`;
 		expect(
 			screen
 				.getByRole('link', { name: "Change its settings, players' pictures and linked players" })
 				.getAttribute('href'),
-		).toBe(`/app${base}`);
+		).toBe(base);
 		expect(screen.getByRole('link', { name: 'Regenerate its config' }).getAttribute('href')).toBe(`${base}/regenerate`);
 		expect(screen.getByRole('link', { name: 'Remove it' }).getAttribute('href')).toBe(`${base}/remove`);
 	});
