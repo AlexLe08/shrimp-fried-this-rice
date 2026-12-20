@@ -669,7 +669,7 @@ test/
       bridge.test.ts                # a real log's posts, stack traces flushed when quiet, summaries, the backlog scan, `!link` lines (chat until paired, then reported), crash reports, read errors, the game relay at start and stop and the stop line, linked pictures (asked at live logins only, used first, never in offline mode, forgotten at start and stop, changed names)
 ```
 
-Repository workflow (for AI agents and contributors) lives in `AGENTS.md` (Claude Code reads it through `CLAUDE.md`), `docs/status.md` (where the work in progress stands, for the next agent), `scripts/` (worktrees, `check.sh` mirroring CI, cleanup after merges), `docs/decisions/`, and `docs/roadmap.md` (status and next steps). Setting up the Minecraft bridge: `docs/MINECRAFT_BRIDGE.md`.
+Repository workflow (for AI agents and contributors) lives in `AGENTS.md` (Claude Code reads it through `CLAUDE.md`), `docs/status.md` (where the work in progress stands, for the next agent), `scripts/` (worktrees, `check.sh` mirroring CI, `pr-size.sh` counting a PR's code, cleanup after merges), `docs/decisions/`, and `docs/roadmap.md` (status and next steps). Setting up the Minecraft bridge: `docs/MINECRAFT_BRIDGE.md`.
 
 ## Available Scripts
 
@@ -689,6 +689,7 @@ Repository workflow (for AI agents and contributors) lives in `AGENTS.md` (Claud
 | `npm run mcbridge -- init [--server <folder>] [--config <file>]` | Sets the helper up: finds the server's log and `server.properties`, offers to turn RCON on with a random password, and writes `logPath` into the config ([`docs/MINECRAFT_BRIDGE.md`](docs/MINECRAFT_BRIDGE.md)) |
 | `npm --prefix web run dev` | Serves the `/app` site locally with Vite (`http://localhost:5173/app/`), passing every path the bot serves (`web/botPaths.ts`) on to a local bot's dashboard on `DASHBOARD_PORT` (8787 if unset) |
 | `scripts/dev-hostname.sh` | The development hostname in one command: the local-dev bot, the preview and the tunnel, started in order, stopped with Ctrl-C tunnel first (`ORACLE_CLOUD_DEPLOYMENT.md`, section 15) |
+| `scripts/pr-size.sh [base]` | A branch's changed lines of production code as [decision 0037](docs/decisions/0037-prs-sized-by-what-can-ship.md) counts them (no tests, Markdown, fixtures, snapshots or lockfiles), uncommitted and untracked files included, against `origin/main` by default; past 600 it says so |
 | `npm --prefix web run preview` | Builds the site and serves the build on `http://127.0.0.1:4173/app/`, passing the bot's paths on likewise; the development hostname's tunnel ends here (`ORACLE_CLOUD_DEPLOYMENT.md`, section 15) |
 | `npm --prefix web run lint` / `typecheck` / `test` / `build` | The site's checks, which CI and `scripts/check.sh` run; `build` writes `web/dist/`, which the deploy publishes |
 | `npm run zip` | Bundles the project (excluding `node_modules`, `dist`, `.env`, `bot.db`, etc.) into a shareable zip |
