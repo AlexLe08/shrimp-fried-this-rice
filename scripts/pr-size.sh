@@ -19,16 +19,20 @@ limit=600
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
-# The reviewer's pathspec (.claude/agents/reviewer.md); keep the two alike.
+# 0037's exclusions: Markdown, lockfiles, fixtures, snapshots and tests.
+# Without `glob`, a pathspec's `**/` needs at least one folder, so
+# ':!**/package-lock.json' left the root's lockfile counted; with it, `**/`
+# matches none too. '*.md' stays plain, as plain `*` already crosses
+# folders and under `glob` it would match the root's alone.
 pathspec=(
   .
   ':!*.md'
-  ':!**/package-lock.json'
-  ':!**/fixtures/**'
-  ':!**/__snapshots__/**'
-  ':!test/**'
-  ':!web/test/**'
-  ':!**/*.test.*'
+  ':(exclude,glob)**/package-lock.json'
+  ':(exclude,glob)**/fixtures/**'
+  ':(exclude,glob)**/__snapshots__/**'
+  ':(exclude,glob)test/**'
+  ':(exclude,glob)web/test/**'
+  ':(exclude,glob)**/*.test.*'
 )
 
 merge_base="$(git merge-base "$base" HEAD)"
@@ -40,7 +44,9 @@ merge_base="$(git merge-base "$base" HEAD)"
   # an added one. `git add -N` would list it too, but changes the index.
   git ls-files --others --exclude-standard -z -- "${pathspec[@]}" |
     while IFS= read -r -d '' file; do
-      if grep -Iq . "$file" 2>/dev/null; then
+      # '' rather than '.', so a file of blank lines counts as text; an
+      # empty one matches nothing, but is no binary.
+      if [ ! -s "$file" ] || grep -Iq '' "$file" 2>/dev/null; then
         # awk, not wc -l, counts a last line with no newline after it.
         printf '%s\t0\t%s\n' "$(awk 'END { print NR }' "$file")" "$file"
       else
