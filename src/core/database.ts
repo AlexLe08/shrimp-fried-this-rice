@@ -475,7 +475,8 @@ function schemaOf(database: Database.Database): Schema {
 		.all() as string[];
 	const schema: Schema = new Map();
 	for (const table of tables) {
-		const columns = database.pragma(`table_info("${table}")`) as {
+		// xinfo: generated columns too (automations.trigger_kind), which table_info leaves out.
+		const columns = database.pragma(`table_xinfo("${table}")`) as {
 			name: string;
 			notnull: number;
 			dflt_value: string | null;

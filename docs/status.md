@@ -13,8 +13,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   navigation (`web/src/navigation.ts`, `App.tsx`, the two pages'
   redirects, `CollectionPage`'s leave guard), tests, README and roadmap;
   then `__resetForTests` clearing every table SQLite lists; then the
-  startup schema check (`schemaProblems` in `core/database.ts`). Next:
-  `scripts/check.sh`, the reviewer, and the PR.
+  startup schema check (`schemaProblems` in `core/database.ts`).
+  `scripts/check.sh` passes; reviewed (passed, nits fixed). PR open;
+  next: the owner merges.
 - Done: P10 (#244) is merged.
 - Next: after this PR, roadmap Next up's items 1 to 4 (mostly the owner
   trying things live, F2 and Track C's C-later), then attachments on

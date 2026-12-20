@@ -176,6 +176,34 @@ describe('useLeaveGuard', () => {
 		expect(result.current).toBe(`/app/servers/${GUILD}/reminders`);
 	});
 
+	it("doesn't ask, or add to the history, for the page already open", () => {
+		const confirm = vi.fn(() => false);
+		vi.stubGlobal('confirm', confirm);
+		renderHook(() => useLeaveGuard(true));
+		const before = window.history.length;
+
+		expect(navigate(`/app/servers/${GUILD}/reminders`)).toBe(true);
+		expect(confirm).not.toHaveBeenCalled();
+		expect(window.history.length).toBe(before);
+	});
+
+	it("doesn't ask for a jump within the page", () => {
+		const confirm = vi.fn(() => false);
+		vi.stubGlobal('confirm', confirm);
+		renderHook(() => {
+			useLeaveGuard(true);
+			return useLocationPath();
+		});
+
+		act(() => {
+			window.history.pushState(null, '', `/app/servers/${GUILD}/reminders#top`);
+			window.dispatchEvent(new PopStateEvent('popstate'));
+		});
+
+		expect(confirm).not.toHaveBeenCalled();
+		expect(window.location.hash).toBe('#top');
+	});
+
 	it("doesn't ask once inactive", () => {
 		const confirm = vi.fn(() => false);
 		vi.stubGlobal('confirm', confirm);

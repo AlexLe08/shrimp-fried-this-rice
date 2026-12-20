@@ -30,9 +30,19 @@ function staysOnUnsaved(): boolean {
 	return guards.size > 0 && !window.confirm(LEAVE_QUESTION);
 }
 
+const withoutHash = (path: string) => path.split('#')[0];
+
 function onPopState(): void {
+	// Back to a page of the old site would still be the old bundle's: load the new one instead.
+	if (fullLoads) return window.location.reload();
+	// A jump within the page (a #hash, or Back from one) leaves nothing to ask about.
+	if (shownPath !== null && withoutHash(shownPath) === withoutHash(locationPath())) {
+		shownPath = locationPath();
+		return;
+	}
 	if (shownPath !== null && staysOnUnsaved()) {
-		// The address has already moved back: put the page's own back, as a new entry.
+		// The address has already moved: put the page's own back, as a new entry. Forward's
+		// entries are lost with it, the usual price of undoing a popstate, which can't be cancelled.
 		window.history.pushState(null, '', shownPath);
 		return;
 	}
@@ -71,6 +81,8 @@ export function navigate(path: string, { replace = false }: { replace?: boolean 
 		else window.location.assign(path);
 		return true;
 	}
+	// The page already open: nothing to add to the history, and no question whose answer a page that stays couldn't honour.
+	if (!replace && path === locationPath()) return true;
 	if (staysOnUnsaved()) return false;
 	if (replace) window.history.replaceState(null, '', path);
 	else window.history.pushState(null, '', path);

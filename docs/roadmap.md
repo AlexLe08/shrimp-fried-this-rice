@@ -2344,7 +2344,11 @@ Later item), not a follow-up.
   are the browser's; once the bot reports another version, links load
   the site in full so the next page is the new site's. A collection's
   unsaved edits ask before an in-app move too (`useLeaveGuard`), as
-  `beforeunload` does for closing the tab. No change on the bot.
+  `beforeunload` does for closing the tab. No change on the bot. The
+  navigation's summary (the server's name, the pages the viewer may
+  open) now lasts across a server's pages, so a change to either shows
+  at the next full load (decision 0039's trade-off); Back and Forward
+  leave scrolling to the browser, which a page still loading may lose.
 - **`__resetForTests` from `sqlite_master`** (2026-12-20, from the
   Later list, in the client-side navigation's PR at the owner's ask): it
   clears every table SQLite lists, leaving out SQLite's own `sqlite_`
