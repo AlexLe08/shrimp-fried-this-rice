@@ -102,7 +102,7 @@ the workflow, indexed in its `README.md`.
   transaction, on startup;
   [decision 0002](docs/decisions/0002-schema-migrations-with-user-version.md)),
   and exports the handle, `closeDatabase` and `__resetForTests` (which
-  clears every table, so a new table is added there too). Each area's
+  clears every table SQLite lists, so a new table needs nothing there). Each area's
   `storage.ts` (`src/reminders/storage.ts`; one per feature in an area
   with several, such as `src/ffxiv/recruit/storage.ts`) is the only code
   that queries its tables, and owns their row interfaces and limits

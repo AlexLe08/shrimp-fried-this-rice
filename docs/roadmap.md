@@ -2345,6 +2345,11 @@ Later item), not a follow-up.
   the site in full so the next page is the new site's. A collection's
   unsaved edits ask before an in-app move too (`useLeaveGuard`), as
   `beforeunload` does for closing the tab. No change on the bot.
+- **`__resetForTests` from `sqlite_master`** (2026-12-20, from the
+  Later list, in the client-side navigation's PR at the owner's ask): it
+  clears every table SQLite lists, leaving out SQLite's own `sqlite_`
+  tables, in one transaction, instead of a hand-kept list, so a new
+  table can't be missed and leak rows between tests (decision 0004).
 
 ## Next up
 
@@ -2576,10 +2581,6 @@ runtime dependency is the owner's decision.
   and to snapshot first, and the loser fails (a duplicate column, or
   busy). Registering commands shouldn't need the database (from review
   of the VM snapshots, 2026-11-23).
-- `__resetForTests` clears every table SQLite lists (`sqlite_master`,
-  leaving out its internal `sqlite_%` tables) instead of a hand-kept
-  list, so a new table can't be missed and leak state between tests
-  (decision 0004).
 - An alert from `mcbridge` when the server has started but no line is
   recognised for a long while, so a Minecraft update that changes the
   log's format doesn't silently stop the bridge (decision 0005).

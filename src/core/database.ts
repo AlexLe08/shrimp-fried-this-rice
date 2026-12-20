@@ -468,35 +468,15 @@ export function closeDatabase(): void {
 	db.close();
 }
 
-// Test-only: clears every table between tests.
+// Test-only: clears every table between tests. Every table SQLite lists, not
+// a hand-kept list, so a new table can't be missed and leak rows from one test
+// into the next (decision 0004); its own sqlite_ tables are SQLite's to keep.
 export function __resetForTests(): void {
-	db.exec(`
-	DELETE FROM guild_settings;
-	DELETE FROM guild_reminders;
-	DELETE FROM user_settings;
-	DELETE FROM guild_status_messages;
-	DELETE FROM recruit_settings;
-	DELETE FROM recruits;
-	DELETE FROM dashboard_sessions;
-	DELETE FROM minecraft_bridges;
-	DELETE FROM minecraft_bridge_pictures;
-	DELETE FROM minecraft_links;
-	DELETE FROM collections;
-	DELETE FROM collection_items;
-	DELETE FROM collection_members;
-	DELETE FROM collection_entries;
-	DELETE FROM server_settings;
-	DELETE FROM server_roles;
-	DELETE FROM automations;
-	DELETE FROM automation_watched_roles;
-	DELETE FROM automation_role_holders;
-	DELETE FROM automation_pending_members;
-	DELETE FROM automation_runs;
-	DELETE FROM news_guild_settings;
-	DELETE FROM news_subscriptions;
-	DELETE FROM news_locales;
-	DELETE FROM news_items;
-	DELETE FROM news_deliveries;
-	DELETE FROM news_events;
-	`);
+	const tables = db
+		.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'`)
+		.pluck()
+		.all() as string[];
+	db.transaction(() => {
+		for (const table of tables) db.exec(`DELETE FROM "${table}"`);
+	})();
 }
