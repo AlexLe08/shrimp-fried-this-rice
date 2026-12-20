@@ -11,8 +11,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Branch: `claude/feat-remove-recruit-config`. Done: `/recruit config`
   removed, with its tests; the hints, `add`'s `days` description, the
   FFXIV section's intro, comments, README and the roadmap's Done entry
-  name only the page; the command snapshot updated. Next: the check, the
-  reviewer, the PR.
+  name only the page; the command snapshot updated; reviewed, its nits
+  fixed. Next: the owner merges.
 - Done: the workflow series (#246 to #249) is merged.
 - Next: roadmap Next up's items 1 to 4 (mostly the owner trying things
   live, and Track C's C-later), then attachments on reminders.

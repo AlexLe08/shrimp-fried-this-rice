@@ -292,7 +292,7 @@ src/
         helpers.ts        # finding an open entry by name, shared options, and why follow-ups are held back
       storage.ts          # the trial members' queries, row types and limits (settings, entries, due follow-ups)
       followUps.ts        # the scheduler's follow-up check — posts each due follow-up once, pausing a server whose posts fail
-      followUpSettings.ts # the FFXIV page's follow-ups section, the only place they're set: a text channel the moderator can send in, a role they could ping themselves: the body read, why a save is refused, and what the section shows a moderator (decision 0030)
+      followUpSettings.ts # the FFXIV page's follow-ups section, the only place they're set (a text channel the moderator can send in, a role they could ping themselves): the body read, why a save is refused, and what the section shows a moderator (decision 0030)
     lodestone/
       source.ts           # what the Lodestone poller reads news through: the locales, categories, a news item, and the NewsSource interface
       lodestoneNews.ts    # the Lodestone News client: every category of a locale in one request, malformed items left out, one error type when it can't be read; both sources' 1 MiB answer cap
