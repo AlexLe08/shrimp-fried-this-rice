@@ -2117,9 +2117,6 @@ describe('route access', () => {
 		expect([...everyMethod].sort()).toEqual(['/*', '/api/*', '/api/servers', '/api/servers/:guildId/*', '/logout']);
 	});
 
-	// Cloudflare answers /app and /app/* from the Worker before the tunnel
-	// (decision 0019), so a route of the bot's there would never be reached;
-	// nor /apple and the like, in case the routes become /app*.
 	// No page of the bot's is left under /servers/ (decision 0038, P10), so
 	// nothing guards it: an old link gets Hono's plain 404, signed in or not,
 	// not a redirect to log in first.
@@ -2133,6 +2130,9 @@ describe('route access', () => {
 		expect(await response.text()).toBe('404 Not Found');
 	});
 
+	// Cloudflare answers /app and /app/* from the Worker before the tunnel
+	// (decision 0019), so a route of the bot's there would never be reached;
+	// nor /apple and the like, in case the routes become /app*.
 	it('serves nothing whose path starts with /app', () => {
 		const paths = [...app.routes.map((r) => r.path), ...Object.keys(ROUTE_ACCESS).map((route) => route.split(' ')[1])];
 

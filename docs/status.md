@@ -15,7 +15,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   Hono's plain 404); guards and account rate limits answer only in JSON;
   `collectionSettings` dropped from `GET /api/servers/<id>`. Tests,
   AGENTS.md, README, plan and roadmap updated. `scripts/check.sh` passes.
-  Next: the reviewer, then the PR; the owner merges.
+  Reviewed (passed; two nits fixed). PR open; next: the owner merges.
 - Done: P9 (#243) is merged, and with it every page.
 - Next: after P10, roadmap Next up's items 1 to 4 (mostly the owner
   trying things live, F2 and Track C's C-later), then attachments on
