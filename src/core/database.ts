@@ -104,7 +104,8 @@ const MIGRATIONS = [
 	 ALTER TABLE user_settings ADD COLUMN embed INTEGER NOT NULL DEFAULT 1;`,
 	// /recruit (src/ffxiv/recruit/storage.ts). enabled = 0 pauses a server's
 	// follow-ups after its channel went or Discord refused a post, until
-	// /recruit config is run again. Names are of in-game characters, not
+	// a moderator saves the channel again (on the FFXIV page since
+	// /recruit config was removed). Names are of in-game characters, not
 	// Discord accounts; name_key is the trimmed, lowercased name. status is
 	// pending, reminded (posted, still open), promoted or left; times are epoch
 	// ms. A name is open (pending or reminded) at most once per server, but can

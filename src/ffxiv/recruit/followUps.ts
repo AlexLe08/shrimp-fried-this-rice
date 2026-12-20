@@ -108,7 +108,7 @@ async function postDueFollowUps(client: RecruitClient, signal: AbortSignal): Pro
 			// A deleted channel or a refusal (missing access or permissions)
 			// holds for every follow-up in that server until a moderator acts,
 			// so the server's follow-ups are paused, shown in /recruit list and
-			// config, and resumed by running /recruit config. Network and 5xx
+			// on the FFXIV page, and resumed by saving the channel there. Network and 5xx
 			// errors are retried on the next poll.
 			if (isRefusedByDiscord(error)) {
 				const gone = error.code === RESTJSONErrorCodes.UnknownChannel;

@@ -2371,6 +2371,16 @@ Later item), not a follow-up.
   README's Project Structure names every file in `src/`, `test/` and
   `web/src/` (it found ten missing); and a `/start-task` skill putting
   AGENTS.md's steps for a task in order.
+- **`/recruit config` removed** (2026-12-20, F2 of
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md), decision 0030). Trial
+  member follow-ups are set up and resumed on the dashboard's FFXIV page
+  only; the rest of `/recruit` stays. The hints about follow-ups not set
+  up or paused, `add`'s `days` description and the section's intro name
+  only the page, so `/recruit` is re-registered and the site published.
+  A bot without a dashboard configured can't set up follow-ups now, as
+  0030's Consequences accept. `config`'s tests went with it (its rules
+  are the page's, tested in `followUpSettings.test.ts` and
+  `ffxivApi.test.ts`). Not tried live.
 
 ## Next up
 
@@ -2504,9 +2514,8 @@ them ahead of items 5 and 6.
    and F1b, the page in `/app`, are done (Done above), and so is F1c,
    `/servers` listing moderators' servers and linking every page (the
    owner, 2026-12-12), and F1d, the commands' hints linking the page.
-   Next is F2, `/recruit config` removed, once the owner has tried the
-   section live. C0, verifying the Lodestone sources, is done (Done
-   above), with the owner's calls on it: automatic maintenance events
+   F2, `/recruit config` removed, is done (Done above). C0, verifying
+   the Lodestone sources, is done (Done above), with the owner's calls on it: automatic maintenance events
    for `na` and `eu` only, a post the API misses accepted, "via
    Lodestone News" in each embed, one request per locale every 10
    minutes. C1, the source client, C2, the poller with its tables

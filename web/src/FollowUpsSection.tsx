@@ -92,7 +92,7 @@ function Status({ setting }: { setting: FollowUps }) {
 
 /**
  * Trial member follow-ups on the FFXIV page (decision 0030), the moderators',
- * as `/recruit config` sets them until the command goes: the channel
+ * the only place they're set: the channel
  * `/recruit` posts a follow-up in, the role it pings, and the days until one
  * for members added from then on. Loaded on its own, as the bot asks Discord
  * for the moderator's permissions in each channel. The bot checks everything
@@ -156,8 +156,7 @@ export function FollowUpsSection({ guildId, fetchFn }: { guildId: string; fetchF
 	return (
 		<PageSection headingId="follow-ups-heading" title="Trial member follow-ups">
 			<p>
-				Where <code>/recruit</code> posts when a trial member's follow-up is due, and who it pings. The same as{' '}
-				<code>/recruit config</code> in Discord.
+				Where <code>/recruit</code> posts when a trial member's follow-up is due, and who it pings.
 			</p>
 			{loaded.state === 'loading' && <p aria-live="polite">Loading your channels…</p>}
 			{loaded.state === 'problem' && <Notice kind="problem">{problemText(loaded.problem)}</Notice>}

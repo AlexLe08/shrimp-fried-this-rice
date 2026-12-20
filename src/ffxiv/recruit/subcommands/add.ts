@@ -31,10 +31,7 @@ export default {
 					.setMaxLength(MAX_RECRUIT_NOTE_LENGTH),
 			)
 			.addIntegerOption(
-				daysOption(
-					'days',
-					"Days until the follow-up (default: the server's, set on the FFXIV page or by /recruit config)",
-				),
+				daysOption('days', "Days until the follow-up (default: the server's, set on the dashboard's FFXIV page)"),
 			),
 	async execute(interaction) {
 		const guildId = interaction.guildId;

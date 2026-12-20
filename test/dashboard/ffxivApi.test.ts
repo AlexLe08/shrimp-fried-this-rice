@@ -152,7 +152,7 @@ describe('trial member follow-ups, /api/servers/:guildId/ffxiv/follow-ups (decis
 		expect(getRecruitSettings('g1')?.channel_id).toBe(RECRUITS);
 	});
 
-	it('saves the channel, role and days, as /recruit config does, answering as GET', async () => {
+	it('saves the channel, role and days, answering as GET', async () => {
 		const response = await followUpsApp().request(followUpsPath, post('u-mod', change(RECRUITS, OFFICERS, 14)));
 
 		expect(response.status).toBe(200);

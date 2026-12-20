@@ -115,7 +115,7 @@ describe('recruit follow-up check', () => {
 		['deleted', RESTJSONErrorCodes.UnknownChannel, 404],
 		['missing permissions', RESTJSONErrorCodes.MissingPermissions, 403],
 	])(
-		'pauses the server when Discord refuses the post (%s), and posts once /recruit config resumes it',
+		'pauses the server when Discord refuses the post (%s), and posts once the FFXIV page resumes it',
 		async (_, code, status) => {
 			setRecruitSettings('g1', { channelId: 'c1' });
 			addDue('Alex Le');

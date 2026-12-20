@@ -34,7 +34,7 @@ const guild: FollowUpsGuild = {
 };
 
 describe('followUpRefusal', () => {
-	it('refuses @everyone, as /recruit config does, even for a moderator who may mention everyone', () => {
+	it('refuses @everyone, even for a moderator who may mention everyone', () => {
 		expect(
 			followUpRefusal(guild, moderator, { channelId: CHANNEL, pingRoleId: GUILD, followUpDays: 30 }, undefined),
 		).toBe('unknown-role');

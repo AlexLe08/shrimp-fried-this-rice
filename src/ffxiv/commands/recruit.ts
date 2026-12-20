@@ -15,10 +15,9 @@ import edit from '../recruit/subcommands/edit.ts';
 import resolve from '../recruit/subcommands/resolve.ts';
 import snooze from '../recruit/subcommands/snooze.ts';
 import remove from '../recruit/subcommands/remove.ts';
-import config from '../recruit/subcommands/config.ts';
 
 // Discord lists subcommands in the order they're registered.
-const SUBCOMMANDS: RecruitSubcommand[] = [add, list, edit, resolve, snooze, remove, config];
+const SUBCOMMANDS: RecruitSubcommand[] = [add, list, edit, resolve, snooze, remove];
 const BY_NAME = new Map(SUBCOMMANDS.map((subcommand) => [subcommand.name, subcommand]));
 
 // Plain text, as a choice can't show a Discord timestamp.
