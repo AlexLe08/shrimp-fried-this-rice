@@ -73,6 +73,11 @@ the workflow, indexed in its `README.md`.
   anything that publishes it: only the deploy job does.
 - `scripts/check.sh`: everything CI's `test` job runs, one line per step,
   full logs in `.logs/`. Done means it passes.
+- `scripts/pr-size.sh [base]`: the branch's changed lines of production
+  code as decision 0037 counts them (tests, Markdown, fixtures,
+  snapshots and lockfiles left out), uncommitted and untracked files
+  included, against `origin/main` unless given a base. Run it while
+  planning a cut and before the review; past 600, the plan says why.
 - `scripts/new-worktree.sh <branch>`: the next task's worktree (see
   Workflow); `scripts/setup-worktree.sh` (`npm ci`, in the root and in
   `web/`, and the main checkout's `.env`) runs inside it.

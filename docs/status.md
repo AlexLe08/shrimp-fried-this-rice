@@ -10,13 +10,17 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   recent sessions, one PR each, in this order: attribution off,
   `scripts/pr-size.sh`, a test of the README's Project Structure, a
   `/start-task` skill)
-- Branch: `claude/chore-attribution-off` (1 of 4). Done: `attribution`
-  turned off in `.claude/settings.json`, noted in `CLAUDE.md`. Next: PR,
-  then the owner merges.
-- Done: client-side navigation in `/app` (#245) is merged.
-- Next: the other three workflow PRs; then roadmap Next up's items 1 to
-  4 (mostly the owner trying things live, F2 and Track C's C-later),
-  then attachments on reminders.
+- Branch: `claude/chore-pr-size-script` (2 of 4, PR #247). Done:
+  `scripts/pr-size.sh`, the reviewer counting with it, AGENTS.md's
+  Commands and README's Available Scripts; reviewed, fixes made; `main`
+  merged in after #246; at the owner's ask, the flaky after-Save focus
+  check in `web/test/CatalogPage.test.tsx` now waits for focus. Next: the
+  owner merges.
+- Done: #246 (Claude Code's attribution turned off) is merged.
+- Next: #248 (the Project Structure test) and #249 (`/start-task`,
+  stacked on this PR); then roadmap Next up's items 1 to 4 (mostly the
+  owner trying things live, F2 and Track C's C-later), then attachments
+  on reminders.
 - Open questions: whether the
   preview should apply `_headers`' policy (taken as yes in P4b, as
   recommended, until the owner says otherwise); which `/collectionadmin` subcommands go

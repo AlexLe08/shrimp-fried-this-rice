@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CatalogPage } from '../src/CatalogPage.tsx';
 import type { Catalog } from '../src/catalog.ts';
@@ -359,7 +359,9 @@ describe("a collection's items on its catalog (B8f)", () => {
 		fireEvent.change(screen.getByRole('textbox', { name: 'New name' }), { target: { value: 'Kirin (Gold)' } });
 		fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 		await screen.findByText('Saved “Kirin (Gold)” under Trials.');
-		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Kirin' }));
+		// The Save ends on a fetch, not a click, so React may run the effect that
+		// moves focus just after the notice is on the page: CI saw <body> here.
+		await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Kirin' })));
 	});
 
 	it('keeps an edit open when the bot refuses it, saying why', async () => {
