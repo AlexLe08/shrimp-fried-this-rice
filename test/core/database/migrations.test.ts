@@ -226,6 +226,38 @@ describe('schema migrations', () => {
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});
 
+	it('refuses to start on a database whose version is the latest but whose columns are not, naming them', async () => {
+		// As a decision 0003 reset deployed without deleting bot.db leaves it: migrations skipped, the tables kept.
+		(await openStorage()).closeDatabase();
+		const db = new Database(dbPath);
+		db.exec(`
+			ALTER TABLE news_events DROP COLUMN corrected;
+			DROP TABLE recruits;
+			ALTER TABLE guild_settings ADD COLUMN old_flag INTEGER NOT NULL;
+		`);
+		db.close();
+
+		const refused = openStorage();
+
+		await expect(refused).rejects.toThrow(/table recruits is missing/);
+		await expect(refused).rejects.toThrow(/news_events\.corrected is missing/);
+		await expect(refused).rejects.toThrow(/guild_settings\.old_flag isn't the code's/);
+	});
+
+	it('starts on a database with a table or a nullable column the code no longer has', async () => {
+		(await openStorage()).closeDatabase();
+		const db = new Database(dbPath);
+		db.exec(`
+			CREATE TABLE old_feature (id INTEGER PRIMARY KEY);
+			ALTER TABLE guild_settings ADD COLUMN old_note TEXT;
+		`);
+		db.close();
+
+		const storage = await openStorage();
+		expect(storage.isGuildMasterEnabled('g1')).toBe(true);
+		storage.closeDatabase();
+	});
+
 	// Production's database ran migration 0 when snoozing shipped (#20).
 	it('takes a database at version 1 to the latest, sending its reminders as embeds', async () => {
 		createPreMigrationDatabase();

@@ -2332,6 +2332,37 @@ Later item), not a follow-up.
   or not; the guards and the account's rate limits answer only in JSON;
   and `GET /api/servers/<id>` no longer sends `collectionSettings`.
   `formTokens.ts` stays, for the API's one-time tokens.
+- **Client-side navigation in `/app`** (2026-12-20, from decision
+  0039's options): a plain click on a link to one of `/app`'s pages
+  swaps the page in place (`web/src/navigation.ts`, written by hand, no
+  router library), so the server's navigation keeps the summary it
+  loaded and one pass down a server's pages asks the bot about 11 times
+  rather than 18; the bot's status check keeps its own 30 s pace instead
+  of running again with each page. Back and Forward follow, focus moves
+  to the new page's heading, and a new page starts at its top. Links
+  with a modifier key, a target or outside `/app` (`/login`, `/logout`)
+  are the browser's; once the bot reports another version, links load
+  the site in full so the next page is the new site's. A collection's
+  unsaved edits ask before an in-app move too (`useLeaveGuard`), as
+  `beforeunload` does for closing the tab. No change on the bot. The
+  navigation's summary (the server's name, the pages the viewer may
+  open) now lasts across a server's pages, so a change to either shows
+  at the next full load (decision 0039's trade-off); Back and Forward
+  leave scrolling to the browser, which a page still loading may lose.
+- **`__resetForTests` from `sqlite_master`** (2026-12-20, from the
+  Later list, in the client-side navigation's PR at the owner's ask): it
+  clears every table SQLite lists, leaving out SQLite's own `sqlite_`
+  tables, in one transaction, instead of a hand-kept list, so a new
+  table can't be missed and leak rows between tests (decision 0004).
+- **A startup schema check** (2026-12-20, from the Later list, in the
+  same PR at the owner's ask; decisions 0002 and 0003): once migrated,
+  `core/database.ts` builds a new in-memory database by the same steps
+  and compares `bot.db` with it, so there's no second copy of the schema
+  to keep. A missing table or column, or an extra column NOT NULL without
+  a default, makes the bot exit naming each, and the deploy's login check
+  fail, instead of the first query failing later while the bot looks
+  healthy. Types, defaults and column order aren't compared, as none
+  makes a query fail.
 
 ## Next up
 
@@ -2519,13 +2550,6 @@ them ahead of items 5 and 6.
   notice per member, one notice naming them, or none (noticed
   2026-12-06, from the owner's Why for 0023).
 
-- Client-side navigation in `/app`: moving between a server's pages
-  swaps the page in place and keeps the navigation's summary, so one
-  pass down a server's pages costs about 11 requests rather than 18 and
-  each page appears faster (decision 0039's options, 2026-12-18; it
-  waited for the dashboard-to-`/app` plan's P10, now done, as it changes
-  how every page is reached). No change on the bot.
-
 New tooling waits for a real bug or real friction (CLAUDE.md), and a
 runtime dependency is the owner's decision.
 
@@ -2559,21 +2583,12 @@ runtime dependency is the owner's decision.
   paired in a server the owner doesn't run: a reset would then delete
   other people's webhooks, keys and links. The owner's call; from
   reviewing the decisions' consequences (2026-11-23).
-- A startup schema check: after migrations, query each table once (or
-  compare its columns with the row interfaces), so a decision 0003 reset
-  deployed without deleting the database, or any drift, makes the bot
-  exit and the deploy's login check fail, instead of the first query
-  failing later while the bot looks healthy (decisions 0002 and 0003).
 - `npm run deploycommands` opens `bot.db` (the command files import
   storage, so `core/database.ts`), and the deploy runs it right after
   restarting the bot: on a deploy with a migration, both race to migrate
   and to snapshot first, and the loser fails (a duplicate column, or
   busy). Registering commands shouldn't need the database (from review
   of the VM snapshots, 2026-11-23).
-- `__resetForTests` clears every table SQLite lists (`sqlite_master`,
-  leaving out its internal `sqlite_%` tables) instead of a hand-kept
-  list, so a new table can't be missed and leak state between tests
-  (decision 0004).
 - An alert from `mcbridge` when the server has started but no line is
   recognised for a long while, so a Minecraft update that changes the
   log's format doesn't silently stop the bridge (decision 0005).

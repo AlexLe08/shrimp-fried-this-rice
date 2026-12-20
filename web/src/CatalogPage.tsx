@@ -11,6 +11,7 @@ import {
 } from './catalog.ts';
 import { CatalogCsv } from './CatalogCsv.tsx';
 import { CatalogItems } from './CatalogItems.tsx';
+import { navigate as navigateTo } from './navigation.ts';
 import { collectionPagePath } from './collections.ts';
 
 type Loaded =
@@ -19,7 +20,7 @@ type Loaded =
 type Notice = { kind: 'done'; text: string } | { kind: 'problem'; text: string };
 
 // One function for every render, as the list page's.
-const replaceLocation = (path: string) => window.location.replace(path);
+const replaceLocation = (path: string) => void navigateTo(path, { replace: true });
 
 function plural(count: number, unit: string): string {
 	return `${count} ${unit}${count === 1 ? '' : 's'}`;

@@ -38,6 +38,12 @@ a {
 	outline-offset: 2px;
 }
 
+/* Where focus is put after a page opens in place (App.tsx): something to read from, not a control. */
+main[tabindex='-1']:focus-visible,
+h1[tabindex='-1']:focus-visible {
+	outline: none;
+}
+
 /* Controls. */
 button,
 input,

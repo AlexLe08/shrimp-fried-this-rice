@@ -1,8 +1,9 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.tsx';
 import { FakeEventSource } from './fakeEventSource.ts';
 import { CHECK_EVERY_MS } from '../src/useBotStatus.ts';
+import { __resetNavigationForTests, navigate } from '../src/navigation.ts';
 
 type Answer = { version: string | null } | 'down';
 
@@ -42,6 +43,7 @@ describe('the shell page', () => {
 		cleanup();
 		vi.useRealTimers();
 		vi.unstubAllGlobals();
+		__resetNavigationForTests();
 	});
 
 	it('says the bot is reachable when /health answers', async () => {
@@ -77,6 +79,30 @@ describe('the shell page', () => {
 		await nextCheck();
 
 		expect(screen.getByText(/The dashboard was updated/)).toBeTruthy();
+	});
+
+	it('loads the next page in full once the bot reports another version, so it comes from the new site', async () => {
+		vi.stubGlobal('scrollTo', vi.fn());
+		window.history.replaceState(null, '', '/app/nowhere');
+		render(<App fetchFn={healthAnswers({ version: 'v1' }, { version: 'v2' })} path="/app/nowhere" />);
+		await act(() => vi.advanceTimersByTimeAsync(0));
+		const inPlace = () => {
+			let prevented = false;
+			// Run after the app's own listener, and keep jsdom from trying to load the page.
+			const look = (event: Event) => {
+				prevented = event.defaultPrevented;
+				event.preventDefault();
+			};
+			window.addEventListener('click', look);
+			fireEvent.click(screen.getByRole('link', { name: 'Go to the dashboard' }));
+			window.removeEventListener('click', look);
+			return prevented;
+		};
+
+		expect(inPlace()).toBe(true);
+		await nextCheck();
+		expect(screen.getByText(/The dashboard was updated/)).toBeTruthy();
+		expect(inPlace()).toBe(false);
 	});
 
 	it('does not ask for a reload while the version stays the same, or is unknown', async () => {
@@ -421,5 +447,132 @@ describe('the shell page', () => {
 		await nextCheck();
 
 		expect(healthChecks(fetchFn)).toBe(1);
+	});
+});
+
+describe('moving between pages in place', () => {
+	const GUILD = '123456789012345678';
+	const OTHER = '223456789012345678';
+	const ALL_PAGES = {
+		settings: true,
+		automations: true,
+		reminders: true,
+		minecraft: true,
+		minecraftAccounts: true,
+		ffxiv: true,
+		collections: true,
+	};
+
+	// The bot as for an admin of two servers, signed out of the server list; each page's own data is refused, which the page says.
+	function bot() {
+		return vi.fn((url: string) => {
+			if (url === '/health') return Promise.resolve(new Response('ok', { headers: { 'Bot-Version': 'v1' } }));
+			if (url === `/api/servers/${GUILD}`) {
+				return Promise.resolve(new Response(JSON.stringify({ name: 'Shrimp Hall', pages: ALL_PAGES })));
+			}
+			if (url === `/api/servers/${OTHER}`) {
+				return Promise.resolve(new Response(JSON.stringify({ name: 'Rice Bowl', pages: ALL_PAGES })));
+			}
+			if (url === '/api/servers') {
+				return Promise.resolve(new Response(JSON.stringify({ error: 'signed-out' }), { status: 401 }));
+			}
+			return Promise.resolve(new Response(JSON.stringify({ error: 'not-found' }), { status: 404 }));
+		}) as unknown as typeof fetch;
+	}
+
+	const asked = (fetchFn: typeof fetch, path: string) =>
+		vi.mocked(fetchFn).mock.calls.filter(([url]) => url === path).length;
+
+	beforeEach(() => {
+		window.history.replaceState(null, '', `/app/servers/${GUILD}/reminders`);
+		vi.stubGlobal('scrollTo', vi.fn());
+	});
+
+	afterEach(() => {
+		cleanup();
+		__resetNavigationForTests();
+		vi.unstubAllGlobals();
+	});
+
+	it("opens a server's page from its navigation in place, asking the bot for the navigation once", async () => {
+		const fetchFn = bot();
+		render(<App fetchFn={fetchFn} />);
+		const nav = await screen.findByRole('navigation', { name: 'Shrimp Hall' });
+
+		fireEvent.click(within(nav).getByRole('link', { name: 'Minecraft servers' }));
+
+		expect(window.location.pathname).toBe(`/app/servers/${GUILD}/minecraft`);
+		const heading = screen.getByRole('heading', { level: 1 });
+		expect(heading.textContent).toBe('Minecraft servers');
+		// Where a screen reader or the keyboard carries on from, as after a load.
+		expect(document.activeElement).toBe(heading);
+		expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('Minecraft servers');
+		await vi.waitFor(() => expect(asked(fetchFn, `/api/servers/${GUILD}/minecraft`)).toBe(1));
+
+		fireEvent.click(within(nav).getByRole('link', { name: 'Settings' }));
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Server settings');
+
+		expect(asked(fetchFn, `/api/servers/${GUILD}`)).toBe(1);
+		// The bot's status keeps its own pace rather than being asked again with each page.
+		expect(asked(fetchFn, '/health')).toBe(1);
+	});
+
+	it('goes back with the browser to the page before', async () => {
+		render(<App fetchFn={bot()} />);
+		const nav = await screen.findByRole('navigation', { name: 'Shrimp Hall' });
+		fireEvent.click(within(nav).getByRole('link', { name: 'FFXIV' }));
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('FFXIV');
+
+		act(() => window.history.back());
+
+		await vi.waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Reminders'));
+		expect(window.location.pathname).toBe(`/app/servers/${GUILD}/reminders`);
+	});
+
+	it("loads another server's navigation afresh, showing nothing of the last one's meanwhile", async () => {
+		const fetchFn = bot();
+		render(<App fetchFn={fetchFn} />);
+		await screen.findByRole('navigation', { name: 'Shrimp Hall' });
+
+		act(() => {
+			navigate(`/app/servers/${OTHER}/reminders`);
+		});
+
+		expect(screen.queryByRole('navigation', { name: 'Shrimp Hall' })).toBeNull();
+		await screen.findByRole('navigation', { name: 'Rice Bowl' });
+		expect(asked(fetchFn, `/api/servers/${OTHER}`)).toBe(1);
+	});
+
+	it('starts a page afresh when only its collection changes', async () => {
+		vi.stubGlobal('EventSource', FakeEventSource);
+		FakeEventSource.opened = [];
+		window.history.replaceState(null, '', `/app/servers/${GUILD}/collections/7`);
+		render(<App fetchFn={bot()} />);
+		const first = FakeEventSource.opened.at(-1)!;
+
+		act(() => {
+			navigate(`/app/servers/${GUILD}/collections/8`);
+		});
+
+		expect(first.readyState).toBe(FakeEventSource.CLOSED);
+		expect(FakeEventSource.opened.at(-1)!.url).toBe(`/api/servers/${GUILD}/collections/8/events`);
+	});
+
+	it("leaves links outside /app to the browser: logging in is the bot's", async () => {
+		window.history.replaceState(null, '', '/app/');
+		render(<App fetchFn={bot()} />);
+		const login = await screen.findByRole('link', { name: 'Log in with Discord' });
+		let opened = true;
+		// Run after the app's own listener, and keep jsdom from trying to load the page.
+		const look = (event: Event) => {
+			opened = event.defaultPrevented;
+			event.preventDefault();
+		};
+		window.addEventListener('click', look);
+
+		fireEvent.click(login);
+		window.removeEventListener('click', look);
+
+		expect(opened).toBe(false);
 	});
 });

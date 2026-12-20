@@ -6,6 +6,7 @@ import { MAX_PINS, pinsKey } from '../src/columns.ts';
 import { SUMMARY_ROWS } from '../src/MemberSummary.tsx';
 import { BATCH_AFTER_MS } from '../src/ticks.ts';
 import { FakeEventSource } from './fakeEventSource.ts';
+import { LEAVE_QUESTION, navigate } from '../src/navigation.ts';
 
 const GUILD = '123456789012345678';
 
@@ -120,6 +121,7 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	vi.useRealTimers();
+	vi.unstubAllGlobals();
 });
 
 describe('a collection page', () => {
@@ -732,5 +734,41 @@ describe('a moderator', () => {
 		// Ticked back: nothing would be lost.
 		fireEvent.click(theirs('Kirin'));
 		expect(leave()).toBe(false);
+	});
+
+	it("asks before another of /app's pages opens in place over changes not saved", () => {
+		const confirm = vi.fn(() => false);
+		vi.stubGlobal('confirm', confirm);
+		vi.stubGlobal('scrollTo', vi.fn());
+		window.history.replaceState(null, '', `/app/servers/${GUILD}/collections/7`);
+		renderPage();
+		send(moderatorPage());
+		fireEvent.click(screen.getAllByRole('button', { name: "Edit Alex's entries" })[0]!);
+		fireEvent.click(theirs('Kirin'));
+
+		expect(navigate(`/app/servers/${GUILD}/settings`)).toBe(false);
+		expect(confirm).toHaveBeenCalledWith(LEAVE_QUESTION);
+		expect(window.location.pathname).toBe(`/app/servers/${GUILD}/collections/7`);
+
+		// Ticked back: nothing to ask about.
+		fireEvent.click(theirs('Kirin'));
+		confirm.mockClear();
+		expect(navigate(`/app/servers/${GUILD}/settings`)).toBe(true);
+		expect(confirm).not.toHaveBeenCalled();
+	});
+
+	it('closes its stream when another page takes its place', () => {
+		const { unmount } = render(
+			<CollectionPage
+				guildId={GUILD}
+				collectionId={8}
+				fetchFn={vi.fn() as unknown as typeof fetch}
+				EventSourceImpl={FakeEventSource as unknown as typeof EventSource}
+			/>,
+		);
+		const opened = stream();
+		unmount();
+
+		expect(opened.readyState).toBe(FakeEventSource.CLOSED);
 	});
 });

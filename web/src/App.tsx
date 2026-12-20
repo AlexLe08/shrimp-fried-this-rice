@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { BridgeSettingsPage } from './BridgeSettingsPage.tsx';
 import { CatalogPage } from './CatalogPage.tsx';
 import { CollectionPage } from './CollectionPage.tsx';
@@ -13,6 +14,7 @@ import { RemoveBridgePage } from './RemoveBridgePage.tsx';
 import { RemindersPage } from './RemindersPage.tsx';
 import { ServerSettingsPage } from './ServerSettingsPage.tsx';
 import { HomePage } from './HomePage.tsx';
+import { setFullLoads, useInAppLinks, useLocationPath } from './navigation.ts';
 import { HOME_PATH, routeOf, type Route } from './routes.ts';
 import { ServerNav } from './ServerNav.tsx';
 import { Button, ConnectionStatus, PageHeader } from './ui.tsx';
@@ -140,19 +142,43 @@ function serverPageOf(route: Route): { guildId: string; current: keyof ServerPag
 	}
 }
 
-export function App({ fetchFn, path = window.location.pathname }: { fetchFn?: typeof fetch; path?: string }) {
+/** The site's one page: `path` is for tests; otherwise the browser's, followed as links open pages in place. */
+export function App({ fetchFn, path: givenPath }: { fetchFn?: typeof fetch; path?: string }) {
 	const status = useBotStatus(fetchFn);
+	const locationPath = useLocationPath();
+	const path = givenPath ?? locationPath;
 	const route = routeOf(path);
 	const server = serverPageOf(route);
-	const page = <Page route={route} fetchFn={fetchFn} />;
+	const mainRef = useRef<HTMLElement>(null);
+	const shownPath = useRef(path);
+	useInAppLinks();
+
+	// A page older than the bot it talks to: the next link loads the new site rather than keep this one.
+	useEffect(() => setFullLoads(status === 'updated'), [status]);
+
+	// After a page swaps in place, nothing tells a screen reader or the keyboard's focus that it did, as a load would.
+	useEffect(() => {
+		if (shownPath.current === path) return;
+		shownPath.current = path;
+		const main = mainRef.current;
+		const target = main?.querySelector('h1') ?? main;
+		if (!target) return;
+		if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+		target.focus({ preventScroll: true });
+	}, [path]);
+
+	// Keyed by path: each page starts afresh, as on a load, even between two of one kind (one collection, then another).
+	const page = <Page key={path} route={route} fetchFn={fetchFn} />;
 
 	// The grid needs the width; prose pages keep a readable measure, with room beside them for the navigation.
 	const className = [route.page === 'collection' ? 'wide' : '', server ? 'has-nav' : ''].filter(Boolean).join(' ');
 	return (
-		<main className={className || undefined}>
+		<main ref={mainRef} className={className || undefined}>
 			{server ? (
 				<div className="with-nav">
+					{/* Kept between the server's pages, with the summary it loaded; keyed so another server's starts empty. */}
 					<ServerNav
+						key={server.guildId}
 						guildId={server.guildId}
 						current={server.current}
 						within={server.within ?? false}

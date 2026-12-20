@@ -29,6 +29,7 @@ import { problemText } from './problemText.ts';
 import { TickQueue, type TickNotice } from './ticks.ts';
 import { Button, ButtonRow, ConnectionStatus, FormOutcome, Hint, Notice, PageHeader, PageSection } from './ui.tsx';
 import { HOME_PATH } from './routes.ts';
+import { useLeaveGuard } from './navigation.ts';
 
 /**
  * A moderator's edit of one member's entries (decision 0024): the changes
@@ -184,6 +185,8 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 
 	// Closing the page or going elsewhere would lose them (decision 0024).
 	const unsaved = edit !== null && !edit.saved && (editView?.pendingRows.size ?? 0) > 0;
+	// Another of /app's pages opens in place, with no unload to ask on.
+	useLeaveGuard(unsaved);
 	useEffect(() => {
 		if (!unsaved) return;
 		const warn = (event: BeforeUnloadEvent) => event.preventDefault();
