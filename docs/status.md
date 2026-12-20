@@ -14,7 +14,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `claude/chore-pr-size-script` (#247), as the skill runs
   `scripts/pr-size.sh`. Done: `.claude/skills/start-task/SKILL.md`,
   noted in `CLAUDE.md`, and the series' roadmap Done entry; reviewed,
-  fixes made; #247's branch merged in after #246. Next: the owner merges,
+  fixes made; #247's branch merged in after #246, and again for its
+  catalog test fix. Next: the owner merges,
   after #247.
 - Done: #246 (Claude Code's attribution turned off) is merged.
 - Next: once #247, #248 and this PR merge, roadmap Next up's items 1 to
