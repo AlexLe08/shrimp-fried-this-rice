@@ -44,7 +44,8 @@ made, as the threat model below has it.
 **Assets:** the `news_events` rows, whose `dismissed` flag decides
 whether a maintenance event is ever made again (C3) and feeds the
 FFXIV page's count of `auto` events members removed, the evidence for
-keeping `auto` on (C5b); members' RSVPs to any event in their server;
+keeping `auto` on (C5b); members' own events (names, descriptions,
+creators) and their RSVPs, for every server the bot is in;
 the bot's memory (one process for the bot, the dashboard and the
 scheduler).
 
@@ -58,7 +59,8 @@ scheduler).
   delete it before this intent too; the intent only makes the bot
   notice at once.
 - Members who create, edit or RSVP to their own events: the bot now
-  receives all of it, and keeps none.
+  receives all of it and stores or logs none (discord.js caches the
+  events themselves in memory).
 
 Standard tools carry it all: Discord's gateway and its permission
 checks on who may delete an event, discord.js's intent, partial and
@@ -70,22 +72,25 @@ one handler and one query: `dismissDeletedNewsEvent(guildId, eventId, now)`.
 | A forged or replayed deletion | Gateway events arrive only over discord.js's authenticated, TLS connection; nothing else calls the handler | None beyond trusting Discord, as every intent does |
 | A deletion in one server marks another server's row | The `UPDATE` matches `guild_id` and `event_id` together; the handler passes the event's own `guildId` | None found |
 | Someone else's event marked as the bot's | Only rows in `news_events` match, which the bot writes when it makes an event; any other event changes nothing, and the page isn't told (`told(…, changed)` only when a row changed) | None found |
-| A member skews `auto`'s removal count by deleting its events | Deleting the bot's event needs Discord's own permission (Manage Events); a deletion after the event's end isn't counted (`ends_at > now`) | The count can't tell a mistaken event removed from one removed to make `auto` look bad, and doesn't say who deleted it (the audit log isn't read). A moderator could make `auto` look worse than it is |
-| A maintenance event suppressed for good | Only a deletion before the event's end marks it dismissed | One who deletes a maintenance event stops the bot remaking it, as pressing Remove event already did |
+| A member skews `auto`'s removal count by deleting its events | Deleting the bot's event needs Discord's own permission (Manage Events); a deletion after the event's end isn't counted (`ends_at > now`) | The count can't tell a mistaken event removed from one removed to make `auto` look bad, and doesn't say who deleted it (the audit log isn't read). Anyone with Manage Events (or Administrator) could make `auto` look worse than it is |
+| A maintenance event suppressed for good | Only a deletion before the event's end marks it dismissed | One who deletes a maintenance event stops the bot remaking it, as a follow-up finding it deleted already did (`maintenanceEvents.ts`); the intent only makes it immediate |
 | Members' RSVPs collected | No handler for RSVP adds or removes (only `guildScheduledEventDelete` under `src/*/events/`); nothing stores or logs them | discord.js receives them in memory; a future handler would need its own record, as RSVPs say who plans to attend what |
 | A flood of event creates, updates or deletes | Discord caps a server at 100 scheduled or active events and rate-limits members; each deletion runs one `UPDATE` matched on server and event, and nothing else | Every server's event traffic reaches the one process; not measured |
-| Buttons misled by a stale cache | The cache is rebuilt from each server's state on connect, and kept current by the gateway since | An event deleted during a resume gap that Discord didn't replay: not seen; the buttons would fall back to Discord's "unknown event" on their next call |
+| Buttons misled by a stale cache | The cache is rebuilt from each server's state on connect, and kept current by the gateway since | An event deleted during a resume gap that Discord didn't replay (not seen; replay not checked): Fix times and Remove event still find out when Discord refuses their change, but Create event, whose check answers from the cache (`eventButton.ts`), would say the post already has an event and show a dead link until the bot restarts, and the event would never count as removed |
 
 ## Consequences
 
-- Nothing in the code changes: the threat model above found no gap
-  that needs a fix, only residual risks to watch.
+- Nothing in the code changes here. The one gap the table finds, Create
+  event trusting a cache that missed a deletion, is narrow (a missed
+  gateway event) and left as a follow-up for the owner to pick or drop.
 - The `auto` removal count is evidence from anyone with Manage Events,
   not from members at large: it can't separate a mistaken event from a
   deliberate removal, and it is one input to keeping `auto` on, not
   proof.
 - Deletions while the bot is down (each deploy's restart) are missed by
-  the gateway and found later, as 0033 says; the count lags by those.
+  the gateway and found only when a button or a follow-up next touches
+  them, which may be never (0033's Context): the count can miss those,
+  not just lag.
 - The bot keeps every server's scheduled events in memory: at most 100 a
   server, small objects, so it scales with the number of servers, in one
   process.
