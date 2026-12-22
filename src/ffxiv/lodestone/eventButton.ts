@@ -87,16 +87,23 @@ function mayManageEvents(interaction: ButtonInteraction | ModalSubmitInteraction
 
 const eventLink = (guildId: string, eventId: string) => `https://discord.com/events/${guildId}/${eventId}`;
 
+// The button must open its form within Discord's 3 s, so it waits this long
+// for Discord's answer about the post's event, then gives the link.
+const EVENT_CHECK_WAIT_MS = 1500;
+
 /**
  * Why the button can't open the form for this post, or the post: the
  * presser's permission, the post forgotten (past the bot's 90 days), or an
  * event already made from it. One deleted in Discord since is forgotten, so
  * the post can have another (its button may still be there, if taking it
- * off failed).
+ * off failed). Discord is asked, not discord.js's cache: a deletion the
+ * gateway missed would leave the cache answering with a dead link until a
+ * restart (decision 0040). `waitMs` bounds that ask for the button.
  */
 async function refusal(
 	interaction: ButtonInteraction | ModalSubmitInteraction,
 	messageId: string,
+	waitMs?: number,
 ): Promise<string | DeliveredPost> {
 	if (!interaction.inGuild()) return 'Events are made in a server.';
 	if (!mayMakeEvents(interaction)) return 'You need Create Events in this server to make an event from a post.';
@@ -109,20 +116,38 @@ async function refusal(
 		autoEventFor(interaction.guildId, post.locale, post.news_id);
 	if (!made) return post;
 	const guildId = interaction.guildId;
-	try {
-		await interaction.guild?.scheduledEvents.fetch(made.event_id);
-	} catch (error) {
-		if (isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.UnknownGuildScheduledEvent) {
-			dismissNewsEvent(guildId, made.event_id);
-			return post;
-		}
-		// Discord didn't say it's gone: the link is the safer answer than a second event.
+	const asked = (
+		interaction.guild?.scheduledEvents.fetch({ guildScheduledEvent: made.event_id, force: true }) ?? Promise.resolve()
+	).then(
+		() => 'there' as const,
+		(error: unknown) =>
+			isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.UnknownGuildScheduledEvent
+				? ('gone' as const)
+				: ('unknown' as const),
+	);
+	let timer: NodeJS.Timeout | undefined;
+	const waited =
+		waitMs === undefined
+			? asked
+			: Promise.race([
+					asked,
+					new Promise<'unknown'>((resolve) => {
+						timer = setTimeout(() => resolve('unknown'), waitMs);
+						timer.unref();
+					}),
+				]);
+	const answer = await waited;
+	clearTimeout(timer);
+	if (answer === 'gone') {
+		dismissNewsEvent(guildId, made.event_id);
+		return post;
 	}
+	// There, or Discord didn't say it's gone in time: the link is the safer answer than a second event.
 	return `This post already has an event: ${eventLink(guildId, made.event_id)}`;
 }
 
 export async function onCreateEventButton(interaction: ButtonInteraction): Promise<void> {
-	const post = await refusal(interaction, interaction.message.id);
+	const post = await refusal(interaction, interaction.message.id, EVENT_CHECK_WAIT_MS);
 	if (typeof post === 'string') {
 		await interaction.reply({ content: post, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 		return;

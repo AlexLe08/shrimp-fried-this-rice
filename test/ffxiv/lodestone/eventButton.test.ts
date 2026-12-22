@@ -189,6 +189,72 @@ describe('the Create event button', () => {
 		expect(again.showModal).toHaveBeenCalledOnce();
 		expect(db.prepare('SELECT dismissed FROM news_events').get()).toEqual({ dismissed: 1 });
 	});
+
+	describe("asking Discord, not discord.js's cache (decision 0040)", () => {
+		beforeEach(() => {
+			vi.useFakeTimers({ now: NOW, toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+			recordNewsEvent({
+				guild_id: 'g1',
+				event_id: 'e1',
+				locale: 'na',
+				news_id: 't1',
+				title_stem: 's',
+				starts_at: NOW + 1,
+				ends_at: NOW + 2,
+				created_at: NOW,
+				origin: 'manual',
+			});
+		});
+
+		it('forces the fetch past the cache, which may still hold an event deleted in Discord', async () => {
+			const click = button();
+
+			await onCreateEventButton(click as unknown as ButtonInteraction);
+
+			expect(click.guild.scheduledEvents.fetch).toHaveBeenCalledWith({ guildScheduledEvent: 'e1', force: true });
+		});
+
+		it('gives the link when Discord takes over 1.5 s, so the press is still answered within 3 s', async () => {
+			const click = button();
+			click.guild.scheduledEvents.fetch.mockReturnValue(new Promise(() => {}));
+
+			const pressed = onCreateEventButton(click as unknown as ButtonInteraction);
+			await vi.advanceTimersByTimeAsync(1499);
+			expect(click.reply).not.toHaveBeenCalled();
+			await vi.advanceTimersByTimeAsync(1);
+			await pressed;
+
+			expect(click.showModal).not.toHaveBeenCalled();
+			expect(repliedWith(click)).toBe('This post already has an event: https://discord.com/events/g1/e1');
+			expect(db.prepare('SELECT dismissed FROM news_events').get()).toEqual({ dismissed: 0 });
+		});
+
+		it('gives the link, not a second form, when Discord fails for another reason', async () => {
+			const click = button();
+			click.guild.scheduledEvents.fetch.mockRejectedValue(discordError(RESTJSONErrorCodes.MissingAccess, 403));
+
+			await onCreateEventButton(click as unknown as ButtonInteraction);
+
+			expect(click.showModal).not.toHaveBeenCalled();
+			expect(repliedWith(click)).toMatch(/already has an event/);
+		});
+
+		it("waits past 1.5 s on the form, which is deferred, and makes the event once Discord says the old one's gone", async () => {
+			const submitted = form(filled);
+			submitted.guild.scheduledEvents.fetch.mockReturnValue(
+				new Promise((_, reject) =>
+					setTimeout(() => reject(discordError(RESTJSONErrorCodes.UnknownGuildScheduledEvent, 404)), 2000),
+				),
+			);
+
+			const sent = onCreateEventModal(submitted as unknown as ModalSubmitInteraction);
+			await vi.advanceTimersByTimeAsync(2000);
+			await sent;
+
+			expect(submitted.guild.scheduledEvents.create).toHaveBeenCalledOnce();
+			expect(db.prepare("SELECT dismissed FROM news_events WHERE event_id = 'e1'").get()).toEqual({ dismissed: 1 });
+		});
+	});
 });
 
 describe('the Create event form', () => {
