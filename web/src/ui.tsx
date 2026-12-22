@@ -1,4 +1,4 @@
-import type { ComponentPropsWithRef, HTMLAttributes, ReactNode, Ref } from 'react';
+import { useState, type ComponentPropsWithRef, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 
 /**
  * The shared pieces every `/app` page is built from (the plan's P1), styled
@@ -102,20 +102,51 @@ export function PageHeader({ title, children }: { title: ReactNode; children?: R
 	);
 }
 
-/** A part of a page under its own heading, which names it for screen readers. */
+/**
+ * A part of a page under its own heading, which names it for screen readers.
+ * `collapsible` makes the heading a button that hides and shows the rest,
+ * open at first. A button inside the heading, not `<details>`: a heading in
+ * a `<summary>` stops being one for some screen readers, and this keeps the
+ * page's headings to move between. What it hides stays mounted, so a live
+ * section keeps its stream and a form keeps what was typed.
+ */
 export function PageSection({
 	headingId,
 	title,
+	collapsible = false,
 	children,
 }: {
 	headingId: string;
 	title: ReactNode;
+	collapsible?: boolean;
 	children: ReactNode;
 }) {
+	const [open, setOpen] = useState(true);
+	if (!collapsible) {
+		return (
+			<section aria-labelledby={headingId} className="section">
+				<h2 id={headingId}>{title}</h2>
+				{children}
+			</section>
+		);
+	}
+	const bodyId = `${headingId}-body`;
 	return (
 		<section aria-labelledby={headingId} className="section">
-			<h2 id={headingId}>{title}</h2>
-			{children}
+			<h2 id={headingId} className="section-heading">
+				<button
+					type="button"
+					className="section-toggle"
+					aria-expanded={open}
+					aria-controls={bodyId}
+					onClick={() => setOpen(!open)}
+				>
+					{title}
+				</button>
+			</h2>
+			<div id={bodyId} hidden={!open}>
+				{children}
+			</div>
 		</section>
 	);
 }

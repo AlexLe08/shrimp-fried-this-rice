@@ -154,7 +154,7 @@ export function FollowUpsSection({ guildId, fetchFn }: { guildId: string; fetchF
 	};
 
 	return (
-		<PageSection headingId="follow-ups-heading" title="Trial member follow-ups">
+		<PageSection collapsible headingId="follow-ups-heading" title="Trial member follow-ups">
 			<p>
 				Where <code>/recruit</code> posts when a trial member's follow-up is due, and who it pings.
 			</p>
