@@ -2371,6 +2371,16 @@ Later item), not a follow-up.
   README's Project Structure names every file in `src/`, `test/` and
   `web/src/` (it found ten missing); and a `/start-task` skill putting
   AGENTS.md's steps for a task in order.
+- **Decision 0040, the threat model of the Guild Scheduled Events
+  intent** (2026-12-22, #251, from the weekly status report): a companion
+  to 0033, which had none.
+- **Create event asks Discord, not the cache** (2026-12-22, the fix 0040
+  picked): since 0033, the button's check that a post's event still
+  exists read discord.js's cache, so a deletion the gateway missed would
+  leave a dead link, and the event never counted as removed, until a
+  restart. It now forces the fetch: the button waits up to 1.5 s, inside
+  Discord's 3 s, then gives the link as before; the form, deferred,
+  waits for Discord's answer. Not seen live.
 - **`/recruit config` removed** (2026-12-20, F2 of
   [`plans/ffxiv-page.md`](plans/ffxiv-page.md), decision 0030). Trial
   member follow-ups are set up and resumed on the dashboard's FFXIV page
