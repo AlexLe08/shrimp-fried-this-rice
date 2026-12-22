@@ -6,15 +6,17 @@ The agent that just worked replaces the fields below in every commit
 the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-22 by claude
-- Issue: none (the owner asked for the FFXIV page to list the trial
-  members and do what `/recruit`'s subcommands do; planned as F3 in
-  `docs/plans/ffxiv-page.md`)
-- Branch: `claude/feat-trial-members-list`, F3a. Done: the list's
-  routes and stream, storage telling `recruitsTopic`, the section in
-  `/app`, tests, README and the roadmap's Done entry; reviewed, its two
-  nits fixed. Next: the owner merges.
-- Done: #253 (`/recruit config` removed), #252 and #251 are merged.
-- Next: F3b (adding a trial member from the page), then F3c (a row's
+- Issue: none (the owner asked for the FFXIV page's sections to collapse
+  by their headings, and the other pages' later, in a session of their own)
+- Branch: `claude/feat-collapsible-ffxiv-sections`, stacked on
+  `claude/feat-trial-members-list` (#254, F3a), as the page's sections
+  include its Trial members. Done: `PageSection`'s `collapsible`, the
+  FFXIV page's three sections using it, tests, README, the roadmap's
+  Done entry and a Later item for the other pages. Next: the review, then
+  the PR (based on #254's branch).
+- Done: #254 (F3a, the trial members list) is open, CI green; #253 (`/recruit config` removed), #252 and #251 are merged.
+- Next: the other pages' collapsible sections (roadmap Later, a
+  session of its own); F3b (adding a trial member from the page), then F3c (a row's
   edit, snooze, resolve and remove); then roadmap Next up's items 1 to
   4 (mostly the owner trying things live, and Track C's C-later).
 - Open questions: whether the

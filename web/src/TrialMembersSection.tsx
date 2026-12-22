@@ -40,7 +40,7 @@ export function TrialMembersSection({
 	// What's shown stays up while the stream reconnects; a final state replaces it.
 	const final = status === 'signed-out' || status === 'not-found';
 	return (
-		<PageSection headingId="trial-members-heading" title="Trial members">
+		<PageSection collapsible headingId="trial-members-heading" title="Trial members">
 			<p aria-live="polite">{LIVE_TEXT[status] ?? ''}</p>
 			{list && !final && <List list={list} />}
 		</PageSection>

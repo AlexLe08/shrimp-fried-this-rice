@@ -255,7 +255,7 @@ export function LodestoneSection({
 	if (status === 'not-found') return null;
 	if (!section) {
 		return status === 'signed-out' ? (
-			<PageSection headingId="lodestone-heading" title="Lodestone news">
+			<PageSection collapsible headingId="lodestone-heading" title="Lodestone news">
 				<p>{LIVE_TEXT['signed-out']}</p>
 			</PageSection>
 		) : null;
@@ -388,7 +388,7 @@ export function LodestoneSection({
 	);
 
 	return (
-		<PageSection headingId="lodestone-heading" title="Lodestone news">
+		<PageSection collapsible headingId="lodestone-heading" title="Lodestone news">
 			<p>
 				New posts from the Lodestone, Final Fantasy XIV's official news site, sent to the channels chosen here. The bot
 				reads them from Lodestone News every 10 minutes and sends only posts that appear after a category is turned on.
