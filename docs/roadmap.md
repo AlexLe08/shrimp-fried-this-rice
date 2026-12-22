@@ -2594,7 +2594,10 @@ them ahead of items 5 and 6.
   servers list, pairing, a collection's items, new collection), and
   pages with a section per item (each reminder, each Minecraft server),
   where collapsing is a different feature. Decide with the owner whether
-  the open or closed state is remembered (`localStorage`, per section).
+  the open or closed state is remembered (`localStorage`, per section):
+  once a section can start closed, a live change inside it (a Lodestone
+  category paused, a follow-up posted) needs a sign on its heading, as
+  its `aria-live` text isn't announced while hidden (from review).
 
 - **Some of `/collectionadmin` dashboard-only** (the owner, 2026-12-12),
   as 0030 does for `/recruit config`: which subcommands move to the
