@@ -307,7 +307,7 @@ the workflow, indexed in its `README.md`.
 - Label each PR as it's opened (`gh pr create --label`), for sorting
   them later (the owner, 2026-12-22): its type from the title's
   (`feat` is `enhancement`, `fix` is `bug`, `docs` is `documentation`,
-  `deps` is `dependencies`); `documentation` too when it also changes
+  `deps` is `dependencies`, `ci` is `ci`); `documentation` too when it also changes
   these instructions, a decision record or a plan beyond its own Done
   entry; `accessibility` when it changes how a page works with a
   keyboard or a screen reader. The other types take none. `deep-read`
