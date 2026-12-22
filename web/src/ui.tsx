@@ -133,7 +133,7 @@ export function PageSection({
 	const bodyId = `${headingId}-body`;
 	return (
 		<section aria-labelledby={headingId} className="section">
-			<h2 id={headingId} className="section-heading">
+			<h2 id={headingId}>
 				<button
 					type="button"
 					className="section-toggle"
@@ -141,6 +141,10 @@ export function PageSection({
 					aria-controls={bodyId}
 					onClick={() => setOpen(!open)}
 				>
+					{/* An element, not CSS content, so screen readers don't read the arrow into the heading's name. */}
+					<span aria-hidden="true" className="section-toggle-icon">
+						▸
+					</span>
 					{title}
 				</button>
 			</h2>

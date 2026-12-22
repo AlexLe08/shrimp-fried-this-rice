@@ -12,8 +12,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `claude/feat-trial-members-list` (#254, F3a), as the page's sections
   include its Trial members. Done: `PageSection`'s `collapsible`, the
   FFXIV page's three sections using it, tests, README, the roadmap's
-  Done entry and a Later item for the other pages. Next: the review, then
-  the PR (based on #254's branch).
+  Done entry and a Later item for the other pages; reviewed, its
+  findings fixed. Next: the owner merges #254, then this.
 - Done: #254 (F3a, the trial members list) is open, CI green; #253 (`/recruit config` removed), #252 and #251 are merged.
 - Next: the other pages' collapsible sections (roadmap Later, a
   session of its own); F3b (adding a trial member from the page), then F3c (a row's
