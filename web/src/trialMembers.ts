@@ -32,7 +32,9 @@ export function trialMembersUrl(guildId: string): string {
 
 /** Where a member's follow-up stands, worded from the bot's clock as `/recruit list` words it. */
 export function followUpText(member: TrialMember, now: number): string {
-	if (member.followedUp) return `Posted ${dateText(member.dueAt)}, waiting for an outcome`;
+	// Since it came due, as /recruit list says: a paused server or a restart may
+	// have posted it later, so it isn't called the day it was posted.
+	if (member.followedUp) return `Followed up, waiting since ${dateText(member.dueAt)}`;
 	if (member.dueAt <= now) return `Overdue since ${dateText(member.dueAt)}`;
 	const ahead = fromNowText(member.dueAt, now);
 	return ahead.charAt(0).toUpperCase() + ahead.slice(1);

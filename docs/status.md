@@ -11,8 +11,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `docs/plans/ffxiv-page.md`)
 - Branch: `claude/feat-trial-members-list`, F3a. Done: the list's
   routes and stream, storage telling `recruitsTopic`, the section in
-  `/app`, tests, README and the roadmap's Done entry. Next: the review,
-  then the PR.
+  `/app`, tests, README and the roadmap's Done entry; reviewed, its two
+  nits fixed. Next: the owner merges.
 - Done: #253 (`/recruit config` removed), #252 and #251 are merged.
 - Next: F3b (adding a trial member from the page), then F3c (a row's
   edit, snooze, resolve and remove); then roadmap Next up's items 1 to

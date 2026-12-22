@@ -2,7 +2,7 @@ import { ChannelType, PermissionFlagsBits, RESTJSONErrorCodes, type MessageCreat
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/dashboard/app.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
-import { startSession } from '../../src/dashboard/sessions.ts';
+import { endSession, startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests, db } from '../../src/core/database.ts';
 import { LiveStreams, RECHECK_MS, SEND_DELAY_MS } from '../../src/dashboard/liveStreams.ts';
 import { ACCESS_CACHE_MS } from '../../src/dashboard/access.ts';
@@ -404,6 +404,19 @@ describe('trial members, /api/servers/:guildId/ffxiv/trial-members', () => {
 			await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
 			expect(await nextNames(events)).toEqual(['Alex']);
 			await events.cancel();
+		});
+
+		it('ends once the viewer has signed out', async () => {
+			const headers = signedIn('u-mod');
+			const events = eventsOf(await trialMembersApp().request(`${trialMembersPath}/events`, { headers }));
+			expect(await nextNames(events)).toEqual([]);
+
+			endSession(headers.Cookie.replace('__Host-session=', ''));
+			await vi.advanceTimersByTimeAsync(RECHECK_MS);
+
+			let event = await events.next();
+			while (event !== 'closed' && event.event === 'comment') event = await events.next();
+			expect(event).toEqual({ event: 'end', data: JSON.stringify({ reason: 'signed-out' }) });
 		});
 
 		it('ends once the viewer is no longer a moderator', async () => {

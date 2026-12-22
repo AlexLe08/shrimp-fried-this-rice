@@ -65,7 +65,7 @@ describe('trial members on the FFXIV page', () => {
 		const added = new Date(NOW - 10 * DAY).toLocaleDateString(undefined, { dateStyle: 'medium' });
 		const on = (day: number) =>
 			new Date(Date.UTC(2026, 11, day, 12)).toLocaleDateString(undefined, { dateStyle: 'medium' });
-		expect(cells(rows()[0]!)).toEqual([`Posted ${on(20)}, waiting for an outcome`, `${added} by Mo`, '']);
+		expect(cells(rows()[0]!)).toEqual([`Followed up, waiting since ${on(20)}`, `${added} by Mo`, '']);
 		expect(cells(rows()[1]!)).toEqual([`Overdue since ${on(21)}`, `${added} by someone who has left the server`, '']);
 		expect(cells(rows()[2]!)).toEqual(['In 3 days', added, 'invited by Sam']);
 	});
