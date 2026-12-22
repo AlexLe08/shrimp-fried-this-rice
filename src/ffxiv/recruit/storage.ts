@@ -1,4 +1,5 @@
 import { db } from '../../core/database.ts';
+import { notifyChange } from '../../core/liveUpdates.ts';
 
 // Row shapes, written by hand: query results are cast to these unchecked,
 // so a column change updates its interface in the same commit.
@@ -90,6 +91,17 @@ export function pauseRecruitFollowUps(guildId: string, channelId: string): void 
 // --- Recruits ---
 const OPEN = `status IN ('pending', 'reminded')`;
 
+/** The FFXIV page's trial members list's live topic (decision 0020). */
+export function recruitsTopic(guildId: string): string {
+	return `recruits:${guildId}`;
+}
+
+// Every write that changes the open list tells the page's open streams,
+// whoever made it: /recruit, the page, or a follow-up being posted.
+function told(guildId: string | undefined): void {
+	if (guildId !== undefined) notifyChange(recruitsTopic(guildId));
+}
+
 export function getOpenRecruits(guildId: string): Recruit[] {
 	return db
 		.prepare(`SELECT * FROM recruits WHERE guild_id = ? AND ${OPEN} ORDER BY due_at, name_key`)
@@ -125,6 +137,7 @@ export function addRecruit(recruit: {
 			 VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		)
 		.run(recruit.guildId, name, recruitNameKey(name), recruit.note, recruit.addedBy, recruit.addedAt, recruit.dueAt);
+	told(recruit.guildId);
 	return getRecruitById(Number(lastInsertRowid))!;
 }
 
@@ -156,20 +169,27 @@ export function updateRecruit(
 		status,
 		id,
 	);
+	const unchanged =
+		name === existing.name && note === existing.note && dueAt === existing.due_at && status === existing.status;
+	if (!unchanged) told(existing.guild_id);
 	return getRecruitById(id);
 }
 
 /** Closes an open recruit. False if it wasn't open (already resolved or removed). */
 export function resolveRecruit(id: number, outcome: RecruitOutcome, resolvedBy: string, now: number): boolean {
-	return (
-		db
-			.prepare(`UPDATE recruits SET status = ?, resolved_by = ?, resolved_at = ? WHERE id = ? AND ${OPEN}`)
-			.run(outcome, resolvedBy, now, id).changes > 0
-	);
+	const resolved = db
+		.prepare(
+			`UPDATE recruits SET status = ?, resolved_by = ?, resolved_at = ? WHERE id = ? AND ${OPEN} RETURNING guild_id`,
+		)
+		.get(outcome, resolvedBy, now, id) as { guild_id: string } | undefined;
+	told(resolved?.guild_id);
+	return resolved !== undefined;
 }
 
 export function deleteRecruit(id: number): void {
-	db.prepare('DELETE FROM recruits WHERE id = ?').run(id);
+	const deleted = db.prepare('DELETE FROM recruits WHERE id = ? RETURNING guild_id').get(id) as
+		{ guild_id: string } | undefined;
+	told(deleted?.guild_id);
 }
 
 // --- Follow-ups ---
@@ -190,8 +210,10 @@ export function getDueRecruits(now: number): DueRecruit[] {
 // Only if nobody changed the due date during the send: /recruit snooze or
 // edit then stands, rather than being marked as already posted.
 export function markRecruitReminded(id: number, dueAt: number): void {
-	db.prepare(`UPDATE recruits SET status = 'reminded' WHERE id = ? AND status = 'pending' AND due_at = ?`).run(
-		id,
-		dueAt,
-	);
+	const reminded = db
+		.prepare(
+			`UPDATE recruits SET status = 'reminded' WHERE id = ? AND status = 'pending' AND due_at = ? RETURNING guild_id`,
+		)
+		.get(id, dueAt) as { guild_id: string } | undefined;
+	told(reminded?.guild_id);
 }
