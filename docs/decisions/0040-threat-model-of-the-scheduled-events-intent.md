@@ -1,6 +1,6 @@
 # 0040: Threat model and limits of the Guild Scheduled Events intent
 
-Status: Proposed · 2026-12-21
+Status: Accepted · 2026-12-22
 
 ## Context
 

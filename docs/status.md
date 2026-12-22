@@ -12,8 +12,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   bot's intents)
 - Branch: `claude/docs-threat-model-scheduled-events-intent`. Done:
   decision 0040 (proposed), a companion to 0033 like 0034 to 0036, and
-  its index row; its Why is `TODO(Alex)`. Reviewed, fixes made, PR
-  opened. Next: the owner writes the Why and merges.
+  its index row. Reviewed and fixed, PR #251; the owner wrote the
+  Why and accepted it on 2026-12-22. Next: the owner merges, then a
+  fix for Create event trusting a cache that missed a deletion (0040).
 - Done: #246 to #249 (the four workflow fixes) are merged.
 - Next: roadmap Next up's items 1 to 4 (mostly the owner trying things
   live, F2 and Track C's C-later), then
