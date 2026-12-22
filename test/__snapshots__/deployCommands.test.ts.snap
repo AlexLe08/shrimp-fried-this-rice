@@ -503,7 +503,7 @@ exports[`deploy-commands > registers the same command definitions 1`] = `
             "type": 3,
           },
           {
-            "description": "Days until the follow-up (default: the server's, set on the FFXIV page or by /recruit config)",
+            "description": "Days until the follow-up (default: the server's, set on the dashboard's FFXIV page)",
             "max_value": 365,
             "min_value": 1,
             "name": "days",
@@ -629,42 +629,6 @@ exports[`deploy-commands > registers the same command definitions 1`] = `
             "name": "name",
             "required": true,
             "type": 3,
-          },
-        ],
-        "type": 1,
-      },
-      {
-        "description": "Set where follow-ups are posted, who is pinged, and after how long. No options shows them.",
-        "name": "config",
-        "options": [
-          {
-            "channel_types": [
-              0,
-            ],
-            "description": "The channel to post follow-ups in (running this again resumes paused ones)",
-            "name": "channel",
-            "required": false,
-            "type": 7,
-          },
-          {
-            "description": "The role to ping with each follow-up",
-            "name": "role",
-            "required": false,
-            "type": 8,
-          },
-          {
-            "description": "Stop pinging a role",
-            "name": "no_ping",
-            "required": false,
-            "type": 5,
-          },
-          {
-            "description": "Default days until a follow-up, for trial members added from now on",
-            "max_value": 365,
-            "min_value": 1,
-            "name": "days",
-            "required": false,
-            "type": 4,
           },
         ],
         "type": 1,

@@ -6,16 +6,17 @@ The agent that just worked replaces the fields below in every commit
 the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-22 by claude
-- Issue: none (decision 0040, #251, found that Create event trusts
-  discord.js's cache; the owner chose to fix it next)
-- Branch: `claude/fix-create-event-asks-discord`. Done: the button's
-  and the form's check force the fetch, the button bounded at 1.5 s;
-  tests, README's Lodestone note and the roadmap's Done entry. Reviewed
-  (pass), nits fixed, PR opened. Next: the owner merges.
-- Done: #251 (decision 0040) and #246 to #249 are merged.
+- Issue: none (the owner started F2 of `docs/plans/ffxiv-page.md` with
+  `/start-task F2`)
+- Branch: `claude/feat-remove-recruit-config`. Done: `/recruit config`
+  removed, with its tests; the hints, `add`'s `days` description, the
+  FFXIV section's intro, comments, README and the roadmap's Done entry
+  name only the page; the command snapshot updated; reviewed, its nits
+  fixed; `main` merged in after #251 and #252. Next: the owner merges.
+- Done: #252 (Create event asks Discord), #251 (decision 0040) and
+  #246 to #249 are merged.
 - Next: roadmap Next up's items 1 to 4 (mostly the owner trying things
-  live, F2 and Track C's C-later), then
-  attachments on reminders.
+  live, and Track C's C-later), then attachments on reminders.
 - Open questions: whether the
   preview should apply `_headers`' policy (taken as yes in P4b, as
   recommended, until the owner says otherwise); which `/collectionadmin` subcommands go

@@ -14,7 +14,7 @@ import {
 } from '../../../src/ffxiv/recruit/storage.ts';
 import { __resetForTests } from '../../../src/core/database.ts';
 import { createMockInteraction, replyContent, type MockOptionsConfig } from '../../mockInteraction.ts';
-import { createMockGuild, createMockGuildChannel } from '../../mocks.ts';
+import { createMockGuild } from '../../mocks.ts';
 import { setRoles } from '../../settings/roles.ts';
 
 const NOW = Date.UTC(2026, 10, 21, 12);
@@ -96,7 +96,7 @@ describe('/recruit', () => {
 		const json = recruitCommand.data.toJSON();
 		expect(json.default_member_permissions).toBe(PermissionFlagsBits.ManageGuild.toString());
 		expect(json.contexts).toEqual([0]);
-		expect(json.options?.map((o) => o.name)).toEqual(['add', 'list', 'edit', 'resolve', 'snooze', 'remove', 'config']);
+		expect(json.options?.map((o) => o.name)).toEqual(['add', 'list', 'edit', 'resolve', 'snooze', 'remove']);
 	});
 
 	it('refuses outside a server', async () => {
@@ -136,7 +136,7 @@ describe('/recruit add', () => {
 
 		expect(getOpenRecruitByName('g1', 'A')?.due_at).toBe(NOW + 3 * DAY_MS);
 		expect(getOpenRecruitByName('g1', 'B')).toMatchObject({ due_at: NOW + 30 * DAY_MS, note: '' });
-		expect(reply).toContain('/recruit config channel:');
+		expect(reply).toContain("Follow-ups aren't posted until a channel is set, on the dashboard's");
 	});
 
 	it('says when follow-ups are paused', async () => {
@@ -252,21 +252,19 @@ describe('/recruit hints naming the FFXIV page', () => {
 		const reply = await run('add', { strings: { name: 'A' } });
 
 		expect(reply).toContain(
-			"Follow-ups aren't posted until a channel is set, on the dashboard's [FFXIV page](<https://dash.example/app/servers/g1/ffxiv>) or with `/recruit config channel:`.",
+			"Follow-ups aren't posted until a channel is set, on the dashboard's [FFXIV page](<https://dash.example/app/servers/g1/ffxiv>).",
 		);
 	});
 
-	it('links it in the paused hint and when /recruit config has nothing set', async () => {
+	it('links it in the paused hint', async () => {
 		vi.stubEnv('DASHBOARD_URL', 'https://dash.example');
 		const link = '[FFXIV page](<https://dash.example/app/servers/g1/ffxiv>)';
-
-		expect(await run('config')).toContain(`or the dashboard's ${link}, picks where follow-ups go.`);
 
 		setRecruitSettings('g1', { channelId: 'c1' });
 		pauseRecruitFollowUps('g1', 'c1');
 		addOpen('Alex Le');
 		expect(await run('snooze', { strings: { name: 'Alex Le' }, integers: { days: 2 } })).toContain(
-			`then save it on the dashboard's ${link} or run \`/recruit config channel:\` to resume.`,
+			`then save it on the dashboard's ${link} to resume.`,
 		);
 	});
 
@@ -277,7 +275,7 @@ describe('/recruit hints naming the FFXIV page', () => {
 
 		const reply = await run('list');
 
-		expect(reply).toContain("then save it on the dashboard's FFXIV page or run `/recruit config channel:` to resume.");
+		expect(reply).toContain("then save it on the dashboard's FFXIV page to resume.");
 		expect(reply).not.toContain('](');
 	});
 });
@@ -287,10 +285,10 @@ describe('/recruit edit and snooze, when follow-ups are held back', () => {
 		addOpen('Alex Le');
 
 		expect(await run('snooze', { strings: { name: 'Alex Le' }, integers: { days: 2 } })).toContain(
-			'/recruit config channel:',
+			"Follow-ups aren't posted until a channel is set, on the dashboard's",
 		);
 		expect(await run('edit', { strings: { name: 'Alex Le' }, integers: { days: 2 } })).toContain(
-			'/recruit config channel:',
+			"Follow-ups aren't posted until a channel is set, on the dashboard's",
 		);
 		expect(await run('edit', { strings: { name: 'Alex Le', note: 'x' } })).not.toContain('⚠️');
 	});
@@ -324,7 +322,7 @@ describe('/recruit list', () => {
 	it('says when there are none, and why follow-ups are held back', async () => {
 		const reply = await run('list');
 		expect(reply).toContain('No open trial members');
-		expect(reply).toContain('/recruit config channel:');
+		expect(reply).toContain("Follow-ups aren't posted until a channel is set, on the dashboard's");
 	});
 
 	it('splits a long list into pages within Discord’s 2000 characters', async () => {
@@ -343,140 +341,6 @@ describe('/recruit list', () => {
 		expect(pages.at(-1)).toContain(`Page ${pageCount} of ${pageCount}.`);
 		// A page past the end shows the last.
 		expect(await run('list', { integers: { page: 99 } })).toBe(pages.at(-1));
-	});
-});
-
-describe('/recruit config', () => {
-	const channel = () => Object.assign(createMockGuildChannel(), { id: 'c1' });
-
-	it('needs a channel first', async () => {
-		expect(await run('config')).toContain('Not set up yet');
-		expect(await run('config', { integers: { days: 10 } })).toContain('Pick a `channel`');
-		expect(getRecruitSettings('g1')).toBeUndefined();
-	});
-
-	it('saves the channel, role and days, and shows them with no options', async () => {
-		const role = { id: 'r1', mentionable: true, toString: () => '<@&r1>' };
-
-		const reply = await run('config', { channels: { channel: channel() }, roles: { role }, integers: { days: 21 } });
-
-		expect(getRecruitSettings('g1')).toMatchObject({ channel_id: 'c1', ping_role_id: 'r1', follow_up_days: 21 });
-		expect(reply).toBe('Saved. Follow-ups go to <#c1>, pinging <@&r1>, 21 days after a trial member is added.');
-		expect(await run('config')).toBe('Follow-ups go to <#c1>, pinging <@&r1>, 21 days after a trial member is added.');
-	});
-
-	it('keeps what is left out, and stops pinging with no_ping', async () => {
-		setRecruitSettings('g1', { channelId: 'c1', pingRoleId: 'r1', followUpDays: 21 });
-
-		await run('config', { integers: { days: 7 } });
-		expect(getRecruitSettings('g1')).toMatchObject({ channel_id: 'c1', ping_role_id: 'r1', follow_up_days: 7 });
-
-		expect(await run('config', { booleans: { no_ping: true } })).toContain('pinging no one');
-		expect(getRecruitSettings('g1')?.ping_role_id).toBeNull();
-	});
-
-	it('refuses a role together with no_ping', async () => {
-		expect(await run('config', { roles: { role: { id: 'r1' } }, booleans: { no_ping: true } })).toContain('not both');
-	});
-
-	it('shows a pause, and resumes when run again', async () => {
-		setRecruitSettings('g1', { channelId: 'c1' });
-		pauseRecruitFollowUps('g1', 'c1');
-		expect(await run('config')).toContain('paused');
-
-		await run('config', { channels: { channel: channel() } });
-
-		expect(getRecruitSettings('g1')?.enabled).toBe(1);
-	});
-
-	it('warns, and still saves, when the bot cannot post in the channel', async () => {
-		const blocked = Object.assign(
-			createMockGuildChannel((p) => p !== PermissionFlagsBits.SendMessages),
-			{ id: 'c1' },
-		);
-
-		const reply = await run('config', { channels: { channel: blocked } });
-
-		expect(reply).toContain("I'm missing these permissions in that channel: Send Messages");
-		expect(getRecruitSettings('g1')?.channel_id).toBe('c1');
-	});
-
-	// A guild whose channel c1 lets the bot (the guild's members.me) and the
-	// moderator running the command each have only the permissions given.
-	function guildWith(perms: { bot: bigint[]; mod: bigint[] }, role: { id: string }) {
-		const guild = createMockGuild({ roles: [role] });
-		const channel = {
-			id: 'c1',
-			permissionsFor: (who: unknown) => ({
-				has: (permission: bigint) => (who === guild.members.me ? perms.bot : perms.mod).includes(permission),
-			}),
-		};
-		guild.channels.cache.set('c1', channel as never);
-		return guild;
-	}
-	const POST = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages];
-	const unmentionable = { id: 'r1', mentionable: false, toString: () => '<@&r1>' };
-
-	it("warns when the bot can't mention a role the moderator can, and saves it", async () => {
-		setRecruitSettings('g1', { channelId: 'c1' });
-
-		const reply = await run(
-			'config',
-			{ roles: { role: unmentionable } },
-			guildWith({ bot: POST, mod: [PermissionFlagsBits.MentionEveryone] }, unmentionable),
-		);
-
-		expect(reply).toContain("⚠️ <@&r1> doesn't allow anyone to mention it");
-		expect(getRecruitSettings('g1')?.ping_role_id).toBe('r1');
-
-		// The bot's Mention Everyone covers it.
-		expect(
-			await run(
-				'config',
-				{ integers: { days: 9 } },
-				guildWith({ bot: [...POST, PermissionFlagsBits.MentionEveryone], mod: [] }, unmentionable),
-			),
-		).not.toContain('⚠️');
-	});
-
-	it("refuses a role the moderator couldn't mention themselves, even if the bot could", async () => {
-		setRecruitSettings('g1', { channelId: 'c1' });
-
-		const reply = await run(
-			'config',
-			{ roles: { role: unmentionable } },
-			guildWith({ bot: [...POST, PermissionFlagsBits.MentionEveryone], mod: POST }, unmentionable),
-		);
-
-		expect(reply).toContain("you can't mention it yourself");
-		expect(getRecruitSettings('g1')?.ping_role_id).toBeNull();
-	});
-
-	it("falls back to the moderator's server-wide permissions when the channel isn't cached", async () => {
-		const interaction = Object.assign(
-			createMockInteraction({
-				inCachedGuild: true,
-				guild: createMockGuild(),
-				memberPermissions: { has: (permission) => permission !== PermissionFlagsBits.MentionEveryone },
-				options: { subcommand: 'config', channels: {}, roles: { role: unmentionable } },
-			}),
-			{ member: member() },
-		);
-		setRecruitSettings('g1', { channelId: 'c-uncached' });
-
-		await recruitCommand.execute(interaction as never);
-
-		expect(replyContent(interaction)).toContain("you can't mention it yourself");
-		expect(getRecruitSettings('g1')?.ping_role_id).toBeNull();
-	});
-
-	it('refuses @everyone', async () => {
-		const everyone = { id: 'g1', mentionable: true };
-
-		expect(await run('config', { channels: { channel: channel() }, roles: { role: everyone } })).toContain(
-			"can't ping @everyone",
-		);
-		expect(getRecruitSettings('g1')).toBeUndefined();
 	});
 });
 
@@ -555,7 +419,7 @@ describe('/recruit tiers', () => {
 	);
 
 	// Every subcommand, so one routed around the check fails here.
-	it.each(['add', 'list', 'edit', 'resolve', 'snooze', 'remove', 'config'])('refuses %s', async (subcommand) => {
+	it.each(['add', 'list', 'edit', 'resolve', 'snooze', 'remove'])('refuses %s', async (subcommand) => {
 		addOpen('Alex Le');
 		const interaction = interactionFor(
 			subcommand,

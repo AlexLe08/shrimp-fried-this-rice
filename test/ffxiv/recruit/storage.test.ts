@@ -167,7 +167,7 @@ describe('due follow-ups', () => {
 		]);
 	});
 
-	it('holds them back in a server with no settings, or paused, until /recruit config', () => {
+	it('holds them back in a server with no settings, or paused, until the FFXIV page sets a channel', () => {
 		add('Unconfigured', { guildId: 'g2' });
 		setRecruitSettings('g1', { channelId: 'c1' });
 		add('Paused');

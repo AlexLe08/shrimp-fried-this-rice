@@ -36,7 +36,7 @@ export interface DueRecruit extends Recruit {
 export const MAX_RECRUIT_NAME_LENGTH = 50;
 export const MAX_RECRUIT_NOTE_LENGTH = 300;
 export const MAX_OPEN_RECRUITS_PER_GUILD = 100;
-// The schema's default for follow_up_days too, used before /recruit config.
+// The schema's default for follow_up_days too, used before the FFXIV page sets one.
 export const DEFAULT_FOLLOW_UP_DAYS = 30;
 export const MIN_FOLLOW_UP_DAYS = 1;
 export const MAX_FOLLOW_UP_DAYS = 365;
@@ -81,7 +81,7 @@ export function setRecruitSettings(
 	return getRecruitSettings(guildId);
 }
 
-// Only while the channel is still the one that failed: /recruit config may
+// Only while the channel is still the one that failed: the FFXIV page may
 // have moved follow-ups elsewhere during the send.
 export function pauseRecruitFollowUps(guildId: string, channelId: string): void {
 	db.prepare('UPDATE recruit_settings SET enabled = 0 WHERE guild_id = ? AND channel_id = ?').run(guildId, channelId);
@@ -174,7 +174,7 @@ export function deleteRecruit(id: number): void {
 
 // --- Follow-ups ---
 // Servers without settings, or paused, have none due: their recruits stay
-// pending and are posted once /recruit config is run.
+// pending and are posted once the FFXIV page sets a channel.
 export function getDueRecruits(now: number): DueRecruit[] {
 	return db
 		.prepare(

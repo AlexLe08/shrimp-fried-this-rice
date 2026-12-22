@@ -152,7 +152,7 @@ describe('trial member follow-ups, /api/servers/:guildId/ffxiv/follow-ups (decis
 		expect(getRecruitSettings('g1')?.channel_id).toBe(RECRUITS);
 	});
 
-	it('saves the channel, role and days, as /recruit config does, answering as GET', async () => {
+	it('saves the channel, role and days, answering as GET', async () => {
 		const response = await followUpsApp().request(followUpsPath, post('u-mod', change(RECRUITS, OFFICERS, 14)));
 
 		expect(response.status).toBe(200);
@@ -172,7 +172,7 @@ describe('trial member follow-ups, /api/servers/:guildId/ffxiv/follow-ups (decis
 		});
 	});
 
-	it('resumes follow-ups a refused post paused, as choosing the channel again with the command does', async () => {
+	it('resumes follow-ups a refused post paused, when the channel is saved again', async () => {
 		setRecruitSettings('g1', { channelId: RECRUITS });
 		pauseRecruitFollowUps('g1', RECRUITS);
 		const app = followUpsApp();
@@ -220,7 +220,7 @@ describe('trial member follow-ups, /api/servers/:guildId/ffxiv/follow-ups (decis
 
 	it.each([
 		["a channel they can't send in", change(MOD_ONLY), 'unusable-channel'],
-		["an announcement channel, which the command doesn't take", change(NEWS), 'unusable-channel'],
+		["an announcement channel, which follow-ups don't take", change(NEWS), 'unusable-channel'],
 		["a channel the server doesn't have", change('200000000000000099'), 'unusable-channel'],
 		["a role the server doesn't have", change(RECRUITS, '300000000000000099'), 'unknown-role'],
 		['a role no one may mention, without Mention Everyone there', change(RECRUITS, QUIET), 'role-not-pingable'],

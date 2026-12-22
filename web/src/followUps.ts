@@ -12,7 +12,7 @@ export interface FollowUpRole {
 }
 
 /**
- * Trial member follow-ups on the FFXIV page, as `/recruit config` sets them
+ * Trial member follow-ups on the FFXIV page, the only place they're set
  * (decision 0030): `GET /api/servers/<id>/ffxiv/follow-ups`, a moderator's to see.
  */
 export interface FollowUps {

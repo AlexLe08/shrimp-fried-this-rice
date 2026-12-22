@@ -65,8 +65,8 @@ export async function findRecruit(interaction: GuildCommandInteraction): Promise
 	return recruit ?? null;
 }
 
-// Where follow-ups are set up besides /recruit config, which goes once the
-// page has been tried live (decision 0030).
+// Where follow-ups are set up and resumed, the only place since /recruit
+// config was removed (decision 0030).
 export function ffxivPage(guildId: string): string {
 	return `the dashboard's ${dashboardLink('FFXIV page', `/app/servers/${guildId}/ffxiv`)}`;
 }
@@ -77,10 +77,10 @@ export function ffxivPage(guildId: string): string {
  */
 export function followUpsBlockedNotice(guildId: string, settings: RecruitSettings | undefined): string | null {
 	if (!settings) {
-		return `⚠️ Follow-ups aren't posted until a channel is set, on ${ffxivPage(guildId)} or with \`/recruit config channel:\`.`;
+		return `⚠️ Follow-ups aren't posted until a channel is set, on ${ffxivPage(guildId)}.`;
 	}
 	if (!settings.enabled) {
-		return `⚠️ Follow-ups are paused: I couldn't post in <#${settings.channel_id}>. Give me View Channel and Send Messages there, or pick another channel, then save it on ${ffxivPage(guildId)} or run \`/recruit config channel:\` to resume.`;
+		return `⚠️ Follow-ups are paused: I couldn't post in <#${settings.channel_id}>. Give me View Channel and Send Messages there, or pick another channel, then save it on ${ffxivPage(guildId)} to resume.`;
 	}
 	return null;
 }
