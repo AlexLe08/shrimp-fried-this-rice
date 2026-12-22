@@ -360,7 +360,9 @@ describe('the shell page', () => {
 		},
 	);
 
-	it("shows a server's FFXIV page at its path, with its follow-ups and Lodestone sections loaded on their own", async () => {
+	it("shows a server's FFXIV page at its path, with its follow-ups, trial members and Lodestone sections loaded on their own", async () => {
+		vi.stubGlobal('EventSource', FakeEventSource);
+		FakeEventSource.opened = [];
 		const fetchFn = vi.fn((url: string) =>
 			Promise.resolve(url === '/health' ? new Response('ok') : new Response('{}', { status: 404 })),
 		) as unknown as typeof fetch;
@@ -371,6 +373,10 @@ describe('the shell page', () => {
 		expect(screen.getByRole('heading', { name: 'Trial member follow-ups' })).toBeTruthy();
 		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/ffxiv/follow-ups', { cache: 'no-store' });
 		expect(fetchFn).toHaveBeenCalledWith('/api/servers/123456789012345678/ffxiv/lodestone', { cache: 'no-store' });
+		expect(screen.getByRole('heading', { name: 'Trial members' })).toBeTruthy();
+		expect(FakeEventSource.opened.map((source) => source.url)).toEqual([
+			'/api/servers/123456789012345678/ffxiv/trial-members/events',
+		]);
 		// Answered 404, as a moderator the admins haven't let see it is: no section.
 		expect(screen.queryByRole('heading', { name: 'Lodestone news' })).toBeNull();
 	});
@@ -518,6 +524,8 @@ describe('moving between pages in place', () => {
 	});
 
 	it('goes back with the browser to the page before', async () => {
+		// The FFXIV page's trial members open a stream, which jsdom doesn't have.
+		vi.stubGlobal('EventSource', FakeEventSource);
 		render(<App fetchFn={bot()} />);
 		const nav = await screen.findByRole('navigation', { name: 'Shrimp Hall' });
 		fireEvent.click(within(nav).getByRole('link', { name: 'FFXIV' }));

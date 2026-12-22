@@ -6,6 +6,7 @@ import { CollectionsListPage } from './CollectionsListPage.tsx';
 import { AutomationsPage } from './AutomationsPage.tsx';
 import { FollowUpsSection } from './FollowUpsSection.tsx';
 import { LodestoneSection } from './LodestoneSection.tsx';
+import { TrialMembersSection } from './TrialMembersSection.tsx';
 import { MinecraftAccountsPage } from './MinecraftAccountsPage.tsx';
 import { MinecraftServersPage } from './MinecraftServersPage.tsx';
 import { PairingPage } from './PairingPage.tsx';
@@ -86,6 +87,7 @@ function Page({ route, fetchFn }: { route: Route; fetchFn: typeof fetch | undefi
 						<p>The server's Final Fantasy XIV features, each in a section of its own.</p>
 					</PageHeader>
 					<FollowUpsSection guildId={route.guildId} {...(fetchFn && { fetchFn })} />
+					<TrialMembersSection guildId={route.guildId} {...(fetchFn && { fetchFn })} />
 					<LodestoneSection guildId={route.guildId} {...(fetchFn && { fetchFn })} />
 				</>
 			);

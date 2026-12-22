@@ -193,6 +193,43 @@ now. The rest of `/recruit` stays: `add`, `list`, `edit`, `resolve`,
 
   The PR says so (AGENTS.md, Tests).
 
+### Trial members on the page (F3)
+
+The owner's ask (2026-12-22): the section lists the trial members added
+with `/recruit`, and the page does what `/recruit`'s subcommands do, so a
+moderator can work from either. The commands stay; the page is a second
+way in, for the same people (the moderator tier, decision 0030), so
+nobody may do more than they already can and decision 0034's threat
+model covers it: each write asks Discord afresh, as the follow-ups'
+settings do.
+
+- **Its own section, "Trial members", below the follow-ups' settings**:
+  the settings ask Discord for the moderator's channels on load, the list
+  doesn't, and the two save and refresh separately.
+- **Kept live** (decision 0020): entries change from Discord as often as
+  from the page (`/recruit`, another moderator, a follow-up posted), so
+  every write in `ffxiv/recruit/storage.ts` tells `recruitsTopic` after it
+  changes something. The stream's recheck uses the 30 s answer, as a
+  collection's does: nothing in the list depends on the viewer.
+- **Who added an entry** is named through `core/memberNames.ts`, as
+  collections name members, so the names survive a restart's empty cache
+  within its request budget.
+- **The page's actions name an entry by its ID**, not its name as the
+  command does: a rename can't send a later action to the wrong entry.
+  Each route checks the entry is open and in the server of the URL.
+- **The rules are the command's**, moved where both use them: the open
+  cap, a name already open, `edit`'s days counted from when they were
+  added and `snooze`'s from now, a new date posting the follow-up again.
+
+PR order, each a behaviour a moderator can use once it deploys:
+
+1. **F3a, the list**, live. Done.
+2. **F3b, adding one** from the page (name, note, days), with the
+   command's refusals.
+3. **F3c, a row's actions**: edit (name, note, days after added), snooze
+   (days from now), resolve (promoted or left) and remove, with a
+   confirmation for remove.
+
 ## Lodestone news on the page
 
 Track C's design, set up on the page instead of by commands. **Wherever
