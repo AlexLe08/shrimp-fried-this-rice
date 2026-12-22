@@ -13,7 +13,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   include its Trial members. Done: `PageSection`'s `collapsible`, the
   FFXIV page's three sections using it, tests, README, the roadmap's
   Done entry and a Later item for the other pages; reviewed, its
-  findings fixed. Next: the owner merges #254, then this.
+  findings fixed. Also AGENTS.md's rule for PR labels, and the
+  `/start-task` step that applies them (the owner, 2026-12-22). Next: the owner merges #254, then this.
 - Done: #254 (F3a, the trial members list) is open, CI green; #253 (`/recruit config` removed), #252 and #251 are merged.
 - Next: the other pages' collapsible sections (roadmap Later, a
   session of its own); F3b (adding a trial member from the page), then F3c (a row's
