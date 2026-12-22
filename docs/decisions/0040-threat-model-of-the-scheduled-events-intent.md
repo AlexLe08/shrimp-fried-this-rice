@@ -37,7 +37,7 @@ The intent stays as 0033 has it. What it brings is treated as Discord's
 word, carried by the gateway, and acted on only for rows the bot itself
 made, as the threat model below has it.
 
-**Why:** TODO(Alex)
+**Why:** Discord's own permissions already decide who can delete the bot's events: only someone with Manage Events, who could delete them before the intent too. The intent just lets the bot notice right away. The bot stores, logs and reads none of the extra data it now receives, so there's no new member data to protect. The auto removal count is one piece of evidence for keeping auto on, not a switch, so a skewed count can't cause harm by itself. The Create event gap is narrow but real, so I'll fix it in the next PR rather than leave it.
 
 ## Threat model
 
@@ -82,7 +82,7 @@ one handler and one query: `dismissDeletedNewsEvent(guildId, eventId, now)`.
 
 - Nothing in the code changes here. The one gap the table finds, Create
   event trusting a cache that missed a deletion, is narrow (a missed
-  gateway event) and left as a follow-up for the owner to pick or drop.
+  gateway event) and will be fixed in the next PR.
 - The `auto` removal count is evidence from anyone with Manage Events,
   not from members at large: it can't separate a mistaken event from a
   deliberate removal, and it is one input to keeping `auto` on, not
