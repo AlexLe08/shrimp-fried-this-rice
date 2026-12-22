@@ -211,7 +211,11 @@ describe('the Create event button', () => {
 
 			await onCreateEventButton(click as unknown as ButtonInteraction);
 
-			expect(click.guild.scheduledEvents.fetch).toHaveBeenCalledWith({ guildScheduledEvent: 'e1', force: true });
+			expect(click.guild.scheduledEvents.fetch).toHaveBeenCalledWith({
+				guildScheduledEvent: 'e1',
+				force: true,
+				withUserCount: false,
+			});
 		});
 
 		it('gives the link when Discord takes over 1.5 s, so the press is still answered within 3 s', async () => {
@@ -227,6 +231,29 @@ describe('the Create event button', () => {
 			expect(click.showModal).not.toHaveBeenCalled();
 			expect(repliedWith(click)).toBe('This post already has an event: https://discord.com/events/g1/e1');
 			expect(db.prepare('SELECT dismissed FROM news_events').get()).toEqual({ dismissed: 0 });
+		});
+
+		it("ignores Discord's late answer, without an unhandled rejection, and asks again at the next press", async () => {
+			const click = button();
+			click.guild.scheduledEvents.fetch.mockReturnValue(
+				new Promise((_, reject) =>
+					setTimeout(() => reject(discordError(RESTJSONErrorCodes.UnknownGuildScheduledEvent, 404)), 2000),
+				),
+			);
+
+			const pressed = onCreateEventButton(click as unknown as ButtonInteraction);
+			await vi.advanceTimersByTimeAsync(2000);
+			await pressed;
+
+			expect(repliedWith(click)).toMatch(/already has an event/);
+			expect(db.prepare('SELECT dismissed FROM news_events').get()).toEqual({ dismissed: 0 });
+
+			const again = button();
+			again.guild.scheduledEvents.fetch.mockRejectedValue(
+				discordError(RESTJSONErrorCodes.UnknownGuildScheduledEvent, 404),
+			);
+			await onCreateEventButton(again as unknown as ButtonInteraction);
+			expect(again.showModal).toHaveBeenCalledOnce();
 		});
 
 		it('gives the link, not a second form, when Discord fails for another reason', async () => {

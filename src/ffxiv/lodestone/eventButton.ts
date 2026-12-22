@@ -117,7 +117,11 @@ async function refusal(
 	if (!made) return post;
 	const guildId = interaction.guildId;
 	const asked = (
-		interaction.guild?.scheduledEvents.fetch({ guildScheduledEvent: made.event_id, force: true }) ?? Promise.resolve()
+		interaction.guild?.scheduledEvents.fetch({
+			guildScheduledEvent: made.event_id,
+			force: true,
+			withUserCount: false,
+		}) ?? Promise.resolve()
 	).then(
 		() => 'there' as const,
 		(error: unknown) =>

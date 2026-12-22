@@ -10,8 +10,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   discord.js's cache; the owner chose to fix it next)
 - Branch: `claude/fix-create-event-asks-discord`. Done: the button's
   and the form's check force the fetch, the button bounded at 1.5 s;
-  tests, README's Lodestone note and the roadmap's Done entry. Next: the
-  reviewer, then the PR; the owner merges.
+  tests, README's Lodestone note and the roadmap's Done entry. Reviewed
+  (pass), nits fixed, PR opened. Next: the owner merges.
 - Done: #251 (decision 0040) and #246 to #249 are merged.
 - Next: roadmap Next up's items 1 to 4 (mostly the owner trying things
   live, F2 and Track C's C-later), then
