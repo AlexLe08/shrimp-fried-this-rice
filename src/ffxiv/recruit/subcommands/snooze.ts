@@ -1,4 +1,4 @@
-import { DAY_MS, updateRecruit } from '../storage.ts';
+import { snoozeTrialMember } from '../trialMembers.ts';
 import { discordTime, replyEphemeral } from '../../../core/discord.ts';
 import {
 	daysOption,
@@ -21,8 +21,9 @@ export default {
 		const recruit = await findRecruit(interaction);
 		if (!recruit) return;
 
-		const updated = updateRecruit(recruit.id, { dueAt: Date.now() + days * DAY_MS });
-		if (!updated) return;
+		const snoozed = snoozeTrialMember(interaction.guildId, recruit.id, days, Date.now());
+		if (!snoozed.ok) return;
+		const updated = snoozed.recruit;
 		await replyEphemeral(
 			interaction,
 			withBlockedNotice(

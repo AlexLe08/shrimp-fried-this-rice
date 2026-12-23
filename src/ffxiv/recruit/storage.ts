@@ -123,6 +123,12 @@ export function getOpenRecruitByName(guildId: string, name: string): Recruit | u
 		.get(guildId, recruitNameKey(name)) as Recruit | undefined;
 }
 
+/** The open entry of that id, if it's in that server: the FFXIV page names entries by id. */
+export function getOpenRecruit(guildId: string, id: number): Recruit | undefined {
+	return db.prepare(`SELECT * FROM recruits WHERE id = ? AND guild_id = ? AND ${OPEN}`).get(id, guildId) as
+		Recruit | undefined;
+}
+
 /** Throws if the name is already open in the server (the unique index). */
 export function addRecruit(recruit: {
 	guildId: string;

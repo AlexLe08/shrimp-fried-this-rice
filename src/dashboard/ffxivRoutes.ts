@@ -27,7 +27,21 @@ import {
 } from '../ffxiv/lodestone/storage.ts';
 import { followUpRefusal, followUpsPage, readFollowUpChange } from '../ffxiv/recruit/followUpSettings.ts';
 import { getOpenRecruits, getRecruitSettings, recruitsTopic, setRecruitSettings } from '../ffxiv/recruit/storage.ts';
-import { addTrialMember, followUpDaysOf, readNewTrialMember, trialMembersPage } from '../ffxiv/recruit/trialMembers.ts';
+import {
+	addTrialMember,
+	editTrialMember,
+	followUpDaysOf,
+	readNewTrialMember,
+	readOutcome,
+	readSnoozeDays,
+	readTrialMemberEdit,
+	readTrialMemberId,
+	removeTrialMember,
+	resolveTrialMember,
+	snoozeTrialMember,
+	trialMembersPage,
+	type RowAnswer,
+} from '../ffxiv/recruit/trialMembers.ts';
 import { tiersOf } from '../settings/tiers.ts';
 import type { DashboardGuild, DashboardMember, ServerRights } from './access.ts';
 import type { Env } from './app.ts';
@@ -155,6 +169,46 @@ function registerTrialMemberRoutes(app: Hono<Env>, options: FfxivRouteOptions): 
 		if (!list) return notFound(c);
 		return c.json({ added: { name: added.recruit.name, dueAt: added.recruit.due_at }, ...list });
 	});
+
+	// A row's actions, /recruit edit, snooze, resolve and remove, by the
+	// entry's id so a rename can't send one to another entry. Each asks
+	// Discord afresh (decision 0012) and answers with the list, as adding does.
+	const rowAction = <T>(
+		path: string,
+		read: (body: Record<string, unknown>) => T | null,
+		act: (guildId: string, id: number, input: T, userId: string) => RowAnswer,
+	) => {
+		app.post(
+			`/api/servers/:guildId/ffxiv/trial-members/:trialMemberId${path}`,
+			requireModerator,
+			settingsLimit,
+			async (c) => {
+				const id = readTrialMemberId(c.req.param('trialMemberId'));
+				const body = await jsonBody(c);
+				if (body === undefined) return notJson(c);
+				const input = read(fieldsOf(body));
+				if (id === null || input === null) return c.json({ error: 'invalid' }, 400);
+				const fresh = await freshRights(c);
+				const guildId = c.get('server').id;
+				if (!fresh?.moderator || !guildIn(guildId)) return notFound(c);
+				const done = act(guildId, id, input, c.get('session').user_id);
+				if (!done.ok) return c.json({ error: done.refusal }, 409);
+				const list = await listOf(guildId);
+				if (!list) return notFound(c);
+				return c.json({ changed: { name: done.recruit.name, dueAt: done.recruit.due_at }, ...list });
+			},
+		);
+	};
+	rowAction('', readTrialMemberEdit, (guildId, id, edit) => editTrialMember(guildId, id, edit));
+	rowAction('/snooze', readSnoozeDays, (guildId, id, days) => snoozeTrialMember(guildId, id, days, now()));
+	rowAction('/resolve', readOutcome, (guildId, id, outcome, userId) =>
+		resolveTrialMember(guildId, id, outcome, userId, now()),
+	);
+	rowAction(
+		'/remove',
+		() => ({}),
+		(guildId, id) => removeTrialMember(guildId, id),
+	);
 
 	// Live (decision 0020): a /recruit command, another moderator, or a
 	// follow-up being posted shows without a reload.

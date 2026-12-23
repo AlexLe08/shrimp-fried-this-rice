@@ -466,6 +466,151 @@ describe('trial members, /api/servers/:guildId/ffxiv/trial-members', () => {
 		});
 	});
 
+	describe("a row's actions, /recruit edit, snooze, resolve and remove, by the entry's id", () => {
+		const DAY = 24 * 60 * 60 * 1000;
+		const rowPath = (id: number | string, action = '') => `${trialMembersPath}/${id}${action}`;
+		const changedOf = async (response: Response) => {
+			const body = (await response.json()) as { changed: unknown; members: { name: string }[] };
+			return { changed: body.changed, names: body.members.map((member) => member.name) };
+		};
+
+		it('edits the name, note and days after they were added, and answers with the list and the entry', async () => {
+			const alex = add('Alex', 'u-mod', NOW + 1_000);
+
+			const response = await trialMembersApp().request(
+				rowPath(alex.id),
+				post('u-mod', { name: ' Alex Le ', note: ' met in Limsa ', days: 3 }),
+			);
+
+			expect(response.status).toBe(200);
+			expect(await changedOf(response)).toEqual({
+				changed: { name: 'Alex Le', dueAt: 500 + 3 * DAY },
+				names: ['Alex Le'],
+			});
+			expect(getOpenRecruitByName('g1', 'alex le')).toMatchObject({ note: 'met in Limsa', due_at: 500 + 3 * DAY });
+		});
+
+		it('keeps the follow-up date when the edit gives no days', async () => {
+			const alex = add('Alex', 'u-mod', NOW + 1_000);
+
+			const response = await trialMembersApp().request(
+				rowPath(alex.id),
+				post('u-mod', { name: 'Alex', note: '', days: null }),
+			);
+
+			expect(response.status).toBe(200);
+			expect(getOpenRecruitByName('g1', 'Alex')).toMatchObject({ note: '', due_at: NOW + 1_000 });
+		});
+
+		it('refuses a name another open entry has', async () => {
+			const alex = add('Alex', 'u-mod', NOW);
+			add('Sam', 'u-mod', NOW);
+
+			const response = await trialMembersApp().request(
+				rowPath(alex.id),
+				post('u-mod', { name: 'sam', note: '', days: null }),
+			);
+
+			expect(response.status).toBe(409);
+			expect(await response.json()).toEqual({ error: 'name-taken' });
+			expect(getOpenRecruitByName('g1', 'Alex')).toBeDefined();
+		});
+
+		it('snoozes from now, as an admin too', async () => {
+			const alex = add('Alex', 'u-mod', NOW);
+
+			const response = await trialMembersApp().request(rowPath(alex.id, '/snooze'), post('u-admin', { days: 7 }));
+
+			expect(response.status).toBe(200);
+			expect(await changedOf(response)).toEqual({ changed: { name: 'Alex', dueAt: NOW + 7 * DAY }, names: ['Alex'] });
+		});
+
+		it('resolves one as the moderator, taking it off the list', async () => {
+			const alex = add('Alex', 'u-mod', NOW);
+			add('Sam', 'u-mod', NOW + 1);
+
+			const response = await trialMembersApp().request(
+				rowPath(alex.id, '/resolve'),
+				post('u-mod', { outcome: 'left' }),
+			);
+
+			expect(response.status).toBe(200);
+			expect(await changedOf(response)).toEqual({ changed: { name: 'Alex', dueAt: NOW }, names: ['Sam'] });
+			expect(db.prepare('SELECT status, resolved_by, resolved_at FROM recruits WHERE id = ?').get(alex.id)).toEqual({
+				status: 'left',
+				resolved_by: 'u-mod',
+				resolved_at: NOW,
+			});
+		});
+
+		it('removes one', async () => {
+			const alex = add('Alex', 'u-mod', NOW);
+
+			const response = await trialMembersApp().request(rowPath(alex.id, '/remove'), post('u-mod', {}));
+
+			expect(response.status).toBe(200);
+			expect(await changedOf(response)).toEqual({ changed: { name: 'Alex', dueAt: NOW }, names: [] });
+			expect(db.prepare('SELECT COUNT(*) AS count FROM recruits').get()).toEqual({ count: 0 });
+		});
+
+		it("answers gone for one already closed or another server's, changing nothing", async () => {
+			const closed = add('Alex', 'u-mod', NOW);
+			resolveRecruit(closed.id, 'promoted', 'u-mod', NOW);
+			const elsewhere = add('Sam', 'u-mod', NOW, 'g2');
+			const app = trialMembersApp();
+			const actions = [
+				['', { name: 'Kim', note: '', days: null }],
+				['/snooze', { days: 3 }],
+				['/resolve', { outcome: 'left' }],
+				['/remove', {}],
+			] as const;
+
+			for (const id of [closed.id, elsewhere.id]) {
+				for (const [action, body] of actions) {
+					const response = await app.request(rowPath(id, action), post('u-mod', body));
+					expect(response.status).toBe(409);
+					expect(await response.json()).toEqual({ error: 'gone' });
+				}
+			}
+			expect(getOpenRecruitByName('g2', 'Sam')).toMatchObject({ due_at: NOW });
+		});
+
+		it.each([
+			['an id that is none', 'abc', '/snooze', { days: 3 }],
+			['days out of range', 1, '/snooze', { days: 0 }],
+			['an outcome that is none', 1, '/resolve', { outcome: 'pending' }],
+			['a blank name', 1, '', { name: ' ', note: '', days: null }],
+		])('refuses %s as invalid', async (_, id, action, body) => {
+			add('Alex', 'u-mod', NOW);
+
+			const response = await trialMembersApp().request(rowPath(id, action), post('u-mod', body));
+
+			expect(response.status).toBe(400);
+			expect(await response.json()).toEqual({ error: 'invalid' });
+		});
+
+		it('asks Discord afresh, so a moderator whose role was taken within the 30 s answer changes nothing', async () => {
+			const alex = add('Alex', 'u-mod', NOW);
+			const app = trialMembersApp();
+			expect((await app.request(trialMembersPath, { headers: signedIn('u-mod') })).status).toBe(200);
+
+			roles['u-mod'] = [];
+			const response = await app.request(rowPath(alex.id, '/remove'), post('u-mod', {}));
+
+			expect(response.status).toBe(404);
+			expect(getOpenRecruitByName('g1', 'Alex')).toBeDefined();
+		});
+
+		it.each(['u-manager', 'u-plain'])('answers 404 to %s, who is no moderator', async (userId) => {
+			const alex = add('Alex', 'u-mod', NOW);
+
+			const response = await trialMembersApp().request(rowPath(alex.id, '/resolve'), post(userId, { outcome: 'left' }));
+
+			expect(response.status).toBe(404);
+			expect(getOpenRecruitByName('g1', 'Alex')).toBeDefined();
+		});
+	});
+
 	describe('live updates, /events (decision 0020)', () => {
 		beforeEach(() => {
 			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
