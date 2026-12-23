@@ -484,6 +484,15 @@ describe('Fix times and Remove event, on a post whose event the bot made (auto)'
 		});
 	});
 
+	it("goes on to ask before removing when Discord doesn't say the event is gone", async () => {
+		const click = press('lodestone-event-remove');
+		click.guild.scheduledEvents.fetch.mockRejectedValue(discordError(RESTJSONErrorCodes.MissingAccess, 403));
+		await onRemoveEventButton(click as unknown as ButtonInteraction);
+		expect(editedWith(click)).toMatch(/^Remove this post's event \(https:\/\/discord\.com\/events\/g1\/a1\)\?/);
+		expect(autoEventCounts('g1')).toEqual({ made: 1, corrected: 0, removed: 0 });
+		expect(click.channel.messages.edit).not.toHaveBeenCalled();
+	});
+
 	it('finds an event deleted in Discord, counts it removed and puts the Create event button back', async () => {
 		const click = press('lodestone-event-remove');
 		click.guild.scheduledEvents.fetch.mockRejectedValue(gone());
