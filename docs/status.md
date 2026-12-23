@@ -12,8 +12,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   in `ffxiv/lodestone/eventButton.ts`, #252's forced fetch, now also
   behind Fix times's submit, Remove event and its confirmation; a test
   per caller (checked to fail without the fix); README's design note,
-  the roadmap's Done entry and the plan's task marked. Next: the
-  reviewer, then the PR.
+  the roadmap's Done entry and the plan's task marked; reviewed, its two
+  nits fixed; PR #262 open. Next: the owner merges.
 - Done: #261 (the plan, with the owner's four calls) is merged.
 - Next: the plan's task 1.2 (stream openings uncounted, with a short
   record for the trial members' stream), then 1.3 to 1.6, then part 2.
