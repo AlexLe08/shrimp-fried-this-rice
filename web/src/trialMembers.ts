@@ -93,8 +93,15 @@ export type Changed = TrialMembers & { changed: { name: string; dueAt: number } 
 
 export type RowAnswer = { ok: true; value: Changed } | { ok: false; problem: RowProblem };
 
-/** What the edit form sends: the name and note whole, and days after they were added, or null to keep the date. */
-export type TrialMemberEdit = NewTrialMember;
+/**
+ * What the edit form sends: only what the moderator changed, so a rename or
+ * note made elsewhere meanwhile stands; days after they were added.
+ */
+export interface TrialMemberEdit {
+	name?: string;
+	note?: string;
+	days?: number;
+}
 
 function rowAction(guildId: string, id: number, action: string, body: unknown, fetchFn: typeof fetch) {
 	return askBot(
@@ -113,7 +120,7 @@ export function editTrialMember(
 	edit: TrialMemberEdit,
 	fetchFn: typeof fetch = fetch,
 ): Promise<RowAnswer> {
-	return rowAction(guildId, id, '', { name: edit.name, note: edit.note, days: edit.days }, fetchFn);
+	return rowAction(guildId, id, '', edit, fetchFn);
 }
 
 /** `/recruit snooze`: the next follow-up `days` from now. */

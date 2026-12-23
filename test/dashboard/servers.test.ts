@@ -2246,7 +2246,7 @@ describe('route access', () => {
 				? JSON.stringify({ outcome: 'left' })
 				: path.endsWith('/remove')
 					? '{}'
-					: JSON.stringify({ name: 'Alex', note: '', days: null });
+					: JSON.stringify({ name: 'Alex' });
 	// A category turned off, the region and toggle as they are, events off,
 	// and a test post of a category the server hasn't turned on.
 	const lodestoneBody = (path: string) =>

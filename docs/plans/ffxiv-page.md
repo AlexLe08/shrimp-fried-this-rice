@@ -228,7 +228,12 @@ PR order, each a behaviour a moderator can use once it deploys:
    command's refusals. Done.
 3. **F3c, a row's actions**: edit (name, note, days after added), snooze
    (days from now), resolve (promoted or left) and remove, with a
-   confirmation for remove. Done.
+   confirmation for remove. Done, at about 690 changed lines of
+   production code, past decision 0037's 600: the four actions share
+   one panel, one route helper and one focus flow, so splitting edit
+   and snooze from resolve and remove would land most of that code in
+   the first PR anyway, for about 60 lines less each and two deploy
+   approvals instead of one.
 
 ## Lodestone news on the page
 

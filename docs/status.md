@@ -14,8 +14,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `/recruit`'s rules moved into `ffxiv/recruit/trialMembers.ts`, which
   `/recruit edit` and `snooze` now call; the section's Manage button and
   actions panel (`web/src/TrialMemberActions.tsx`); tests, README, the
-  roadmap's Done entry and the plan. Next: `scripts/check.sh`, the
-  reviewer, the PR.
+  roadmap's Done entry and the plan; reviewed, its findings fixed (the
+  edit sends only what was typed over; the size reason in the plan).
+  Next: the PR, then the owner merges.
 - Done: #259 (F3b), #257 (PR labels), #255 (collapsible FFXIV sections),
   #254 (F3a) and #253 (F2) are merged.
 - Next: the other pages' collapsible sections (roadmap Later); then

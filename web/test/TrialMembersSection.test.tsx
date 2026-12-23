@@ -237,7 +237,7 @@ describe('trial members on the FFXIV page', () => {
 			expect(await actions.findByText("Saved Alex Le's entry.")).toBeTruthy();
 			expect(sent(fetchFn)).toEqual({
 				url: `/api/servers/${GUILD}/ffxiv/trial-members/7`,
-				body: { name: 'Alex Le', note: 'met in Limsa', days: null },
+				body: { name: 'Alex Le', note: 'met in Limsa' },
 			});
 			expect(within(rows()[0]!).getByRole('rowheader').textContent).toBe('Alex Le');
 		});
@@ -257,7 +257,27 @@ describe('trial members on the FFXIV page', () => {
 			expect(
 				await actions.findByText(`Saved Alex's entry. Their follow-up is in 2 days, on ${on(NOW + 2 * DAY)}.`),
 			).toBeTruthy();
-			expect(sent(fetchFn).body).toEqual({ name: 'Alex', note: 'invited by Sam', days: 12 });
+			expect(sent(fetchFn).body).toEqual({ days: 12 });
+		});
+
+		it('sends only what was typed over, so a rename made elsewhere while the panel is open stands', async () => {
+			const renamed = member('Alex Le', { id: 7, note: 'met in Limsa' });
+			const fetchFn = bot(changed([renamed], 'Alex Le', NOW + 2 * DAY));
+			renderSection(fetchFn);
+			await send(list([alex]));
+			fireEvent.click(manage('Alex'));
+			const actions = panel('Alex');
+			const save = actions.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement;
+
+			await send(list([renamed]));
+			expect(save.disabled).toBe(true);
+			fireEvent.change(actions.getByRole('spinbutton', { name: 'Days after they were added' }), {
+				target: { value: '12' },
+			});
+			fireEvent.click(save);
+
+			await actions.findByText("Saved Alex Le's entry.", { exact: false });
+			expect(sent(fetchFn).body).toEqual({ days: 12 });
 		});
 
 		it('snoozes for days from now', async () => {

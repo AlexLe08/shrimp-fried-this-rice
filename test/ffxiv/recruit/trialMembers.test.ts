@@ -256,15 +256,25 @@ describe("a row's actions, /recruit edit, snooze, resolve and remove's rules, by
 });
 
 describe("a row's actions, as their bodies read", () => {
-	it("reads an edit whole, by the new trial member's limits, with days or none to keep the date", () => {
+	it("reads only what an edit changes, by the new trial member's limits, and at least one thing", () => {
 		expect(readTrialMemberEdit({ name: ' Alex ', note: ' hi ', days: 7 })).toEqual({
 			name: 'Alex',
 			note: 'hi',
 			days: 7,
 		});
-		expect(readTrialMemberEdit({ name: 'Alex', note: '', days: null })).toEqual({ name: 'Alex', note: '' });
-		expect(readTrialMemberEdit({ name: '  ', note: '', days: null })).toBeNull();
-		expect(readTrialMemberEdit({ name: 'Alex', note: '', days: 0 })).toBeNull();
+		expect(readTrialMemberEdit({ note: '' })).toEqual({ note: '' });
+		expect(readTrialMemberEdit({ days: 3 })).toEqual({ days: 3 });
+		for (const body of [
+			{},
+			{ name: '  ' },
+			{ name: 'A'.repeat(51) },
+			{ note: 'n'.repeat(301) },
+			{ name: 7 },
+			{ days: 0 },
+			{ days: null },
+		]) {
+			expect(readTrialMemberEdit(body)).toBeNull();
+		}
 	});
 
 	it('reads whole days from now in range for a snooze, and nothing else', () => {

@@ -72,8 +72,11 @@ export function TrialMemberActions({
 	const [busy, setBusy] = useState(false);
 	const [confirming, setConfirming] = useState(false);
 	const [outcome, setOutcome] = useState<Outcome | null>(null);
-	// Typed values stay as typed while the stream brings changes from elsewhere.
-	const [edit, setEdit] = useState({ name: member?.name ?? name, note: member?.note ?? '', days: '' });
+	// What the form started from: only fields typed over are sent, so a change
+	// made elsewhere while the panel is open isn't put back. Typed values stay
+	// as typed while the stream brings such changes.
+	const [start, setStart] = useState({ name: member?.name ?? name, note: member?.note ?? '' });
+	const [edit, setEdit] = useState({ ...start, days: '' });
 	const [snoozeDays, setSnoozeDays] = useState('');
 	const { minDays, maxDays, maxNameLength, maxNoteLength } = list;
 
@@ -90,8 +93,12 @@ export function TrialMemberActions({
 		return text !== '' && Number.isInteger(days) && days >= minDays && days <= maxDays;
 	};
 	const editDaysValid = edit.days === '' || inRange(edit.days);
-	const unchanged = member !== undefined && edit.name.trim() === member.name && edit.note.trim() === member.note;
-	const editable = edit.name.trim() !== '' && editDaysValid && !(unchanged && edit.days === '');
+	const changes = {
+		...(edit.name.trim() !== start.name.trim() && { name: edit.name }),
+		...(edit.note.trim() !== start.note.trim() && { note: edit.note }),
+		...(edit.days !== '' && { days: Number(edit.days) }),
+	};
+	const editable = edit.name.trim() !== '' && editDaysValid && Object.keys(changes).length > 0;
 
 	// One request at a time; the answer's list replaces the table's.
 	const send = async (request: Promise<RowAnswer>, done: (changed: Changed) => void) => {
@@ -112,12 +119,13 @@ export function TrialMemberActions({
 	const onEdit = (event: FormEvent) => {
 		event.preventDefault();
 		if (!member) return;
-		const days = edit.days === '' ? null : Number(edit.days);
-		void send(editTrialMember(guildId, member.id, { name: edit.name, note: edit.note, days }, fetchFn), (changed) => {
-			setEdit({ name: changed.changed.name, note: edit.note.trim(), days: '' });
+		void send(editTrialMember(guildId, member.id, changes, fetchFn), (changed) => {
+			const saved = { name: changed.changed.name, note: changes.note?.trim() ?? edit.note };
+			setStart(saved);
+			setEdit({ ...saved, days: '' });
 			setOutcome({
 				kind: 'saved',
-				text: `Saved ${changed.changed.name}'s entry.${days === null ? '' : ` ${dueText(changed)}`}`,
+				text: `Saved ${changed.changed.name}'s entry.${changes.days === undefined ? '' : ` ${dueText(changed)}`}`,
 			});
 		});
 	};
@@ -153,7 +161,7 @@ export function TrialMemberActions({
 				{name}
 			</h3>
 			{!member ? (
-				<p>{name} is no longer on the list: they were resolved or removed, here or with /recruit.</p>
+				<p>{name} is no longer on the list: someone resolved or removed them.</p>
 			) : (
 				<>
 					<form onSubmit={onEdit} aria-labelledby="edit-trial-member-heading">

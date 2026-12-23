@@ -490,13 +490,10 @@ describe('trial members, /api/servers/:guildId/ffxiv/trial-members', () => {
 			expect(getOpenRecruitByName('g1', 'alex le')).toMatchObject({ note: 'met in Limsa', due_at: 500 + 3 * DAY });
 		});
 
-		it('keeps the follow-up date when the edit gives no days', async () => {
+		it('changes only what the edit gives, keeping the name and the follow-up date', async () => {
 			const alex = add('Alex', 'u-mod', NOW + 1_000);
 
-			const response = await trialMembersApp().request(
-				rowPath(alex.id),
-				post('u-mod', { name: 'Alex', note: '', days: null }),
-			);
+			const response = await trialMembersApp().request(rowPath(alex.id), post('u-mod', { note: '' }));
 
 			expect(response.status).toBe(200);
 			expect(getOpenRecruitByName('g1', 'Alex')).toMatchObject({ note: '', due_at: NOW + 1_000 });
@@ -506,10 +503,7 @@ describe('trial members, /api/servers/:guildId/ffxiv/trial-members', () => {
 			const alex = add('Alex', 'u-mod', NOW);
 			add('Sam', 'u-mod', NOW);
 
-			const response = await trialMembersApp().request(
-				rowPath(alex.id),
-				post('u-mod', { name: 'sam', note: '', days: null }),
-			);
+			const response = await trialMembersApp().request(rowPath(alex.id), post('u-mod', { name: 'sam' }));
 
 			expect(response.status).toBe(409);
 			expect(await response.json()).toEqual({ error: 'name-taken' });
@@ -559,7 +553,7 @@ describe('trial members, /api/servers/:guildId/ffxiv/trial-members', () => {
 			const elsewhere = add('Sam', 'u-mod', NOW, 'g2');
 			const app = trialMembersApp();
 			const actions = [
-				['', { name: 'Kim', note: '', days: null }],
+				['', { name: 'Kim' }],
 				['/snooze', { days: 3 }],
 				['/resolve', { outcome: 'left' }],
 				['/remove', {}],
@@ -579,7 +573,8 @@ describe('trial members, /api/servers/:guildId/ffxiv/trial-members', () => {
 			['an id that is none', 'abc', '/snooze', { days: 3 }],
 			['days out of range', 1, '/snooze', { days: 0 }],
 			['an outcome that is none', 1, '/resolve', { outcome: 'pending' }],
-			['a blank name', 1, '', { name: ' ', note: '', days: null }],
+			['a blank name', 1, '', { name: ' ' }],
+			['an edit that changes nothing', 1, '', {}],
 		])('refuses %s as invalid', async (_, id, action, body) => {
 			add('Alex', 'u-mod', NOW);
 

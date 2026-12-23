@@ -204,14 +204,29 @@ export function removeTrialMember(guildId: string, id: number): RowAnswer {
 }
 
 /**
- * The page's edit, or null for a body its form wouldn't send: the name and
- * note whole, by `readNewTrialMember`'s limits, and days after they were
- * added, or null to keep the follow-up's date.
+ * The page's edit, or null for a body its form wouldn't send: only what the
+ * moderator changed, so a rename or note made elsewhere meanwhile stands. A
+ * name of 1 to 50 characters and a note of up to 300 once trimmed, and days
+ * after they were added; at least one of them.
  */
 export function readTrialMemberEdit(body: Record<string, unknown>): TrialMemberEdit | null {
-	const entry = readNewTrialMember(body);
-	if (!entry) return null;
-	return { name: entry.name, note: entry.note, ...(entry.days === null ? {} : { days: entry.days }) };
+	const { name, note, days } = body;
+	const edit: TrialMemberEdit = {};
+	if (name !== undefined) {
+		if (typeof name !== 'string') return null;
+		edit.name = name.trim();
+		if (!edit.name || edit.name.length > MAX_RECRUIT_NAME_LENGTH) return null;
+	}
+	if (note !== undefined) {
+		if (typeof note !== 'string') return null;
+		edit.note = note.trim();
+		if (edit.note.length > MAX_RECRUIT_NOTE_LENGTH) return null;
+	}
+	if (days !== undefined) {
+		if (!isDays(days)) return null;
+		edit.days = days;
+	}
+	return Object.keys(edit).length > 0 ? edit : null;
 }
 
 /** The page's snooze: whole days from now, in the command's range. */
