@@ -2401,6 +2401,16 @@ Later item), not a follow-up.
   (decision 0020): every write in `ffxiv/recruit/storage.ts` that changes
   the open list tells `recruitsTopic`, so `/recruit`, a follow-up posted
   or another moderator shows without a reload. Not tried live.
+- **The FFXIV page's sections collapse by their headings** (2026-12-22,
+  the owner's ask). `PageSection` takes `collapsible`: its `h2` holds a
+  button (`aria-expanded`, `aria-controls`) that hides and shows the
+  rest, open when the page loads, not remembered across loads. A button
+  in the heading rather than `<details>`, whose `<summary>` stops a
+  heading being one for some screen readers. What's hidden stays
+  mounted, so the trial members' and Lodestone's streams keep running
+  and a half-filled form keeps its values. Only the FFXIV page asks for
+  it; other pages are a Later item. Not tried in a real browser beyond
+  jsdom.
 
 ## Next up
 
@@ -2572,6 +2582,22 @@ them ahead of items 5 and 6.
    is pre-release.
 
 ## Later (candidates, unordered)
+
+- **Collapsible sections on the other `/app` pages** (the owner's ask,
+  2026-12-22, for a session of its own after the FFXIV page's, Done
+  above): `<PageSection collapsible>` where a page has several
+  independent sections. Likely: the server settings page (notices
+  channel, command access), My Minecraft accounts (linked accounts,
+  pictures, linking one), a bridge's settings (pictures for players,
+  linked players) and the catalog page (name, items, spreadsheet,
+  delete). Likely not: a page whose one section is its content (the
+  servers list, pairing, a collection's items, new collection), and
+  pages with a section per item (each reminder, each Minecraft server),
+  where collapsing is a different feature. Decide with the owner whether
+  the open or closed state is remembered (`localStorage`, per section):
+  once a section can start closed, a live change inside it (a Lodestone
+  category paused, a follow-up posted) needs a sign on its heading, as
+  its `aria-live` text isn't announced while hidden (from review).
 
 - **Some of `/collectionadmin` dashboard-only** (the owner, 2026-12-12),
   as 0030 does for `/recruit config`: which subcommands move to the

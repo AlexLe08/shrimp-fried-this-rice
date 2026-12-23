@@ -276,7 +276,8 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 		expect(screen.getByText('Region: Deutsch.')).toBeTruthy();
 		expect(within(group('Topics')).getByText('Posts go to #news, pinging @Officers.')).toBeTruthy();
 		expect(screen.queryByRole('combobox')).toBeNull();
-		expect(screen.queryByRole('button')).toBeNull();
+		// The only button is the heading that collapses the section, which changes nothing.
+		expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'Lodestone news' })]);
 	});
 
 	it('shows a pause the bot makes while the page is open', async () => {

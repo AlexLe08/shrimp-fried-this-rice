@@ -304,6 +304,17 @@ the workflow, indexed in its `README.md`.
   ([decision 0001](docs/decisions/0001-workflow-from-wol-character-panel.md)):
   the PR title and body become the one commit on `main`, so write the
   title like a commit subject (`fix: …`, `docs: …`).
+- Label each PR as it's opened (`gh pr create --label`), for sorting
+  them later (the owner, 2026-12-22): its type from the title's
+  (`feat` is `enhancement`, `fix` is `bug`, `docs` is `documentation`,
+  `deps` is `dependencies`, `ci` is `ci`); `documentation` too when it also changes
+  these instructions, a decision record or a plan beyond its own Done
+  entry; `accessibility` when it changes how a page works with a
+  keyboard or a screen reader. The other types take none. `deep-read`
+  is the owner's alone, put on a PR they've deep-read (the reviewer
+  only names a candidate); `agent:*` labels are for issues; triage
+  labels (`duplicate`, `invalid`, `wontfix`, `question`, `help wanted`,
+  `good first issue`) are the owner's.
 - New tooling (dependencies, workflows, scripts, agents, skills, checks)
   only for a real bug or real friction, named in the PR; feature work
   comes first. Maintaining what exists isn't new tooling.

@@ -90,6 +90,41 @@ describe('PageSection', () => {
 		expect(region.querySelector('h2')?.id).toBe('notices-channel-heading');
 		expect(region.textContent).toContain('Where the bot tells members.');
 	});
+
+	describe('collapsible', () => {
+		const renderCollapsible = () =>
+			render(
+				<PageSection collapsible headingId="trial-members-heading" title="Trial members">
+					<label>
+						Name <input />
+					</label>
+				</PageSection>,
+			);
+
+		it('starts open, its heading a button saying so and naming what it shows and hides', () => {
+			renderCollapsible();
+			const toggle = screen.getByRole('button', { name: 'Trial members' });
+
+			expect(screen.getByRole('heading', { level: 2, name: 'Trial members' }).contains(toggle)).toBe(true);
+			expect(screen.getByRole('region', { name: 'Trial members' })).toBeTruthy();
+			expect(toggle.getAttribute('aria-expanded')).toBe('true');
+			expect(document.getElementById(toggle.getAttribute('aria-controls')!)?.hidden).toBe(false);
+		});
+
+		it('hides the rest when its heading is clicked, keeping what was typed, and shows it again', () => {
+			renderCollapsible();
+			const toggle = screen.getByRole('button', { name: 'Trial members' });
+			fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Alex' } });
+
+			fireEvent.click(toggle);
+			expect(toggle.getAttribute('aria-expanded')).toBe('false');
+			expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+
+			fireEvent.click(toggle);
+			expect(toggle.getAttribute('aria-expanded')).toBe('true');
+			expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).toBe('Alex');
+		});
+	});
 });
 
 describe('Field', () => {
