@@ -2,9 +2,10 @@ import { ChannelType, PermissionFlagsBits, RESTJSONErrorCodes, type MessageCreat
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/dashboard/app.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
-import { startSession } from '../../src/dashboard/sessions.ts';
+import { endSession, startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests, db } from '../../src/core/database.ts';
-import { LiveStreams, SEND_DELAY_MS } from '../../src/dashboard/liveStreams.ts';
+import { LiveStreams, RECHECK_MS, SEND_DELAY_MS } from '../../src/dashboard/liveStreams.ts';
+import { ACCESS_CACHE_MS } from '../../src/dashboard/access.ts';
 import type { lodestonePage } from '../../src/ffxiv/lodestone/lodestoneSettings.ts';
 import type { LatestNews } from '../../src/ffxiv/lodestone/source.ts';
 import {
@@ -17,7 +18,13 @@ import {
 	setNewsLocale,
 	setNewsSubscription,
 } from '../../src/ffxiv/lodestone/storage.ts';
-import { getRecruitSettings, pauseRecruitFollowUps, setRecruitSettings } from '../../src/ffxiv/recruit/storage.ts';
+import {
+	addRecruit,
+	getRecruitSettings,
+	pauseRecruitFollowUps,
+	resolveRecruit,
+	setRecruitSettings,
+} from '../../src/ffxiv/recruit/storage.ts';
 import { setRoles } from '../settings/roles.ts';
 import { discordError } from '../mocks.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
@@ -285,6 +292,147 @@ describe('trial member follow-ups, /api/servers/:guildId/ffxiv/follow-ups (decis
 
 		expect(response.status).toBe(404);
 		expect(getRecruitSettings('g1')).toBeUndefined();
+	});
+});
+
+describe('trial members, /api/servers/:guildId/ffxiv/trial-members', () => {
+	const trialMembersPath = '/api/servers/g1/ffxiv/trial-members';
+
+	// u-mod has the moderator role, u-admin the admin role, u-manager Manage
+	// Server alone, u-plain nothing; u-gone added a trial member and left.
+	let clock = NOW;
+	let roles: Record<string, string[]> = {};
+	beforeEach(() => {
+		clock = NOW;
+		roles = { 'u-mod': ['r-mod'], 'u-admin': ['r-admin'] };
+	});
+
+	function trialMembersApp() {
+		const guild = fakeGuild(
+			'g1',
+			'Shrimp Hall',
+			{ 'u-mod': false, 'u-admin': false, 'u-manager': 'manage server', 'u-plain': false },
+			{},
+			{ roles, names: { 'u-mod': { displayName: 'Mo', username: 'mo' } } },
+		);
+		return createApp({ auth, client: fakeClient([guild]), now: () => clock, streams: new LiveStreams(() => 0.5) });
+	}
+
+	const add = (name: string, addedBy: string, dueAt: number, guildId = 'g1') =>
+		addRecruit({ guildId, name, note: name === 'Alex' ? 'invited by Sam' : '', addedBy, addedAt: 500, dueAt });
+
+	it('gives a moderator the open trial members, soonest follow-up first, with who added them', async () => {
+		const sam = add('Sam', 'u-gone', NOW + 2_000);
+		const alex = add('Alex', 'u-mod', NOW + 1_000);
+		resolveRecruit(add('Kim', 'u-mod', NOW).id, 'promoted', 'u-mod', NOW);
+		add('Lee', 'u-mod', NOW, 'g2');
+
+		const response = await trialMembersApp().request(trialMembersPath, { headers: signedIn('u-mod') });
+
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({
+			members: [
+				{
+					id: alex.id,
+					name: 'Alex',
+					note: 'invited by Sam',
+					addedBy: 'Mo',
+					addedByLeft: false,
+					addedAt: 500,
+					dueAt: NOW + 1_000,
+					followedUp: false,
+				},
+				{
+					id: sam.id,
+					name: 'Sam',
+					note: '',
+					addedBy: null,
+					addedByLeft: true,
+					addedAt: 500,
+					dueAt: NOW + 2_000,
+					followedUp: false,
+				},
+			],
+			maxOpen: 100,
+			now: NOW,
+		});
+	});
+
+	it('lets an admin in too', async () => {
+		const response = await trialMembersApp().request(trialMembersPath, { headers: signedIn('u-admin') });
+		expect(response.status).toBe(200);
+		expect(await response.json()).toMatchObject({ members: [] });
+	});
+
+	it.each(['u-manager', 'u-plain'])('answers 404 to %s, who is no moderator, on either route', async (userId) => {
+		const app = trialMembersApp();
+		expect((await app.request(trialMembersPath, { headers: signedIn(userId) })).status).toBe(404);
+		expect((await app.request(`${trialMembersPath}/events`, { headers: signedIn(userId) })).status).toBe(404);
+	});
+
+	it('answers 401 when signed out', async () => {
+		expect((await trialMembersApp().request(trialMembersPath)).status).toBe(401);
+	});
+
+	describe('live updates, /events (decision 0020)', () => {
+		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		});
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		const nextNames = async (events: ReturnType<typeof eventsOf>) => {
+			let event = await events.next();
+			while (event !== 'closed' && event.event === 'comment') event = await events.next();
+			if (event === 'closed' || event.event !== 'page') throw new Error(`not a page: ${JSON.stringify(event)}`);
+			return (JSON.parse(event.data) as { members: { name: string }[] }).members.map((member) => member.name);
+		};
+
+		it('sends the list as it opens, and again when /recruit adds or resolves one', async () => {
+			add('Alex', 'u-mod', NOW + 1_000);
+			const events = eventsOf(
+				await trialMembersApp().request(`${trialMembersPath}/events`, { headers: signedIn('u-mod') }),
+			);
+			expect(await nextNames(events)).toEqual(['Alex']);
+
+			const sam = add('Sam', 'u-mod', NOW + 500);
+			await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
+			expect(await nextNames(events)).toEqual(['Sam', 'Alex']);
+
+			resolveRecruit(sam.id, 'left', 'u-mod', NOW);
+			await vi.advanceTimersByTimeAsync(SEND_DELAY_MS);
+			expect(await nextNames(events)).toEqual(['Alex']);
+			await events.cancel();
+		});
+
+		it('ends once the viewer has signed out', async () => {
+			const headers = signedIn('u-mod');
+			const events = eventsOf(await trialMembersApp().request(`${trialMembersPath}/events`, { headers }));
+			expect(await nextNames(events)).toEqual([]);
+
+			endSession(headers.Cookie.replace('__Host-session=', ''));
+			await vi.advanceTimersByTimeAsync(RECHECK_MS);
+
+			let event = await events.next();
+			while (event !== 'closed' && event.event === 'comment') event = await events.next();
+			expect(event).toEqual({ event: 'end', data: JSON.stringify({ reason: 'signed-out' }) });
+		});
+
+		it('ends once the viewer is no longer a moderator', async () => {
+			const events = eventsOf(
+				await trialMembersApp().request(`${trialMembersPath}/events`, { headers: signedIn('u-mod') }),
+			);
+			expect(await nextNames(events)).toEqual([]);
+
+			roles['u-mod'] = [];
+			clock += ACCESS_CACHE_MS + 1;
+			await vi.advanceTimersByTimeAsync(RECHECK_MS);
+
+			let event = await events.next();
+			while (event !== 'closed' && event.event === 'comment') event = await events.next();
+			expect(event).toEqual({ event: 'end', data: JSON.stringify({ reason: 'not-found' }) });
+		});
 	});
 });
 

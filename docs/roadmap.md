@@ -2391,6 +2391,16 @@ Later item), not a follow-up.
   0030's Consequences accept. `config`'s tests went with it (its rules
   are the page's, tested in `followUpSettings.test.ts` and
   `ffxivApi.test.ts`). Not tried live.
+- **Trial members listed on the FFXIV page** (2026-12-22, F3a of
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md#trial-members-on-the-page-f3),
+  the owner's ask). The page's **Trial members** section, for its
+  moderators, lists the open entries as `/recruit list` does: when each
+  follow-up is due, overdue or posted, who added them (named through
+  `core/memberNames.ts`) and when, and the note.
+  `GET /api/servers/<id>/ffxiv/trial-members` and its `/events` stream
+  (decision 0020): every write in `ffxiv/recruit/storage.ts` that changes
+  the open list tells `recruitsTopic`, so `/recruit`, a follow-up posted
+  or another moderator shows without a reload. Not tried live.
 
 ## Next up
 
@@ -2524,7 +2534,11 @@ them ahead of items 5 and 6.
    and F1b, the page in `/app`, are done (Done above), and so is F1c,
    `/servers` listing moderators' servers and linking every page (the
    owner, 2026-12-12), and F1d, the commands' hints linking the page.
-   F2, `/recruit config` removed, is done (Done above). C0, verifying
+   F2, `/recruit config` removed, is done (Done above). F3, the
+   page listing the trial members and doing what `/recruit`'s
+   subcommands do (the owner's ask, 2026-12-22): F3a, the list, is done
+   (Done above); F3b, adding one, and F3c, a row's edit, snooze,
+   resolve and remove, are next. C0, verifying
    the Lodestone sources, is done (Done above), with the owner's calls on it: automatic maintenance events
    for `na` and `eu` only, a post the API misses accepted, "via
    Lodestone News" in each embed, one request per locale every 10

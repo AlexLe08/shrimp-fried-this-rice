@@ -1,6 +1,7 @@
 import type { Context, Hono, MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { isNoLongerMember, isRefusedByDiscord } from '../core/discord.ts';
+import type { MemberNames } from '../core/memberNames.ts';
 import { adminMayChoose, hasSend } from '../core/postChannels.ts';
 import {
 	categoryRefusal,
@@ -25,7 +26,8 @@ import {
 	setNewsSubscription,
 } from '../ffxiv/lodestone/storage.ts';
 import { followUpRefusal, followUpsPage, readFollowUpChange } from '../ffxiv/recruit/followUpSettings.ts';
-import { getRecruitSettings, setRecruitSettings } from '../ffxiv/recruit/storage.ts';
+import { getOpenRecruits, getRecruitSettings, recruitsTopic, setRecruitSettings } from '../ffxiv/recruit/storage.ts';
+import { trialMembersPage } from '../ffxiv/recruit/trialMembers.ts';
 import { tiersOf } from '../settings/tiers.ts';
 import type { DashboardGuild, DashboardMember, ServerRights } from './access.ts';
 import type { Env } from './app.ts';
@@ -51,6 +53,10 @@ export interface FfxivRouteOptions {
 	requireModerator: MiddlewareHandler<Env>;
 	/** The rights asked of Discord afresh, not the 30 s answer (decision 0012). */
 	freshRights(c: Context<Env>): Promise<ServerRights | null>;
+	/** The 30 s answer, as on a page load (decision 0012); null if they're not in the server. */
+	cachedRights(guildId: string, userId: string): Promise<ServerRights | null>;
+	/** Members' names, asked of Discord within a budget (core/memberNames.ts). */
+	memberNames: MemberNames;
 	/** The member fetched afresh, for their roles and permissions; null if gone or Discord failed. */
 	freshMember(guild: DashboardGuild, userId: string): Promise<DashboardMember | null>;
 	/** Counts a read that fetches the member afresh against the account's Discord checks (decision 0039). */
@@ -101,7 +107,53 @@ export function registerFfxivRoutes(app: Hono<Env>, options: FfxivRouteOptions):
 		return c.json(followUpsPage(guild, moderator, saved));
 	});
 
+	registerTrialMemberRoutes(app, options);
 	registerLodestoneRoutes(app, options);
+}
+
+// The open trial members, as /recruit list shows them, the moderators' as
+// /recruit is. Nothing in it depends on the viewer, so the 30 s answer is
+// enough to read it, as on a collection's page.
+function registerTrialMemberRoutes(app: Hono<Env>, options: FfxivRouteOptions): void {
+	const { now, streams, guildIn, requireModerator, cachedRights, memberNames, notFound } = options;
+
+	// The database is read before the wait for names, which may outlast the
+	// stream and end after shutdown has closed it.
+	const pageOf = async (guildId: string) => {
+		const recruits = getOpenRecruits(guildId);
+		const guild = guildIn(guildId);
+		if (!guild) return undefined;
+		const memberOf = await memberNames.lookup(guild, [...new Set(recruits.map((recruit) => recruit.added_by))]);
+		return JSON.stringify(trialMembersPage(recruits, memberOf, now()));
+	};
+
+	app.get('/api/servers/:guildId/ffxiv/trial-members', requireModerator, async (c) => {
+		const page = await pageOf(c.get('server').id);
+		return page ? c.body(page, 200, { 'Content-Type': 'application/json' }) : notFound(c);
+	});
+
+	// Live (decision 0020): a /recruit command, another moderator, or a
+	// follow-up being posted shows without a reload.
+	app.get('/api/servers/:guildId/ffxiv/trial-members/events', requireModerator, (c) => {
+		const server = c.get('server');
+		if (!guildIn(server.id)) return notFound(c);
+		const token = getCookie(c, SESSION_COOKIE, 'host');
+		const userId = c.get('session').user_id;
+		return streams.open(c, userId, {
+			topic: recruitsTopic(server.id),
+			async read() {
+				const page = await pageOf(server.id);
+				return page ? { data: page } : { end: 'not-found' };
+			},
+			// The session, so a page left open on a shared machine stops once
+			// its user has logged out, then the 30 s answer.
+			async recheck() {
+				if (!sessionFromToken(token, now())) return 'signed-out';
+				const rights = await cachedRights(server.id, userId);
+				return rights?.moderator ? null : 'not-found';
+			},
+		});
+	});
 }
 
 // One test post a category a minute per server (the plan's limit): enough to

@@ -10,11 +10,13 @@ import {
 	markRecruitReminded,
 	pauseRecruitFollowUps,
 	recruitNameKey,
+	recruitsTopic,
 	resolveRecruit,
 	setRecruitSettings,
 	updateRecruit,
 } from '../../../src/ffxiv/recruit/storage.ts';
 import { __resetForTests } from '../../../src/core/database.ts';
+import { onChange } from '../../../src/core/liveUpdates.ts';
 
 beforeEach(() => {
 	__resetForTests();
@@ -188,5 +190,49 @@ describe('due follow-ups', () => {
 
 		markRecruitReminded(recruit.id, 50_000);
 		expect(getOpenRecruitByName('g1', 'Alex Le')?.status).toBe('reminded');
+	});
+});
+
+describe("the FFXIV page's live updates (decision 0020)", () => {
+	function listen(guildId = 'g1') {
+		let count = 0;
+		const stop = onChange(recruitsTopic(guildId), () => count++);
+		return { count: () => count, stop };
+	}
+
+	it("tells the server's topic when a recruit is added, changed, resolved, removed or followed up", () => {
+		const heard = listen();
+		const other = listen('g2');
+		const recruit = add('Alex');
+		expect(heard.count()).toBe(1);
+
+		updateRecruit(recruit.id, { note: 'invited by Sam' });
+		expect(heard.count()).toBe(2);
+
+		markRecruitReminded(recruit.id, recruit.due_at);
+		expect(heard.count()).toBe(3);
+
+		resolveRecruit(recruit.id, 'promoted', 'mod1', 9_000);
+		expect(heard.count()).toBe(4);
+
+		deleteRecruit(add('Sam').id);
+		expect(heard.count()).toBe(6);
+		expect(other.count()).toBe(0);
+		heard.stop();
+		other.stop();
+	});
+
+	it("doesn't tell it when nothing changed", () => {
+		const recruit = add('Alex', { note: 'hi' });
+		resolveRecruit(add('Sam').id, 'left', 'mod1', 9_000);
+		const heard = listen();
+
+		updateRecruit(recruit.id, { note: 'hi' });
+		markRecruitReminded(recruit.id, recruit.due_at + 1);
+		resolveRecruit(getOpenRecruitByName('g1', 'Sam')?.id ?? 999, 'left', 'mod1', 9_000);
+		deleteRecruit(999);
+
+		expect(heard.count()).toBe(0);
+		heard.stop();
 	});
 });
