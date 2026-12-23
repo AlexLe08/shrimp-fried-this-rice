@@ -65,7 +65,9 @@ permissions, `gh`. Custom: the job's shell script.
   (AGENTS.md, Workflow), so a change to this workflow restarts it too,
   with nothing for users to see.
 - The two copies drift unless a change to one is made in the other; the
-  file's first comment says so.
+  file's first comment says so. Nothing bumps the action's pinned commit
+  here (no Dependabot configuration), so it moves when the template's
+  does.
 - Revisit when: quick-start-repo's `pr-title.yml` changes; a label kind
   stops matching how the owner sorts PRs; agents leave documentation or
   accessibility off often enough to mislead; or the title check should

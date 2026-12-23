@@ -36,10 +36,9 @@ jobs:
             deps
 
   # Labels the PR from its title (decision 0041), so PRs can be filtered
-  # by kind: `feat`
-  # adds enhancement, `fix` bug, `docs` documentation, `deps`
-  # dependencies, `ci` ci, and a `!` (`feat!: …`) adds breaking. The labels
-  # follow the title when it's edited. Not a required check. A fork's PR
+  # by kind: `feat` adds enhancement, `fix` bug, `docs` documentation,
+  # `deps` dependencies, `ci` ci, and a `!` (`feat!: …`) adds breaking. The
+  # labels follow the title when it's edited. Not a required check. A fork's PR
   # and Dependabot's get a read-only token, so both are skipped (Dependabot
   # labels its own dependencies anyway).
   label:
