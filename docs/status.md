@@ -8,7 +8,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Updated: 2026-12-23 by claude
 - Issue: none (the owner started F3c of `docs/plans/ffxiv-page.md` with
   `/start-task fc3`, taken as F3c)
-- Branch: `claude/feat-trial-member-row-actions`. Done: the routes
+- Branch: `claude/feat-trial-member-row-actions` (#260). Done: the routes
   `POST /api/servers/<id>/ffxiv/trial-members/<entry id>` (edit),
   `…/snooze`, `…/resolve` and `…/remove` (moderator, asked afresh), by
   `/recruit`'s rules moved into `ffxiv/recruit/trialMembers.ts`, which
@@ -16,7 +16,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   actions panel (`web/src/TrialMemberActions.tsx`); tests, README, the
   roadmap's Done entry and the plan; reviewed, its findings fixed (the
   edit sends only what was typed over; the size reason in the plan).
-  Next: the PR, then the owner merges.
+  Next: the owner merges.
 - Done: #259 (F3b), #257 (PR labels), #255 (collapsible FFXIV sections),
   #254 (F3a) and #253 (F2) are merged.
 - Next: the other pages' collapsible sections (roadmap Later); then
