@@ -2615,6 +2615,13 @@ them ahead of items 5 and 6.
    an error although the settings were saved. Command names and options
    are what users depend on, so a new shape is cheapest now, while the bot
    is pre-release.
+7. **Refactor after the FFXIV page and the move to `/app`** (the owner's
+   ask, 2026-12-23), planned in
+   [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md):
+   six fixes the review found (part 1), then eleven refactors with no
+   behaviour change (part 2) in fifteen PRs, one per task but five
+   for splitting `dashboard/app.ts`. The owner's four calls
+   (2026-12-23) are at the top of the plan.
 
 ## Later (candidates, unordered)
 
