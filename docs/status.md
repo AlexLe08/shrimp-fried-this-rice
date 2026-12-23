@@ -8,13 +8,14 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Updated: 2026-12-23 by claude
 - Issue: none (the owner started F3b of `docs/plans/ffxiv-page.md` with
   `/start-task f3b`)
-- Branch: `claude/feat-add-trial-member-from-page`. Done: `/recruit
+- Branch: `claude/feat-add-trial-member-from-page` (#259). Done: `/recruit
   add`'s rules moved into `addTrialMember` (`ffxiv/recruit/trialMembers.ts`),
   the command calling it; `POST /api/servers/<id>/ffxiv/trial-members`
   (moderator, asks Discord afresh); the list's answer gains the server's
   days and the form's limits, and a days change tells `recruitsTopic`;
   the section's add form; tests, README, roadmap's Done entry and the
-  plan. Next: review, then the PR.
+  plan; reviewed (pass, nits answered in the PR). Next: the owner
+  merges.
 - Done: #257 (PR labels), #255 (collapsible FFXIV sections), #254 (F3a)
   and #253 (F2) are merged.
 - Next: F3c (a row's edit, snooze, resolve and remove), then the other
