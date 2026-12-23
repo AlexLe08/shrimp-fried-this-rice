@@ -32,6 +32,7 @@ import {
 } from '../../src/minecraft/storage.ts';
 import { addItem, createCollection, joinCollection } from '../../src/collections/storage.ts';
 import { setNewsGeneral } from '../../src/ffxiv/lodestone/storage.ts';
+import { addRecruit } from '../../src/ffxiv/recruit/storage.ts';
 import { fakeClient, fakeGuild, type FakeGuildPeople } from './fakeGuilds.ts';
 import { fakePairing } from './fakePairing.ts';
 import { bridgePairing, type BridgePairing, type PairAnswer } from '../../src/minecraft/dashboardPairing.ts';
@@ -2225,7 +2226,9 @@ describe('route access', () => {
 											? JSON.stringify({ channelId: null })
 											: path.endsWith('/ffxiv/follow-ups')
 												? JSON.stringify({ channelId: '100000000000000001', pingRoleId: null, followUpDays: 30 })
-												: JSON.stringify({ obtained: [itemId], missing: [] });
+												: path.endsWith('/ffxiv/trial-members')
+													? JSON.stringify({ name: 'Alex', note: '', days: null })
+													: JSON.stringify({ obtained: [itemId], missing: [] });
 	// A category turned off, the region and toggle as they are, events off,
 	// and a test post of a category the server hasn't turned on.
 	const lodestoneBody = (path: string) =>
@@ -2373,6 +2376,8 @@ describe('route access', () => {
 				const body = apiBody(path, kirin.value.id);
 				// Ticks only once joined (B6f).
 				joinCollection('g1', collection.value.id, 'u2', NOW);
+				// Already open, so adding Alex from the page is refused alike for both.
+				addRecruit({ guildId: 'g1', name: 'Alex', note: '', addedBy: 'u2', addedAt: NOW, dueAt: NOW });
 				// u2 owns the server here, so every write is one u2 may send.
 				const ownersApp = createApp({
 					auth,
@@ -2410,6 +2415,8 @@ describe('route access', () => {
 		'POST /api/servers/:guildId/automations/:automationId': 400,
 		// The follow-ups' channel isn't one of the fake server's; ffxivApi.test.ts saves one.
 		'POST /api/servers/:guildId/ffxiv/follow-ups': 400,
+		// Alex is already open; ffxivApi.test.ts adds one.
+		'POST /api/servers/:guildId/ffxiv/trial-members': 409,
 		// The test post's category isn't turned on; ffxivApi.test.ts sends one.
 		'POST /api/servers/:guildId/ffxiv/lodestone/test': 400,
 		'POST /api/servers/:guildId/collections/:collectionId/members/entries': 400,

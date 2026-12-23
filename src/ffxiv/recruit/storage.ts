@@ -79,6 +79,8 @@ export function setRecruitSettings(
 			follow_up_days = excluded.follow_up_days,
 			enabled = 1`,
 	).run(guildId, channelId, pingRoleId, followUpDays);
+	// The trial members list words its add form's default days from these.
+	if (existing?.follow_up_days !== followUpDays) told(guildId);
 	return getRecruitSettings(guildId);
 }
 

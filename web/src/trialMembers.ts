@@ -1,3 +1,4 @@
+import { askBot, isRecord, namedErrors, postJson, type RequestProblem } from './api.ts';
 import { fromNowText } from './reminders.ts';
 
 /** One open trial member, as `/recruit list` shows them. */
@@ -24,10 +25,59 @@ export interface TrialMembers {
 	maxOpen: number;
 	/** The bot's clock when it was read. */
 	now: number;
+	/** The days one added without their own gets: the server's follow-ups' setting. */
+	followUpDays: number;
+	minDays: number;
+	maxDays: number;
+	maxNameLength: number;
+	maxNoteLength: number;
 }
+
+/** What the add form sends; `days` null for the server's. */
+export interface NewTrialMember {
+	name: string;
+	note: string;
+	days: number | null;
+}
+
+/**
+ * Why adding one didn't work, besides any request's problems:
+ * - `full`: the server has its most open trial members.
+ * - `name-taken`: one of that name is open already, in any capitals.
+ * - `invalid`: a name, note or days the bot doesn't take (the form keeps to them).
+ */
+export type AddProblem = RequestProblem | 'full' | 'name-taken' | 'invalid';
+
+/** `POST` to the list: the list as it is now, with the one added. */
+export type Added = TrialMembers & { added: { name: string; dueAt: number } };
+
+export type AddAnswer = { ok: true; value: Added } | { ok: false; problem: AddProblem };
 
 export function trialMembersUrl(guildId: string): string {
 	return `/api/servers/${guildId}/ffxiv/trial-members`;
+}
+
+/** Adds one by `/recruit add`'s rules, as the signed-in moderator. */
+export function addTrialMember(
+	guildId: string,
+	entry: NewTrialMember,
+	fetchFn: typeof fetch = fetch,
+): Promise<AddAnswer> {
+	return askBot(
+		fetchFn,
+		trialMembersUrl(guildId),
+		postJson({ name: entry.name, note: entry.note, days: entry.days }),
+		isAdded,
+		namedErrors(['full', 'name-taken', 'invalid']),
+	);
+}
+
+// The list's own fields are trusted as the stream's are; what the form
+// reads from the answer is checked.
+function isAdded(body: unknown): body is Added {
+	if (!isRecord(body) || !Array.isArray(body['members'])) return false;
+	const added = body['added'];
+	return isRecord(added) && typeof added['name'] === 'string' && typeof added['dueAt'] === 'number';
 }
 
 /** Where a member's follow-up stands, worded from the bot's clock as `/recruit list` words it. */

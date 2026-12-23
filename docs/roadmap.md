@@ -2421,6 +2421,17 @@ Later item), not a follow-up.
   assistive-technology use (AGENTS.md, Workflow, from #255). `deep-read`
   and the triage labels stay the owner's. Neither job is required. Not
   yet run on this repository.
+- **A trial member added from the FFXIV page** (2026-12-23, F3b of
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md#trial-members-on-the-page-f3)).
+  The **Trial members** section has a form that adds one as `/recruit add`
+  does: name, note, and days until the follow-up, the server's when left
+  empty. `POST /api/servers/<id>/ffxiv/trial-members` (moderator) asks
+  Discord afresh, then follows the command's rules, moved into
+  `addTrialMember` (`ffxiv/recruit/trialMembers.ts`) so both call one
+  copy: a name, room under the 100 cap, none open of that name in any
+  capitals. The list's answer gains the server's days and the form's
+  limits, and saving the follow-ups' days tells the list's topic, so the
+  form's default stays right. Not tried live.
 
 ## Next up
 
@@ -2557,8 +2568,8 @@ them ahead of items 5 and 6.
    F2, `/recruit config` removed, is done (Done above). F3, the
    page listing the trial members and doing what `/recruit`'s
    subcommands do (the owner's ask, 2026-12-22): F3a, the list, is done
-   (Done above); F3b, adding one, and F3c, a row's edit, snooze,
-   resolve and remove, are next. C0, verifying
+   (Done above), and F3b, adding one (Done above); F3c, a row's edit,
+   snooze, resolve and remove, is next. C0, verifying
    the Lodestone sources, is done (Done above), with the owner's calls on it: automatic maintenance events
    for `na` and `eu` only, a post the API misses accepted, "via
    Lodestone News" in each embed, one request per locale every 10

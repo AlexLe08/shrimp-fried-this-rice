@@ -20,6 +20,7 @@ import {
 } from '../../src/ffxiv/lodestone/storage.ts';
 import {
 	addRecruit,
+	getOpenRecruitByName,
 	getRecruitSettings,
 	pauseRecruitFollowUps,
 	resolveRecruit,
@@ -355,6 +356,11 @@ describe('trial members, /api/servers/:guildId/ffxiv/trial-members', () => {
 			],
 			maxOpen: 100,
 			now: NOW,
+			followUpDays: 30,
+			minDays: 1,
+			maxDays: 365,
+			maxNameLength: 50,
+			maxNoteLength: 300,
 		});
 	});
 
@@ -372,6 +378,92 @@ describe('trial members, /api/servers/:guildId/ffxiv/trial-members', () => {
 
 	it('answers 401 when signed out', async () => {
 		expect((await trialMembersApp().request(trialMembersPath)).status).toBe(401);
+	});
+
+	describe('adding one from the page, /recruit add', () => {
+		const DAY = 24 * 60 * 60 * 1000;
+		const newMember = (name: string, days: number | null = null, note = '') => ({ name, note, days });
+
+		it("adds one by /recruit add's rules, as the moderator, and answers with the list and the one added", async () => {
+			setRecruitSettings('g1', { channelId: 'c1', followUpDays: 14 });
+			add('Sam', 'u-mod', NOW + 1_000);
+
+			const response = await trialMembersApp().request(
+				trialMembersPath,
+				post('u-mod', newMember(' Alex Le ', null, ' met in Limsa ')),
+			);
+
+			expect(response.status).toBe(200);
+			const body = (await response.json()) as { added: unknown; members: { name: string }[]; followUpDays: number };
+			expect(body.added).toEqual({ name: 'Alex Le', dueAt: NOW + 14 * DAY });
+			expect(body.members.map((member) => member.name)).toEqual(['Sam', 'Alex Le']);
+			expect(body.followUpDays).toBe(14);
+			expect(getOpenRecruitByName('g1', 'alex le')).toMatchObject({
+				note: 'met in Limsa',
+				added_by: 'u-mod',
+				added_at: NOW,
+				due_at: NOW + 14 * DAY,
+			});
+		});
+
+		it('takes its own days, and lets an admin add too', async () => {
+			const response = await trialMembersApp().request(trialMembersPath, post('u-admin', newMember('Alex', 3)));
+
+			expect(response.status).toBe(200);
+			expect(getOpenRecruitByName('g1', 'Alex')).toMatchObject({ added_by: 'u-admin', due_at: NOW + 3 * DAY });
+		});
+
+		it('refuses a name already open, in any capitals, and past the cap, adding nothing', async () => {
+			add('Alex', 'u-mod', NOW);
+			const app = trialMembersApp();
+
+			const taken = await app.request(trialMembersPath, post('u-mod', newMember('ALEX')));
+			expect(taken.status).toBe(409);
+			expect(await taken.json()).toEqual({ error: 'name-taken' });
+
+			for (let i = 1; i < 100; i++) add(`R${i}`, 'u-mod', NOW);
+			const full = await app.request(trialMembersPath, post('u-mod', newMember('One more')));
+			expect(full.status).toBe(409);
+			expect(await full.json()).toEqual({ error: 'full' });
+			expect(getOpenRecruitByName('g1', 'One more')).toBeUndefined();
+		});
+
+		it.each([
+			['a blank name', newMember('  ')],
+			['a name too long', newMember('A'.repeat(51))],
+			['days out of range', newMember('Alex', 0)],
+			['not an object', 'null'],
+		])('refuses %s as invalid', async (_, body) => {
+			const response = await trialMembersApp().request(trialMembersPath, post('u-mod', body));
+
+			expect(response.status).toBe(400);
+			expect(await response.json()).toEqual({ error: 'invalid' });
+		});
+
+		it('refuses a body not sent as JSON', async () => {
+			const response = await trialMembersApp().request(
+				trialMembersPath,
+				post('u-mod', newMember('Alex'), { 'content-type': 'text/plain' }),
+			);
+			expect(response.status).toBe(415);
+		});
+
+		it('asks Discord afresh, so a moderator whose role was taken within the 30 s answer adds nothing', async () => {
+			const app = trialMembersApp();
+			expect((await app.request(trialMembersPath, { headers: signedIn('u-mod') })).status).toBe(200);
+
+			roles['u-mod'] = [];
+			const response = await app.request(trialMembersPath, post('u-mod', newMember('Alex')));
+
+			expect(response.status).toBe(404);
+			expect(getOpenRecruitByName('g1', 'Alex')).toBeUndefined();
+		});
+
+		it.each(['u-manager', 'u-plain'])('answers 404 to %s, who is no moderator', async (userId) => {
+			const response = await trialMembersApp().request(trialMembersPath, post(userId, newMember('Alex')));
+			expect(response.status).toBe(404);
+			expect(getOpenRecruitByName('g1', 'Alex')).toBeUndefined();
+		});
 	});
 
 	describe('live updates, /events (decision 0020)', () => {
