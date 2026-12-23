@@ -6,21 +6,22 @@ The agent that just worked replaces the fields below in every commit
 the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-22 by claude
-- Issue: none (the owner asked for the FFXIV page's sections to collapse
-  by their headings, and the other pages' later, in a session of their own)
-- Branch: `claude/feat-collapsible-ffxiv-sections`, stacked on
-  `claude/feat-trial-members-list` (#254, F3a), as the page's sections
-  include its Trial members. Done: `PageSection`'s `collapsible`, the
-  FFXIV page's three sections using it, tests, README, the roadmap's
-  Done entry and a Later item for the other pages; reviewed, its
-  findings fixed. Also AGENTS.md's rule for PR labels, and the
-  `/start-task` step that applies them (the owner, 2026-12-22). Next: the owner merges #254, then this.
-- Done: #254 (F3a, the trial members list) is open, CI green; #253 (`/recruit config` removed), #252 and #251 are merged.
+- Issue: none (the owner asked for quick-start-repo's PR labelling
+  workflow to be copied here, to stay consistent with the template)
+- Branch: `claude/ci-pr-labels-from-title` (#257), on `main` now that
+  #254 and #255 merged, with `main` merged in. Done:
+  `.github/workflows/pr-title.yml` copied from quick-start-repo (#7
+  there), AGENTS.md's Labels and `/start-task`'s step following it,
+  README's CI section, decision 0041 (accepted with the owner's Why), the
+  roadmap's Done entry; reviewed, its findings fixed. Next: the owner
+  merges.
+- Done: #254 (F3a, the trial members list) and #255 (collapsible FFXIV
+  sections, the labels rule) are merged.
 - Next: the other pages' collapsible sections (roadmap Later, a
   session of its own); F3b (adding a trial member from the page), then F3c (a row's
   edit, snooze, resolve and remove); then roadmap Next up's items 1 to
   4 (mostly the owner trying things live, and Track C's C-later).
-- Open questions: whether the
+- Open questions: whether to make `pr-title` a required check; whether the
   preview should apply `_headers`' policy (taken as yes in P4b, as
   recommended, until the owner says otherwise); which `/collectionadmin` subcommands go
   dashboard-only; the order of 0035's six follow-ups; whether 20 a day

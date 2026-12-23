@@ -2411,6 +2411,16 @@ Later item), not a follow-up.
   and a half-filled form keeps its values. Only the FFXIV page asks for
   it; other pages are a Later item. Not tried in a real browser beyond
   jsdom.
+- **PRs labelled, as quick-start-repo labels them** (2026-12-22, the
+  owner's asks; decision 0041). `.github/workflows/pr-title.yml`,
+  copied from the template (quick-start-repo #7), checks a PR title's
+  Conventional Commits type and labels the PR by it (`enhancement`,
+  `bug`, `documentation`, `dependencies`, `ci`, `breaking`); agents add
+  `documentation` to a PR that also changes the instructions, a record
+  or a plan, and `accessibility` to one that changes keyboard or
+  assistive-technology use (AGENTS.md, Workflow, from #255). `deep-read`
+  and the triage labels stay the owner's. Neither job is required. Not
+  yet run on this repository.
 
 ## Next up
 

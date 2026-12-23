@@ -148,6 +148,8 @@ A GitHub Actions workflow (`.github/workflows/ci.yml`) runs on every push and pu
 6. Runs `npm run test:coverage`
 7. For the dashboard's `/app` site, in `web/`: `npm ci`, then its lint, type-check (the app and its tests, then `vite.config.ts` with Node's types), tests and build
 
+A second workflow, `.github/workflows/pr-title.yml`, copied from the owner's quick-start-repo template (decision 0041), checks that a PR's title is in Conventional Commits form and labels the PR by its type: `enhancement`, `bug`, `documentation`, `dependencies`, `ci`, and `breaking` for a `!`. Neither of its jobs is a required check.
+
 No secrets are required for the `test` job — the whole suite runs against mocked/in-memory data with no real Discord connection. On pushes to `main`, a second `deploy` job ships the result (see [Production Deployment](#production-deployment)).
 
 **Merge enforcement:** a branch ruleset on `main` (Settings → Branches → Rulesets) requires this workflow's `test` check to pass before a pull request can be merged, and requires changes to go through a pull request in the first place — so CI passing is a structural gate, not just an informational status. Rulesets were chosen over classic branch protection specifically to be ready for future contributors (per-actor bypass lists, org-wide reusability if this ever becomes a multi-repo setup) and as a deliberate opportunity to learn GitHub's newer system.

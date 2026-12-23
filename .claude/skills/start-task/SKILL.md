@@ -92,8 +92,9 @@ Where this and AGENTS.md differ, AGENTS.md wins; say so.
 - `git push -u origin <branch>`, then `gh pr create`:
   - Use `.github/pull_request_template.md`, with a conventional-commit
     title.
-  - Its labels, with `--label`, as AGENTS.md's Workflow says which;
-    never `deep-read`.
+  - `--label documentation` or `--label accessibility` where AGENTS.md's
+    Labels say so; `pr-title.yml` adds the type's label. Never
+    `deep-read`.
   - The Deploys line comes from the diff (AGENTS.md, Workflow, and the
     deploy job in `.github/workflows/ci.yml`). Anything outside `web/`
     but Markdown restarts the bot and re-registers commands. A change in

@@ -1,0 +1,104 @@
+# Copied from quick-start-repo's .github/workflows/pr-title.yml, so the
+# owner's projects label and check PRs alike (decision 0041); keep the two
+# in step. PRs are squash-merged and the title becomes the commit on main
+# (decision 0001), so the title has to follow Conventional Commits. Not a
+# required check: the `main` ruleset requires `test` alone.
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, reopened, edited, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-title:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          # The types AGENTS.md lists (the template's also allows perf,
+          # build, revert and release, which this project doesn't use).
+          types: |
+            feat
+            fix
+            docs
+            test
+            ci
+            refactor
+            chore
+            deps
+
+  # Labels the PR from its title (decision 0041), so PRs can be filtered
+  # by kind: `feat` adds enhancement, `fix` bug, `docs` documentation,
+  # `deps` dependencies, `ci` ci, and a `!` (`feat!: …`) adds breaking. The
+  # labels follow the title when it's edited. Not a required check. A fork's PR
+  # and Dependabot's get a read-only token, so both are skipped (Dependabot
+  # labels its own dependencies anyway).
+  label:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    # One at a time per PR, so a retitle right after opening can't race the
+    # first run. Queued, not cancelled: a push and an edit together would
+    # otherwise leave a cancelled check on the PR.
+    concurrency:
+      group: label-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # issues: write creates a label the repository doesn't have yet.
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Label from the title
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^([a-z]+)(\([^)]*\))?(!)?: '
+          want=" "
+          if [[ "$TITLE" =~ $pattern ]]; then
+            case "${BASH_REMATCH[1]}" in
+              feat) want+="enhancement " ;;
+              fix) want+="bug " ;;
+              docs) want+="documentation " ;;
+              deps) want+="dependencies " ;;
+              ci) want+="ci " ;;
+            esac
+            [[ -z "${BASH_REMATCH[3]}" ]] || want+="breaking "
+          fi
+          # Labels aren't copied from a template, and a repository may have
+          # deleted GitHub's defaults, so one missing is created first.
+          # GitHub's label names ignore case, so `CI` counts as ci; --force
+          # keeps a label made meanwhile from failing the job.
+          existing=" $(gh label list --limit 500 --json name --jq '.[].name | ascii_downcase' | tr '\n' ' ')"
+          create() {
+            [[ "$existing" == *" $1 "* ]] || gh label create "$1" --color "$2" --description "$3" --force
+          }
+          have=" $(gh pr view "$PR" --json labels --jq '.labels[].name' | tr '\n' ' ')"
+          for label in enhancement bug documentation dependencies ci breaking; do
+            if [[ "$want" == *" $label "* && "$have" != *" $label "* ]]; then
+              case "$label" in
+                enhancement) create enhancement a2eeef "New feature or request" ;;
+                bug) create bug d73a4a "Something isn't working" ;;
+                documentation) create documentation 0075ca "Improvements or additions to documentation" ;;
+                dependencies) create dependencies 0366d6 "Pull requests that update a dependency file" ;;
+                ci) create ci ededed "Changes to CI or workflows" ;;
+                breaking) create breaking B60205 "Users have to change something" ;;
+              esac
+              gh pr edit "$PR" --add-label "$label"
+            # documentation is only ever added: an agent also puts it on a PR
+            # of another type that changes the instructions, a decision
+            # record or a plan (AGENTS.md), which this job mustn't take off.
+            elif [[ "$label" != documentation && "$want" != *" $label "* && "$have" == *" $label "* ]]; then
+              gh pr edit "$PR" --remove-label "$label"
+            fi
+          done
