@@ -22,7 +22,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Open questions: the plan's four (delete reminders, `/recruit` and
   Lodestone data on leaving a server; the trial members' stream budget;
   splitting `lodestone/storage.ts`; testing load failures once); whether
-  the preview should apply `_headers`' policy (taken as yes in P4b, as
-  recommended, until the owner says otherwise); which `/collectionadmin`
-  subcommands go dashboard-only; the order of 0035's six follow-ups;
-  whether 20 a day is the right Lodestone cap.
+  to make `pr-title` a required check; whether the preview should apply
+  `_headers`' policy (taken as yes in P4b, as recommended, until the
+  owner says otherwise); which `/collectionadmin` subcommands go
+  dashboard-only; the order of 0035's six follow-ups; whether 20 a day
+  is the right Lodestone cap.

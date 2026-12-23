@@ -2619,7 +2619,8 @@ them ahead of items 5 and 6.
    ask, 2026-12-23), planned in
    [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md):
    six fixes the review found (part 1), then eleven refactors with no
-   behaviour change (part 2), one PR each. Four questions for the owner
+   behaviour change (part 2) in fifteen PRs, one per task but five
+   for splitting `dashboard/app.ts`. Four questions for the owner
    come first in the plan.
 
 ## Later (candidates, unordered)

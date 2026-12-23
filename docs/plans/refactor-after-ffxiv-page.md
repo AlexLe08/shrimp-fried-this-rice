@@ -80,8 +80,11 @@ depend on it wait, and the rest go ahead.
    budgets?** Decision 0039 names the collection, automations and
    Lodestone streams, but the trial members' stream (#254) came after it.
    Like a collection's stream, opening it asks Discord nothing.
-   **Recommended: neither budget, as for collections.** Since 0039 doesn't
-   cover it, that needs a short record of its own (task 1.2).
+   **Recommended: neither budget, as for collections.** Today it counts
+   towards the 120, as 0039's "every signed-in read" has it, so exempting
+   it supersedes that part of 0039. That needs a short record of its own
+   with task 1.2: Context and Consequences drafted, its Why left as
+   `TODO(Alex)`, and a Revisit when line.
 3. **Split `ffxiv/lodestone/storage.ts` (578 lines)?** Its `news_events`
    queries would move to an `eventStorage.ts`. AGENTS.md says "one
    `storage.ts` per feature", so this needs that rule reworded.
@@ -116,9 +119,13 @@ depend on it wait, and the rest go ahead.
   `/events`. Opening the automations' or the Lodestone section's stream
   therefore counts towards the 120 reads, which decision 0039 says it
   shouldn't. Each reconnect after a deploy spends one of them.
-- Fix: match every `/api/servers/<id>/…/events` `GET` for the 120. Keep
-  0039's 30 for the automations and Lodestone streams, and decide the
-  trial members' by question 2. Add a test per stream.
+- Fix: name the stream routes in an explicit list rather than a wider
+  pattern. A pattern for every `…/events` `GET` would also exempt any
+  later read whose path happens to end that way, and
+  `POST …/ffxiv/lodestone/events` already does. Leave the list's routes
+  out of the 120. Keep 0039's 30 for the automations and Lodestone
+  streams, and decide the trial members' by question 2. Add a test per
+  stream, and one tying the list to `ROUTE_ACCESS`.
 - About 10 lines. Restarts the bot.
 
 ### 1.3 Leaving a server deletes its reminders, `/recruit` and Lodestone data
@@ -145,7 +152,7 @@ depend on it wait, and the rest go ahead.
 ### 1.5 `/app` checks streamed data, and one broken page doesn't blank the site
 
 - Branch `claude/fix-app-checks-streamed-data`.
-- `web/src/liveData.ts:79,136` passes the stream's and the poll's JSON
+- `web/src/liveData.ts:79,133` passes the stream's and the poll's JSON
   to the page `as T`. `askBot` checks every answer with the data
   module's guard. The live data skips that, for the automations,
   collection, Lodestone and trial members pages.
@@ -153,12 +160,14 @@ depend on it wait, and the rest go ahead.
   section's shape throws during render and blanks the whole site.
 - Fix:
   - `openLiveData` takes `isData`. Data that fails it counts as a
-    failed stream. The guards already exist: `isSection`, and the
-    matching ones in `trialMembers.ts`, `automations.ts` and
-    `collections.ts`.
+    failed stream. Two guards exist: `isLodestoneSection`
+    (`lodestone.ts:275`) and `isPage` (`automations.ts:108`). Two are
+    new: the trial members' section (`trialMembers.ts` checks only
+    `isAdded` and `isChanged` answers) and a collection's page
+    (`collections.ts` checks only the list, join and tick answers).
   - A small error boundary around each page shows `LoadProblem` with a
     Reload link.
-- About 60 lines. Publishes the site only.
+- About 120 lines. Publishes the site only.
 
 ### 1.6 Smaller fixes, one PR
 
@@ -173,6 +182,10 @@ depend on it wait, and the rest go ahead.
   - The follow-ups and notices-channel forms stay editable while
     saving, so the answer overwrites what was typed meanwhile. Wrap them
     in `<fieldset disabled={saving}>`, as BridgeSettingsPage does.
+  - On the FFXIV page, `LodestoneSection.tsx`'s fieldsets carry an
+    `aria-labelledby` pointing at their own `<legend>`, which already
+    names them, so a screen reader may announce the name twice. Drop the
+    attribute. No visible text changes.
   - A failed command logs a bare `console.error(error)`
     (`core/events/interactionCreate.ts:85`). Name the command and the
     server, as every other failure log does.
@@ -235,8 +248,10 @@ Moved code counts twice, once removed and once added.
   `lodestoneWrite` helper, like the existing `rowAction`.
 - Move `registerLodestoneRoutes` into `dashboard/lodestoneRoutes.ts`.
 - Dead code goes in the same PR:
-  - `setNewsLocale`, which only tests call (they switch to
-    `setNewsGeneral`);
+  - `setNewsLocale`, which only tests call. Its cases in
+    `test/ffxiv/lodestone/storage.test.ts` and two other files switch
+    to `setNewsGeneral` with their expected values unchanged, and the PR
+    says so;
   - the `export` on names nothing else imports (`botMissingIn`,
     `POST_TIME_ZONES`, `MAX_AHEAD_MS`, `followUpMessage`, `feedUrl`,
     `DEFAULT_LOCALE`, `ffxivPage`).
@@ -272,20 +287,25 @@ Moved code counts twice, once removed and once added.
   |---|---|---|
   | 2.6a | `settingsRoutes.ts` | 140 |
   | 2.6b | `minecraftAccountsRoutes.ts` (member tier, 0014) | 140 |
-  | 2.6c | `minecraftRoutes.ts` (bridges, pairing, settings, players, regenerate, remove) | 420 |
-  | 2.6d | `collectionsRoutes.ts` | 470 |
+  | 2.6c | `minecraftRoutes.ts`, first part: the bridge list, settings and players | 220 |
+  | 2.6d | `minecraftRoutes.ts`, second part: pairing, regenerate and remove | 200 |
+  | 2.6e | `collectionsRoutes.ts` | 470 |
 
 - `ROUTE_ACCESS` stays in `app.ts`: one deny-by-default list is easier
   to review than lists spread over several files, and its test reads it.
 - What stays in `app.ts` (about 450 lines): the options, the
   middleware, the guards, auth, the server list and reminders.
-- 2.6c and 2.6d come to 840 and 940 counted lines, all of it moved.
-  Each says so in its PR, as #232 did, and the reviewer marks it a
-  deep-read candidate.
+- 2.6e is the one over 600: about 940 counted lines, all of it moved.
+  It can't be thinner, because the collections' routes share one
+  closure's helpers (`buildPage`, `refusedAfresh`, `storageRefusal`,
+  the members' names). Splitting them across two PRs would leave half
+  the routes calling helpers in another file for one deploy, which is a
+  change of its own, not a move. Its PR says so, as #232 did, and the
+  reviewer marks it a deep-read candidate.
 - A shared `test/dashboard/fixtures.ts` (`signedIn`, `auth`, nine and
   eleven copies today) and splitting `servers.test.ts` (2607 lines)
-  along the same lines go in 2.6c. These are tests, so they don't count
-  towards the size.
+  along the same lines go in 2.6c and 2.6d. These are tests, so they
+  don't count towards the size.
 
 ### 2.7 `eventButton.ts` (566 lines) split by button
 
@@ -337,10 +357,13 @@ Moved code counts twice, once removed and once added.
   `RegionForm`, `CategoryFieldset`, `MaintenanceEventsForm` and
   `AnnouncementsForm`.
 - The parent keeps the section, status and `act`.
-- Fix the doubled `aria-labelledby` on the fieldsets (they point at
-  their own `<legend>`) while moving. It changes no text, and only what
-  a screen reader announces.
-- About 700 lines, nearly all moved.
+- About 700 lines, nearly all moved, so it is over 600. It can't be
+  thinner: the four forms share the parent's state and `act`, so moving
+  only some of them would leave a half-split component for a deploy
+  with props written twice. The text helpers alone (about 190 lines)
+  could go first, so if the reviewer finds 700 too much to read, that
+  becomes 2.10a and the forms 2.10b. The reviewer marks it a deep-read
+  candidate either way.
 
 ### 2.11 Hygiene, one PR
 
