@@ -2412,7 +2412,7 @@ Later item), not a follow-up.
   it; other pages are a Later item. Not tried in a real browser beyond
   jsdom.
 - **PRs labelled, as quick-start-repo labels them** (2026-12-22, the
-  owner's asks; decision 0041, proposed). `.github/workflows/pr-title.yml`,
+  owner's asks; decision 0041). `.github/workflows/pr-title.yml`,
   copied from the template (quick-start-repo #7), checks a PR title's
   Conventional Commits type and labels the PR by it (`enhancement`,
   `bug`, `documentation`, `dependencies`, `ci`, `breaking`); agents add

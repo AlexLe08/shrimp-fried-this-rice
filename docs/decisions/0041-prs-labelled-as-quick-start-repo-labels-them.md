@@ -1,6 +1,6 @@
 # 0041: PRs labelled as quick-start-repo labels them, by its workflow
 
-Status: Proposed · 2026-12-22
+Status: Accepted · 2026-12-22
 
 ## Context
 
@@ -36,7 +36,7 @@ types) and labels the PR by it, following the title when it's edited.
 Agents add documentation and accessibility as #255's rule said; the
 owner's labels stay the owner's. Neither job is a required check.
 
-**Why:** TODO(Alex)
+**Why:** As part of efforts to improve senior developer workflow, I've noticed a lack of label use, given we have a decent number of default labels that can be utilized to categorize PRs, including the deep read label I have for myself. After have it set up in this repository, I considered that this could also be beneficial as part of the quick start template for future projects.
 
 ## Threat model
 
