@@ -225,7 +225,7 @@ PR order, each a behaviour a moderator can use once it deploys:
 
 1. **F3a, the list**, live. Done.
 2. **F3b, adding one** from the page (name, note, days), with the
-   command's refusals.
+   command's refusals. Done.
 3. **F3c, a row's actions**: edit (name, note, days after added), snooze
    (days from now), resolve (promoted or left) and remove, with a
    confirmation for remove.

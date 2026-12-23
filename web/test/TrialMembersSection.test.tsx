@@ -1,5 +1,5 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TrialMembersSection } from '../src/TrialMembersSection.tsx';
 import type { TrialMember, TrialMembers } from '../src/trialMembers.ts';
 import { FakeEventSource } from './fakeEventSource.ts';
@@ -20,10 +20,35 @@ const member = (name: string, rest: Partial<TrialMember> = {}): TrialMember => (
 	...rest,
 });
 
-const list = (members: TrialMember[]): TrialMembers => ({ members, maxOpen: 100, now: NOW });
+const list = (members: TrialMember[]): TrialMembers => ({
+	members,
+	maxOpen: 100,
+	now: NOW,
+	followUpDays: 30,
+	minDays: 1,
+	maxDays: 365,
+	maxNameLength: 50,
+	maxNoteLength: 300,
+});
 
-function renderSection() {
-	render(<TrialMembersSection guildId={GUILD} EventSourceImpl={FakeEventSource as unknown as typeof EventSource} />);
+// The bot's answers to the add form's posts, in order.
+function bot(...answers: { status: number; body: unknown }[]) {
+	return vi.fn((_url: string, init?: RequestInit) => {
+		if (init?.method !== 'POST') throw new Error('the form only posts');
+		const answer = answers.shift();
+		if (!answer) throw new Error('no answer left');
+		return Promise.resolve(new Response(JSON.stringify(answer.body), { status: answer.status }));
+	});
+}
+
+function renderSection(fetchFn?: ReturnType<typeof bot>) {
+	render(
+		<TrialMembersSection
+			guildId={GUILD}
+			fetchFn={fetchFn as unknown as typeof fetch | undefined}
+			EventSourceImpl={FakeEventSource as unknown as typeof EventSource}
+		/>,
+	);
 }
 
 const stream = () => FakeEventSource.opened.at(-1)!;
@@ -88,5 +113,85 @@ describe('trial members on the FFXIV page', () => {
 
 		expect(screen.queryByRole('table')).toBeNull();
 		expect(screen.getByText("they're for the server's moderators and admins", { exact: false })).toBeTruthy();
+	});
+
+	describe('adding one, as /recruit add does', () => {
+		const field = (name: string) => screen.getByRole('textbox', { name });
+		const days = () => screen.getByRole('spinbutton', { name: 'Days until the follow-up' });
+		const addButton = () => screen.getByRole('button', { name: 'Add trial member' });
+
+		it("sends the name, note and days, or none for the server's, then shows the list it gets back", async () => {
+			const alex = member('Alex', { dueAt: NOW + 30 * DAY });
+			const fetchFn = bot(
+				{ status: 200, body: { ...list([alex]), added: { name: 'Alex', dueAt: NOW + 30 * DAY } } },
+				{ status: 200, body: { ...list([alex, member('Sam')]), added: { name: 'Sam', dueAt: NOW + 3 * DAY } } },
+			);
+			renderSection(fetchFn);
+			await send(list([]));
+			expect(days().getAttribute('placeholder')).toBe('30');
+			expect(screen.getByText("Leave empty for the server's 30", { exact: false })).toBeTruthy();
+
+			fireEvent.change(field('Name'), { target: { value: 'Alex' } });
+			fireEvent.change(field('Note'), { target: { value: 'invited by Sam' } });
+			fireEvent.click(addButton());
+
+			await waitFor(() => expect(rows()).toHaveLength(1));
+			expect(fetchFn.mock.calls[0]![0]).toBe(`/api/servers/${GUILD}/ffxiv/trial-members`);
+			expect(JSON.parse(fetchFn.mock.calls[0]![1]!.body as string)).toEqual({
+				name: 'Alex',
+				note: 'invited by Sam',
+				days: null,
+			});
+			const on = new Date(NOW + 30 * DAY).toLocaleDateString(undefined, { dateStyle: 'medium' });
+			expect(screen.getByText(`Added Alex. Their follow-up is in 30 days, on ${on}.`)).toBeTruthy();
+			expect((field('Name') as HTMLInputElement).value).toBe('');
+
+			fireEvent.change(field('Name'), { target: { value: 'Sam' } });
+			fireEvent.change(days(), { target: { value: '3' } });
+			fireEvent.click(addButton());
+
+			await waitFor(() => expect(rows()).toHaveLength(2));
+			expect(JSON.parse(fetchFn.mock.calls[1]![1]!.body as string)).toEqual({ name: 'Sam', note: '', days: 3 });
+		});
+
+		it('keeps Add off without a name or with days out of range', async () => {
+			renderSection(bot());
+			await send(list([]));
+			expect((addButton() as HTMLButtonElement).disabled).toBe(true);
+
+			fireEvent.change(field('Name'), { target: { value: '   ' } });
+			expect((addButton() as HTMLButtonElement).disabled).toBe(true);
+
+			fireEvent.change(field('Name'), { target: { value: 'Alex' } });
+			expect((addButton() as HTMLButtonElement).disabled).toBe(false);
+
+			for (const value of ['0', '366', '1.5']) {
+				fireEvent.change(days(), { target: { value } });
+				expect((addButton() as HTMLButtonElement).disabled).toBe(true);
+			}
+		});
+
+		it('says why the bot refused, keeping what was typed', async () => {
+			renderSection(bot({ status: 409, body: { error: 'name-taken' } }, { status: 409, body: { error: 'full' } }));
+			await send(list([member('Alex')]));
+
+			fireEvent.change(field('Name'), { target: { value: 'alex' } });
+			fireEvent.click(addButton());
+			expect(await screen.findByText('already on the list', { exact: false })).toBeTruthy();
+			expect((field('Name') as HTMLInputElement).value).toBe('alex');
+
+			fireEvent.click(addButton());
+			expect(await screen.findByText('the most open trial members it may have, 100', { exact: false })).toBeTruthy();
+		});
+
+		it('turns Add off and says so once the list is full', async () => {
+			renderSection(bot());
+			await send({ ...list([member('Alex')]), maxOpen: 1 });
+
+			fireEvent.change(field('Name'), { target: { value: 'Sam' } });
+
+			expect((addButton() as HTMLButtonElement).disabled).toBe(true);
+			expect(screen.getByText('The list is full, 1 open.', { exact: false })).toBeTruthy();
+		});
 	});
 });

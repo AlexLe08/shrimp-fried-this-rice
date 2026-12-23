@@ -27,7 +27,7 @@ import {
 } from '../ffxiv/lodestone/storage.ts';
 import { followUpRefusal, followUpsPage, readFollowUpChange } from '../ffxiv/recruit/followUpSettings.ts';
 import { getOpenRecruits, getRecruitSettings, recruitsTopic, setRecruitSettings } from '../ffxiv/recruit/storage.ts';
-import { trialMembersPage } from '../ffxiv/recruit/trialMembers.ts';
+import { addTrialMember, followUpDaysOf, readNewTrialMember, trialMembersPage } from '../ffxiv/recruit/trialMembers.ts';
 import { tiersOf } from '../settings/tiers.ts';
 import type { DashboardGuild, DashboardMember, ServerRights } from './access.ts';
 import type { Env } from './app.ts';
@@ -115,21 +115,45 @@ export function registerFfxivRoutes(app: Hono<Env>, options: FfxivRouteOptions):
 // /recruit is. Nothing in it depends on the viewer, so the 30 s answer is
 // enough to read it, as on a collection's page.
 function registerTrialMemberRoutes(app: Hono<Env>, options: FfxivRouteOptions): void {
-	const { now, streams, guildIn, requireModerator, cachedRights, memberNames, notFound } = options;
+	const { now, streams, guildIn, requireModerator, freshRights, cachedRights, memberNames, notFound, settingsLimit } =
+		options;
 
 	// The database is read before the wait for names, which may outlast the
 	// stream and end after shutdown has closed it.
-	const pageOf = async (guildId: string) => {
+	const listOf = async (guildId: string) => {
 		const recruits = getOpenRecruits(guildId);
+		const followUpDays = followUpDaysOf(guildId);
 		const guild = guildIn(guildId);
 		if (!guild) return undefined;
 		const memberOf = await memberNames.lookup(guild, [...new Set(recruits.map((recruit) => recruit.added_by))]);
-		return JSON.stringify(trialMembersPage(recruits, memberOf, now()));
+		return trialMembersPage(recruits, memberOf, now(), followUpDays);
+	};
+	const pageOf = async (guildId: string) => {
+		const list = await listOf(guildId);
+		return list && JSON.stringify(list);
 	};
 
 	app.get('/api/servers/:guildId/ffxiv/trial-members', requireModerator, async (c) => {
 		const page = await pageOf(c.get('server').id);
 		return page ? c.body(page, 200, { 'Content-Type': 'application/json' }) : notFound(c);
+	});
+
+	// /recruit add from the page, by its rules. The moderator is asked of
+	// Discord afresh (decision 0012); the list comes back with the one added,
+	// so the page shows it even while its stream is reconnecting.
+	app.post('/api/servers/:guildId/ffxiv/trial-members', requireModerator, settingsLimit, async (c) => {
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const entry = readNewTrialMember(fieldsOf(body));
+		if (!entry) return c.json({ error: 'invalid' }, 400);
+		const fresh = await freshRights(c);
+		const guildId = c.get('server').id;
+		if (!fresh?.moderator || !guildIn(guildId)) return notFound(c);
+		const added = addTrialMember(guildId, entry, c.get('session').user_id, now());
+		if (!added.ok) return c.json({ error: added.refusal }, 409);
+		const list = await listOf(guildId);
+		if (!list) return notFound(c);
+		return c.json({ added: { name: added.recruit.name, dueAt: added.recruit.due_at }, ...list });
 	});
 
 	// Live (decision 0020): a /recruit command, another moderator, or a

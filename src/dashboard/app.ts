@@ -236,6 +236,7 @@ export const ROUTE_ACCESS = {
 	'GET /api/servers/:guildId/ffxiv/follow-ups': 'moderator',
 	'POST /api/servers/:guildId/ffxiv/follow-ups': 'moderator',
 	'GET /api/servers/:guildId/ffxiv/trial-members': 'moderator',
+	'POST /api/servers/:guildId/ffxiv/trial-members': 'moderator',
 	'GET /api/servers/:guildId/ffxiv/trial-members/events': 'moderator',
 	'GET /api/servers/:guildId/ffxiv/lodestone': 'moderator',
 	'GET /api/servers/:guildId/ffxiv/lodestone/events': 'moderator',

@@ -222,6 +222,18 @@ describe("the FFXIV page's live updates (decision 0020)", () => {
 		other.stop();
 	});
 
+	it("tells it when the follow-ups' days change, which the list's add form words its default from", () => {
+		setRecruitSettings('g1', { channelId: 'c1' });
+		const heard = listen();
+
+		setRecruitSettings('g1', { channelId: 'c2' });
+		expect(heard.count()).toBe(0);
+
+		setRecruitSettings('g1', { followUpDays: 14 });
+		expect(heard.count()).toBe(1);
+		heard.stop();
+	});
+
 	it("doesn't tell it when nothing changed", () => {
 		const recruit = add('Alex', { note: 'hi' });
 		resolveRecruit(add('Sam').id, 'left', 'mod1', 9_000);
