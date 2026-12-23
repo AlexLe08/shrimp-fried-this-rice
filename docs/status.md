@@ -14,16 +14,13 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   dependencies, dead exports), their behaviour claims checked against
   the code, and the plan written in
   `docs/plans/refactor-after-ffxiv-page.md`, with roadmap Next up item 7.
-  Next: the owner answers the plan's four questions and merges it.
+  The owner took all four of the plan's recommendations (2026-12-23),
+  recorded in it. Next: the owner merges it.
 - Done: #253 (remove `/recruit config`) to #260 are merged.
 - Next: the plan's part 1, from task 1.1 (Fix times and Remove event ask
-  Discord, not the cache), then part 2 in order. Task 1.3 waits for
-  question 1.
-- Open questions: the plan's four (delete reminders, `/recruit` and
-  Lodestone data on leaving a server; the trial members' stream budget;
-  splitting `lodestone/storage.ts`; testing load failures once); whether
-  to make `pr-title` a required check; whether the preview should apply
-  `_headers`' policy (taken as yes in P4b, as recommended, until the
+  Discord, not the cache), then part 2 in order.
+- Open questions: whether to make `pr-title` a required check; whether
+  the preview should apply `_headers`' policy (taken as yes in P4b, as recommended, until the
   owner says otherwise); which `/collectionadmin` subcommands go
   dashboard-only; the order of 0035's six follow-ups; whether 20 a day
   is the right Lodestone cap.

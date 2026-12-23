@@ -63,24 +63,24 @@ settings" is wrong, since `tiersOf` gives a member in timeout no tier.
 - If a task turns out wrong, or a simpler shape fits better, say so and
   update this file in the same PR.
 
-## Questions for the owner
+## The owner's calls (2026-12-23)
 
-Each question has a recommendation. Until you answer, the tasks that
-depend on it wait, and the rest go ahead.
+The owner took the recommendation on all four questions below. Each
+question is kept with its reasoning, so a later session can see why.
 
 1. **Delete reminders, `/recruit` and Lodestone data when the bot
    leaves a server?** Settings, collections, automations and Minecraft
    already do (`*/events/guildDelete.ts`). The reminders tables,
    `recruit_settings`/`recruits`, and the four `news_*` tables are kept
    forever, member and character names included. Their sends fail, pause
-   and stay paused. **Recommended: yes**, as the other four areas do
+   and stay paused. **Decided: yes**, as the other four areas do
    (task 1.3). Being re-invited then starts empty, as it already does for
    collections and bridges.
 2. **Should opening the trial members' stream count towards an account's
    budgets?** Decision 0039 names the collection, automations and
    Lodestone streams, but the trial members' stream (#254) came after it.
    Like a collection's stream, opening it asks Discord nothing.
-   **Recommended: neither budget, as for collections.** Today it counts
+   **Decided: neither budget, as for collections.** Today it counts
    towards the 120, as 0039's "every signed-in read" has it, so exempting
    it supersedes that part of 0039. That needs a short record of its own
    with task 1.2: Context and Consequences drafted, its Why left as
@@ -88,13 +88,13 @@ depend on it wait, and the rest go ahead.
 3. **Split `ffxiv/lodestone/storage.ts` (578 lines)?** Its `news_events`
    queries would move to an `eventStorage.ts`. AGENTS.md says "one
    `storage.ts` per feature", so this needs that rule reworded.
-   **Recommended: not now.** The file is long but does one thing, and
+   **Decided: not now.** The file is long but does one thing, and
    task 2.1 already shrinks its callers.
 4. **Test the shared load failures once?** Each `/app` page's test
    repeats the same three cases (unreachable then Try again, signed out,
    not found). Once task 2.8 gives them one hook and one component, those
    could be tested once there, with one smoke test per page.
-   **Recommended: keep the per-page tests.** Dropping them loosens the
+   **Decided: keep the per-page tests.** Dropping them loosens the
    suite, which AGENTS.md forbids without your agreement, and they cost
    little.
 
@@ -124,13 +124,14 @@ depend on it wait, and the rest go ahead.
   later read whose path happens to end that way, and
   `POST …/ffxiv/lodestone/events` already does. Leave the list's routes
   out of the 120. Keep 0039's 30 for the automations and Lodestone
-  streams, and decide the trial members' by question 2. Add a test per
+  streams, and leave the trial members' out of both budgets (question 2), with
+  its record. Add a test per
   stream, and one tying the list to `ROUTE_ACCESS`.
 - About 10 lines. Restarts the bot.
 
 ### 1.3 Leaving a server deletes its reminders, `/recruit` and Lodestone data
 
-- Waits for question 1. Branch `claude/fix-guild-delete-every-area`.
+- Question 1 answered yes. Branch `claude/fix-guild-delete-every-area`.
 - Add `src/reminders/events/guildDelete.ts` and
   `src/ffxiv/events/guildDelete.ts`, each calling a `deleteGuild…` in
   its area's `storage.ts`, in one transaction, on `GuildDelete` and not
