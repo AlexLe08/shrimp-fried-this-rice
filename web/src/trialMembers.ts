@@ -80,6 +80,96 @@ function isAdded(body: unknown): body is Added {
 	return isRecord(added) && typeof added['name'] === 'string' && typeof added['dueAt'] === 'number';
 }
 
+/**
+ * Why a row's action didn't work, besides any request's problems:
+ * - `gone`: they're no longer on the list (resolved or removed meanwhile).
+ * - `name-taken`: an edit's new name is another open trial member's.
+ * - `invalid`: a name, note or number of days the bot doesn't take.
+ */
+export type RowProblem = RequestProblem | 'gone' | 'name-taken' | 'invalid';
+
+/** A row's action's answer: the list as it is now, with the entry as it now is (or was, once closed or deleted). */
+export type Changed = TrialMembers & { changed: { name: string; dueAt: number } };
+
+export type RowAnswer = { ok: true; value: Changed } | { ok: false; problem: RowProblem };
+
+/**
+ * What the edit form sends: only what the moderator changed, so a rename or
+ * note made elsewhere meanwhile stands; days after they were added.
+ */
+export interface TrialMemberEdit {
+	name?: string;
+	note?: string;
+	days?: number;
+}
+
+function rowAction(guildId: string, id: number, action: string, body: unknown, fetchFn: typeof fetch) {
+	return askBot(
+		fetchFn,
+		`${trialMembersUrl(guildId)}/${id}${action}`,
+		postJson(body),
+		isChanged,
+		namedErrors(['gone', 'name-taken', 'invalid']),
+	);
+}
+
+/** `/recruit edit` by the entry's id. */
+export function editTrialMember(
+	guildId: string,
+	id: number,
+	edit: TrialMemberEdit,
+	fetchFn: typeof fetch = fetch,
+): Promise<RowAnswer> {
+	return rowAction(guildId, id, '', edit, fetchFn);
+}
+
+/** `/recruit snooze`: the next follow-up `days` from now. */
+export function snoozeTrialMember(
+	guildId: string,
+	id: number,
+	days: number,
+	fetchFn: typeof fetch = fetch,
+): Promise<RowAnswer> {
+	return rowAction(guildId, id, '/snooze', { days }, fetchFn);
+}
+
+/** `/recruit resolve`: promoted to a full member, or left the FC. */
+export function resolveTrialMember(
+	guildId: string,
+	id: number,
+	outcome: 'promoted' | 'left',
+	fetchFn: typeof fetch = fetch,
+): Promise<RowAnswer> {
+	return rowAction(guildId, id, '/resolve', { outcome }, fetchFn);
+}
+
+/** `/recruit remove`: their entry deleted, for one added by mistake. */
+export function removeTrialMember(guildId: string, id: number, fetchFn: typeof fetch = fetch): Promise<RowAnswer> {
+	return rowAction(guildId, id, '/remove', {}, fetchFn);
+}
+
+function isChanged(body: unknown): body is Changed {
+	if (!isRecord(body) || !Array.isArray(body['members'])) return false;
+	const changed = body['changed'];
+	return isRecord(changed) && typeof changed['name'] === 'string' && typeof changed['dueAt'] === 'number';
+}
+
+/** The problems the section's forms word alike; each words the rest (a 404, its own refusals) itself. */
+export function problemText(problem: Exclude<RequestProblem, 'not-found'> | 'invalid'): string {
+	switch (problem) {
+		case 'invalid':
+			return "The bot didn't take that name, note or number of days. Check them, then try again.";
+		case 'signed-out':
+			return "You're signed out. Sign in on the dashboard, then open this page again.";
+		case 'too-many-requests':
+			return 'Too many requests. Wait a minute, then try again.';
+		case 'unreachable':
+			return "The bot didn't answer. It may be restarting: try again in a moment.";
+		case 'failed':
+			return 'Something went wrong. Please try again.';
+	}
+}
+
 /** Where a member's follow-up stands, worded from the bot's clock as `/recruit list` words it. */
 export function followUpText(member: TrialMember, now: number): string {
 	// Since it came due, as /recruit list says: a paused server or a restart may

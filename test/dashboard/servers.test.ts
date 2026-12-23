@@ -2153,6 +2153,7 @@ describe('route access', () => {
 		bridgeId = 'b1',
 		collectionId: number | string = 1,
 		automationId: number | string = 1,
+		trialMemberId: number | string = 999,
 	) => {
 		const [method, path] = route.split(' ') as [string, string];
 		return {
@@ -2161,7 +2162,8 @@ describe('route access', () => {
 				.replace(':guildId', 'g1')
 				.replace(':bridgeId', bridgeId)
 				.replace(':collectionId', String(collectionId))
-				.replace(':automationId', String(automationId)),
+				.replace(':automationId', String(automationId))
+				.replace(':trialMemberId', String(trialMemberId)),
 		};
 	};
 	// An automation for the routes on one to switch, edit and delete.
@@ -2204,31 +2206,47 @@ describe('route access', () => {
 	const apiBody = (path: string, itemId = 1) =>
 		path.includes('/ffxiv/lodestone/')
 			? lodestoneBody(path)
-			: path.includes('/automations')
-				? path.endsWith('/enabled')
-					? JSON.stringify({ enabled: false })
-					: path.endsWith('/delete')
-						? '{}'
-						: JSON.stringify({ name: 'Welcome back', spec: WELCOME_SPEC })
-				: path.endsWith('/items')
-					? JSON.stringify({ name: 'Kirin', category: 'Trials' })
-					: path.endsWith('/items/edit')
-						? JSON.stringify({ item: itemId, name: 'Kirin' })
-						: path.endsWith('/items/remove')
-							? JSON.stringify({ items: [itemId] })
-							: path.endsWith('/collections') || path.endsWith('/rename')
-								? JSON.stringify({ name: 'Mounts' })
-								: path.includes('/minecraft/bridges/')
-									? JSON.stringify({ serverName: 'Survival', prefix: '[Discord]', colour: 'gold', defaultPicture: '' })
-									: path.endsWith('/settings')
-										? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
-										: path.endsWith('/notices-channel')
-											? JSON.stringify({ channelId: null })
-											: path.endsWith('/ffxiv/follow-ups')
-												? JSON.stringify({ channelId: '100000000000000001', pingRoleId: null, followUpDays: 30 })
-												: path.endsWith('/ffxiv/trial-members')
-													? JSON.stringify({ name: 'Alex', note: '', days: null })
-													: JSON.stringify({ obtained: [itemId], missing: [] });
+			: path.includes('/ffxiv/trial-members/')
+				? trialMemberBody(path)
+				: path.includes('/automations')
+					? path.endsWith('/enabled')
+						? JSON.stringify({ enabled: false })
+						: path.endsWith('/delete')
+							? '{}'
+							: JSON.stringify({ name: 'Welcome back', spec: WELCOME_SPEC })
+					: path.endsWith('/items')
+						? JSON.stringify({ name: 'Kirin', category: 'Trials' })
+						: path.endsWith('/items/edit')
+							? JSON.stringify({ item: itemId, name: 'Kirin' })
+							: path.endsWith('/items/remove')
+								? JSON.stringify({ items: [itemId] })
+								: path.endsWith('/collections') || path.endsWith('/rename')
+									? JSON.stringify({ name: 'Mounts' })
+									: path.includes('/minecraft/bridges/')
+										? JSON.stringify({
+												serverName: 'Survival',
+												prefix: '[Discord]',
+												colour: 'gold',
+												defaultPicture: '',
+											})
+										: path.endsWith('/settings')
+											? JSON.stringify({ manageServerIsAdmin: false, adminRoleIds: [], moderatorRoleIds: [] })
+											: path.endsWith('/notices-channel')
+												? JSON.stringify({ channelId: null })
+												: path.endsWith('/ffxiv/follow-ups')
+													? JSON.stringify({ channelId: '100000000000000001', pingRoleId: null, followUpDays: 30 })
+													: path.endsWith('/ffxiv/trial-members')
+														? JSON.stringify({ name: 'Alex', note: '', days: null })
+														: JSON.stringify({ obtained: [itemId], missing: [] });
+	// A row's actions: renamed to Alex, snoozed, resolved, removed.
+	const trialMemberBody = (path: string) =>
+		path.endsWith('/snooze')
+			? JSON.stringify({ days: 3 })
+			: path.endsWith('/resolve')
+				? JSON.stringify({ outcome: 'left' })
+				: path.endsWith('/remove')
+					? '{}'
+					: JSON.stringify({ name: 'Alex' });
 	// A category turned off, the region and toggle as they are, events off,
 	// and a test post of a category the server hasn't turned on.
 	const lodestoneBody = (path: string) =>
@@ -2417,6 +2435,12 @@ describe('route access', () => {
 		'POST /api/servers/:guildId/ffxiv/follow-ups': 400,
 		// Alex is already open; ffxivApi.test.ts adds one.
 		'POST /api/servers/:guildId/ffxiv/trial-members': 409,
+		// The walk's path names no open entry, so a row's action finds it gone;
+		// ffxivApi.test.ts acts on one.
+		'POST /api/servers/:guildId/ffxiv/trial-members/:trialMemberId': 409,
+		'POST /api/servers/:guildId/ffxiv/trial-members/:trialMemberId/snooze': 409,
+		'POST /api/servers/:guildId/ffxiv/trial-members/:trialMemberId/resolve': 409,
+		'POST /api/servers/:guildId/ffxiv/trial-members/:trialMemberId/remove': 409,
 		// The test post's category isn't turned on; ffxivApi.test.ts sends one.
 		'POST /api/servers/:guildId/ffxiv/lodestone/test': 400,
 		'POST /api/servers/:guildId/collections/:collectionId/members/entries': 400,
@@ -2517,7 +2541,10 @@ describe('route access', () => {
 			if (!collection.ok) throw new Error(collection.error);
 			const fox = addItem('g1', collection.value.id, { name: 'Fox', category: 'Hunts' });
 			if (!fox.ok) throw new Error(fox.error);
-			const { method, path } = withGuild(route, bridge.id, collection.value.id, testAutomation());
+			// For a row's actions (F3c) to edit (renamed Alex), snooze, resolve and
+			// remove; not Alex, whom the add route adds.
+			const sam = addRecruit({ guildId: 'g1', name: 'Sam', note: '', addedBy: 'u-mod', addedAt: NOW, dueAt: NOW });
+			const { method, path } = withGuild(route, bridge.id, collection.value.id, testAutomation(), sam.id);
 
 			// A form's POST carries the token its page gave this user (formTokens.ts).
 			const page =

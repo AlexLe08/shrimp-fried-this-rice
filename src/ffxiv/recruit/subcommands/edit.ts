@@ -1,10 +1,5 @@
-import {
-	DAY_MS,
-	getOpenRecruitByName,
-	MAX_RECRUIT_NAME_LENGTH,
-	MAX_RECRUIT_NOTE_LENGTH,
-	updateRecruit,
-} from '../storage.ts';
+import { MAX_RECRUIT_NAME_LENGTH, MAX_RECRUIT_NOTE_LENGTH } from '../storage.ts';
+import { editTrialMember } from '../trialMembers.ts';
 import { discordTime, replyEphemeral } from '../../../core/discord.ts';
 import {
 	daysOption,
@@ -40,22 +35,18 @@ export default {
 		const recruit = await findRecruit(interaction);
 		if (!recruit) return;
 
-		// Another open entry already has it. Renaming to the same name in other
-		// capitals is still allowed.
-		const clash = newName ? getOpenRecruitByName(interaction.guildId, newName) : undefined;
-		if (newName && clash && clash.id !== recruit.id) {
-			await replyEphemeral(interaction, `${shownName(newName)} is already on the list.`);
-			return;
-		}
-
-		// From when they were added, as /recruit add counts it, so `days: 30`
-		// means the usual follow-up whenever it's set.
-		const updated = updateRecruit(recruit.id, {
+		const edited = editTrialMember(interaction.guildId, recruit.id, {
 			...(note === undefined ? {} : { note }),
 			...(newName ? { name: newName } : {}),
-			...(days === null ? {} : { dueAt: recruit.added_at + days * DAY_MS }),
+			...(days === null ? {} : { days }),
 		});
-		if (!updated) return;
+		if (!edited.ok) {
+			if (edited.refusal === 'name-taken' && newName) {
+				await replyEphemeral(interaction, `${shownName(newName)} is already on the list.`);
+			}
+			return;
+		}
+		const updated = edited.recruit;
 
 		const changes: string[] = [];
 		if (newName) changes.push(`renamed from ${shownName(recruit.name)}`);

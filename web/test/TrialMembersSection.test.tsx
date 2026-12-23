@@ -90,9 +90,14 @@ describe('trial members on the FFXIV page', () => {
 		const added = new Date(NOW - 10 * DAY).toLocaleDateString(undefined, { dateStyle: 'medium' });
 		const on = (day: number) =>
 			new Date(Date.UTC(2026, 11, day, 12)).toLocaleDateString(undefined, { dateStyle: 'medium' });
-		expect(cells(rows()[0]!)).toEqual([`Followed up, waiting since ${on(20)}`, `${added} by Mo`, '']);
-		expect(cells(rows()[1]!)).toEqual([`Overdue since ${on(21)}`, `${added} by someone who has left the server`, '']);
-		expect(cells(rows()[2]!)).toEqual(['In 3 days', added, 'invited by Sam']);
+		expect(cells(rows()[0]!)).toEqual([`Followed up, waiting since ${on(20)}`, `${added} by Mo`, '', 'Manage Posted']);
+		expect(cells(rows()[1]!)).toEqual([
+			`Overdue since ${on(21)}`,
+			`${added} by someone who has left the server`,
+			'',
+			'Manage Late',
+		]);
+		expect(cells(rows()[2]!)).toEqual(['In 3 days', added, 'invited by Sam', 'Manage Alex']);
 	});
 
 	it('follows the stream: a member added with /recruit shows without a reload', async () => {
@@ -192,6 +197,176 @@ describe('trial members on the FFXIV page', () => {
 
 			expect((addButton() as HTMLButtonElement).disabled).toBe(true);
 			expect(screen.getByText('The list is full, 1 open.', { exact: false })).toBeTruthy();
+		});
+	});
+
+	describe("a row's actions, as /recruit edit, snooze, resolve and remove do", () => {
+		const panel = (name: string) => within(screen.getByRole('region', { name }));
+		const manage = (name: string) => screen.getByRole('button', { name: `Manage ${name}` });
+		const changed = (members: TrialMember[], name: string, dueAt: number) => ({
+			status: 200,
+			body: { ...list(members), changed: { name, dueAt } },
+		});
+		const sent = (fetchFn: ReturnType<typeof bot>, call = 0) => ({
+			url: fetchFn.mock.calls[call]![0],
+			body: JSON.parse(fetchFn.mock.calls[call]![1]!.body as string) as unknown,
+		});
+		const on = (at: number) => new Date(at).toLocaleDateString(undefined, { dateStyle: 'medium' });
+		const alex = member('Alex', { id: 7, note: 'invited by Sam' });
+
+		it("opens one's actions, their name and note to edit, and edits them by id", async () => {
+			const renamed = member('Alex Le', { id: 7, note: 'met in Limsa' });
+			const fetchFn = bot(changed([renamed], 'Alex Le', alex.dueAt));
+			renderSection(fetchFn);
+			await send(list([alex]));
+
+			fireEvent.click(manage('Alex'));
+
+			expect(manage('Alex').getAttribute('aria-expanded')).toBe('true');
+			expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Alex', level: 3 }));
+			const actions = panel('Alex');
+			const save = actions.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement;
+			expect((actions.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Alex');
+			expect((actions.getByRole('textbox', { name: 'Note' }) as HTMLInputElement).value).toBe('invited by Sam');
+			expect(save.disabled).toBe(true);
+
+			fireEvent.change(actions.getByRole('textbox', { name: 'Name' }), { target: { value: 'Alex Le' } });
+			fireEvent.change(actions.getByRole('textbox', { name: 'Note' }), { target: { value: 'met in Limsa' } });
+			fireEvent.click(save);
+
+			expect(await actions.findByText("Saved Alex Le's entry.")).toBeTruthy();
+			expect(sent(fetchFn)).toEqual({
+				url: `/api/servers/${GUILD}/ffxiv/trial-members/7`,
+				body: { name: 'Alex Le', note: 'met in Limsa' },
+			});
+			expect(within(rows()[0]!).getByRole('rowheader').textContent).toBe('Alex Le');
+		});
+
+		it('sends days after they were added, and says when the follow-up now comes', async () => {
+			const fetchFn = bot(changed([alex], 'Alex', NOW + 2 * DAY));
+			renderSection(fetchFn);
+			await send(list([alex]));
+			fireEvent.click(manage('Alex'));
+			const actions = panel('Alex');
+
+			fireEvent.change(actions.getByRole('spinbutton', { name: 'Days after they were added' }), {
+				target: { value: '12' },
+			});
+			fireEvent.click(actions.getByRole('button', { name: 'Save changes' }));
+
+			expect(
+				await actions.findByText(`Saved Alex's entry. Their follow-up is in 2 days, on ${on(NOW + 2 * DAY)}.`),
+			).toBeTruthy();
+			expect(sent(fetchFn).body).toEqual({ days: 12 });
+		});
+
+		it('sends only what was typed over, so a rename made elsewhere while the panel is open stands', async () => {
+			const renamed = member('Alex Le', { id: 7, note: 'met in Limsa' });
+			const fetchFn = bot(changed([renamed], 'Alex Le', NOW + 2 * DAY));
+			renderSection(fetchFn);
+			await send(list([alex]));
+			fireEvent.click(manage('Alex'));
+			const actions = panel('Alex');
+			const save = actions.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement;
+
+			await send(list([renamed]));
+			expect(save.disabled).toBe(true);
+			fireEvent.change(actions.getByRole('spinbutton', { name: 'Days after they were added' }), {
+				target: { value: '12' },
+			});
+			fireEvent.click(save);
+
+			await actions.findByText("Saved Alex Le's entry.", { exact: false });
+			expect(sent(fetchFn).body).toEqual({ days: 12 });
+		});
+
+		it('snoozes for days from now', async () => {
+			const fetchFn = bot(changed([alex], 'Alex', NOW + 7 * DAY));
+			renderSection(fetchFn);
+			await send(list([alex]));
+			fireEvent.click(manage('Alex'));
+			const actions = panel('Alex');
+			const snooze = actions.getByRole('button', { name: 'Snooze' }) as HTMLButtonElement;
+			expect(snooze.disabled).toBe(true);
+
+			fireEvent.change(actions.getByRole('spinbutton', { name: 'Follow up again in, days' }), {
+				target: { value: '7' },
+			});
+			fireEvent.click(snooze);
+
+			expect(
+				await actions.findByText(`Snoozed Alex. Their follow-up is in 7 days, on ${on(NOW + 7 * DAY)}.`),
+			).toBeTruthy();
+			expect(sent(fetchFn)).toEqual({ url: `/api/servers/${GUILD}/ffxiv/trial-members/7/snooze`, body: { days: 7 } });
+		});
+
+		it('resolves one, closing the panel and saying so where focus goes', async () => {
+			const fetchFn = bot(changed([], 'Alex', alex.dueAt));
+			renderSection(fetchFn);
+			await send(list([alex]));
+			fireEvent.click(manage('Alex'));
+
+			fireEvent.click(panel('Alex').getByRole('button', { name: 'Promoted to full member' }));
+
+			const said = await screen.findByText("Alex was promoted; they're off the list.");
+			expect(document.activeElement).toBe(said);
+			expect(screen.queryByRole('region', { name: 'Alex' })).toBeNull();
+			expect(sent(fetchFn)).toEqual({
+				url: `/api/servers/${GUILD}/ffxiv/trial-members/7/resolve`,
+				body: { outcome: 'promoted' },
+			});
+		});
+
+		it('asks before removing one, and Cancel takes the question back', async () => {
+			const fetchFn = bot(changed([], 'Alex', alex.dueAt));
+			renderSection(fetchFn);
+			await send(list([alex]));
+			fireEvent.click(manage('Alex'));
+			const actions = panel('Alex');
+
+			fireEvent.click(actions.getByRole('button', { name: 'Remove…' }));
+			expect(actions.getByText('Remove Alex?', { exact: false })).toBeTruthy();
+			expect(document.activeElement).toBe(actions.getByRole('button', { name: 'Remove' }));
+			fireEvent.click(actions.getByRole('button', { name: 'Cancel' }));
+			expect(document.activeElement).toBe(actions.getByRole('button', { name: 'Remove…' }));
+			expect(fetchFn).not.toHaveBeenCalled();
+
+			fireEvent.click(actions.getByRole('button', { name: 'Remove…' }));
+			fireEvent.click(actions.getByRole('button', { name: 'Remove' }));
+
+			expect(await screen.findByText('Removed Alex.')).toBeTruthy();
+			expect(sent(fetchFn)).toEqual({ url: `/api/servers/${GUILD}/ffxiv/trial-members/7/remove`, body: {} });
+		});
+
+		it('says why the bot refused, keeping the panel open', async () => {
+			renderSection(bot({ status: 409, body: { error: 'name-taken' } }, { status: 409, body: { error: 'gone' } }));
+			await send(list([alex, member('Sam')]));
+			fireEvent.click(manage('Alex'));
+			const actions = panel('Alex');
+
+			fireEvent.change(actions.getByRole('textbox', { name: 'Name' }), { target: { value: 'sam' } });
+			fireEvent.click(actions.getByRole('button', { name: 'Save changes' }));
+			expect(await actions.findByText('Another trial member on the list has that name.')).toBeTruthy();
+
+			fireEvent.click(actions.getByRole('button', { name: 'Left the FC' }));
+			expect(await actions.findByText('Alex is no longer on the list', { exact: false })).toBeTruthy();
+		});
+
+		it('says so when the stream takes them off the list, and Close returns focus to a Manage button', async () => {
+			renderSection(bot());
+			await send(list([alex, member('Sam')]));
+			fireEvent.click(manage('Sam'));
+			fireEvent.click(panel('Sam').getByRole('button', { name: 'Close' }));
+			expect(document.activeElement).toBe(manage('Sam'));
+
+			fireEvent.click(manage('Alex'));
+			await send(list([member('Sam')]));
+
+			const actions = panel('Alex');
+			expect(actions.getByText('Alex is no longer on the list', { exact: false })).toBeTruthy();
+			expect(actions.queryByRole('button', { name: 'Save changes' })).toBeNull();
+			fireEvent.click(actions.getByRole('button', { name: 'Close' }));
+			expect(document.activeElement).toBe(screen.getByText('Alex is no longer on the list.'));
 		});
 	});
 });

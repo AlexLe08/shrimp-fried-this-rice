@@ -2432,6 +2432,20 @@ Later item), not a follow-up.
   capitals. The list's answer gains the server's days and the form's
   limits, and saving the follow-ups' days tells the list's topic, so the
   form's default stays right. Not tried live.
+- **A trial member's edit, snooze, resolve and remove on the FFXIV page**
+  (2026-12-23, F3c of
+  [`plans/ffxiv-page.md`](plans/ffxiv-page.md#trial-members-on-the-page-f3)).
+  Each row of the **Trial members** section has a Manage button that
+  opens the entry's actions below the list: edit its name, note and days
+  after they were added (empty keeps the date), snooze it for days from
+  now, resolve it as promoted or left, or remove it after a
+  confirmation. `POST /api/servers/<id>/ffxiv/trial-members/<entry id>`
+  and its `/snooze`, `/resolve` and `/remove` (moderator) name the entry
+  by id, ask Discord afresh, and refuse one not open in that server
+  (409 `gone`); the rules moved into `ffxiv/recruit/trialMembers.ts`,
+  which `/recruit edit` and `snooze` now call, so a rename's clash check
+  and the days counted from when they were added have one copy. Not
+  tried live. Plan F3 is complete.
 
 ## Next up
 
@@ -2568,8 +2582,8 @@ them ahead of items 5 and 6.
    F2, `/recruit config` removed, is done (Done above). F3, the
    page listing the trial members and doing what `/recruit`'s
    subcommands do (the owner's ask, 2026-12-22): F3a, the list, is done
-   (Done above), and F3b, adding one (Done above); F3c, a row's edit,
-   snooze, resolve and remove, is next. C0, verifying
+   (Done above), and so are F3b, adding one, and F3c, a row's edit,
+   snooze, resolve and remove (Done above). C0, verifying
    the Lodestone sources, is done (Done above), with the owner's calls on it: automatic maintenance events
    for `na` and `eu` only, a post the API misses accepted, "via
    Lodestone News" in each embed, one request per locale every 10
