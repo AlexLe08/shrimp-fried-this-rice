@@ -228,7 +228,7 @@ PR order, each a behaviour a moderator can use once it deploys:
    command's refusals. Done.
 3. **F3c, a row's actions**: edit (name, note, days after added), snooze
    (days from now), resolve (promoted or left) and remove, with a
-   confirmation for remove.
+   confirmation for remove. Done.
 
 ## Lodestone news on the page
 

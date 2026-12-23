@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
 import { fromNowText } from './reminders.ts';
 import {
@@ -7,10 +7,13 @@ import {
 	dateText,
 	followUpText,
 	trialMembersUrl,
+	problemText,
 	type AddProblem,
+	type TrialMember,
 	type TrialMembers,
 } from './trialMembers.ts';
-import { Button, Field, FormOutcome, PageSection, TableScroll } from './ui.tsx';
+import { TrialMemberActions } from './TrialMemberActions.tsx';
+import { Button, Field, FormOutcome, PageSection, TableScroll, VisuallyHidden } from './ui.tsx';
 
 // Only the stream's states that say something a viewer can act on; `live` says nothing.
 const LIVE_TEXT: Partial<Record<LiveStatus, string>> = {
@@ -26,8 +29,9 @@ const LIVE_TEXT: Partial<Record<LiveStatus, string>> = {
 
 /**
  * The open trial members on the FFXIV page, what `/recruit list` shows, for
- * the server's moderators, and a form that adds one as `/recruit add` does.
- * Kept live (decision 0020): one added with `/recruit`, resolved, or
+ * the server's moderators; a row's actions, as `/recruit edit`, `snooze`,
+ * `resolve` and `remove` do; and a form that adds one as `/recruit add`
+ * does. Kept live (decision 0020): one added with `/recruit`, resolved, or
  * followed up shows without a reload.
  */
 export function TrialMembersSection({
@@ -41,6 +45,22 @@ export function TrialMembersSection({
 }) {
 	const [list, setList] = useState<TrialMembers | null>(null);
 	const [status, setStatus] = useState<LiveStatus>('connecting');
+	// The one whose actions are open, by id, with their name then for once they're off the list.
+	const [managing, setManaging] = useState<{ id: number; name: string } | null>(null);
+	// A resolve or remove's outcome, once the panel has gone, in a region that stays mounted.
+	const [said, setSaid] = useState('');
+	const saidRef = useRef<HTMLParagraphElement>(null);
+	const manageRefs = useRef(new Map<number, HTMLButtonElement>());
+	// Where focus goes once the panel has gone: their Manage button, or what's said once they're off the list.
+	const focusAfter = useRef<number | 'said' | null>(null);
+
+	useEffect(() => {
+		if (managing) return;
+		const after = focusAfter.current;
+		focusAfter.current = null;
+		if (typeof after === 'number') manageRefs.current.get(after)?.focus();
+		else if (after === 'said') saidRef.current?.focus();
+	}, [managing]);
 
 	useEffect(() => {
 		const deps: LiveDataDeps = { ...(fetchFn && { fetchFn }), ...(EventSourceImpl && { EventSourceImpl }) };
@@ -52,9 +72,45 @@ export function TrialMembersSection({
 	return (
 		<PageSection collapsible headingId="trial-members-heading" title="Trial members">
 			<p aria-live="polite">{LIVE_TEXT[status] ?? ''}</p>
+			<p aria-live="polite" ref={saidRef} tabIndex={-1}>
+				{said}
+			</p>
 			{list && !final && (
 				<>
-					<List list={list} />
+					<List
+						list={list}
+						managing={managing?.id ?? null}
+						buttonRef={(id, button) => {
+							if (button) manageRefs.current.set(id, button);
+							else manageRefs.current.delete(id);
+						}}
+						onManage={(member) => {
+							setSaid('');
+							setManaging({ id: member.id, name: member.name });
+						}}
+					/>
+					{managing && (
+						<TrialMemberActions
+							key={managing.id}
+							guildId={guildId}
+							list={list}
+							member={list.members.find((member) => member.id === managing.id)}
+							name={managing.name}
+							onList={setList}
+							onClosed={(text) => {
+								setSaid(text);
+								focusAfter.current = 'said';
+								setManaging(null);
+							}}
+							onClose={() => {
+								const onList = list.members.some((member) => member.id === managing.id);
+								if (!onList) setSaid(`${managing.name} is no longer on the list.`);
+								focusAfter.current = onList ? managing.id : 'said';
+								setManaging(null);
+							}}
+							fetchFn={fetchFn}
+						/>
+					)}
 					<AddForm guildId={guildId} list={list} onList={setList} fetchFn={fetchFn} />
 				</>
 			)}
@@ -62,7 +118,17 @@ export function TrialMembersSection({
 	);
 }
 
-function List({ list }: { list: TrialMembers }) {
+function List({
+	list,
+	managing,
+	buttonRef,
+	onManage,
+}: {
+	list: TrialMembers;
+	managing: number | null;
+	buttonRef: (id: number, button: HTMLButtonElement | null) => void;
+	onManage: (member: TrialMember) => void;
+}) {
 	const { members, maxOpen, now } = list;
 	if (members.length === 0) {
 		return (
@@ -74,8 +140,8 @@ function List({ list }: { list: TrialMembers }) {
 	return (
 		<>
 			<p>
-				{members.length} of {maxOpen} open, the soonest follow-up first. Change them with <code>/recruit</code> in
-				Discord.
+				{members.length} of {maxOpen} open, the soonest follow-up first. Manage one to edit, snooze, resolve or remove
+				them, here or with <code>/recruit</code> in Discord.
 			</p>
 			<TableScroll>
 				<table>
@@ -85,6 +151,9 @@ function List({ list }: { list: TrialMembers }) {
 							<th scope="col">Follow-up</th>
 							<th scope="col">Added</th>
 							<th scope="col">Note</th>
+							<th scope="col">
+								<VisuallyHidden>Actions</VisuallyHidden>
+							</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -94,6 +163,16 @@ function List({ list }: { list: TrialMembers }) {
 								<td>{followUpText(member, now)}</td>
 								<td>{addedText(member)}</td>
 								<td>{member.note}</td>
+								<td>
+									<Button
+										type="button"
+										ref={(button) => buttonRef(member.id, button)}
+										aria-expanded={managing === member.id}
+										onClick={() => onManage(member)}
+									>
+										Manage <VisuallyHidden>{member.name}</VisuallyHidden>
+									</Button>
+								</td>
 							</tr>
 						))}
 					</tbody>
@@ -106,21 +185,13 @@ function List({ list }: { list: TrialMembers }) {
 function addProblemText(problem: AddProblem, maxOpen: number): string {
 	switch (problem) {
 		case 'full':
-			return `This server has the most open trial members it may have, ${maxOpen}. Resolve or remove some with /recruit first.`;
+			return `This server has the most open trial members it may have, ${maxOpen}. Resolve or remove some first.`;
 		case 'name-taken':
-			return 'A trial member of that name is already on the list. /recruit edit changes their entry.';
-		case 'invalid':
-			return "The bot didn't take that name, note or number of days. Check them, then try again.";
-		case 'signed-out':
-			return "You're signed out. Sign in on the dashboard, then open this page again.";
+			return 'A trial member of that name is already on the list. Manage their row to change their entry.';
 		case 'not-found':
 			return "The bot couldn't add them: this is for the server's moderators and admins, and Discord may not have answered. Try again in a minute.";
-		case 'too-many-requests':
-			return 'Too many requests. Wait a minute, then try again.';
-		case 'unreachable':
-			return "The bot didn't answer. It may be restarting: try again in a moment.";
-		case 'failed':
-			return 'Something went wrong. Please try again.';
+		default:
+			return problemText(problem);
 	}
 }
 
@@ -175,7 +246,7 @@ function AddForm({
 	return (
 		<form onSubmit={(event) => void onSubmit(event)} aria-labelledby="add-trial-member-heading">
 			<h3 id="add-trial-member-heading">Add a trial member</h3>
-			{full && <p>The list is full, {maxOpen} open. Resolve or remove some with /recruit to add more.</p>}
+			{full && <p>The list is full, {maxOpen} open. Resolve or remove some to add more.</p>}
 			<label>
 				Name{' '}
 				<input
