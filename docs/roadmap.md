@@ -2500,11 +2500,13 @@ Later item), not a follow-up.
   unchecked, and nothing caught a render error, so a bot deployed with
   another shape blanked the whole site. Now it takes each page's guard
   (`isPage`, `isLodestoneSection`, and new `isTrialMembers` and
-  `isViewerPage`), and data that fails it counts as a failed stream: the
-  page keeps what it showed and, after three, says it isn't live. A page
-  that throws anyway shows a problem with Try again (a reload) in its
-  place, the server's navigation and the bot's status kept
-  (`PageErrorBoundary`). Not tried against a live deploy.
+  `isViewerPage`), and data that fails it stops the page as `outdated`:
+  nothing more is fetched, since every retry would fetch the same, and
+  the page keeps what it showed and asks for a reload. A page that throws
+  anyway shows a problem with an `h1` and Try again (a reload) in its
+  place, the server's navigation and the bot's status kept, taking the
+  focus if the page took it (`PageErrorBoundary`; `LoadProblem` gained an
+  optional heading). Not tried against a live deploy.
 
 ## Next up
 

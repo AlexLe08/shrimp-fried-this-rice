@@ -16,7 +16,7 @@ import {
 	type AutomationsProblem,
 	type Names,
 } from './automations.ts';
-import { openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
+import { isFinal, openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
 import { AutomationEditor } from './AutomationEditor.tsx';
 import { draftOf, template, type Draft, type TemplateName } from './automationDraft.ts';
 import { HOME_PATH } from './routes.ts';
@@ -36,6 +36,7 @@ const LIVE_TEXT: Record<LiveStatus, string> = {
 	polling: 'Not live: the page reloads the data every 30 seconds while it tries to reconnect.',
 	'signed-out': "You're signed out, so this page has stopped updating. Sign in on the dashboard, then open it again.",
 	'not-found': "You're no longer an admin of this server, or the bot isn't in it. The page has stopped updating.",
+	outdated: 'The dashboard was updated, so this page has stopped updating. Reload the page to get the latest.',
 };
 
 function plural(count: number, unit: string): string {
@@ -232,7 +233,7 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 		);
 	}, [guildId, fetchFn, EventSourceImpl]);
 
-	const final = status === 'signed-out' || status === 'not-found';
+	const final = isFinal(status);
 	if (!data) {
 		return (
 			<>

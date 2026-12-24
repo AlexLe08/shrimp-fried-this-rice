@@ -14,7 +14,10 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   pages pass their guard; `PageErrorBoundary` in `ui.tsx` around the
   page in `App.tsx`; tests (each checked to fail on the old code);
   README, the roadmap's Done entry and the plan's task. PR #266 open.
-  Next: the owner merges.
+  Then, as the owner asked: unshowable data stops the page as `outdated`
+  (no more fetches), and `LoadProblem` takes an optional heading, level
+  1 in the boundary, which takes focus if the page dropped it. Next:
+  the reviewer on that, then push and update the PR's body.
 - Done: #265 (task 1.4, the follow-ups' due index) is merged.
 - Next: the plan's task 1.6 (smaller fixes), then part 2.
 - Open questions: whether to make `pr-title` a required check; whether

@@ -85,6 +85,7 @@ const LIVE_TEXT: Partial<Record<LiveStatus, string>> = {
 	polling: 'Not live: the section reloads every 30 seconds while it tries to reconnect.',
 	'signed-out':
 		"You're signed out, so this section has stopped updating. Sign in on the dashboard, then open it again.",
+	outdated: 'The dashboard was updated, so this section has stopped updating. Reload the page to get the latest.',
 };
 
 function problemText(problem: LodestoneProblem, testing = false): string {

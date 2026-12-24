@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
+import { isFinal, openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
 import { fromNowText } from './reminders.ts';
 import {
 	isTrialMembers,
@@ -26,6 +26,7 @@ const LIVE_TEXT: Partial<Record<LiveStatus, string>> = {
 		"You're signed out, so this section has stopped updating. Sign in on the dashboard, then open it again.",
 	'not-found':
 		"The bot couldn't show the trial members: they're for the server's moderators and admins. Try again in a minute.",
+	outdated: 'The dashboard was updated, so this section has stopped updating. Reload the page to get the latest.',
 };
 
 /**
@@ -73,7 +74,7 @@ export function TrialMembersSection({
 	}, [guildId, fetchFn, EventSourceImpl]);
 
 	// What's shown stays up while the stream reconnects; a final state replaces it.
-	const final = status === 'signed-out' || status === 'not-found';
+	const final = isFinal(status);
 	return (
 		<PageSection collapsible headingId="trial-members-heading" title="Trial members">
 			<p aria-live="polite">{LIVE_TEXT[status] ?? ''}</p>

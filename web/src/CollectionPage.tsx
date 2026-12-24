@@ -13,7 +13,7 @@ import {
 	type ViewerPage,
 } from './collections.ts';
 import { MAX_PINS, everyoneShown, gridColumns, loadPins, pinsKey, rankMembers, savePins } from './columns.ts';
-import { openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
+import { isFinal, openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
 import {
 	followTarget,
 	needsSettings,
@@ -65,6 +65,7 @@ const LIVE_TEXT: Record<LiveStatus, string> = {
 	'signed-out': "You're signed out, so this page has stopped updating. Sign in on the dashboard, then open it again.",
 	'not-found':
 		"This collection isn't there any more, or you're no longer a member of its server. The page has stopped updating.",
+	outdated: 'The dashboard was updated, so this page has stopped updating. Reload the page to get the latest.',
 };
 
 function noticeText(notice: TickNotice): string {
@@ -215,7 +216,7 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 	}, [data, decoded, ticks.overlay]);
 
 	if (!data || !decoded || !totals) {
-		const final = status === 'signed-out' || status === 'not-found';
+		const final = isFinal(status);
 		return (
 			<>
 				<PageHeader title="Collection" />
@@ -234,7 +235,7 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 	const { own, counts, needs, ranked } = totals;
 	const pinning = !everyoneShown(page.members.length);
 	const columns = gridColumns(decoded.labels, you, pins);
-	const final = status === 'signed-out' || status === 'not-found';
+	const final = isFinal(status);
 	const canTick = you !== null && !ticks.closed && !final;
 
 	const moderator = data.canModerate && data.joinedAt !== undefined;

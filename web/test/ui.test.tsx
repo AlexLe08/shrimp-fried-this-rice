@@ -13,6 +13,7 @@ import {
 	LoadProblem,
 	Notice,
 	PageHeader,
+	PageErrorBoundary,
 	PageSection,
 	StatusLines,
 	TableScroll,
@@ -227,6 +228,76 @@ describe('LoadProblem', () => {
 		render(<LoadProblem text="You're signed out." way={{ href: '/', label: 'Go to the dashboard' }} />);
 		expect(screen.queryByRole('button')).toBeNull();
 		expect(screen.getByRole('link', { name: 'Go to the dashboard' }).getAttribute('href')).toBe('/');
+	});
+
+	it('has no heading unless asked, and the level asked for when it is', () => {
+		const { rerender } = render(<LoadProblem text="The bot didn't answer." way={{ retry: vi.fn() }} />);
+		expect(screen.queryByRole('heading')).toBeNull();
+
+		rerender(
+			<LoadProblem text="The bot didn't answer." way={{ retry: vi.fn() }} heading={{ text: 'No data', level: 1 }} />,
+		);
+		expect(screen.getByRole('heading', { level: 1, name: 'No data' })).toBeTruthy();
+
+		rerender(
+			<LoadProblem text="The bot didn't answer." way={{ retry: vi.fn() }} heading={{ text: 'No data', level: 3 }} />,
+		);
+		expect(screen.getByRole('heading', { level: 3, name: 'No data' })).toBeTruthy();
+		// Inside the notice, so the heading names the problem it's for.
+		expect(screen.getByRole('heading').closest('.notice-problem')).toBeTruthy();
+	});
+});
+
+describe('PageErrorBoundary', () => {
+	function Shown({ broken }: { broken: boolean }) {
+		if (broken) throw new TypeError('bad data');
+		return (
+			<Button type="button" onClick={() => {}}>
+				Save
+			</Button>
+		);
+	}
+
+	it("moves focus to the problem's h1 when a page fails once shown, as the focused control went with it", () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { rerender } = render(
+			<PageErrorBoundary>
+				<Shown broken={false} />
+			</PageErrorBoundary>,
+		);
+		const save = screen.getByRole('button', { name: 'Save' });
+		save.focus();
+
+		rerender(
+			<PageErrorBoundary>
+				<Shown broken />
+			</PageErrorBoundary>,
+		);
+
+		const heading = screen.getByRole('heading', { level: 1, name: "This page couldn't be shown" });
+		expect(document.activeElement).toBe(heading);
+		vi.restoreAllMocks();
+	});
+
+	it('leaves focus where it is when it is still on something on the page', () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		render(<input aria-label="Search" />);
+		const search = screen.getByRole('textbox', { name: 'Search' });
+		search.focus();
+		const { rerender } = render(
+			<PageErrorBoundary>
+				<Shown broken={false} />
+			</PageErrorBoundary>,
+		);
+
+		rerender(
+			<PageErrorBoundary>
+				<Shown broken />
+			</PageErrorBoundary>,
+		);
+
+		expect(document.activeElement).toBe(search);
+		vi.restoreAllMocks();
 	});
 });
 

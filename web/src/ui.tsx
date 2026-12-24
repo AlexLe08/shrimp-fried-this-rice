@@ -1,4 +1,12 @@
-import { Component, useState, type ComponentPropsWithRef, type HTMLAttributes, type ReactNode, type Ref } from 'react';
+import {
+	Component,
+	createRef,
+	useState,
+	type ComponentPropsWithRef,
+	type HTMLAttributes,
+	type ReactNode,
+	type Ref,
+} from 'react';
 
 /**
  * The shared pieces every `/app` page is built from (the plan's P1), styled
@@ -50,17 +58,23 @@ export function FormOutcome({ outcome }: { outcome: { kind: 'saved' | 'problem';
 /**
  * What a page or section shows when its data couldn't be had: the problem,
  * then Try again, or a way out when trying again can't help (signed out, or
- * not theirs to see).
+ * not theirs to see). `heading` gives it one, for where it stands in for
+ * what would have had its own: level 1 in place of a whole page, whose `h1`
+ * the keyboard's focus and a screen reader's heading list go to.
  */
 export function LoadProblem({
 	text,
 	way,
+	heading,
 }: {
 	text: ReactNode;
 	way: { retry: () => void } | { href: string; label: string };
+	heading?: { text: string; level: 1 | 2 | 3 };
 }) {
+	const Heading = heading && (`h${heading.level}` as const);
 	return (
 		<Notice as="section" kind="problem" aria-live="polite">
+			{heading && Heading && <Heading>{heading.text}</Heading>}
 			<p>{text}</p>
 			{'retry' in way ? (
 				<Button type="button" onClick={way.retry}>
@@ -83,6 +97,7 @@ export function LoadProblem({
  */
 export class PageErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 	override state = { failed: false };
+	private readonly problemRef = createRef<HTMLDivElement>();
 
 	static getDerivedStateFromError() {
 		return { failed: true };
@@ -92,13 +107,30 @@ export class PageErrorBoundary extends Component<{ children: ReactNode }, { fail
 		console.error('A page failed to render:', error);
 	}
 
+	// A page that fails once shown (on data that arrived) takes the focused
+	// control with it, leaving focus on the body: it goes to the problem's
+	// heading, which a screen reader then reads, as it may not read a live
+	// region that appears with its text in it. A page failing as it opens is
+	// left to App, which focuses the new page's h1 itself.
+	override componentDidUpdate(_: unknown, before: { failed: boolean }) {
+		if (before.failed || !this.state.failed) return;
+		if (document.activeElement && document.activeElement !== document.body) return;
+		const heading = this.problemRef.current?.querySelector('h1');
+		if (!heading) return;
+		heading.setAttribute('tabindex', '-1');
+		heading.focus();
+	}
+
 	override render() {
 		if (!this.state.failed) return this.props.children;
 		return (
-			<LoadProblem
-				text="This page ran into a problem showing what the bot sent. The dashboard may have been updated: reloading gets the latest."
-				way={{ retry: () => window.location.reload() }}
-			/>
+			<div ref={this.problemRef}>
+				<LoadProblem
+					heading={{ text: "This page couldn't be shown", level: 1 }}
+					text="This page ran into a problem showing what the bot sent. The dashboard may have been updated: reloading gets the latest."
+					way={{ retry: () => window.location.reload() }}
+				/>
+			</div>
 		);
 	}
 }
