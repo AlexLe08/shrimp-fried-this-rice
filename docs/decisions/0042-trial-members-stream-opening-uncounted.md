@@ -76,7 +76,7 @@ and cancelling the stream in a loop.
 
 | Threat | Mitigation in the code | Residual risk |
 | --- | --- | --- |
-| Denial of service by reopening the stream | 4 open streams per account and 100 in all; each address 240 requests a minute, openings included; each opening reads the database and the names' cache | An account can open and cancel up to 240 times a minute from one address, each a database read; small next to SQLite's speed, still one process |
+| Denial of service by reopening the stream | 4 open streams per account and 100 in all; each address 240 requests a minute, openings included; each opening reads the database and the names' cache | An account can open and cancel up to 240 times a minute from one address, each a database read; small next to SQLite's speed, still one process. Across several addresses, an account's openings have no count limit, only the 4 streams it may hold open at a time |
 | Calls to Discord through the names | `memberNames` asks at most 20 times a minute for the whole bot and keeps answers 10 minutes, so reopening asks again only for names it doesn't hold | A server whose entries were added by many members past the cache fills in over a few minutes, as a large collection does |
 | A later read left uncounted by accident | Routes named one by one, typed against `ROUTE_ACCESS`'s keys; a test requires the list to be exactly the `GET …/events` routes there | A stream route not ending in `/events` would need adding by hand; until then it counts, which is the safe side |
 
