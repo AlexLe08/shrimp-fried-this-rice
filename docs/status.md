@@ -13,7 +13,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   query's plan in `test/ffxiv/recruit/storage.test.ts` (checked to fail
   without the index); `migrations.test.ts` at version 19 with
   `BEFORE_DUE_INDEX` and a test from version 18; the roadmap's Done
-  entry and the plan's task marked. Next: the reviewer, then the PR.
+  entry and the plan's task marked; reviewed (pass), its nit fixed; PR
+  #265 open, CI green. Next: the owner merges.
 - Done: #264 (task 1.3, leaving a server deletes every area's data) is
   merged.
 - Next: the plan's task 1.5 (`/app` checks streamed data, and an error
