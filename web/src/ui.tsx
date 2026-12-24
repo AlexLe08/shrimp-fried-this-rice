@@ -71,7 +71,7 @@ export function LoadProblem({
 	way: { retry: () => void } | { href: string; label: string };
 	heading?: { text: string; level: 1 | 2 | 3 };
 }) {
-	const Heading = heading && (`h${heading.level}` as const);
+	const Heading = heading ? (`h${heading.level}` as const) : null;
 	return (
 		<Notice as="section" kind="problem" aria-live="polite">
 			{heading && Heading && <Heading>{heading.text}</Heading>}

@@ -16,8 +16,10 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   README, the roadmap's Done entry and the plan's task. PR #266 open.
   Then, as the owner asked: unshowable data stops the page as `outdated`
   (no more fetches), and `LoadProblem` takes an optional heading, level
-  1 in the boundary, which takes focus if the page dropped it. Next:
-  the reviewer on that, then push and update the PR's body.
+  1 in the boundary, which takes focus if the page dropped it; reviewed,
+  its fixes made (Reload instead of a way home when stopped with nothing
+  shown, Lodestone's line, wording true without an update). Next: the
+  owner merges.
 - Done: #265 (task 1.4, the follow-ups' due index) is merged.
 - Next: the plan's task 1.6 (smaller fixes), then part 2.
 - Open questions: whether to make `pr-title` a required check; whether

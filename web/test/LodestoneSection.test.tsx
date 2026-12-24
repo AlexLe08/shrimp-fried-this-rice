@@ -300,6 +300,15 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 		expect(screen.queryByRole('heading', { name: 'Lodestone news' })).toBeNull();
 	});
 
+	it("says it has stopped, rather than show nothing, when the bot's data is one it can't show", async () => {
+		await renderSection([], { status: 200, body: { categories: 'none' } });
+
+		await send({ categories: 'none' });
+
+		expect(screen.getByRole('heading', { name: 'Lodestone news' })).toBeTruthy();
+		expect(screen.getByText(/can't show what the bot sent, so it has stopped updating/)).toBeTruthy();
+	});
+
 	describe('maintenance events (C3)', () => {
 		const events = () => group('Maintenance events');
 

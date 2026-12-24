@@ -2502,7 +2502,8 @@ Later item), not a follow-up.
   (`isPage`, `isLodestoneSection`, and new `isTrialMembers` and
   `isViewerPage`), and data that fails it stops the page as `outdated`:
   nothing more is fetched, since every retry would fetch the same, and
-  the page keeps what it showed and asks for a reload. A page that throws
+  the page asks for a reload (a button where it has nothing to show; a
+  page keeps what it showed, a section gives way to the line). A page that throws
   anyway shows a problem with an `h1` and Try again (a reload) in its
   place, the server's navigation and the bot's status kept, taking the
   focus if the page took it (`PageErrorBoundary`; `LoadProblem` gained an

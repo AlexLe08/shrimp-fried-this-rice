@@ -129,7 +129,7 @@ describe('trial members on the FFXIV page', () => {
 		expect(stream().readyState).toBe(FakeEventSource.CLOSED);
 		expect(screen.queryByRole('table')).toBeNull();
 		expect(
-			screen.getByText('The dashboard was updated, so this section has stopped updating.', { exact: false }),
+			screen.getByText("This section can't show what the bot sent, so it has stopped updating.", { exact: false }),
 		).toBeTruthy();
 	});
 

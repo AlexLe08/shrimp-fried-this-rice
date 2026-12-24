@@ -36,7 +36,8 @@ const LIVE_TEXT: Record<LiveStatus, string> = {
 	polling: 'Not live: the page reloads the data every 30 seconds while it tries to reconnect.',
 	'signed-out': "You're signed out, so this page has stopped updating. Sign in on the dashboard, then open it again.",
 	'not-found': "You're no longer an admin of this server, or the bot isn't in it. The page has stopped updating.",
-	outdated: 'The dashboard was updated, so this page has stopped updating. Reload the page to get the latest.',
+	outdated:
+		"This page can't show what the bot sent, so it has stopped updating. The dashboard may have been updated: reload the page, in a minute if it shows this again.",
 };
 
 function plural(count: number, unit: string): string {
@@ -238,10 +239,17 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 		return (
 			<>
 				<p aria-live="polite">{final ? LIVE_TEXT[status] : 'Loading the automations…'}</p>
-				{final && (
-					<p>
-						<a href={HOME_PATH}>Go to your servers</a>
-					</p>
+				{/* An old page's way home opens in place, in the same old site: only a reload gets the new one. */}
+				{status === 'outdated' ? (
+					<Button type="button" onClick={() => window.location.reload()}>
+						Reload
+					</Button>
+				) : (
+					final && (
+						<p>
+							<a href={HOME_PATH}>Go to your servers</a>
+						</p>
+					)
 				)}
 			</>
 		);

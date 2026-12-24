@@ -26,7 +26,8 @@ const LIVE_TEXT: Partial<Record<LiveStatus, string>> = {
 		"You're signed out, so this section has stopped updating. Sign in on the dashboard, then open it again.",
 	'not-found':
 		"The bot couldn't show the trial members: they're for the server's moderators and admins. Try again in a minute.",
-	outdated: 'The dashboard was updated, so this section has stopped updating. Reload the page to get the latest.',
+	outdated:
+		"This section can't show what the bot sent, so it has stopped updating. The dashboard may have been updated: reload the page, in a minute if it shows this again.",
 };
 
 /**

@@ -370,6 +370,16 @@ describe('a collection page', () => {
 		expect(screen.getByText(/You're signed out/)).toBeTruthy();
 		expect(screen.getByRole('link', { name: 'Go to your servers' })).toBeTruthy();
 	});
+
+	it("offers a reload, not a way home, when it stops before any data on data it can't show", () => {
+		renderPage();
+
+		act(() => stream().send('page', { page: null }));
+
+		expect(screen.getByText(/can't show what the bot sent/)).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
+		expect(screen.queryByRole('link', { name: 'Go to your servers' })).toBeNull();
+	});
 });
 
 // Decision 0024: a moderator edits another member's column, saved together.

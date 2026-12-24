@@ -249,6 +249,10 @@ describe('LoadProblem', () => {
 });
 
 describe('PageErrorBoundary', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
 	function Shown({ broken }: { broken: boolean }) {
 		if (broken) throw new TypeError('bad data');
 		return (
@@ -276,7 +280,6 @@ describe('PageErrorBoundary', () => {
 
 		const heading = screen.getByRole('heading', { level: 1, name: "This page couldn't be shown" });
 		expect(document.activeElement).toBe(heading);
-		vi.restoreAllMocks();
 	});
 
 	it('leaves focus where it is when it is still on something on the page', () => {
@@ -297,7 +300,6 @@ describe('PageErrorBoundary', () => {
 		);
 
 		expect(document.activeElement).toBe(search);
-		vi.restoreAllMocks();
 	});
 });
 
