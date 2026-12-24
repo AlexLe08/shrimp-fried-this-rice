@@ -4,6 +4,7 @@ import {
 	FIRST_PAGE_WITHIN_MS,
 	POLL_EVERY_MS,
 	REOPEN_DELAYS_MS,
+	isFinal,
 	openLiveData,
 	type LiveStatus,
 } from '../src/liveData.ts';
@@ -11,12 +12,18 @@ import { FakeEventSource } from './fakeEventSource.ts';
 
 const latest = () => FakeEventSource.opened.at(-1)!;
 
-function start(fetchFn: typeof fetch = vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))) as never) {
+// Most cases here are about the stream, not its data: it takes any.
+const anything = (body: unknown): body is unknown => typeof body !== 'symbol';
+
+function start(
+	fetchFn: typeof fetch = vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))) as never,
+	isData: (body: unknown) => body is unknown = anything,
+) {
 	const data: unknown[] = [];
 	const statuses: LiveStatus[] = [];
 	const stop = openLiveData(
 		'/api/servers/g1/collections/7',
-		{ onData: (value) => data.push(value), onStatus: (status) => statuses.push(status) },
+		{ isData, onData: (value) => data.push(value), onStatus: (status) => statuses.push(status) },
 		{ fetchFn, EventSourceImpl: FakeEventSource as unknown as typeof EventSource },
 	);
 	return { data, statuses, stop };
@@ -167,5 +174,84 @@ describe('openLiveData', () => {
 		expect(data).toEqual([]);
 		expect(FakeEventSource.opened).toHaveLength(1);
 		expect(fetchFn).not.toHaveBeenCalled();
+	});
+
+	describe("data this page can't show (a bot deployed since it loaded)", () => {
+		const hasMembers = (body: unknown): body is { members: number } =>
+			typeof body === 'object' && body !== null && typeof (body as { members?: unknown }).members === 'number';
+
+		it('keeps what it showed and stops, as outdated: no stream reopened, nothing polled', async () => {
+			const fetchFn = answering(200, { members: 2 });
+			const { data, statuses } = start(fetchFn, hasMembers);
+			const first = latest();
+			first.send('page', { members: 1 });
+
+			first.send('page', { rows: [] });
+			first.send('page', { members: 3 });
+			await vi.advanceTimersByTimeAsync(POLL_EVERY_MS * 10);
+
+			expect(data).toEqual([{ members: 1 }]);
+			expect(first.readyState).toBe(FakeEventSource.CLOSED);
+			expect(statuses).toEqual(['connecting', 'live', 'outdated']);
+			expect(FakeEventSource.opened).toHaveLength(1);
+			expect(fetchFn).not.toHaveBeenCalled();
+		});
+
+		it("stops as outdated on a page that isn't JSON", () => {
+			const { statuses } = start(undefined, hasMembers);
+			latest().send('page', 'not json');
+			expect(statuses.at(-1)).toBe('outdated');
+		});
+
+		it('stops polling, as outdated, on a poll that answers with one', async () => {
+			const fetchFn = answering(200, { rows: [] });
+			const { data, statuses } = start(fetchFn, hasMembers);
+			for (let i = 0; i < FAILURES_BEFORE_POLLING; i++) {
+				latest().fail(true);
+				await vi.advanceTimersByTimeAsync(REOPEN_DELAYS_MS.at(-1)!);
+			}
+			const streams = FakeEventSource.opened.length;
+			await vi.advanceTimersByTimeAsync(POLL_EVERY_MS * 10);
+
+			expect(fetchFn).toHaveBeenCalledOnce();
+			expect(FakeEventSource.opened).toHaveLength(streams);
+			expect(data).toEqual([]);
+			expect(statuses.at(-1)).toBe('outdated');
+		});
+
+		it("counts the next stream's errors after a restart whose stream then closed for good", async () => {
+			const { statuses } = start(undefined, hasMembers);
+			latest().send('page', { members: 1 });
+			latest().send('restarting');
+			latest().fail(true);
+			await vi.advanceTimersByTimeAsync(REOPEN_DELAYS_MS[0]);
+
+			latest().fail();
+			latest().fail();
+
+			expect(statuses.at(-1)).toBe('polling');
+		});
+
+		it("ends as not found on an end event it can't read", () => {
+			const { statuses } = start(undefined, hasMembers);
+			latest().send('end', 'not json');
+			expect(statuses.at(-1)).toBe('not-found');
+		});
+	});
+});
+
+describe('isFinal', () => {
+	it('is true of the states after which nothing more is loaded', () => {
+		const all: LiveStatus[] = [
+			'connecting',
+			'live',
+			'restarting',
+			'reconnecting',
+			'polling',
+			'signed-out',
+			'not-found',
+			'outdated',
+		];
+		expect(all.filter(isFinal)).toEqual(['signed-out', 'not-found', 'outdated']);
 	});
 });

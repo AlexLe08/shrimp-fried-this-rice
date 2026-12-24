@@ -3,6 +3,7 @@ import { catalogPagePath } from './catalog.ts';
 import { CollectionGrid } from './CollectionGrid.tsx';
 import { MemberSummary } from './MemberSummary.tsx';
 import {
+	isViewerPage,
 	collectionUrl,
 	decodeTicks,
 	joinCollection,
@@ -12,7 +13,7 @@ import {
 	type ViewerPage,
 } from './collections.ts';
 import { MAX_PINS, everyoneShown, gridColumns, loadPins, pinsKey, rankMembers, savePins } from './columns.ts';
-import { openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
+import { isFinal, openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
 import {
 	followTarget,
 	needsSettings,
@@ -64,6 +65,8 @@ const LIVE_TEXT: Record<LiveStatus, string> = {
 	'signed-out': "You're signed out, so this page has stopped updating. Sign in on the dashboard, then open it again.",
 	'not-found':
 		"This collection isn't there any more, or you're no longer a member of its server. The page has stopped updating.",
+	outdated:
+		"This page can't show what the bot sent, so it has stopped updating. The dashboard may have been updated: reload the page, in a minute if it shows this again.",
 };
 
 function noticeText(notice: TickNotice): string {
@@ -118,6 +121,7 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 		return openLiveData<ViewerPage>(
 			collectionUrl(guildId, collectionId),
 			{
+				isData: isViewerPage,
 				onData: (next) => {
 					latest.current = next;
 					setData(next);
@@ -213,15 +217,22 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 	}, [data, decoded, ticks.overlay]);
 
 	if (!data || !decoded || !totals) {
-		const final = status === 'signed-out' || status === 'not-found';
+		const final = isFinal(status);
 		return (
 			<>
 				<PageHeader title="Collection" />
 				<p aria-live="polite">{final ? LIVE_TEXT[status] : 'Loading the collection…'}</p>
-				{final && (
-					<p>
-						<a href={HOME_PATH}>Go to your servers</a>
-					</p>
+				{/* An old page's way home opens in place, in the same old site: only a reload gets the new one. */}
+				{status === 'outdated' ? (
+					<Button type="button" onClick={() => window.location.reload()}>
+						Reload
+					</Button>
+				) : (
+					final && (
+						<p>
+							<a href={HOME_PATH}>Go to your servers</a>
+						</p>
+					)
 				)}
 			</>
 		);
@@ -232,7 +243,7 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 	const { own, counts, needs, ranked } = totals;
 	const pinning = !everyoneShown(page.members.length);
 	const columns = gridColumns(decoded.labels, you, pins);
-	const final = status === 'signed-out' || status === 'not-found';
+	const final = isFinal(status);
 	const canTick = you !== null && !ticks.closed && !final;
 
 	const moderator = data.canModerate && data.joinedAt !== undefined;

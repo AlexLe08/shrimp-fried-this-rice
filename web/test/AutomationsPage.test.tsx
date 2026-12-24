@@ -258,6 +258,20 @@ describe('the Automations page', () => {
 		expect(screen.getByText(/You're no longer an admin of this server/)).toBeTruthy();
 		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Switch off' }).disabled).toBe(true);
 	});
+
+	it("stops on data it can't show, and offers a reload, not a way home in the same old site", () => {
+		const reload = vi.fn();
+		vi.stubGlobal('location', { ...window.location, reload });
+		renderPage();
+
+		act(() => stream().send('page', { automations: 'none' }));
+
+		expect(screen.getByText(/can't show what the bot sent, so it has stopped updating/)).toBeTruthy();
+		expect(screen.queryByRole('link', { name: 'Go to your servers' })).toBeNull();
+		fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+		expect(reload).toHaveBeenCalledOnce();
+		vi.unstubAllGlobals();
+	});
 });
 
 describe('the editor', () => {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
 import { Button, ButtonRow, ChoiceList, Field, FormOutcome, Hint, PageSection, StatusLines } from './ui.tsx';
 import {
+	isLodestoneSection,
 	ANNOUNCEMENT_MODES,
 	announcementModeOf,
 	loadLodestone,
@@ -84,6 +85,8 @@ const LIVE_TEXT: Partial<Record<LiveStatus, string>> = {
 	polling: 'Not live: the section reloads every 30 seconds while it tries to reconnect.',
 	'signed-out':
 		"You're signed out, so this section has stopped updating. Sign in on the dashboard, then open it again.",
+	outdated:
+		"This section can't show what the bot sent, so it has stopped updating. The dashboard may have been updated: reload the page, in a minute if it shows this again.",
 };
 
 function problemText(problem: LodestoneProblem, testing = false): string {
@@ -234,6 +237,7 @@ export function LodestoneSection({
 			stop = openLiveData<Section>(
 				lodestoneUrl(guildId),
 				{
+					isData: isLodestoneSection,
 					onData: (next) => {
 						streamed.current++;
 						setSection(next);
@@ -254,9 +258,9 @@ export function LodestoneSection({
 	// while it loads, so it doesn't flash up for them first.
 	if (status === 'not-found') return null;
 	if (!section) {
-		return status === 'signed-out' ? (
+		return status === 'signed-out' || status === 'outdated' ? (
 			<PageSection collapsible headingId="lodestone-heading" title="Lodestone news">
-				<p>{LIVE_TEXT['signed-out']}</p>
+				<p>{LIVE_TEXT[status]}</p>
 			</PageSection>
 		) : null;
 	}

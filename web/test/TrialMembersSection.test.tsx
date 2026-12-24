@@ -120,6 +120,19 @@ describe('trial members on the FFXIV page', () => {
 		expect(screen.getByText("they're for the server's moderators and admins", { exact: false })).toBeTruthy();
 	});
 
+	it("says the dashboard was updated, and stops, when the stream sends a list it can't show", async () => {
+		renderSection();
+		await send(list([member('Alex')]));
+
+		await send({ entries: [] });
+
+		expect(stream().readyState).toBe(FakeEventSource.CLOSED);
+		expect(screen.queryByRole('table')).toBeNull();
+		expect(
+			screen.getByText("This section can't show what the bot sent, so it has stopped updating.", { exact: false }),
+		).toBeTruthy();
+	});
+
 	describe('adding one, as /recruit add does', () => {
 		const field = (name: string) => screen.getByRole('textbox', { name });
 		const days = () => screen.getByRole('spinbutton', { name: 'Days until the follow-up' });

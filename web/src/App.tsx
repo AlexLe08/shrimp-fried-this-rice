@@ -18,7 +18,7 @@ import { HomePage } from './HomePage.tsx';
 import { setFullLoads, useInAppLinks, useLocationPath } from './navigation.ts';
 import { HOME_PATH, routeOf, type Route } from './routes.ts';
 import { ServerNav } from './ServerNav.tsx';
-import { Button, ConnectionStatus, PageHeader } from './ui.tsx';
+import { Button, ConnectionStatus, PageErrorBoundary, PageHeader } from './ui.tsx';
 import type { ServerPages } from './serverNav.ts';
 import { useBotStatus, type BotStatus } from './useBotStatus.ts';
 
@@ -169,8 +169,13 @@ export function App({ fetchFn, path: givenPath }: { fetchFn?: typeof fetch; path
 		target.focus({ preventScroll: true });
 	}, [path]);
 
-	// Keyed by path: each page starts afresh, as on a load, even between two of one kind (one collection, then another).
-	const page = <Page key={path} route={route} fetchFn={fetchFn} />;
+	// Keyed by path: each page starts afresh, as on a load, even between two of one kind (one collection, then another),
+	// a page that failed included.
+	const page = (
+		<PageErrorBoundary key={path}>
+			<Page route={route} fetchFn={fetchFn} />
+		</PageErrorBoundary>
+	);
 
 	// The grid needs the width; prose pages keep a readable measure, with room beside them for the navigation.
 	const className = [route.page === 'collection' ? 'wide' : '', server ? 'has-nav' : ''].filter(Boolean).join(' ');
