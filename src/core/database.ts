@@ -448,6 +448,11 @@ const MIGRATIONS = [
 	// once a member fixed its times with the post's button, so the FFXIV page
 	// can count how often a reading was wrong (dismissed counts removals).
 	`ALTER TABLE news_events ADD COLUMN corrected INTEGER NOT NULL DEFAULT 0;`,
+	// The follow-up check (getDueRecruits) runs every minute and only wants
+	// pending entries in due order; resolved ones are kept for good, so without
+	// this it scanned all of them and sorted the rest each time (from the
+	// refactor review, task 1.4). Partial, so it holds the pending ones only.
+	`CREATE INDEX recruits_due ON recruits (due_at, id) WHERE status = 'pending';`,
 ];
 
 const schemaVersion = db.pragma('user_version', { simple: true }) as number;

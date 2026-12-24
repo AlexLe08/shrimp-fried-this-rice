@@ -141,7 +141,7 @@ question is kept with its reasoning, so a later session can see why.
 - Update the README's Features and Project Structure.
 - About 80 lines. Restarts the bot.
 
-### 1.4 An index for the follow-ups' due query
+### ~~1.4 An index for the follow-ups' due query~~ (done, #PR)
 
 - Branch `claude/fix-recruits-due-index`.
 - `getDueRecruits` (`ffxiv/recruit/storage.ts:206`) runs every 60 s and

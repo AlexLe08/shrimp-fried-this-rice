@@ -2485,6 +2485,14 @@ Later item), not a follow-up.
   covered). Personal DM reminders stay. A send under way as the bot
   leaves may still record its delivery, which the 90-day pruning drops.
   Not tried live.
+- **An index for the follow-ups' due query** (2026-12-24, task 1.4 of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md)).
+  `getDueRecruits` runs every minute, and `recruits` keeps resolved
+  entries for good, so SQLite scanned every entry and sorted the due
+  ones each time. Migration 18 (additive) adds `recruits_due`, a partial
+  index on `(due_at, id)` over pending entries, which the query now
+  searches in due order; a test reads the plan SQLite chooses for the
+  query as `getDueRecruits` writes it. No behaviour change.
 
 ## Next up
 

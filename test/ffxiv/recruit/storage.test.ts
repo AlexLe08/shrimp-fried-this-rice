@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
 	addRecruit,
 	deleteRecruit,
@@ -15,7 +15,7 @@ import {
 	setRecruitSettings,
 	updateRecruit,
 } from '../../../src/ffxiv/recruit/storage.ts';
-import { __resetForTests } from '../../../src/core/database.ts';
+import { __resetForTests, db } from '../../../src/core/database.ts';
 import { onChange } from '../../../src/core/liveUpdates.ts';
 
 beforeEach(() => {
@@ -179,6 +179,21 @@ describe('due follow-ups', () => {
 
 		setRecruitSettings('g1', {});
 		expect(getDueRecruits(10_000).map((r) => r.name)).toEqual(['Paused']);
+	});
+
+	// It runs every minute, and resolved entries are kept for good: SQLite
+	// must reach the due ones by recruits_due, in due order, not scan every
+	// entry and sort them (migration 18).
+	it('finds due entries through the recruits_due index, already in order', () => {
+		const prepare = vi.spyOn(db, 'prepare');
+		getDueRecruits(5_000);
+		const sql = prepare.mock.calls.at(-1)![0];
+		prepare.mockRestore();
+
+		const plan = (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(5_000) as { detail: string }[]).map((row) => row.detail);
+
+		expect(plan).toContainEqual(expect.stringMatching(/^SEARCH r USING INDEX recruits_due \(due_at<\?\)$/));
+		expect(plan).not.toContainEqual(expect.stringMatching(/TEMP B-TREE|^SCAN r\b/));
 	});
 
 	it("marks an entry reminded only if its due date hasn't changed since it was read", () => {

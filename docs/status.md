@@ -6,21 +6,18 @@ The agent that just worked replaces the fields below in every commit
 the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-24 by claude
-- Issue: none (task 1.3 of `docs/plans/refactor-after-ffxiv-page.md`,
+- Issue: none (task 1.4 of `docs/plans/refactor-after-ffxiv-page.md`,
   the refactor the owner asked for)
-- Branch: `claude/fix-guild-delete-every-area`. Done: `deleteGuildReminderData`,
-  `deleteGuildRecruits` and `deleteGuildNews` in their areas'
-  `storage.ts`, called by `reminders/events/guildDelete.ts` and
-  `ffxiv/events/guildDelete.ts`; a test per handler, and
-  `test/core/guildDeleteEveryTable.test.ts` over every table with a
-  `guild_id` (checked to name the nine tables without the handlers);
-  README's Features and Project Structure, the roadmap's Done entry and
-  Later item, the plan's task marked; reviewed, its should-fix
-  (pages told only on a change) and nits done; PR #264 open. Next: the
-  owner merges.
-- Done: #263 (task 1.2, decision 0042 with the owner's Why) is merged.
-- Next: the plan's task 1.4 (an index for the follow-ups' due query),
-  then 1.5 and 1.6, then part 2.
+- Branch: `claude/fix-recruits-due-index`. Done: migration 18 in
+  `core/database.ts` (`recruits_due`, partial, additive); a test of the
+  query's plan in `test/ffxiv/recruit/storage.test.ts` (checked to fail
+  without the index); `migrations.test.ts` at version 19 with
+  `BEFORE_DUE_INDEX` and a test from version 18; the roadmap's Done
+  entry and the plan's task marked. Next: the reviewer, then the PR.
+- Done: #264 (task 1.3, leaving a server deletes every area's data) is
+  merged.
+- Next: the plan's task 1.5 (`/app` checks streamed data, and an error
+  boundary), then 1.6, then part 2.
 - Open questions: whether to make `pr-title` a required check; whether
   the preview should apply `_headers`' policy (taken as yes in P4b, as recommended, until the
   owner says otherwise); which `/collectionadmin` subcommands go
