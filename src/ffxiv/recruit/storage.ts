@@ -200,6 +200,19 @@ export function deleteRecruit(id: number): void {
 	told(deleted?.guild_id);
 }
 
+/**
+ * A server's trial members, resolved ones included, and its follow-up
+ * settings, for when the bot leaves it (ffxiv/events/guildDelete.ts). Open
+ * pages are told, so their streams end rather than show what's gone.
+ */
+export function deleteGuildRecruits(guildId: string): void {
+	db.transaction(() => {
+		db.prepare('DELETE FROM recruits WHERE guild_id = ?').run(guildId);
+		db.prepare('DELETE FROM recruit_settings WHERE guild_id = ?').run(guildId);
+	})();
+	told(guildId);
+}
+
 // --- Follow-ups ---
 // Servers without settings, or paused, have none due: their recruits stay
 // pending and are posted once the FFXIV page sets a channel.

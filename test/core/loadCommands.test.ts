@@ -24,11 +24,13 @@ describe('findAreaModules', () => {
 			'collections/events/guildDelete.ts',
 			'core/events/interactionCreate.ts',
 			'core/events/ready.ts',
+			'ffxiv/events/guildDelete.ts',
 			'ffxiv/events/guildScheduledEventDelete.ts',
 			'ffxiv/events/interactionCreate.ts',
 			'minecraft/events/guildDelete.ts',
 			'minecraft/events/messageCreate.ts',
 			'minecraft/events/ready.ts',
+			'reminders/events/guildDelete.ts',
 			'settings/events/guildDelete.ts',
 			'settings/events/roleDelete.ts',
 		]);
@@ -40,7 +42,7 @@ describe('findAreaModules', () => {
 		const names = await Promise.all(
 			findAreaModules('events').map(async (fileUrl) => ((await import(fileUrl)) as { default: Event }).default.name),
 		);
-		expect(names.filter((name) => name === Events.GuildDelete)).toHaveLength(4);
+		expect(names.filter((name) => name === Events.GuildDelete)).toHaveLength(6);
 	});
 
 	it('finds every command module in an area commands folder', () => {
