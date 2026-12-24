@@ -1,6 +1,6 @@
 # 0039: An account's reads counted apart from the requests that ask Discord
 
-Status: Accepted · 2026-12-17
+Status: Accepted · 2026-12-17; superseded in part by [0042](0042-trial-members-stream-opening-uncounted.md) (the trial members' stream)
 
 ## Context
 

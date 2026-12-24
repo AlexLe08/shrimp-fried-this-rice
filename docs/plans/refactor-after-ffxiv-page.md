@@ -79,7 +79,9 @@ question is kept with its reasoning, so a later session can see why.
 2. **Should opening the trial members' stream count towards an account's
    budgets?** Decision 0039 names the collection, automations and
    Lodestone streams, but the trial members' stream (#254) came after it.
-   Like a collection's stream, opening it asks Discord nothing.
+   Like a collection's stream, opening it doesn't fetch the member (it
+   asks only for entries' authors' names, through `memberNames`' shared
+   budget, as a collection's stream does).
    **Decided: neither budget, as for collections.** Today it counts
    towards the 120, as 0039's "every signed-in read" has it, so exempting
    it supersedes that part of 0039. That needs a short record of its own
@@ -112,7 +114,7 @@ question is kept with its reasoning, so a later session can see why.
   returning `'there' | 'gone' | 'unknown'`, and use it in both places.
 - About 30 lines. Restarts the bot.
 
-### 1.2 Live streams don't count against the 120 reads
+### ~~1.2 Live streams don't count against the 120 reads~~ (done, #PR)
 
 - Branch `claude/fix-stream-openings-uncounted`.
 - `dashboard/app.ts:381`'s `STREAM_PATH` matches only a collection's
