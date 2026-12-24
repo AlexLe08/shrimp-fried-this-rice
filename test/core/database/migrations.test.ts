@@ -17,11 +17,17 @@ let dbPath: string;
 // role), 10 automations, 11 what the automations keep of members, 12 runs'
 // depth, 13 dropping who sees usernames' tables (decision 0029), 14 the
 // Lodestone news tables, 15 its maintenance events, 16 its announcements'
-// Create event button, 17 its events read from posts (`auto`).
-const LATEST_VERSION = 18;
+// Create event button, 17 its events read from posts (`auto`), 18 the
+// follow-ups' due index.
+const LATEST_VERSION = 19;
+// Takes a database built at the latest back to before version 18.
+const BEFORE_DUE_INDEX = `
+	DROP INDEX recruits_due;
+`;
 
 // Takes a database built at the latest back to before version 17.
 const BEFORE_AUTO = `
+	${BEFORE_DUE_INDEX}
 	ALTER TABLE news_events DROP COLUMN corrected;
 `;
 
@@ -44,6 +50,7 @@ const BEFORE_EVENTS = `
 
 // Takes a database built at the latest back to before version 14.
 const BEFORE_LODESTONE = `
+	${BEFORE_DUE_INDEX}
 	DROP TABLE news_events;
 	DROP TABLE news_guild_settings;
 	DROP TABLE news_subscriptions;
@@ -762,6 +769,38 @@ describe('schema migrations', () => {
 		lodestone.correctNewsEvent('g1', 'e2', { start: 11, end: 21 });
 		expect(lodestone.autoEventCounts('g1')).toEqual({ made: 1, corrected: 1, removed: 0 });
 		storage.closeDatabase();
+		expect(inspect().version).toBe(LATEST_VERSION);
+	});
+
+	it('takes a database at version 18 to the latest, indexing the pending trial members it has', async () => {
+		const fresh = await openStorage();
+		const before = await import('../../../src/ffxiv/recruit/storage.ts');
+		before.setRecruitSettings('g1', { channelId: 'c1' });
+		const recruit = { guildId: 'g1', note: '', addedBy: 'u1', addedAt: 1 };
+		before.addRecruit({ ...recruit, name: 'Due', dueAt: 5 });
+		before.addRecruit({ ...recruit, name: 'Later', dueAt: 50 });
+		before.resolveRecruit(before.addRecruit({ ...recruit, name: 'Gone', dueAt: 1 }).id, 'left', 'u1', 2);
+		fresh.closeDatabase();
+		const db = new Database(dbPath);
+		db.exec(BEFORE_DUE_INDEX);
+		db.pragma('user_version = 18');
+		db.close();
+
+		const storage = await openStorage();
+		const recruits = await import('../../../src/ffxiv/recruit/storage.ts');
+		expect(recruits.getDueRecruits(10).map((r) => r.name)).toEqual(['Due']);
+		expect(
+			recruits
+				.getOpenRecruits('g1')
+				.map((r) => r.name)
+				.sort(),
+		).toEqual(['Due', 'Later']);
+		storage.closeDatabase();
+		const after = new Database(dbPath, { readonly: true });
+		expect(after.prepare("SELECT sql FROM sqlite_master WHERE name = 'recruits_due'").get()).toEqual({
+			sql: "CREATE INDEX recruits_due ON recruits (due_at, id) WHERE status = 'pending'",
+		});
+		after.close();
 		expect(inspect().version).toBe(LATEST_VERSION);
 	});
 });
