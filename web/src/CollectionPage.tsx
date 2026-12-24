@@ -3,6 +3,7 @@ import { catalogPagePath } from './catalog.ts';
 import { CollectionGrid } from './CollectionGrid.tsx';
 import { MemberSummary } from './MemberSummary.tsx';
 import {
+	isViewerPage,
 	collectionUrl,
 	decodeTicks,
 	joinCollection,
@@ -118,6 +119,7 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 		return openLiveData<ViewerPage>(
 			collectionUrl(guildId, collectionId),
 			{
+				isData: isViewerPage,
 				onData: (next) => {
 					latest.current = next;
 					setData(next);

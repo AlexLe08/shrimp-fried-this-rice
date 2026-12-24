@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
 import { fromNowText } from './reminders.ts';
 import {
+	isTrialMembers,
 	addedText,
 	addTrialMember,
 	dateText,
@@ -64,7 +65,11 @@ export function TrialMembersSection({
 
 	useEffect(() => {
 		const deps: LiveDataDeps = { ...(fetchFn && { fetchFn }), ...(EventSourceImpl && { EventSourceImpl }) };
-		return openLiveData<TrialMembers>(trialMembersUrl(guildId), { onData: setList, onStatus: setStatus }, deps);
+		return openLiveData<TrialMembers>(
+			trialMembersUrl(guildId),
+			{ isData: isTrialMembers, onData: setList, onStatus: setStatus },
+			deps,
+		);
 	}, [guildId, fetchFn, EventSourceImpl]);
 
 	// What's shown stays up while the stream reconnects; a final state replaces it.

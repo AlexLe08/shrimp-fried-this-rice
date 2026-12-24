@@ -11,12 +11,18 @@ import { FakeEventSource } from './fakeEventSource.ts';
 
 const latest = () => FakeEventSource.opened.at(-1)!;
 
-function start(fetchFn: typeof fetch = vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))) as never) {
+// Most cases here are about the stream, not its data: it takes any.
+const anything = (body: unknown): body is unknown => typeof body !== 'symbol';
+
+function start(
+	fetchFn: typeof fetch = vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))) as never,
+	isData: (body: unknown) => body is unknown = anything,
+) {
 	const data: unknown[] = [];
 	const statuses: LiveStatus[] = [];
 	const stop = openLiveData(
 		'/api/servers/g1/collections/7',
-		{ onData: (value) => data.push(value), onStatus: (status) => statuses.push(status) },
+		{ isData, onData: (value) => data.push(value), onStatus: (status) => statuses.push(status) },
 		{ fetchFn, EventSourceImpl: FakeEventSource as unknown as typeof EventSource },
 	);
 	return { data, statuses, stop };
@@ -167,5 +173,59 @@ describe('openLiveData', () => {
 		expect(data).toEqual([]);
 		expect(FakeEventSource.opened).toHaveLength(1);
 		expect(fetchFn).not.toHaveBeenCalled();
+	});
+
+	describe("data this page can't show (a bot deployed since it loaded)", () => {
+		const hasMembers = (body: unknown): body is { members: number } =>
+			typeof body === 'object' && body !== null && typeof (body as { members?: unknown }).members === 'number';
+
+		it('keeps what it showed, drops the stream and opens another, as for a failure', async () => {
+			const { data, statuses } = start(undefined, hasMembers);
+			const first = latest();
+			first.send('page', { members: 1 });
+
+			first.send('page', { rows: [] });
+			first.send('page', 'not json');
+
+			expect(data).toEqual([{ members: 1 }]);
+			expect(first.readyState).toBe(FakeEventSource.CLOSED);
+			expect(statuses).toEqual(['connecting', 'live', 'reconnecting']);
+			await vi.advanceTimersByTimeAsync(REOPEN_DELAYS_MS[0]);
+			expect(FakeEventSource.opened).toHaveLength(2);
+		});
+
+		it(`stops saying it's live after ${FAILURES_BEFORE_POLLING} such pages, polling instead`, async () => {
+			const { data, statuses } = start(answering(200, { rows: [] }), hasMembers);
+			for (let i = 0; i < FAILURES_BEFORE_POLLING; i++) {
+				latest().send('page', { rows: [] });
+				await vi.advanceTimersByTimeAsync(REOPEN_DELAYS_MS.at(-1)!);
+			}
+
+			expect(data).toEqual([]);
+			expect(statuses).toContain('polling');
+			expect(statuses).not.toContain('live');
+		});
+
+		it('ignores a poll that answers with one, and shows the next that it can', async () => {
+			const fetchFn = vi
+				.fn()
+				.mockResolvedValueOnce(new Response(JSON.stringify({ rows: [] })))
+				.mockResolvedValueOnce(new Response('<html>'))
+				.mockResolvedValue(new Response(JSON.stringify({ members: 3 }))) as unknown as typeof fetch;
+			const { data } = start(fetchFn, hasMembers);
+			for (let i = 0; i < FAILURES_BEFORE_POLLING; i++) {
+				latest().fail(true);
+				await vi.advanceTimersByTimeAsync(REOPEN_DELAYS_MS.at(-1)!);
+			}
+			await vi.advanceTimersByTimeAsync(POLL_EVERY_MS * 2);
+
+			expect(data).toEqual([{ members: 3 }]);
+		});
+
+		it("ends as not found on an end event it can't read", () => {
+			const { statuses } = start(undefined, hasMembers);
+			latest().send('end', 'not json');
+			expect(statuses.at(-1)).toBe('not-found');
+		});
 	});
 });

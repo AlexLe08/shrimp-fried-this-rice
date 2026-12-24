@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { decodeTicks, joinCollection, loadCollections, memberLabel, sendTicks } from '../src/collections.ts';
+import {
+	decodeTicks,
+	isViewerPage,
+	joinCollection,
+	loadCollections,
+	memberLabel,
+	sendTicks,
+} from '../src/collections.ts';
 
 /** Bytes as the bot sends them (encodeTicks in src/dashboard/collectionsApi.ts, whose test pins the format). */
 const base64 = (...bytes: number[]) => btoa(String.fromCharCode(...bytes));
@@ -124,5 +131,34 @@ describe('sendTicks', () => {
 			ok: false,
 			problem: 'failed',
 		});
+	});
+});
+
+describe('isViewerPage', () => {
+	const page = {
+		you: null,
+		canModerate: false,
+		page: {
+			collection: { id: 7, name: 'Mounts' },
+			categories: ['Raids'],
+			items: [{ id: 1, name: 'Ixion', category: 'Raids' }],
+			members: [{ name: 'Alex', obtained: 'AQ==' }],
+		},
+	};
+
+	it("takes a collection's data as the bot sends it", () => {
+		expect(isViewerPage(page)).toBe(true);
+		expect(isViewerPage({ ...page, you: 0, canAdmin: true, joinedAt: [5] })).toBe(true);
+	});
+
+	it.each([
+		['not an object', 'page'],
+		['no page', { ...page, page: undefined }],
+		['you that is not a place', { ...page, you: '0' }],
+		['no canModerate', { ...page, canModerate: undefined }],
+		['items that are not a list', { ...page, page: { ...page.page, items: {} } }],
+		['a member without their ticks', { ...page, page: { ...page.page, members: [{ name: 'Alex' }] } }],
+	])('refuses %s', (_, body) => {
+		expect(isViewerPage(body)).toBe(false);
 	});
 });

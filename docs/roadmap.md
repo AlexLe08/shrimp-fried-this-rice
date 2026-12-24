@@ -2493,6 +2493,18 @@ Later item), not a follow-up.
   index on `(due_at, id)` over pending entries, which the query now
   searches in due order; a test reads the plan SQLite chooses for the
   query as `getDueRecruits` writes it. No behaviour change.
+- **`/app` checks streamed data, and one broken page doesn't blank the
+  site** (2026-12-24, task 1.5 of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md)).
+  `openLiveData` passed the stream's and the poll's JSON to the page
+  unchecked, and nothing caught a render error, so a bot deployed with
+  another shape blanked the whole site. Now it takes each page's guard
+  (`isPage`, `isLodestoneSection`, and new `isTrialMembers` and
+  `isViewerPage`), and data that fails it counts as a failed stream: the
+  page keeps what it showed and, after three, says it isn't live. A page
+  that throws anyway shows a problem with Try again (a reload) in its
+  place, the server's navigation and the bot's status kept
+  (`PageErrorBoundary`). Not tried against a live deploy.
 
 ## Next up
 

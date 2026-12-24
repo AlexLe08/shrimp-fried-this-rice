@@ -46,6 +46,21 @@ export interface ViewerPage {
 	page: CollectionPage;
 }
 
+/** Enough of a collection's data to show it, for its stream; the rest of its shape is trusted. */
+export function isViewerPage(body: unknown): body is ViewerPage {
+	if (!isRecord(body) || !(body['you'] === null || typeof body['you'] === 'number')) return false;
+	const page = body['page'];
+	return (
+		typeof body['canModerate'] === 'boolean' &&
+		isRecord(page) &&
+		isRecord(page['collection']) &&
+		Array.isArray(page['categories']) &&
+		Array.isArray(page['items']) &&
+		Array.isArray(page['members']) &&
+		page['members'].every((member: unknown) => isRecord(member) && typeof member['obtained'] === 'string')
+	);
+}
+
 export function collectionsUrl(guildId: string): string {
 	return `/api/servers/${guildId}/collections`;
 }

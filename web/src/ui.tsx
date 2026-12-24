@@ -1,4 +1,4 @@
-import { useState, type ComponentPropsWithRef, type HTMLAttributes, type ReactNode, type Ref } from 'react';
+import { Component, useState, type ComponentPropsWithRef, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 
 /**
  * The shared pieces every `/app` page is built from (the plan's P1), styled
@@ -73,6 +73,34 @@ export function LoadProblem({
 			)}
 		</Notice>
 	);
+}
+
+/**
+ * A page that throws while it renders shows a problem in its place, rather
+ * than React taking down the whole site with it: the server's navigation and
+ * the bot's status stay. The likeliest cause is data from a bot deployed
+ * since the page loaded, which a reload fetches the site for.
+ */
+export class PageErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+	override state = { failed: false };
+
+	static getDerivedStateFromError() {
+		return { failed: true };
+	}
+
+	override componentDidCatch(error: unknown) {
+		console.error('A page failed to render:', error);
+	}
+
+	override render() {
+		if (!this.state.failed) return this.props.children;
+		return (
+			<LoadProblem
+				text="This page ran into a problem showing what the bot sent. The dashboard may have been updated: reloading gets the latest."
+				way={{ retry: () => window.location.reload() }}
+			/>
+		);
+	}
 }
 
 /** Lines saying how something stands, those needing the reader as problem notices. */

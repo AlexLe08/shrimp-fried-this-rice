@@ -72,10 +72,28 @@ export function addTrialMember(
 	);
 }
 
-// The list's own fields are trusted as the stream's are; what the form
-// reads from the answer is checked.
+const isMember = (value: unknown): value is TrialMember =>
+	isRecord(value) &&
+	typeof value['id'] === 'number' &&
+	typeof value['name'] === 'string' &&
+	typeof value['note'] === 'string' &&
+	typeof value['addedAt'] === 'number' &&
+	typeof value['dueAt'] === 'number';
+
+/** Enough of the list to show it, for its stream and the answers that carry it; the rest of its shape is trusted. */
+export function isTrialMembers(body: unknown): body is TrialMembers {
+	return (
+		isRecord(body) &&
+		Array.isArray(body['members']) &&
+		body['members'].every(isMember) &&
+		['maxOpen', 'now', 'followUpDays', 'minDays', 'maxDays', 'maxNameLength', 'maxNoteLength'].every(
+			(field) => typeof body[field] === 'number',
+		)
+	);
+}
+
 function isAdded(body: unknown): body is Added {
-	if (!isRecord(body) || !Array.isArray(body['members'])) return false;
+	if (!isRecord(body) || !isTrialMembers(body)) return false;
 	const added = body['added'];
 	return isRecord(added) && typeof added['name'] === 'string' && typeof added['dueAt'] === 'number';
 }
@@ -149,7 +167,7 @@ export function removeTrialMember(guildId: string, id: number, fetchFn: typeof f
 }
 
 function isChanged(body: unknown): body is Changed {
-	if (!isRecord(body) || !Array.isArray(body['members'])) return false;
+	if (!isRecord(body) || !isTrialMembers(body)) return false;
 	const changed = body['changed'];
 	return isRecord(changed) && typeof changed['name'] === 'string' && typeof changed['dueAt'] === 'number';
 }

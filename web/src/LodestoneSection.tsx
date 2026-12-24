@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
 import { Button, ButtonRow, ChoiceList, Field, FormOutcome, Hint, PageSection, StatusLines } from './ui.tsx';
 import {
+	isLodestoneSection,
 	ANNOUNCEMENT_MODES,
 	announcementModeOf,
 	loadLodestone,
@@ -234,6 +235,7 @@ export function LodestoneSection({
 			stop = openLiveData<Section>(
 				lodestoneUrl(guildId),
 				{
+					isData: isLodestoneSection,
 					onData: (next) => {
 						streamed.current++;
 						setSection(next);

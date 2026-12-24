@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, ButtonRow, ConnectionStatus, Notice, VisuallyHidden } from './ui.tsx';
 import {
+	isPage,
 	automationsProblemText,
 	automationsUrl,
 	botRoleWarning,
@@ -220,6 +221,7 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 		return openLiveData<PageData>(
 			automationsUrl(guildId),
 			{
+				isData: isPage,
 				onData: (next) => {
 					streamPages.current++;
 					setData(next);

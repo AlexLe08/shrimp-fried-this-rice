@@ -1,3 +1,5 @@
+import { isRecord } from './api.ts';
+
 /**
  * Where a page's live data stands, for it to show (decision 0020): a member
  * can tell a quiet page from a stale one.
@@ -22,6 +24,12 @@ export const FIRST_PAGE_WITHIN_MS = 15_000;
 export const REOPEN_DELAYS_MS = [2_000, 5_000, 10_000, 30_000, 60_000] as const;
 
 export interface LiveDataHandlers<T> {
+	/**
+	 * Whether the stream's or a poll's data is a page this code can show, as
+	 * `askBot` checks an answer: a bot deployed since this page loaded may send
+	 * another shape (decision 0022 then asks for a reload).
+	 */
+	isData(body: unknown): body is T;
 	onData(data: T): void;
 	onStatus(status: LiveStatus): void;
 }
@@ -76,10 +84,10 @@ export function openLiveData<T>(dataUrl: string, handlers: LiveDataHandlers<T>, 
 			if (response.status === 401) return finish('signed-out');
 			if (response.status === 404) return finish('not-found');
 			if (!response.ok) return;
-			const data = (await response.json()) as T;
-			if (!stopped) handlers.onData(data);
+			const data: unknown = await response.json();
+			if (!stopped && handlers.isData(data)) handlers.onData(data);
 		} catch {
-			// The bot or the network is down: the next poll tries again.
+			// The bot or the network is down, or its answer isn't JSON: the next poll tries again.
 		}
 	};
 
@@ -124,13 +132,18 @@ export function openLiveData<T>(dataUrl: string, handlers: LiveDataHandlers<T>, 
 		watch(es);
 		es.addEventListener('page', (event) => {
 			if (source !== es) return;
+			// A page it can't show is a broken stream, not data: counted as a
+			// failure, so the page keeps what it showed and, after a few, polls
+			// and says it isn't live, rather than throwing or saying it's live.
+			const data = parsed((event as MessageEvent<string>).data);
+			if (!handlers.isData(data)) return giveUp(es);
 			clearTimeout(watchdog);
 			failures = 0;
 			restarting = false;
 			clearInterval(pollTimer);
 			pollTimer = undefined;
 			setStatus('live');
-			handlers.onData(JSON.parse((event as MessageEvent<string>).data) as T);
+			handlers.onData(data);
 		});
 		es.addEventListener('restarting', () => {
 			if (source !== es) return;
@@ -139,8 +152,8 @@ export function openLiveData<T>(dataUrl: string, handlers: LiveDataHandlers<T>, 
 		});
 		es.addEventListener('end', (event) => {
 			if (source !== es) return;
-			const { reason } = JSON.parse((event as MessageEvent<string>).data) as { reason?: string };
-			finish(reason === 'signed-out' ? 'signed-out' : 'not-found');
+			const end = parsed((event as MessageEvent<string>).data);
+			finish(isRecord(end) && end['reason'] === 'signed-out' ? 'signed-out' : 'not-found');
 		});
 		es.addEventListener('error', () => {
 			if (source !== es) return;
@@ -156,4 +169,12 @@ export function openLiveData<T>(dataUrl: string, handlers: LiveDataHandlers<T>, 
 	setStatus('connecting');
 	open();
 	return stop;
+}
+
+function parsed(text: string): unknown {
+	try {
+		return JSON.parse(text);
+	} catch {
+		return undefined;
+	}
 }
