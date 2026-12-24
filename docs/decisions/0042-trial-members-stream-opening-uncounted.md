@@ -56,7 +56,7 @@ Lodestone streams, which still count towards the 30 through
 `asksDiscord`. This supersedes, for this one route, 0039's rule that every
 signed-in read counts towards the 120.
 
-**Why:** TODO(Alex)
+**Why:** Two streams doing the same thing should be treated the same way. At this scale I think one account reopening the stream up to 240 times a minute per address is small enough for the current servers and once it starts expanding in use. If performance takes a noticeable hit, then my mind may need to change.
 
 ## Threat model
 
