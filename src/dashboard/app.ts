@@ -375,11 +375,22 @@ const playersLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 
 
 // /app's data (decision 0019): its guards answer in JSON, which fetch can act on.
 const isApi = (c: Context) => c.req.path.startsWith('/api/');
-// Opening a page's stream isn't counted against the account's per-minute
-// limit: the caps on open streams stand in for it, so reconnects after a
-// deploy don't use up what ticks need (decision 0020).
-const STREAM_PATH = /^\/api\/servers\/[^/]+\/collections\/[^/]+\/events$/;
-const isStreamOpening = (c: Context) => c.req.method === 'GET' && STREAM_PATH.test(c.req.path);
+// Opening a page's live stream isn't counted against the account's 120 reads
+// a minute: the caps on open streams stand in for it, so reconnects after a
+// deploy don't use up what the page's other reads need (decisions 0020, 0039
+// and 0042). Named one by one rather than by a pattern, which would also let
+// a later read whose path ends in /events go uncounted. Those that fetch the
+// member as they open (asksDiscord) still count towards the 30.
+export const STREAM_ROUTES = [
+	'GET /api/servers/:guildId/collections/:collectionId/events',
+	'GET /api/servers/:guildId/automations/events',
+	'GET /api/servers/:guildId/ffxiv/trial-members/events',
+	'GET /api/servers/:guildId/ffxiv/lodestone/events',
+] as const satisfies readonly (keyof typeof ROUTE_ACCESS)[];
+const STREAM_PATHS = STREAM_ROUTES.map(
+	(route) => new RegExp(`^${route.slice('GET '.length).replace(/:[^/]+/g, '[^/]+')}$`),
+);
+const isStreamOpening = (c: Context) => c.req.method === 'GET' && STREAM_PATHS.some((path) => path.test(c.req.path));
 const UNCHANGING_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export function createApp(options: AppOptions = { auth: null }): Hono<Env> {

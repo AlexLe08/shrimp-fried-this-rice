@@ -2456,6 +2456,19 @@ Later item), not a follow-up.
   given back its Create event button until the change itself failed.
   The three now share the button's check (`askEventExists`), with no
   wait, as each has deferred. Not seen live.
+- **Live streams' openings left out of the 120 reads** (2026-12-23,
+  task 1.2 of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md),
+  decision 0042). Decision 0039 said opening the automations' or the
+  Lodestone section's stream counts towards an account's 30 a minute and
+  not its 120, but the code left only a collection's out of the 120, so
+  each of their reconnects spent a read. The stream routes are now named
+  one by one (`STREAM_ROUTES` in `dashboard/app.ts`, typed against
+  `ROUTE_ACCESS`, with a test that it lists every `GET …/events` route),
+  and none counts towards the 120. The trial members' stream, which came
+  after 0039, counts towards neither budget, as a collection's does
+  (the owner's call; decision 0042, its Why left to the owner). Not tried
+  live.
 
 ## Next up
 

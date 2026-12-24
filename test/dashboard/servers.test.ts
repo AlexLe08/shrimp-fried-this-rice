@@ -4,11 +4,11 @@ import type { AutomationSpec } from '../../src/automations/spec.ts';
 import { PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
 import { __resetDownMarksForTests, markIfDown } from '../../src/minecraft/downMark.ts';
 import { discordError } from '../mocks.ts';
-import { ROUTE_ACCESS, createApp, type AppOptions } from '../../src/dashboard/app.ts';
+import { ROUTE_ACCESS, STREAM_ROUTES, createApp, type AppOptions } from '../../src/dashboard/app.ts';
 import { LOOKUP_WAIT_MS, type MemberNames } from '../../src/core/memberNames.ts';
 import type { Usernames } from '../../src/core/usernames.ts';
 import { GENERATED_AVATARS } from '../../src/minecraft/bridge/avatars.ts';
-import { USER_DISCORD_CHECKS_PER_MINUTE } from '../../src/dashboard/rateLimit.ts';
+import { USER_DISCORD_CHECKS_PER_MINUTE, USER_READS_PER_MINUTE } from '../../src/dashboard/rateLimit.ts';
 import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
@@ -1992,6 +1992,34 @@ describe('the reads that ask Discord afresh (decision 0039)', () => {
 		expect(await (await app.request('/api/servers/g1/minecraft/new', { headers: signedIn() })).json()).toEqual({
 			error: 'too-many-requests',
 		});
+	});
+
+	// Decisions 0020, 0039 and 0042: the caps on open streams stand in for the
+	// account's count, so a page's reconnects don't use up its other reads.
+	it(`leave opening any live stream out of the ${USER_READS_PER_MINUTE} reads`, async () => {
+		const app = adminApp();
+		const collection = createCollection('g1', 'FF14 Mounts', NOW);
+		if (!collection.ok) throw new Error(collection.error);
+		for (let i = 0; i < USER_READS_PER_MINUTE - 1; i++) {
+			expect((await app.request('/api/servers/g1/reminders', { headers: signedIn() })).status).toBe(200);
+		}
+
+		for (const path of [
+			`/api/servers/g1/collections/${collection.value.id}/events`,
+			...freshStreams,
+			'/api/servers/g1/ffxiv/trial-members/events',
+		]) {
+			const response = await app.request(path, { headers: signedIn() });
+			await response.body?.cancel();
+			expect(response.status, path).toBe(200);
+		}
+		expect((await app.request('/api/servers/g1/reminders', { headers: signedIn() })).status).toBe(200);
+		expect((await app.request('/api/servers/g1/reminders', { headers: signedIn() })).status).toBe(429);
+	});
+
+	it('name every live stream, and only real GET routes', () => {
+		const streams = Object.keys(ROUTE_ACCESS).filter((route) => route.startsWith('GET ') && route.endsWith('/events'));
+		expect([...STREAM_ROUTES].sort()).toEqual(streams.sort());
 	});
 
 	// Every GET route a member could load, asked as the server's owner with
