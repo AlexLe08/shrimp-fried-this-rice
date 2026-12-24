@@ -187,7 +187,7 @@ describe('due follow-ups', () => {
 	it('finds due entries through the recruits_due index, already in order', () => {
 		const prepare = vi.spyOn(db, 'prepare');
 		getDueRecruits(5_000);
-		const sql = prepare.mock.calls.at(-1)![0];
+		const sql = prepare.mock.calls.map(([query]) => query).find((query) => /FROM recruits r\b/.test(query));
 		prepare.mockRestore();
 
 		const plan = (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(5_000) as { detail: string }[]).map((row) => row.detail);
