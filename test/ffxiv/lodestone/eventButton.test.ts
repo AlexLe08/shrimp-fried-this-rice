@@ -462,6 +462,37 @@ describe('Fix times and Remove event, on a post whose event the bot made (auto)'
 		expect(editedWith(click)).toMatch(answer);
 	});
 
+	it.each([
+		[
+			"Fix times's submit",
+			`${FIX_EVENT_MODAL}msg1`,
+			(click: unknown) => onFixEventModal(click as ModalSubmitInteraction),
+		],
+		['Remove event', 'lodestone-event-remove', (click: unknown) => onRemoveEventButton(click as ButtonInteraction)],
+		[
+			"Remove event's confirmation",
+			`${REMOVE_EVENT_CONFIRM}msg1`,
+			(click: unknown) => onRemoveEventConfirm(click as ButtonInteraction),
+		],
+	])('%s asks Discord past the cache, which may still hold an event deleted in Discord', async (_, customId, run) => {
+		const click = press(customId);
+		await run(click);
+		expect(click.guild.scheduledEvents.fetch).toHaveBeenCalledWith({
+			guildScheduledEvent: 'a1',
+			force: true,
+			withUserCount: false,
+		});
+	});
+
+	it("goes on to ask before removing when Discord doesn't say the event is gone", async () => {
+		const click = press('lodestone-event-remove');
+		click.guild.scheduledEvents.fetch.mockRejectedValue(discordError(RESTJSONErrorCodes.MissingAccess, 403));
+		await onRemoveEventButton(click as unknown as ButtonInteraction);
+		expect(editedWith(click)).toMatch(/^Remove this post's event \(https:\/\/discord\.com\/events\/g1\/a1\)\?/);
+		expect(autoEventCounts('g1')).toEqual({ made: 1, corrected: 0, removed: 0 });
+		expect(click.channel.messages.edit).not.toHaveBeenCalled();
+	});
+
 	it('finds an event deleted in Discord, counts it removed and puts the Create event button back', async () => {
 		const click = press('lodestone-event-remove');
 		click.guild.scheduledEvents.fetch.mockRejectedValue(gone());

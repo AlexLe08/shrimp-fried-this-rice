@@ -11,6 +11,7 @@ import {
 	TextInputBuilder,
 	TextInputStyle,
 	type ButtonInteraction,
+	type Guild,
 	type ModalSubmitInteraction,
 } from 'discord.js';
 import { fitTo, isRefusedByDiscord } from '../../core/discord.ts';
@@ -92,13 +93,44 @@ const eventLink = (guildId: string, eventId: string) => `https://discord.com/eve
 const EVENT_CHECK_WAIT_MS = 1500;
 
 /**
+ * Whether Discord still has the event, asked of Discord and not
+ * discord.js's cache: a deletion the gateway missed would leave the cache
+ * answering for a dead event until a restart (decision 0040). `unknown`
+ * when Discord didn't say (another refusal, no answer within `waitMs`, or
+ * no cached guild to ask through); each caller decides what that means.
+ */
+async function askEventExists(
+	guild: Guild | null,
+	eventId: string,
+	waitMs?: number,
+): Promise<'there' | 'gone' | 'unknown'> {
+	if (!guild) return 'unknown';
+	const asked = guild.scheduledEvents.fetch({ guildScheduledEvent: eventId, force: true, withUserCount: false }).then(
+		() => 'there' as const,
+		(error: unknown) =>
+			isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.UnknownGuildScheduledEvent
+				? ('gone' as const)
+				: ('unknown' as const),
+	);
+	if (waitMs === undefined) return asked;
+	let timer: NodeJS.Timeout | undefined;
+	const answer = await Promise.race([
+		asked,
+		new Promise<'unknown'>((resolve) => {
+			timer = setTimeout(() => resolve('unknown'), waitMs);
+			timer.unref();
+		}),
+	]);
+	clearTimeout(timer);
+	return answer;
+}
+
+/**
  * Why the button can't open the form for this post, or the post: the
  * presser's permission, the post forgotten (past the bot's 90 days), or an
  * event already made from it. One deleted in Discord since is forgotten, so
  * the post can have another (its button may still be there, if taking it
- * off failed). Discord is asked, not discord.js's cache: a deletion the
- * gateway missed would leave the cache answering with a dead link until a
- * restart (decision 0040). `waitMs` bounds that ask for the button.
+ * off failed). `waitMs` bounds asking Discord, for the button's 3 s.
  */
 async function refusal(
 	interaction: ButtonInteraction | ModalSubmitInteraction,
@@ -116,32 +148,7 @@ async function refusal(
 		autoEventFor(interaction.guildId, post.locale, post.news_id);
 	if (!made) return post;
 	const guildId = interaction.guildId;
-	const asked = (
-		interaction.guild?.scheduledEvents.fetch({
-			guildScheduledEvent: made.event_id,
-			force: true,
-			withUserCount: false,
-		}) ?? Promise.resolve()
-	).then(
-		() => 'there' as const,
-		(error: unknown) =>
-			isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.UnknownGuildScheduledEvent
-				? ('gone' as const)
-				: ('unknown' as const),
-	);
-	let timer: NodeJS.Timeout | undefined;
-	const waited =
-		waitMs === undefined
-			? asked
-			: Promise.race([
-					asked,
-					new Promise<'unknown'>((resolve) => {
-						timer = setTimeout(() => resolve('unknown'), waitMs);
-						timer.unref();
-					}),
-				]);
-	const answer = await waited;
-	clearTimeout(timer);
+	const answer = await askEventExists(interaction.guild, made.event_id, waitMs);
 	if (answer === 'gone') {
 		dismissNewsEvent(guildId, made.event_id);
 		return post;
@@ -406,15 +413,11 @@ async function autoEventOf(
 		return { gone: "This post's event was removed. The post has its Create event button again." };
 	}
 	if (!askDiscord) return { guildId, post, event };
-	try {
-		await interaction.guild?.scheduledEvents.fetch(event.event_id);
-	} catch (error) {
-		if (isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.UnknownGuildScheduledEvent) {
-			dismissNewsEvent(guildId, event.event_id);
-			return { gone: "This post's event was deleted in Discord. The post has its Create event button again." };
-		}
-		// Discord didn't say it's gone: go on, and let the change itself fail if it is.
+	if ((await askEventExists(interaction.guild, event.event_id)) === 'gone') {
+		dismissNewsEvent(guildId, event.event_id);
+		return { gone: "This post's event was deleted in Discord. The post has its Create event button again." };
 	}
+	// There, or Discord didn't say it's gone: go on, and let the change itself fail if it is.
 	return { guildId, post, event };
 }
 

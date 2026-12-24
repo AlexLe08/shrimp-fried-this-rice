@@ -100,7 +100,7 @@ question is kept with its reasoning, so a later session can see why.
 
 ## Part 1: fixes the review found
 
-### 1.1 The Fix times and Remove event buttons ask Discord, not the cache
+### ~~1.1 The Fix times and Remove event buttons ask Discord, not the cache~~ (done, #262)
 
 - Branch `claude/fix-auto-event-asks-discord`.
 - `ffxiv/lodestone/eventButton.ts:410` (`autoEventOf`) calls

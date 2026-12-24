@@ -2446,6 +2446,16 @@ Later item), not a follow-up.
   which `/recruit edit` and `snooze` now call, so a rename's clash check
   and the days counted from when they were added have one copy. Not
   tried live. Plan F3 is complete.
+- **Fix times and Remove event ask Discord, not the cache** (2026-12-23,
+  task 1.1 of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md)).
+  #252 made the Create event button force its fetch, but an `auto`
+  event's Fix times submit, Remove event and its confirmation still read
+  discord.js's cache, so an event deleted while the gateway missed it
+  still opened Remove's confirmation, and wasn't counted removed or
+  given back its Create event button until the change itself failed.
+  The three now share the button's check (`askEventExists`), with no
+  wait, as each has deferred. Not seen live.
 
 ## Next up
 
