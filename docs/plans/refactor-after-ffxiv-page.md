@@ -131,7 +131,7 @@ question is kept with its reasoning, so a later session can see why.
   stream, and one tying the list to `ROUTE_ACCESS`.
 - About 10 lines. Restarts the bot.
 
-### ~~1.3 Leaving a server deletes its reminders, `/recruit` and Lodestone data~~ (done, #PR)
+### ~~1.3 Leaving a server deletes its reminders, `/recruit` and Lodestone data~~ (done, #264)
 
 - Question 1 answered yes. Branch `claude/fix-guild-delete-every-area`.
 - Add `src/reminders/events/guildDelete.ts` and

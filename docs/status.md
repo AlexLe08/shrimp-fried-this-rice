@@ -15,7 +15,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `test/core/guildDeleteEveryTable.test.ts` over every table with a
   `guild_id` (checked to name the nine tables without the handlers);
   README's Features and Project Structure, the roadmap's Done entry and
-  Later item, the plan's task marked. Next: the reviewer, then the PR.
+  Later item, the plan's task marked; reviewed, its should-fix
+  (pages told only on a change) and nits done; PR #264 open. Next: the
+  owner merges.
 - Done: #263 (task 1.2, decision 0042 with the owner's Why) is merged.
 - Next: the plan's task 1.4 (an index for the follow-ups' due query),
   then 1.5 and 1.6, then part 2.
