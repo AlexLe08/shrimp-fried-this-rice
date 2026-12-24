@@ -2518,7 +2518,8 @@ Later item), not a follow-up.
   are named by their legend alone, not twice. A failed command's log
   names it, its subcommand and the server. Hono 4.13.21 to 4.13.28
   (Dependabot's #258), whose fix cancels a streaming `GET`'s body when
-  answering `HEAD`, which a live stream's route is. Five `/app` tests
+  answering `HEAD`: on 4.13.21, four `HEAD` requests filled an account's
+  live streams, so its pages were refused one (a test now). Five `/app` tests
   that checked focus the moment a message appeared, before the effect
   moving it there ran, wait for it. Not tried live.
 

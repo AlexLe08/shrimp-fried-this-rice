@@ -428,6 +428,23 @@ describe('caps on open streams', () => {
 		expect((await openStream(app, c, token)).response.status).toBe(200);
 	});
 
+	// Hono answers HEAD by running the GET handler; before 4.13.28 it left the
+	// stream's body running, so HEAD requests filled the account's streams.
+	it('holds none open for a HEAD request, which gets no body', async () => {
+		const { app, c } = setUp();
+		const token = session('id-plain-2222');
+		for (let i = 0; i < MAX_STREAMS_PER_ACCOUNT; i++) {
+			const head = await app.request(`/api/servers/g1/collections/${c.id}/events`, {
+				method: 'HEAD',
+				headers: cookie(token),
+			});
+			expect(head.body).toBeNull();
+		}
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect((await openStream(app, c, token)).response.status).toBe(200);
+	});
+
 	// Each from an address of its own: the per-address limit still counts opening one.
 	it(`holds ${MAX_STREAMS} in all`, async () => {
 		const members: Record<string, false> = {};
