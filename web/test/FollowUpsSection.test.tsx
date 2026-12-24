@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FollowUpsSection } from '../src/FollowUpsSection.tsx';
 import type { FollowUps } from '../src/followUps.ts';
@@ -48,6 +48,31 @@ const save = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Save f
 describe('trial member follow-ups on the FFXIV page (decision 0030)', () => {
 	afterEach(() => {
 		cleanup();
+	});
+
+	it("keeps the form off while it saves, so its answer can't overwrite what was typed meanwhile", async () => {
+		let answer: (response: Response) => void = () => {};
+		const fetchFn = vi.fn((_url: string, init?: RequestInit) =>
+			init?.method === 'POST'
+				? new Promise<Response>((resolve) => (answer = resolve))
+				: Promise.resolve(new Response(JSON.stringify(UNSET))),
+		);
+		render(<FollowUpsSection guildId={GUILD} fetchFn={fetchFn as unknown as typeof fetch} />);
+		await screen.findByRole('button', { name: 'Save follow-ups' });
+		fireEvent.change(select('Channel'), { target: { value: '1' } });
+		const days = screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Days until a follow-up' });
+
+		fireEvent.click(save());
+
+		expect([select('Channel'), select('Ping'), days].map((control) => control.disabled)).toEqual([true, true, true]);
+		await act(async () =>
+			answer(
+				new Response(
+					JSON.stringify({ ...UNSET, channel: { state: 'set', id: '1', name: 'recruits', botCanPost: true } }),
+				),
+			),
+		);
+		expect([select('Channel'), select('Ping'), days].map((control) => control.disabled)).toEqual([false, false, false]);
 	});
 
 	it('sets up follow-ups, saving the channel, role and days whole', async () => {

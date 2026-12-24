@@ -56,13 +56,20 @@ export function shownName(name: string): string {
 export async function findRecruit(interaction: GuildCommandInteraction): Promise<Recruit | null> {
 	const name = interaction.options.getString('name', true);
 	const recruit = getOpenRecruitByName(interaction.guildId, name);
-	if (!recruit) {
-		await replyEphemeral(
-			interaction,
-			`No open trial member named ${shownName(name.trim())}. \`/recruit list\` shows who's open.`,
-		);
-	}
+	if (!recruit) await replyNotOpen(interaction, name);
 	return recruit ?? null;
+}
+
+/**
+ * The answer when no open entry has the name: none had it, or the one found
+ * was closed or deleted (by another moderator, or on the FFXIV page) before
+ * the change was written, which would otherwise leave the command unanswered.
+ */
+export async function replyNotOpen(interaction: GuildCommandInteraction, name: string): Promise<void> {
+	await replyEphemeral(
+		interaction,
+		`No open trial member named ${shownName(name.trim())}. \`/recruit list\` shows who's open.`,
+	);
 }
 
 // Where follow-ups are set up and resumed, the only place since /recruit

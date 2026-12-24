@@ -290,6 +290,19 @@ describe('Lodestone news on the FFXIV page (decision 0030)', () => {
 		expect(within(group('Status')).getByText(/^Paused: its channel was deleted/)).toBeTruthy();
 	});
 
+	it('names each group by its legend alone, so a screen reader says the name once', async () => {
+		await renderSection();
+		await send(section());
+
+		const groups = screen.getAllByRole('group');
+		expect(groups.length).toBeGreaterThan(0);
+		for (const fieldset of groups.filter((group) => group.tagName === 'FIELDSET')) {
+			expect(fieldset.hasAttribute('aria-labelledby')).toBe(false);
+			expect(fieldset.querySelector('legend')?.textContent).toBeTruthy();
+		}
+		expect(group('Maintenance events')).toBeTruthy();
+	});
+
 	it("shows nothing to a moderator the bot answers 404, or whose leave is taken back while it's open", async () => {
 		await renderSection();
 		await send(section({}, { canEdit: false, channels: [], roles: [] }));

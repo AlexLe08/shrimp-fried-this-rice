@@ -204,7 +204,11 @@ function FollowUpsForm({
 			<Field hint="Only text channels you can send messages in are listed.">
 				<label>
 					Channel{' '}
-					<select value={form.channelId} onChange={(event) => edit({ channelId: event.target.value })}>
+					<select
+						value={form.channelId}
+						disabled={saving}
+						onChange={(event) => edit({ channelId: event.target.value })}
+					>
 						<option value="" disabled>
 							Choose a channel
 						</option>
@@ -219,7 +223,11 @@ function FollowUpsForm({
 			</Field>
 			<label>
 				Ping{' '}
-				<select value={form.pingRoleId} onChange={(event) => edit({ pingRoleId: event.target.value })}>
+				<select
+					value={form.pingRoleId}
+					disabled={saving}
+					onChange={(event) => edit({ pingRoleId: event.target.value })}
+				>
 					<option value={NO_PING}>No one</option>
 					{setting.roles.map((role) => (
 						<option key={role.id} value={role.id}>
@@ -238,6 +246,7 @@ function FollowUpsForm({
 						max={setting.maxDays}
 						step={1}
 						value={form.days}
+						disabled={saving}
 						onChange={(event) => edit({ days: event.target.value })}
 					/>
 				</label>

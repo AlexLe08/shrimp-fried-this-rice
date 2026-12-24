@@ -322,7 +322,8 @@ describe('trial members on the FFXIV page', () => {
 			fireEvent.click(panel('Alex').getByRole('button', { name: 'Promoted to full member' }));
 
 			const said = await screen.findByText("Alex was promoted; they're off the list.");
-			expect(document.activeElement).toBe(said);
+			// The page focuses it in an effect after it mounts, which a find can beat.
+			await waitFor(() => expect(document.activeElement).toBe(said));
 			expect(screen.queryByRole('region', { name: 'Alex' })).toBeNull();
 			expect(sent(fetchFn)).toEqual({
 				url: `/api/servers/${GUILD}/ffxiv/trial-members/7/resolve`,

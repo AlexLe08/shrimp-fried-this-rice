@@ -82,7 +82,10 @@ export default {
 		try {
 			await command.execute(interaction);
 		} catch (error) {
-			console.error(error);
+			const subcommand = interaction.options.getSubcommand(false);
+			const name = subcommand ? `${interaction.commandName} ${subcommand}` : interaction.commandName;
+			const where = interaction.guildId ? `server ${interaction.guildId}` : 'a DM';
+			console.error(`/${name} failed in ${where}:`, error);
 			await notifyFailure(interaction);
 		}
 	},

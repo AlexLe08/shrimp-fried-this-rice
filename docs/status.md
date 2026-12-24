@@ -6,22 +6,18 @@ The agent that just worked replaces the fields below in every commit
 the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-24 by claude
-- Issue: none (task 1.5 of `docs/plans/refactor-after-ffxiv-page.md`,
-  the refactor the owner asked for)
-- Branch: `claude/fix-app-checks-streamed-data`. Done: `openLiveData`
-  takes `isData` (data failing it is a failed stream; an unreadable
-  `end` is not-found); new `isTrialMembers` and `isViewerPage`; the four
-  pages pass their guard; `PageErrorBoundary` in `ui.tsx` around the
-  page in `App.tsx`; tests (each checked to fail on the old code);
-  README, the roadmap's Done entry and the plan's task. PR #266 open.
-  Then, as the owner asked: unshowable data stops the page as `outdated`
-  (no more fetches), and `LoadProblem` takes an optional heading, level
-  1 in the boundary, which takes focus if the page dropped it; reviewed,
-  its fixes made (Reload instead of a way home when stopped with nothing
-  shown, Lodestone's line, wording true without an update). Next: the
-  owner merges.
-- Done: #265 (task 1.4, the follow-ups' due index) is merged.
-- Next: the plan's task 1.6 (smaller fixes), then part 2.
+- Issue: none (task 1.6 of `docs/plans/refactor-after-ffxiv-page.md`,
+  with the owner's additions: the flaky focus tests and Dependabot's
+  hono bump, #258)
+- Branch: `claude/fix-small-review-findings`. Done: hono 4.13.28; the
+  `/recruit` subcommands answer every refusal (`replyNotOpen`), resolve
+  and remove through `trialMembers.ts`; the failed-command log's
+  context; the two forms' controls off while saving; Lodestone's
+  doubled labels; five focus tests wait for focus; tests (each checked
+  to fail on `main`); the roadmap's Done entry and the plan's task.
+  Next: the reviewer, then the PR.
+- Done: #266 (task 1.5) is merged.
+- Next: part 2 of the plan (2.1, `postEvent.ts`), in order.
 - Open questions: whether to make `pr-title` a required check; whether
   the preview should apply `_headers`' policy (taken as yes in P4b, as recommended, until the
   owner says otherwise); which `/collectionadmin` subcommands go

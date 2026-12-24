@@ -4,6 +4,7 @@ import {
 	daysOption,
 	findRecruit,
 	nameOption,
+	replyNotOpen,
 	shownName,
 	withBlockedNotice,
 	type RecruitSubcommand,
@@ -22,7 +23,10 @@ export default {
 		if (!recruit) return;
 
 		const snoozed = snoozeTrialMember(interaction.guildId, recruit.id, days, Date.now());
-		if (!snoozed.ok) return;
+		if (!snoozed.ok) {
+			await replyNotOpen(interaction, recruit.name);
+			return;
+		}
 		const updated = snoozed.recruit;
 		await replyEphemeral(
 			interaction,

@@ -1,6 +1,6 @@
-import { deleteRecruit } from '../storage.ts';
+import { removeTrialMember } from '../trialMembers.ts';
 import { replyEphemeral } from '../../../core/discord.ts';
-import { findRecruit, nameOption, shownName, type RecruitSubcommand } from './helpers.ts';
+import { findRecruit, nameOption, replyNotOpen, shownName, type RecruitSubcommand } from './helpers.ts';
 
 export default {
 	name: 'remove',
@@ -12,7 +12,10 @@ export default {
 		const recruit = await findRecruit(interaction);
 		if (!recruit) return;
 
-		deleteRecruit(recruit.id);
+		if (!removeTrialMember(interaction.guildId, recruit.id).ok) {
+			await replyNotOpen(interaction, recruit.name);
+			return;
+		}
 		await replyEphemeral(interaction, `Removed ${shownName(recruit.name)}.`);
 	},
 } satisfies RecruitSubcommand;

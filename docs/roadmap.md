@@ -2508,6 +2508,19 @@ Later item), not a follow-up.
   place, the server's navigation and the bot's status kept, taking the
   focus if the page took it (`PageErrorBoundary`; `LoadProblem` gained an
   optional heading). Not tried against a live deploy.
+- **Small fixes from the refactor review** (2026-12-24, task 1.6 of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md)).
+  `/recruit edit`, `snooze`, `resolve` and `remove` always answer, saying
+  the entry is no longer open when it was closed before the change was
+  written; `resolve` and `remove` go through `trialMembers.ts`, so the
+  command and the FFXIV page apply one set of rules. The follow-ups and
+  notices-channel forms are off while they save. Lodestone's fieldsets
+  are named by their legend alone, not twice. A failed command's log
+  names it, its subcommand and the server. Hono 4.13.21 to 4.13.28
+  (Dependabot's #258), whose fix cancels a streaming `GET`'s body when
+  answering `HEAD`, which a live stream's route is. Five `/app` tests
+  that checked focus the moment a message appeared, before the effect
+  moving it there ran, wait for it. Not tried live.
 
 ## Next up
 

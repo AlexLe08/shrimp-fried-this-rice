@@ -5,6 +5,7 @@ import {
 	daysOption,
 	findRecruit,
 	nameOption,
+	replyNotOpen,
 	shownName,
 	withBlockedNotice,
 	type RecruitSubcommand,
@@ -43,6 +44,8 @@ export default {
 		if (!edited.ok) {
 			if (edited.refusal === 'name-taken' && newName) {
 				await replyEphemeral(interaction, `${shownName(newName)} is already on the list.`);
+			} else {
+				await replyNotOpen(interaction, recruit.name);
 			}
 			return;
 		}
