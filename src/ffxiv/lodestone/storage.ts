@@ -438,15 +438,17 @@ export function deliveredPost(guildId: string, messageId: string): DeliveredPost
  * Everything the bot keeps about a server's Lodestone section, for when it
  * leaves the server (ffxiv/events/guildDelete.ts): its settings,
  * subscriptions, deliveries and the events it made. Items are per locale,
- * not per server, so they stay for the other servers. Open pages are told.
+ * not per server, so they stay for the other servers. Open pages are told,
+ * when there was anything.
  */
 export function deleteGuildNews(guildId: string): void {
-	db.transaction(() => {
-		for (const table of ['news_subscriptions', 'news_deliveries', 'news_events', 'news_guild_settings']) {
-			db.prepare(`DELETE FROM ${table} WHERE guild_id = ?`).run(guildId);
-		}
-	})();
-	notifyChange(lodestoneTopic(guildId));
+	const deleted = db.transaction(() =>
+		['news_subscriptions', 'news_deliveries', 'news_events', 'news_guild_settings'].reduce(
+			(sum, table) => sum + db.prepare(`DELETE FROM ${table} WHERE guild_id = ?`).run(guildId).changes,
+			0,
+		),
+	)();
+	told(guildId, deleted > 0, undefined);
 }
 
 /** Drops items, deliveries and events past keeping, so the tables stay small. */

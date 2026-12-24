@@ -2480,8 +2480,9 @@ Later item), not a follow-up.
   `ffxiv/events/guildDelete.ts` now delete them, each area in one
   transaction, and tell an open FFXIV page. A new test fills a row in
   every table with a `guild_id`, runs every area's handler as the bot
-  loads them, and fails on any row left, so a table added later can't be
-  forgotten. Personal DM reminders stay. A send under way as the bot
+  loads them, and fails on any row left, so a table with a `guild_id`
+  added later can't be forgotten (tables keyed by a parent's id aren't
+  covered). Personal DM reminders stay. A send under way as the bot
   leaves may still record its delivery, which the 90-day pruning drops.
   Not tried live.
 

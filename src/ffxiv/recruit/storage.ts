@@ -203,14 +203,16 @@ export function deleteRecruit(id: number): void {
 /**
  * A server's trial members, resolved ones included, and its follow-up
  * settings, for when the bot leaves it (ffxiv/events/guildDelete.ts). Open
- * pages are told, so their streams end rather than show what's gone.
+ * pages are told, when there was anything, so their streams end rather
+ * than show what's gone.
  */
 export function deleteGuildRecruits(guildId: string): void {
-	db.transaction(() => {
-		db.prepare('DELETE FROM recruits WHERE guild_id = ?').run(guildId);
-		db.prepare('DELETE FROM recruit_settings WHERE guild_id = ?').run(guildId);
-	})();
-	told(guildId);
+	const deleted = db.transaction(
+		() =>
+			db.prepare('DELETE FROM recruits WHERE guild_id = ?').run(guildId).changes +
+			db.prepare('DELETE FROM recruit_settings WHERE guild_id = ?').run(guildId).changes,
+	)();
+	if (deleted > 0) told(guildId);
 }
 
 // --- Follow-ups ---

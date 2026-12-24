@@ -36,6 +36,16 @@ describe('guildDelete event (FFXIV)', () => {
 		expect(getNewsSubscriptions('g2').map((subscription) => subscription.category)).toEqual(['topics']);
 	});
 
+	// Decision 0020: a topic is told only when something changed.
+	it('tells no page when the server had no FFXIV data', () => {
+		const counts = () => [changeCount(recruitsTopic('g9')), changeCount(lodestoneTopic('g9'))];
+		const before = counts();
+
+		guildDeleteEvent.execute({ id: 'g9' } as never);
+
+		expect(counts()).toEqual(before);
+	});
+
 	// An FFXIV page still open on the server reads again, and ends as the server's gone.
 	it("tells the server's open FFXIV pages", () => {
 		serverWithFfxiv('g1');

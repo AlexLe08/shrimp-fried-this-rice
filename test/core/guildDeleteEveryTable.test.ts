@@ -63,6 +63,9 @@ describe('leaving a server', () => {
 	// Every area's GuildDelete handler together, as the bot loads them: a
 	// table holding a server's rows that none of them deletes would keep
 	// them for good once the bot has left (from the refactor review, task 1.3).
+	// Only tables with a guild_id: those keyed by a parent's id instead
+	// (collection_items, collection_members, collection_entries,
+	// minecraft_links, minecraft_bridge_pictures) are left to their area's tests.
 	it("deletes the server's rows from every table that has a guild_id, and no other server's", async () => {
 		fill('g1');
 		fill('g2');
@@ -77,6 +80,6 @@ describe('leaving a server', () => {
 		const left = rowsOf('g1');
 		expect(Object.keys(left).length).toBeGreaterThan(10);
 		expect(Object.entries(left).filter(([, count]) => count > 0)).toEqual([]);
-		expect(Object.values(rowsOf('g2')).every((count) => count === 1)).toBe(true);
+		expect(Object.entries(rowsOf('g2')).filter(([, count]) => count !== 1)).toEqual([]);
 	});
 });
