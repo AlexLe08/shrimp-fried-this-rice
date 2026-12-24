@@ -2467,8 +2467,24 @@ Later item), not a follow-up.
   `ROUTE_ACCESS`, with a test that it lists every `GET …/events` route),
   and none counts towards the 120. The trial members' stream, which came
   after 0039, counts towards neither budget, as a collection's does
-  (the owner's call; decision 0042, its Why left to the owner). Not tried
+  (the owner's call and Why; decision 0042). Not tried
   live.
+- **Leaving a server deletes its reminders, `/recruit` and Lodestone
+  data** (2026-12-24, task 1.3 of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md),
+  the owner's call). Settings, collections, automations and Minecraft
+  already deleted a server's rows on `GuildDelete`; the reminders
+  tables, `recruits` and `recruit_settings`, and the four per-server
+  `news_*` tables kept them for good, members' and characters' names
+  included. `reminders/events/guildDelete.ts` and
+  `ffxiv/events/guildDelete.ts` now delete them, each area in one
+  transaction, and tell an open FFXIV page. A new test fills a row in
+  every table with a `guild_id`, runs every area's handler as the bot
+  loads them, and fails on any row left, so a table with a `guild_id`
+  added later can't be forgotten (tables keyed by a parent's id aren't
+  covered). Personal DM reminders stay. A send under way as the bot
+  leaves may still record its delivery, which the 90-day pruning drops.
+  Not tried live.
 
 ## Next up
 
@@ -2724,9 +2740,11 @@ runtime dependency is the owner's decision.
 - An alert from `mcbridge` when the server has started but no line is
   recognised for a long while, so a Minecraft update that changes the
   log's format doesn't silently stop the bridge (decision 0005).
-- Minecraft data for servers the bot was removed from while offline:
+- Data for servers the bot was removed from while offline:
   `GuildDelete` never arrives for them (a deploy's seconds, or an
-  outage), so their bridges, links and keys stay in `bot.db`. When the
+  outage), so what every area keeps about them (reminders, trial
+  members, Lodestone, collections, automations, Minecraft bridges, links
+  and keys, settings) stays in `bot.db`. When the
   bot is ready, it could delete the rows of servers not in its guild
   cache, once it's checked that every server it's in is in the cache
   then, unavailable ones included (from A8d's storage PR, 2026-11-24).

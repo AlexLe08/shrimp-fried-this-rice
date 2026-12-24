@@ -244,6 +244,15 @@ export function deleteGuildStatusMessage(guildId: string): void {
 	db.prepare('DELETE FROM guild_status_messages WHERE guild_id = ?').run(guildId);
 }
 
+/** Everything the bot keeps about a server's reminders, for when it leaves the server (events/guildDelete.ts). */
+export function deleteGuildReminderData(guildId: string): void {
+	db.transaction(() => {
+		for (const table of ['guild_reminders', 'guild_settings', 'guild_status_messages']) {
+			db.prepare(`DELETE FROM ${table} WHERE guild_id = ?`).run(guildId);
+		}
+	})();
+}
+
 // --- Per-user DM settings ---
 
 export function getUserSettings(userId: string): UserSettings | undefined {
