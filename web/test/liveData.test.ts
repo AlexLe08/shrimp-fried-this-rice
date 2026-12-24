@@ -211,7 +211,9 @@ describe('openLiveData', () => {
 				.fn()
 				.mockResolvedValueOnce(new Response(JSON.stringify({ rows: [] })))
 				.mockResolvedValueOnce(new Response('<html>'))
-				.mockResolvedValue(new Response(JSON.stringify({ members: 3 }))) as unknown as typeof fetch;
+				.mockImplementation(() =>
+					Promise.resolve(new Response(JSON.stringify({ members: 3 }))),
+				) as unknown as typeof fetch;
 			const { data } = start(fetchFn, hasMembers);
 			for (let i = 0; i < FAILURES_BEFORE_POLLING; i++) {
 				latest().fail(true);
@@ -219,7 +221,22 @@ describe('openLiveData', () => {
 			}
 			await vi.advanceTimersByTimeAsync(POLL_EVERY_MS * 2);
 
-			expect(data).toEqual([{ members: 3 }]);
+			const polls = vi.mocked(fetchFn).mock.calls.length;
+			expect(polls).toBeGreaterThan(2);
+			expect(data).toEqual(Array.from({ length: polls - 2 }, () => ({ members: 3 })));
+		});
+
+		it("counts the next stream's errors after a restart whose new bot sent one", async () => {
+			const { statuses } = start(undefined, hasMembers);
+			latest().send('page', { members: 1 });
+			latest().send('restarting');
+			latest().send('page', { rows: [] });
+			await vi.advanceTimersByTimeAsync(REOPEN_DELAYS_MS[0]);
+
+			latest().fail();
+			latest().fail();
+
+			expect(statuses.at(-1)).toBe('polling');
 		});
 
 		it("ends as not found on an end event it can't read", () => {

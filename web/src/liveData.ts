@@ -113,6 +113,8 @@ export function openLiveData<T>(dataUrl: string, handlers: LiveDataHandlers<T>, 
 	const giveUp = (es: EventSource) => {
 		es.close();
 		source = null;
+		// A restart announced on this stream is over with it: the next one's errors count.
+		restarting = false;
 		clearTimeout(watchdog);
 		failed();
 		reopenLater();
