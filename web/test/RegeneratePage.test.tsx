@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RegeneratePage } from '../src/RegeneratePage.tsx';
 
@@ -64,7 +64,8 @@ describe('the regenerate page', () => {
 		const said = await screen.findByText('The config is regenerated: the old one no longer works.');
 
 		expect(sentTokens(fetchFn)).toEqual(['token-1']);
-		expect(document.activeElement).toBe(said);
+		// The page focuses it in an effect after it mounts, which a find can beat.
+		await waitFor(() => expect(document.activeElement).toBe(said));
 		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("Survival's config regenerated");
 		const box = screen.getByLabelText('mcbridge.json') as HTMLTextAreaElement;
 		expect(JSON.parse(box.value)).toEqual(CONFIG);

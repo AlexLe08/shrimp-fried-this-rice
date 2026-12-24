@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RemoveBridgePage } from '../src/RemoveBridgePage.tsx';
 
@@ -67,7 +67,8 @@ describe('the remove page', () => {
 			headers: { 'Content-Type': 'application/json' },
 			body: '{}',
 		});
-		expect(document.activeElement).toBe(said);
+		// The page focuses it in an effect after it mounts, which a find can beat.
+		await waitFor(() => expect(document.activeElement).toBe(said));
 		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Survival removed');
 		expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
 		expect(screen.getByRole('link', { name: 'Back to its Minecraft servers' }).getAttribute('href')).toBe(

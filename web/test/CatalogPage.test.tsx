@@ -351,7 +351,9 @@ describe("a collection's items on its catalog (B8f)", () => {
 		renderPage();
 
 		fireEvent.click(await screen.findByRole('button', { name: 'Edit Kirin' }));
-		expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'New name' }));
+		// Once failed in CI with focus on the body (#246), though the click
+		// flushes the effect that moves it: waited for, not taken as there at once.
+		await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'New name' })));
 		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Kirin' }));
 
