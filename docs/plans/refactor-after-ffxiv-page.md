@@ -114,7 +114,7 @@ question is kept with its reasoning, so a later session can see why.
   returning `'there' | 'gone' | 'unknown'`, and use it in both places.
 - About 30 lines. Restarts the bot.
 
-### ~~1.2 Live streams don't count against the 120 reads~~ (done, #PR)
+### ~~1.2 Live streams don't count against the 120 reads~~ (done, #263)
 
 - Branch `claude/fix-stream-openings-uncounted`.
 - `dashboard/app.ts:381`'s `STREAM_PATH` matches only a collection's

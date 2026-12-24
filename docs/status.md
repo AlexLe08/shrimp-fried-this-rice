@@ -14,7 +14,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   with the old pattern), decision 0042 (the trial members' stream
   counted towards neither budget; Why left as `TODO(Alex)`), 0039's
   status, README's rate limits, the roadmap's Done entry and the plan's
-  task marked. Next: the reviewer, then the PR.
+  task marked; reviewed, its README fix and
+  nits done; PR #263 open. Next: the owner merges.
 - Done: #262 (task 1.1) is merged.
 - Next: the plan's task 1.3 (leaving a server deletes its reminders,
   `/recruit` and Lodestone data), then 1.4 to 1.6, then part 2.
