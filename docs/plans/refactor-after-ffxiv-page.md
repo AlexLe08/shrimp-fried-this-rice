@@ -152,7 +152,7 @@ question is kept with its reasoning, so a later session can see why.
   It's additive. Add a test that the query plan uses it.
 - About 10 lines. Restarts the bot, and the migration runs on startup.
 
-### ~~1.5 `/app` checks streamed data, and one broken page doesn't blank the site~~ (done, #PR)
+### ~~1.5 `/app` checks streamed data, and one broken page doesn't blank the site~~ (done, #266)
 
 - Branch `claude/fix-app-checks-streamed-data`.
 - `web/src/liveData.ts:79,133` passes the stream's and the poll's JSON
