@@ -27,7 +27,7 @@ The FFXIV page's trial members' stream (#254,
 after 0039, which doesn't name it. Its opening therefore counted towards
 the 120, as 0039's "every signed-in read" has it.
 
-Like a collection's stream, it doesn't fetch the presser afresh:
+Like a collection's stream, it doesn't fetch the member afresh:
 
 - Its guard uses the 30 s rights.
 - Its recheck uses the session and the 30 s rights.
@@ -53,8 +53,8 @@ budgets, as opening a collection's does. The stream routes left out of the
 120 are named one by one (`STREAM_ROUTES` in `dashboard/app.ts`), not
 matched by a pattern. That restores 0039 for the automations and
 Lodestone streams, which still count towards the 30 through
-`asksDiscord`. This supersedes 0039's "every signed-in read counts
-towards 120" for this one route.
+`asksDiscord`. This supersedes, for this one route, 0039's rule that every
+signed-in read counts towards the 120.
 
 **Why:** TODO(Alex)
 
