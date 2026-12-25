@@ -1,4 +1,5 @@
 import { ChannelType, PermissionFlagsBits, type MessageCreateOptions } from 'discord.js';
+import { highestFirst } from './discord.ts';
 
 // The channels a server's admin may point the bot at, for any feature that
 // posts there: the notices channel (decision 0025) and automations' posts
@@ -61,15 +62,29 @@ export function botCanPostIn(guild: PostChannelsGuild, channel: PostChannelCandi
 	return !!me && canPost(channel.permissionsFor?.(me));
 }
 
+/**
+ * The channels of `isType` (text and announcement by default) the member
+ * can view and send in, by name: what a feature offers them to choose,
+ * each feature saying what it shows of each.
+ */
+export function choosableChannels(
+	guild: PostChannelsGuild,
+	chooser: object,
+	isType: (type: ChannelType) => boolean = isPostChannelType,
+): PostChannelCandidate[] {
+	return [...guild.channels.cache.values()]
+		.filter((channel) => isType(channel.type) && canPost(channel.permissionsFor?.(chooser)))
+		.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** A channel as a choice, with whether the bot can post there now. */
+export function choiceOf(guild: PostChannelsGuild, channel: PostChannelCandidate): ChannelChoice {
+	return { id: channel.id, name: channel.name, botCanPost: botCanPostIn(guild, channel) };
+}
+
 /** The text and announcement channels the admin can view and send in, by name. */
 export function channelChoices(guild: PostChannelsGuild, admin: object): ChannelChoice[] {
-	const choices: ChannelChoice[] = [];
-	for (const channel of guild.channels.cache.values()) {
-		if (isPostChannelType(channel.type) && canPost(channel.permissionsFor?.(admin))) {
-			choices.push({ id: channel.id, name: channel.name, botCanPost: botCanPostIn(guild, channel) });
-		}
-	}
-	return choices.sort((a, b) => a.name.localeCompare(b.name));
+	return choosableChannels(guild, admin).map((channel) => choiceOf(guild, channel));
 }
 
 /** The admin may choose this channel: one of `channelChoices`. */
@@ -81,4 +96,61 @@ export function adminMayChoose(guild: PostChannelsGuild, admin: object, channelI
 /** Whether a member fetched afresh can view the channel, so a ping there reaches them (decision 0023). */
 export function memberCanView(channel: PostChannelCandidate, member: object): boolean {
 	return channel.permissionsFor?.(member)?.has(PermissionFlagsBits.ViewChannel) === true;
+}
+
+// A role a feature pings when it posts (trial members' follow-ups, Lodestone
+// news): chosen only by someone who could ping it themselves, so the bot
+// can't be used to ping a role its user can't, and never @everyone.
+
+/** What this uses of a role; discord.js's Role fits it. */
+export interface PingRole {
+	id: string;
+	name: string;
+	position: number;
+	/** "Allow anyone to @mention this role": the bot's ping reaches it without Mention Everyone. */
+	mentionable: boolean;
+}
+
+/** What this uses of a server; discord.js's Guild fits it. */
+export interface PingRolesGuild extends PostChannelsGuild {
+	id: string;
+	roles: { cache: { get(id: string): PingRole | undefined; values(): Iterable<PingRole> } };
+}
+
+/** Whether a member can ping the role in the channel: one anyone may mention, or Mention Everyone there. */
+export function canPing(role: PingRole, channel: PostChannelCandidate | undefined, who: object | null | undefined) {
+	if (role.mentionable) return true;
+	return !!who && !!channel?.permissionsFor?.(who)?.has(PermissionFlagsBits.MentionEveryone);
+}
+
+export type PingRoleRefusal = 'unknown-role' | 'role-not-pingable';
+
+/**
+ * Why the member can't have the role pinged in the channel, or null. Checked
+ * only when the role or the channel changes, as a page sends its setting
+ * whole: someone without Mention Everyone can still change the rest under
+ * a role someone with it chose.
+ */
+export function pingRoleRefusal(
+	guild: PingRolesGuild,
+	chooser: object,
+	change: { roleId: string; channelId: string },
+	saved: { roleId: string | null; channelId: string } | undefined,
+): PingRoleRefusal | null {
+	const role = guild.roles.cache.get(change.roleId);
+	if (!role || role.id === guild.id) return 'unknown-role';
+	if (saved?.roleId === change.roleId && saved.channelId === change.channelId) return null;
+	return canPing(role, guild.channels.cache.get(change.channelId), chooser) ? null : 'role-not-pingable';
+}
+
+/**
+ * Every role but @everyone, highest first, each saying whether anyone may
+ * mention it: one that doesn't takes Mention Everyone in the channel, which
+ * the save checks.
+ */
+export function pingableRoles(guild: PingRolesGuild): { id: string; name: string; mentionable: boolean }[] {
+	return [...guild.roles.cache.values()]
+		.filter((role) => role.id !== guild.id)
+		.sort(highestFirst)
+		.map((role) => ({ id: role.id, name: role.name, mentionable: role.mentionable }));
 }

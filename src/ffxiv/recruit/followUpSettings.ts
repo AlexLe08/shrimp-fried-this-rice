@@ -1,13 +1,23 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
-import { highestFirst, isSnowflake } from '../../core/discord.ts';
+import { isSnowflake } from '../../core/discord.ts';
 import {
 	botCanPostIn,
+	canPing,
 	canPost,
+	choiceOf,
+	choosableChannels,
+	pingableRoles,
+	pingRoleRefusal,
 	type ChannelChoice,
-	type PostChannelCandidate,
-	type PostChannelsGuild,
+	type PingRolesGuild,
 } from '../../core/postChannels.ts';
-import { DEFAULT_FOLLOW_UP_DAYS, MAX_FOLLOW_UP_DAYS, MIN_FOLLOW_UP_DAYS, type RecruitSettings } from './storage.ts';
+import {
+	DEFAULT_FOLLOW_UP_DAYS,
+	isFollowUpDays,
+	MAX_FOLLOW_UP_DAYS,
+	MIN_FOLLOW_UP_DAYS,
+	type RecruitSettings,
+} from './storage.ts';
 
 // Trial member follow-ups as the FFXIV page sets them (decision 0030), for
 // the server's moderators: a text channel they can send in, as for the
@@ -17,20 +27,8 @@ import { DEFAULT_FOLLOW_UP_DAYS, MAX_FOLLOW_UP_DAYS, MIN_FOLLOW_UP_DAYS, type Re
 // (storage.ts's setRecruitSettings). The page took these rules over from
 // /recruit config, which was removed (F2).
 
-/** What this uses of a role; discord.js's Role fits it. */
-export interface FollowUpRole {
-	id: string;
-	name: string;
-	position: number;
-	/** "Allow anyone to @mention this role": the bot's ping reaches it without Mention Everyone. */
-	mentionable: boolean;
-}
-
 /** What this uses of a server; discord.js's Guild fits it. */
-export interface FollowUpsGuild extends PostChannelsGuild {
-	id: string;
-	roles: { cache: { get(id: string): FollowUpRole | undefined; values(): Iterable<FollowUpRole> } };
-}
+export type FollowUpsGuild = PingRolesGuild;
 
 export interface FollowUpChange {
 	channelId: string;
@@ -43,27 +41,16 @@ export function readFollowUpChange(body: Record<string, unknown>): FollowUpChang
 	const { channelId, pingRoleId, followUpDays } = body;
 	if (!isSnowflake(channelId)) return null;
 	if (pingRoleId !== null && !isSnowflake(pingRoleId)) return null;
-	if (
-		typeof followUpDays !== 'number' ||
-		!Number.isInteger(followUpDays) ||
-		followUpDays < MIN_FOLLOW_UP_DAYS ||
-		followUpDays > MAX_FOLLOW_UP_DAYS
-	) {
-		return null;
-	}
+	if (!isFollowUpDays(followUpDays)) return null;
 	return { channelId, pingRoleId, followUpDays };
 }
 
 // Text channels only, as /recruit config's channel option took.
+const isFollowUpChannelType = (type: ChannelType) => type === ChannelType.GuildText;
+
 function isFollowUpChannel(guild: FollowUpsGuild, channelId: string) {
 	const channel = guild.channels.cache.get(channelId);
-	return channel && channel.type === ChannelType.GuildText ? channel : undefined;
-}
-
-/** Whether a member can ping the role in the channel: one anyone may mention, or Mention Everyone there. */
-export function canPing(role: FollowUpRole, channel: PostChannelCandidate | undefined, who: object | null | undefined) {
-	if (role.mentionable) return true;
-	return !!who && !!channel?.permissionsFor?.(who)?.has(PermissionFlagsBits.MentionEveryone);
+	return channel && isFollowUpChannelType(channel.type) ? channel : undefined;
 }
 
 export type FollowUpRefusal = 'unusable-channel' | 'unknown-role' | 'role-not-pingable';
@@ -83,10 +70,12 @@ export function followUpRefusal(
 	const channel = isFollowUpChannel(guild, change.channelId);
 	if (!channel || !canPost(channel.permissionsFor?.(moderator))) return 'unusable-channel';
 	if (change.pingRoleId === null) return null;
-	const role = guild.roles.cache.get(change.pingRoleId);
-	if (!role || role.id === guild.id) return 'unknown-role';
-	if (saved?.ping_role_id === change.pingRoleId && saved.channel_id === change.channelId) return null;
-	return canPing(role, channel, moderator) ? null : 'role-not-pingable';
+	return pingRoleRefusal(
+		guild,
+		moderator,
+		{ roleId: change.pingRoleId, channelId: change.channelId },
+		saved && { roleId: saved.ping_role_id, channelId: saved.channel_id },
+	);
 }
 
 /** The channel set, as one moderator sees it: not named if they can't view it. */
@@ -102,12 +91,6 @@ export function followUpsPage(guild: FollowUpsGuild, moderator: object, settings
 		else current = { state: 'set', id: channel.id, name: channel.name, botCanPost: botCanPostIn(guild, channel) };
 	}
 	const role = settings?.ping_role_id ? guild.roles.cache.get(settings.ping_role_id) : undefined;
-	const choices: ChannelChoice[] = [];
-	for (const candidate of guild.channels.cache.values()) {
-		if (candidate.type === ChannelType.GuildText && canPost(candidate.permissionsFor?.(moderator))) {
-			choices.push({ id: candidate.id, name: candidate.name, botCanPost: botCanPostIn(guild, candidate) });
-		}
-	}
 	return {
 		/** Null until a channel is set. */
 		channel: current,
@@ -123,14 +106,8 @@ export function followUpsPage(guild: FollowUpsGuild, moderator: object, settings
 		followUpDays: settings?.follow_up_days ?? DEFAULT_FOLLOW_UP_DAYS,
 		/** A refused post paused them; saving with a channel resumes them. */
 		paused: settings?.enabled === 0,
-		channels: choices.sort((a, b) => a.name.localeCompare(b.name)),
-		// Every role but @everyone, highest first, each saying whether anyone
-		// may mention it: one that doesn't takes Mention Everyone in the
-		// channel, which the save checks.
-		roles: [...guild.roles.cache.values()]
-			.filter((r) => r.id !== guild.id)
-			.sort(highestFirst)
-			.map((r) => ({ id: r.id, name: r.name, mentionable: r.mentionable })),
+		channels: choosableChannels(guild, moderator, isFollowUpChannelType).map((channel) => choiceOf(guild, channel)),
+		roles: pingableRoles(guild),
 		minDays: MIN_FOLLOW_UP_DAYS,
 		maxDays: MAX_FOLLOW_UP_DAYS,
 	};

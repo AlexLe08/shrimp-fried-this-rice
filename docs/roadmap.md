@@ -2536,6 +2536,17 @@ Later item), not a follow-up.
   existing tests pass, two of them only importing a type from its new
   place; a new one checks `auto` mode keeps the post's button for an
   event made but not recorded.
+- **Ping roles and channel choices shared, not imported across features**
+  (2026-12-25, task 2.2 of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md)).
+  Lodestone's settings imported `canPing` from the follow-ups'; both now
+  take it, `pingRoleRefusal` (the role check each copied) and
+  `pingableRoles` from `core/postChannels.ts`, with `choosableChannels`
+  (the channels a member may pick, of the types a feature takes), which
+  the notices channel's, follow-ups' and Lodestone's lists are built on.
+  `isFollowUpDays` (`recruit/storage.ts`, beside its limits) replaces the
+  follow-ups' and `trialMembers.ts`'s copies. No behaviour change: the
+  existing tests pass unchanged.
 
 ## Next up
 

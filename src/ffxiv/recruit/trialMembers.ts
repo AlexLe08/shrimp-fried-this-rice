@@ -6,6 +6,7 @@ import {
 	getOpenRecruitByName,
 	getOpenRecruitCount,
 	getRecruitSettings,
+	isFollowUpDays,
 	MAX_FOLLOW_UP_DAYS,
 	MAX_OPEN_RECRUITS_PER_GUILD,
 	MAX_RECRUIT_NAME_LENGTH,
@@ -132,12 +133,8 @@ export function readNewTrialMember(body: Record<string, unknown>): NewTrialMembe
 	const trimmedNote = note.trim();
 	if (!trimmedName || trimmedName.length > MAX_RECRUIT_NAME_LENGTH) return null;
 	if (trimmedNote.length > MAX_RECRUIT_NOTE_LENGTH) return null;
-	if (days !== null && !isDays(days)) return null;
+	if (days !== null && !isFollowUpDays(days)) return null;
 	return { name: trimmedName, note: trimmedNote, days };
-}
-
-function isDays(days: unknown): days is number {
-	return typeof days === 'number' && Number.isInteger(days) && days >= MIN_FOLLOW_UP_DAYS && days <= MAX_FOLLOW_UP_DAYS;
 }
 
 /** An open entry's change, as `/recruit edit` or the FFXIV page gives it: what's left out stays. */
@@ -223,7 +220,7 @@ export function readTrialMemberEdit(body: Record<string, unknown>): TrialMemberE
 		if (edit.note.length > MAX_RECRUIT_NOTE_LENGTH) return null;
 	}
 	if (days !== undefined) {
-		if (!isDays(days)) return null;
+		if (!isFollowUpDays(days)) return null;
 		edit.days = days;
 	}
 	return Object.keys(edit).length > 0 ? edit : null;
@@ -232,7 +229,7 @@ export function readTrialMemberEdit(body: Record<string, unknown>): TrialMemberE
 /** The page's snooze: whole days from now, in the command's range. */
 export function readSnoozeDays(body: Record<string, unknown>): number | null {
 	const { days } = body;
-	return isDays(days) ? days : null;
+	return isFollowUpDays(days) ? days : null;
 }
 
 export function readOutcome(body: Record<string, unknown>): RecruitOutcome | null {
