@@ -172,7 +172,7 @@ question is kept with its reasoning, so a later session can see why.
     Reload link.
 - About 120 lines. Publishes the site only.
 
-### ~~1.6 Smaller fixes, one PR~~ (done, #PR)
+### ~~1.6 Smaller fixes, one PR~~ (done, #267)
 
 - Branch `claude/fix-small-review-findings`:
   - `/recruit edit` (`edit.ts:43`) on `'gone'`, and `/recruit snooze`

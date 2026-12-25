@@ -17,7 +17,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   fails on hono 4.13.21; reviewed (pass), its plan note and missed flake
   taken; tests (each checked
   to fail on `main`); the roadmap's Done entry and the plan's task.
-  Next: the reviewer, then the PR.
+  PR #267 open. Next: the owner merges.
 - Done: #266 (task 1.5) is merged.
 - Next: part 2 of the plan (2.1, `postEvent.ts`), in order.
 - Open questions: whether to make `pr-title` a required check; whether
