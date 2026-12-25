@@ -50,7 +50,7 @@ export class FetchFailedError extends Error {}
  * (decision 0036): the source could send the bot to any host, the VM's own
  * included, and neither Lodestone source redirects today (checked 2026-12-15).
  */
-export function refusalOf(response: Response): string {
+function refusalOf(response: Response): string {
 	if (response.status < 300 || response.status >= 400) return `HTTP ${response.status}`;
 	const host = URL.parse(response.headers.get('Location') ?? '', response.url || undefined)?.host;
 	return `redirected (HTTP ${response.status})${host ? ` to ${host}` : ''}, which isn't followed`;
@@ -97,7 +97,10 @@ export async function fetchCapped(url: string, options: FetchCappedOptions): Pro
 	}
 }
 
-/** The failure's cause, for the source's own error, only when it has one. */
+/**
+ * The failure's cause, for the source's own error, only when it has one:
+ * `{ cause: undefined }` would still give that error a `cause` of its own.
+ */
 export function causeOf(error: FetchFailedError): ErrorOptions | undefined {
 	return 'cause' in error ? { cause: error.cause } : undefined;
 }

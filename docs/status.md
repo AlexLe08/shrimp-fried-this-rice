@@ -9,10 +9,10 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Issue: none (task 2.3 of `docs/plans/refactor-after-ffxiv-page.md`,
   the refactor the owner asked for)
 - Branch: `claude/refactor-fetch-capped`. Done: `fetchCapped`,
-  `FetchFailedError`, `causeOf` and `refusalOf` in `core/readCapped.ts`;
+  `FetchFailedError` and `causeOf` in `core/readCapped.ts`;
   `lodestoneNews.ts` and `lodestoneFeed.ts` use them; tests; README's
-  Project Structure, the roadmap's Done entry and the plan's task. Next:
-  the reviewer, then the PR.
+  Project Structure, the roadmap's Done entry and the plan's task;
+  reviewed (pass), its three nits taken. Next: the PR.
 - Done: #269 (task 2.2) is merged.
 - Next: the plan's 2.4 (Lodestone's routes in their own file).
 - Open questions: whether to make `pr-title` a required check; whether

@@ -105,7 +105,9 @@ describe('fetchCapped', () => {
 		);
 		const pending = fetchCapped('https://example.test/a', options()).catch((error: unknown) => error);
 		await vi.advanceTimersByTimeAsync(5_000);
-		await expect(pending).resolves.toEqual(new FetchFailedError('no answer within 5 s'));
+		const timedOut = (await pending) as FetchFailedError;
+		expect(timedOut).toEqual(new FetchFailedError('no answer within 5 s'));
+		expect(causeOf(timedOut)).toEqual({ cause: new Error('aborted') });
 
 		const cause = new TypeError('fetch failed');
 		vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(cause));

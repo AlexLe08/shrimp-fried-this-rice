@@ -2553,8 +2553,7 @@ Later item), not a follow-up.
   Lodestone News and the Square Enix feeds each repeated decision 0036's
   steps: the timeout, refusing redirects, cancelling an answer that isn't
   ok, the size cap and the failure's wording. They are one
-  `fetchCapped` in `core/readCapped.ts`, with `refusalOf`, for any
-  outside source; each source wraps its `FetchFailedError` in its own,
+  `fetchCapped` in `core/readCapped.ts`, for any outside source; each source wraps its `FetchFailedError` in its own,
   so the logged lines are the same. No behaviour change: the existing
   tests pass unchanged.
 
