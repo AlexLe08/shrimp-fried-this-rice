@@ -10,6 +10,7 @@ import {
 	highestFirst,
 	isAbove,
 	isNoLongerMember,
+	discordRefusalCode,
 	isRefusedByDiscord,
 	isSnowflake,
 	rankChoices,
@@ -89,6 +90,15 @@ describe('isRefusedByDiscord', () => {
 		expect(isRefusedByDiscord(discordError(0, 429))).toBe(false);
 		expect(isRefusedByDiscord(discordError(0, 500))).toBe(false);
 		expect(isRefusedByDiscord(new Error('socket hang up'))).toBe(false);
+	});
+});
+
+describe('discordRefusalCode', () => {
+	it("is Discord's code when it refused, and null for anything else", () => {
+		expect(discordRefusalCode(discordError(50013, 403))).toBe(50013);
+		expect(discordRefusalCode(discordError(50013, 429))).toBeNull();
+		expect(discordRefusalCode(discordError(50013, 500))).toBeNull();
+		expect(discordRefusalCode(new Error('socket hang up'))).toBeNull();
 	});
 });
 

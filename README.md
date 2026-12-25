@@ -312,6 +312,7 @@ src/
       announcements.ts    # whether a post looks like a dated announcement (topics and notices, English titles), for the Create event button
       eventButton.ts      # the Create event button and its form: who may use it (Create Events), the times read in the post's own time zone, the event made, recorded and linked, the button taken off; and an `auto` event's Fix times (the form with its times) and Remove event (asked first), for Manage Events, the Create event button put back once it's gone
       autoEvents.ts       # `auto` mode: the event made from a dated announcement's times, recorded, and the post's button swapped for a link, Fix times and Remove event; anything short of that leaves the button; a post's event reserved while it's made, by the bot or a member
+      postEvent.ts        # what the three ways of making an event from a post share: Discord's limits, the event's options (outside any channel, at the post's link), and making then recording it, logging one made but not recorded
       lodestoneFeed.ts    # post bodies from Square Enix's own Atom feeds, matched to the news by URL, read without an XML parser and in linear time, for `auto` mode (decisions 0032 and 0036)
       announcementTimes.ts # the one time or range an announcement's body gives, or why the bot isn't sure (a text longer than any post among the reasons); and whether it makes an event now (C5)
       newsEvents.ts       # tells listeners each post delivered (none yet: a lodestone_posted automation trigger later, decision 0030)
@@ -579,6 +580,7 @@ test/
       newsEmbed.test.ts             # the post's embed, its mention, a maintenance's window and Discord's limits
       maintenance.test.ts           # every NA and EU maintenance title C0 saved sorted by kind and tied to its follow-ups, and titles naming a data center
       maintenanceEvents.test.ts     # each event rule (off, region, kind, window, under way, over, dismissed), and making, editing and dismissing an event, Discord's refusals logged
+      postEvent.test.ts             # the options an event from a post is made with, and an event made but not recorded: logged by its id, and said so
       announcements.test.ts         # which of the NA topics C0 saved look dated, notices, and the categories and regions without the button
       eventButton.test.ts           # the form read (zones, a blank end, each refusal), the button's refusals, the event made, recorded and linked, a second refused, Discord's refusals; Fix times and Remove event, an event found deleted, the counts
       lodestoneFeed.test.ts         # the Atom feeds read from the fixtures, matched to the news API's items by URL, the request, refusals, timeouts and an answer over the cap; hostile input at the cap read in linear time

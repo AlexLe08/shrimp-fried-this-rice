@@ -2,8 +2,6 @@ import {
 	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
-	GuildScheduledEventEntityType,
-	GuildScheduledEventPrivacyLevel,
 	MessageFlags,
 	ModalBuilder,
 	PermissionFlagsBits,
@@ -14,11 +12,12 @@ import {
 	type Guild,
 	type ModalSubmitInteraction,
 } from 'discord.js';
-import { fitTo, isRefusedByDiscord } from '../../core/discord.ts';
+import { discordRefusalCode, fitTo } from '../../core/discord.ts';
 import { formatZonedTime, isTimeZone, parseZonedTime } from '../../core/zonedTime.ts';
 import { autoEventDescription, claimPostEvent } from './autoEvents.ts';
 import { titleStem } from './maintenance.ts';
-import { createEventRow } from './newsEmbed.ts';
+import { createEventRow, eventLink } from './newsEmbed.ts';
+import { createPostEvent, EVENT_NAME_MAX, postEventOptions } from './postEvent.ts';
 import type { Locale } from './source.ts';
 import {
 	autoEventFor,
@@ -26,7 +25,6 @@ import {
 	deliveredPost,
 	dismissNewsEvent,
 	manualEventFor,
-	recordNewsEvent,
 	type DeliveredPost,
 	type NewsEvent,
 } from './storage.ts';
@@ -55,10 +53,6 @@ export const POST_TIME_ZONES: Record<Locale, string> = {
 	jp: 'Asia/Tokyo',
 };
 
-// Discord's limits on an event's name, description and location.
-const NAME_MAX = 100;
-const DESCRIPTION_MAX = 1000;
-const LOCATION_MAX = 100;
 // Many announcements give only a start (a season "begins"); Discord needs an
 // end for an event outside a channel, so it lasts an hour, as the event says.
 export const DEFAULT_LENGTH_MS = 60 * 60_000;
@@ -86,8 +80,6 @@ function mayManageEvents(interaction: ButtonInteraction | ModalSubmitInteraction
 	return interaction.memberPermissions?.has(PermissionFlagsBits.ManageEvents) ?? false;
 }
 
-const eventLink = (guildId: string, eventId: string) => `https://discord.com/events/${guildId}/${eventId}`;
-
 // The button must open its form within Discord's 3 s, so it waits this long
 // for Discord's answer about the post's event, then gives the link.
 const EVENT_CHECK_WAIT_MS = 1500;
@@ -108,7 +100,7 @@ async function askEventExists(
 	const asked = guild.scheduledEvents.fetch({ guildScheduledEvent: eventId, force: true, withUserCount: false }).then(
 		() => 'there' as const,
 		(error: unknown) =>
-			isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.UnknownGuildScheduledEvent
+			discordRefusalCode(error) === RESTJSONErrorCodes.UnknownGuildScheduledEvent
 				? ('gone' as const)
 				: ('unknown' as const),
 	);
@@ -198,8 +190,8 @@ function eventForm(
 							.setLabel('Name')
 							.setStyle(TextInputStyle.Short)
 							.setRequired(true)
-							.setMaxLength(NAME_MAX)
-							.setValue(fitTo(values.name, NAME_MAX)),
+							.setMaxLength(EVENT_NAME_MAX)
+							.setValue(fitTo(values.name, EVENT_NAME_MAX)),
 					),
 				];
 	return new ModalBuilder()
@@ -289,25 +281,27 @@ async function makeEvent(interaction: ModalSubmitInteraction, messageId: string,
 	}
 	let eventId: string;
 	try {
-		const event = await guild.scheduledEvents.create({
-			name: fitTo(times.name, NAME_MAX),
-			scheduledStartTime: times.start,
-			scheduledEndTime: times.end,
-			privacyLevel: GuildScheduledEventPrivacyLevel.GuildOnly,
-			entityType: GuildScheduledEventEntityType.External,
-			entityMetadata: { location: post.url.length <= LOCATION_MAX ? post.url : 'The Lodestone' },
-			description: fitTo(
-				[
-					`Announced on the Lodestone: ${post.url}`,
-					...(times.endDefaulted ? ['No end was given, so this event lasts an hour.'] : []),
-				].join('\n\n'),
-				DESCRIPTION_MAX,
-			),
-		});
-		eventId = event.id;
+		const options = postEventOptions(
+			{ name: times.name, url: post.url },
+			times,
+			[
+				`Announced on the Lodestone: ${post.url}`,
+				...(times.endDefaulted ? ['No end was given, so this event lasts an hour.'] : []),
+			].join('\n\n'),
+		);
+		// Recorded or not, the member gets the link: the log names an unrecorded one.
+		({ eventId } = await createPostEvent(guild, guild.id, options, {
+			locale: post.locale,
+			news_id: post.news_id,
+			title_stem: titleStem(post.title),
+			starts_at: times.start,
+			ends_at: times.end,
+			created_at: Date.now(),
+			origin: 'manual',
+		}));
 	} catch (error) {
 		console.error(`Lodestone: the event for ${post.news_id} failed (guild ${guild.id}):`, error);
-		const code = isRefusedByDiscord(error) ? error.code : null;
+		const code = discordRefusalCode(error);
 		await interaction.editReply(
 			code === RESTJSONErrorCodes.MissingPermissions
 				? 'No event made: the bot lacks Create Events in this server. Give it that, then press Create event again.'
@@ -316,21 +310,6 @@ async function makeEvent(interaction: ModalSubmitInteraction, messageId: string,
 					: "No event made: Discord refused it or didn't answer. Try again in a moment.",
 		);
 		return;
-	}
-	try {
-		recordNewsEvent({
-			guild_id: guild.id,
-			event_id: eventId,
-			locale: post.locale,
-			news_id: post.news_id,
-			title_stem: titleStem(post.title),
-			starts_at: times.start,
-			ends_at: times.end,
-			created_at: Date.now(),
-			origin: 'manual',
-		});
-	} catch (error) {
-		console.error(`Lodestone: event ${eventId} made but not recorded (guild ${guild.id}):`, error);
 	}
 	await interaction.editReply(`Made the event: ${eventLink(guild.id, eventId)}`);
 	// The button's work is done: taken off so no one else makes a second.
@@ -494,7 +473,7 @@ export async function onFixEventModal(interaction: ModalSubmitInteraction): Prom
 			description: autoEventDescription(post.url, times.endDefaulted, true),
 		});
 	} catch (error) {
-		if (isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.UnknownGuildScheduledEvent) {
+		if (discordRefusalCode(error) === RESTJSONErrorCodes.UnknownGuildScheduledEvent) {
 			dismissNewsEvent(guild.id, event.event_id);
 			await giveBackCreateButton(interaction, messageId);
 			await interaction.editReply(
@@ -504,7 +483,7 @@ export async function onFixEventModal(interaction: ModalSubmitInteraction): Prom
 		}
 		console.error(`Lodestone: fixing event ${event.event_id} failed (guild ${guild.id}):`, error);
 		await interaction.editReply(
-			isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.MissingPermissions
+			discordRefusalCode(error) === RESTJSONErrorCodes.MissingPermissions
 				? 'Nothing changed: the bot lacks Create Events in this server.'
 				: "Nothing changed: Discord refused it or didn't answer. Try again in a moment.",
 		);
@@ -556,7 +535,7 @@ export async function onRemoveEventConfirm(interaction: ButtonInteraction): Prom
 		await interaction.guild?.scheduledEvents.delete(found.event.event_id);
 	} catch (error) {
 		// Already gone is what was asked for.
-		if (!(isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.UnknownGuildScheduledEvent)) {
+		if (discordRefusalCode(error) !== RESTJSONErrorCodes.UnknownGuildScheduledEvent) {
 			console.error(`Lodestone: removing event ${found.event.event_id} failed (guild ${guildId}):`, error);
 			await answer("The event wasn't removed: Discord refused it or didn't answer. Try again in a moment.");
 			return;

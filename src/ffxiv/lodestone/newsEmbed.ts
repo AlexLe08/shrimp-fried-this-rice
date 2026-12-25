@@ -43,6 +43,9 @@ export function createEventRow(): ActionRowBuilder<ButtonBuilder> {
 	);
 }
 
+/** The link to a server's event, as Discord shares it. */
+export const eventLink = (guildId: string, eventId: string) => `https://discord.com/events/${guildId}/${eventId}`;
+
 /**
  * The row on a post whose event the bot made from the times it read (C5):
  * a link to the event, and Fix times and Remove event for members who may
@@ -50,10 +53,7 @@ export function createEventRow(): ActionRowBuilder<ButtonBuilder> {
  */
 export function autoEventRow(guildId: string, eventId: string): ActionRowBuilder<ButtonBuilder> {
 	return new ActionRowBuilder<ButtonBuilder>().addComponents(
-		new ButtonBuilder()
-			.setStyle(ButtonStyle.Link)
-			.setLabel('Event')
-			.setURL(`https://discord.com/events/${guildId}/${eventId}`),
+		new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Event').setURL(eventLink(guildId, eventId)),
 		new ButtonBuilder().setCustomId(FIX_EVENT_BUTTON).setLabel('Fix times').setStyle(ButtonStyle.Secondary),
 		new ButtonBuilder().setCustomId(REMOVE_EVENT_BUTTON).setLabel('Remove event').setStyle(ButtonStyle.Secondary),
 	);

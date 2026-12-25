@@ -202,7 +202,7 @@ question is kept with its reasoning, so a later session can see why.
 Ordered so each one makes the next smaller. Sizes are production lines.
 Moved code counts twice, once removed and once added.
 
-### 2.1 One module for the bot's Discord events (`lodestone/postEvent.ts`)
+### ~~2.1 One module for the bot's Discord events (`lodestone/postEvent.ts`)~~ (done, #268)
 
 - After 1.1. Branch `claude/refactor-lodestone-post-event`.
 - `eventButton.ts`, `autoEvents.ts` and `maintenanceEvents.ts` each

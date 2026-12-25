@@ -1,27 +1,23 @@
-import {
-	GuildScheduledEventEntityType,
-	GuildScheduledEventPrivacyLevel,
-	RESTJSONErrorCodes,
-	type MessageEditOptions,
-} from 'discord.js';
-import { fitTo, isRefusedByDiscord } from '../../core/discord.ts';
+import { RESTJSONErrorCodes, type MessageEditOptions } from 'discord.js';
+import { discordRefusalCode, fitTo } from '../../core/discord.ts';
 import { autoEventWindow, readAnnouncementTimes } from './announcementTimes.ts';
 import { titleStem } from './maintenance.ts';
-import type { EventsClient, EventsGuild } from './maintenanceEvents.ts';
 import { autoEventRow } from './newsEmbed.ts';
+import {
+	createPostEvent,
+	EVENT_DESCRIPTION_MAX,
+	postEventOptions,
+	type EventsClient,
+	type EventsGuild,
+} from './postEvent.ts';
 import type { Locale, NewsItem } from './source.ts';
-import { autoEventFor, manualEventFor, recordNewsEvent } from './storage.ts';
+import { autoEventFor, manualEventFor } from './storage.ts';
 
 // Track C's `auto` mode (C5b; decision 0032): a dated announcement whose
 // post states its times plainly becomes an event without anyone pressing
 // the button. The post goes out first with its Create event button, as in
 // `manual`; only once the event is made is the button swapped for a link
 // and Fix times and Remove event, so any failure here leaves the button.
-
-// Discord's limits on an event's name, description and location.
-const NAME_MAX = 100;
-const DESCRIPTION_MAX = 1000;
-const LOCATION_MAX = 100;
 
 /** The sent post, as the poller has it: edited to swap its buttons. */
 export interface PostedMessage {
@@ -42,7 +38,7 @@ export function autoEventDescription(url: string, endDefaulted: boolean, correct
 				: 'The bot read them itself, so check the post if anything looks off.',
 			...(endDefaulted ? ['The post gives no end, so this event lasts an hour.'] : []),
 		].join('\n\n'),
-		DESCRIPTION_MAX,
+		EVENT_DESCRIPTION_MAX,
 	);
 }
 
@@ -133,47 +129,37 @@ async function createAutoEvent(
 	now: number,
 ): Promise<void> {
 	const keeps = keepsButton(item, guildId);
-	let eventId: string;
+	let made: { eventId: string; recorded: boolean };
 	try {
-		const event = await guild.scheduledEvents.create({
-			name: fitTo(item.title, NAME_MAX),
-			scheduledStartTime: window.start,
-			scheduledEndTime: window.end,
-			privacyLevel: GuildScheduledEventPrivacyLevel.GuildOnly,
-			entityType: GuildScheduledEventEntityType.External,
-			entityMetadata: { location: item.url.length <= LOCATION_MAX ? item.url : 'The Lodestone' },
-			description: autoEventDescription(item.url, window.endDefaulted),
-		});
-		eventId = event.id;
+		made = await createPostEvent(
+			guild,
+			guildId,
+			postEventOptions(
+				{ name: item.title, url: item.url },
+				window,
+				autoEventDescription(item.url, window.endDefaulted),
+			),
+			{
+				locale,
+				news_id: item.id,
+				title_stem: titleStem(item.title),
+				starts_at: window.start,
+				ends_at: window.end,
+				created_at: now,
+				origin: 'auto',
+			},
+		);
 	} catch (error) {
-		if (
-			isRefusedByDiscord(error) &&
-			error.code === RESTJSONErrorCodes.MaximumNumberOfUncompletedGuildScheduledEventsReached
-		) {
+		if (discordRefusalCode(error) === RESTJSONErrorCodes.MaximumNumberOfUncompletedGuildScheduledEventsReached) {
 			return keeps('the server has 100 events');
 		}
 		// Missing Create Events among them: the FFXIV page says the bot lacks it.
 		console.error(`Lodestone: the automatic event for ${item.id} failed (guild ${guildId}):`, error);
 		return;
 	}
-	try {
-		recordNewsEvent({
-			guild_id: guildId,
-			event_id: eventId,
-			locale,
-			news_id: item.id,
-			title_stem: titleStem(item.title),
-			starts_at: window.start,
-			ends_at: window.end,
-			created_at: now,
-			origin: 'auto',
-		});
-	} catch (error) {
-		// Unrecorded, Fix times and Remove event couldn't find it: the
-		// button stays, and the log names the event to delete by hand.
-		console.error(`Lodestone: event ${eventId} made but not recorded (guild ${guildId}):`, error);
-		return;
-	}
+	// Unrecorded, Fix times and Remove event couldn't find it: the button stays.
+	if (!made.recorded) return;
+	const { eventId } = made;
 	try {
 		await message.edit({ components: [autoEventRow(guildId, eventId)] });
 	} catch (error) {
