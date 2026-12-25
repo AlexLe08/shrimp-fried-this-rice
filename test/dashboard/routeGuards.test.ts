@@ -34,7 +34,9 @@ describe('afresh', () => {
 	});
 
 	it('refuses when the bot has left the server, or the member could not be fetched', async () => {
-		await expect(afresh(deps({ admin: true }, { guild: false }), context, 'admin')).resolves.toBeNull();
+		const botLeft = deps({ admin: true }, { guild: false });
+		await expect(afresh(botLeft, context, 'admin', { member: true })).resolves.toBeNull();
+		expect(botLeft.freshMember).not.toHaveBeenCalled();
 		await expect(
 			afresh(deps({ admin: true }, { member: false }), context, 'admin', { member: true }),
 		).resolves.toBeNull();

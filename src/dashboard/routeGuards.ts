@@ -3,9 +3,8 @@ import type { DashboardGuild, DashboardMember, ServerRights } from './access.ts'
 import type { Env } from './app.ts';
 import type { LiveStreams } from './liveStreams.ts';
 
-// What createApp gives the route files of each area (automationsRoutes.ts,
-// ffxivRoutes.ts): one shape and one set of names, so a route moved between
-// files keeps its guards.
+// What createApp gives the areas' route files: one shape and one set of
+// names, so a route moved between files keeps its guards.
 
 /** createApp's clock, streams, guards, member lookups, 404 and the settings' body limit. */
 export interface RouteDeps {
@@ -21,7 +20,7 @@ export interface RouteDeps {
 	/** Counts a read that fetches the member afresh against the account's Discord checks (decision 0039). */
 	asksDiscord: MiddlewareHandler<Env>;
 	notFound(c: Context): Response | Promise<Response>;
-	/** The settings' own body limit, 1 kB. */
+	/** The settings' own body limit, as app.ts sets it. */
 	settingsLimit: MiddlewareHandler;
 }
 

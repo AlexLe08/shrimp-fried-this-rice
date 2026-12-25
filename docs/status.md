@@ -11,8 +11,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Branch: `claude/refactor-route-deps`. Done: `dashboard/routeGuards.ts`
   (`RouteDeps`, `afresh`); `jsonLimit` and `idParam` in
   `requestBody.ts`; the route files use them; tests; README's Project
-  Structure, the roadmap's Done entry and the plan's task. Next: the
-  reviewer, then the PR.
+  Structure, the roadmap's Done entry and the plan's task; reviewed
+  (pass, a deep-read candidate), its nits taken. Next: the PR.
 - Done: #271 (task 2.4) is merged.
 - Next: the plan's 2.6a (the first part of `dashboard/app.ts` split by
   area).
