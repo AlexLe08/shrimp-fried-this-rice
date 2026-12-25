@@ -88,6 +88,11 @@ export function isRefusedByDiscord(error: unknown): error is DiscordAPIError {
 	return error instanceof DiscordAPIError && error.status >= 400 && error.status < 500 && error.status !== 429;
 }
 
+/** Discord's error code when it refused (`isRefusedByDiscord`), else null: one comparison, where each caller wrote two. */
+export function discordRefusalCode(error: unknown): DiscordAPIError['code'] | null {
+	return isRefusedByDiscord(error) ? error.code : null;
+}
+
 /**
  * A Discord error as its status, code and message, never the error itself:
  * @discordjs/rest's errors carry the request's URL, and a webhook's URL (or a

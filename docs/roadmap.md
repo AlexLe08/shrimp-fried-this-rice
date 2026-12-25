@@ -2522,6 +2522,18 @@ Later item), not a follow-up.
   live streams, so its pages were refused one (a test now). Six `/app` tests
   that checked focus the moment a message appeared, before the effect
   moving it there ran, wait for it. Not tried live.
+- **One module for the bot's Discord events from posts** (2026-12-24,
+  task 2.1 of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md)).
+  The Create event button, `auto` mode and maintenance events each
+  repeated Discord's limits, the event's options and the "make, record,
+  log one made but not recorded" step; `lodestone/postEvent.ts` holds
+  them once (`postEventOptions`, `createPostEvent`, which says whether
+  it recorded, as only `auto` mode acts on it). `eventLink` is shared
+  from `newsEmbed.ts`, and `discordRefusalCode` (`core/discord.ts`)
+  replaces 11 `isRefusedByDiscord(error) && error.code === …` checks,
+  `minecraft/downMark.ts`'s among them. No behaviour change: the
+  existing tests pass unchanged.
 
 ## Next up
 

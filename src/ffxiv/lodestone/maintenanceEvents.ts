@@ -1,11 +1,7 @@
-import {
-	GuildScheduledEventEntityType,
-	GuildScheduledEventPrivacyLevel,
-	RESTJSONErrorCodes,
-	type GuildScheduledEventCreateOptions,
-} from 'discord.js';
-import { fitTo, isRefusedByDiscord } from '../../core/discord.ts';
+import { RESTJSONErrorCodes } from 'discord.js';
+import { discordRefusalCode } from '../../core/discord.ts';
 import { EVENT_LOCALES, maintenanceKind, titleStem } from './maintenance.ts';
+import { createPostEvent, postEventOptions, type EventsClient } from './postEvent.ts';
 import type { Locale, NewsItem } from './source.ts';
 import {
 	dismissNewsEvent,
@@ -13,7 +9,6 @@ import {
 	eventKindsOf,
 	getNewsSettings,
 	moveNewsEvent,
-	recordNewsEvent,
 	type NewsEvent,
 	type NewsGuildSettings,
 } from './storage.ts';
@@ -23,26 +18,10 @@ import {
 // made again once a human deleted it. External events (no channel), which
 // Discord starts and ends by their times on its own.
 
-// Discord's limits on an event's name, description and location.
-const NAME_MAX = 100;
-const DESCRIPTION_MAX = 1000;
-const LOCATION_MAX = 100;
 // A maintenance already under way (an emergency, or one found after a
 // restart) starts a minute from now: Discord's docs don't say whether a
 // past start is refused, and an event that starts at once reads the same.
 export const START_LEAD_MS = 60_000;
-
-/** The part of a server the events use; discord.js's Guild fits it. */
-export interface EventsGuild {
-	scheduledEvents: {
-		create(options: GuildScheduledEventCreateOptions): Promise<{ id: string }>;
-		edit(id: string, options: { scheduledStartTime?: number; scheduledEndTime: number }): Promise<unknown>;
-	};
-}
-
-export interface EventsClient {
-	guilds: { cache: { get(id: string): EventsGuild | undefined } };
-}
 
 export type EventPlan =
 	| { action: 'create'; start: number; end: number }
@@ -89,19 +68,6 @@ export function planMaintenanceEvent(
 	return { action: 'edit', eventId: existing.event_id, start: underWay ? null : start, end: window.end };
 }
 
-function eventOptions(item: NewsItem, start: number, end: number): GuildScheduledEventCreateOptions {
-	return {
-		name: fitTo(item.title, NAME_MAX),
-		scheduledStartTime: start,
-		scheduledEndTime: end,
-		privacyLevel: GuildScheduledEventPrivacyLevel.GuildOnly,
-		entityType: GuildScheduledEventEntityType.External,
-		// The post's link, where it fits (a Lodestone news URL does, at about 90).
-		entityMetadata: { location: item.url.length <= LOCATION_MAX ? item.url : 'The Lodestone' },
-		description: fitTo(`Maintenance announced on the Lodestone.\n\n${item.url}`, DESCRIPTION_MAX),
-	};
-}
-
 /**
  * Makes or edits the server's event for a maintenance post it was just sent,
  * by `planMaintenanceEvent`. Never throws: the post is out whatever comes of
@@ -122,23 +88,23 @@ export async function maintenanceEvent(
 		const guild = client.guilds.cache.get(guildId);
 		if (!guild) return;
 		if (plan.action === 'create') {
-			const event = await guild.scheduledEvents.create(eventOptions(item, plan.start, plan.end));
-			try {
-				recordNewsEvent({
-					guild_id: guildId,
-					event_id: event.id,
+			await createPostEvent(
+				guild,
+				guildId,
+				postEventOptions(
+					{ name: item.title, url: item.url },
+					plan,
+					`Maintenance announced on the Lodestone.\n\n${item.url}`,
+				),
+				{
 					locale,
 					news_id: item.id,
 					title_stem: titleStem(item.title),
 					starts_at: plan.start,
 					ends_at: plan.end,
 					created_at: now,
-				});
-			} catch (error) {
-				// Made but not recorded: a follow-up would make a second, so the
-				// log names it for an admin to delete by hand if one does.
-				console.error(`Lodestone: event ${event.id} made but not recorded (guild ${guildId}):`, error);
-			}
+				},
+			);
 			return;
 		}
 		try {
@@ -147,7 +113,7 @@ export async function maintenanceEvent(
 				scheduledEndTime: plan.end,
 			});
 		} catch (error) {
-			if (isRefusedByDiscord(error) && error.code === RESTJSONErrorCodes.UnknownGuildScheduledEvent) {
+			if (discordRefusalCode(error) === RESTJSONErrorCodes.UnknownGuildScheduledEvent) {
 				// Deleted by a human: they didn't want it, so it's never made again.
 				dismissNewsEvent(guildId, plan.eventId);
 				return;
@@ -156,10 +122,7 @@ export async function maintenanceEvent(
 		}
 		moveNewsEvent(guildId, plan.eventId, { start: plan.start ?? existing!.starts_at, end: plan.end });
 	} catch (error) {
-		if (
-			isRefusedByDiscord(error) &&
-			error.code === RESTJSONErrorCodes.MaximumNumberOfUncompletedGuildScheduledEventsReached
-		) {
+		if (discordRefusalCode(error) === RESTJSONErrorCodes.MaximumNumberOfUncompletedGuildScheduledEventsReached) {
 			console.error(`Lodestone: no event for ${item.id} (guild ${guildId}): the server has 100 events.`);
 			return;
 		}

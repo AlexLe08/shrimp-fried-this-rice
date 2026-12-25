@@ -23,7 +23,7 @@ import {
 	setNewsSubscription,
 } from '../../../src/ffxiv/lodestone/storage.ts';
 import { createMockChannel, createMockClient, discordError } from '../../mocks.ts';
-import type { EventsGuild } from '../../../src/ffxiv/lodestone/maintenanceEvents.ts';
+import type { EventsGuild } from '../../../src/ffxiv/lodestone/postEvent.ts';
 
 // Half a minute past noon: the scheduler's polls fall at :01:30, :02:30, …,
 // so the first read is at 12:01:30 and the next at 12:08:30, 12:18:30.

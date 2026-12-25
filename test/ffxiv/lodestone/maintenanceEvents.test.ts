@@ -5,8 +5,8 @@ import {
 	START_LEAD_MS,
 	maintenanceEvent,
 	planMaintenanceEvent,
-	type EventsGuild,
 } from '../../../src/ffxiv/lodestone/maintenanceEvents.ts';
+import type { EventsGuild } from '../../../src/ffxiv/lodestone/postEvent.ts';
 import type { NewsItem } from '../../../src/ffxiv/lodestone/source.ts';
 import {
 	getNewsSettings,

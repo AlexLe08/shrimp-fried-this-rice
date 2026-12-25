@@ -1,5 +1,5 @@
 import { RESTJSONErrorCodes, escapeMarkdown, type Message } from 'discord.js';
-import { describeDiscordFailure, isRefusedByDiscord } from '../core/discord.ts';
+import { describeDiscordFailure, discordRefusalCode } from '../core/discord.ts';
 import { ANNOUNCEMENT_RETRY_MS, postWithWebhook } from './announcement.ts';
 import type { HelperHub } from './helperHub.ts';
 import type { BotPermission } from './pairing.ts';
@@ -86,7 +86,7 @@ async function react(
 			try {
 				await message.react(emoji);
 			} catch (error) {
-				if (!isRefusedByDiscord(error) || error.code !== RESTJSONErrorCodes.UnknownEmoji || emoji === DOWN_MARK) {
+				if (discordRefusalCode(error) !== RESTJSONErrorCodes.UnknownEmoji || emoji === DOWN_MARK) {
 					throw error;
 				}
 				unknownEmoji.add(emoji);
@@ -97,8 +97,9 @@ async function react(
 			}
 		}
 	} catch (error) {
-		if (isRefusedByDiscord(error) && EXPECTED.has(error.code)) return;
-		if (isRefusedByDiscord(error) && STOPS_MARKING.has(error.code)) {
+		const code = discordRefusalCode(error);
+		if (EXPECTED.has(code)) return;
+		if (STOPS_MARKING.has(code)) {
 			refused = true;
 			for (const bridge of bridges) refusedUntil.set(keyOf(bridge), Date.now() + REFUSED_RETRY_MS);
 			console.warn(
