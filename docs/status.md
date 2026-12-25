@@ -11,7 +11,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Branch: `claude/refactor-settings-routes`. Done: the settings routes in
   `dashboard/settingsRoutes.ts`; one `routeDeps` in `app.ts`; README's
   Project Structure, the roadmap's Done entry and the plan's row. Next:
-  reviewed (pass, no findings), next the PR.
+  reviewed (pass, no findings); PR #273 open. Next: the owner merges.
 - Done: #272 (task 2.5) is merged.
 - Next: the plan's 2.6b (`minecraftAccountsRoutes.ts`).
 - Open questions: whether to make `pr-title` a required check; whether
