@@ -12,7 +12,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `FetchFailedError` and `causeOf` in `core/readCapped.ts`;
   `lodestoneNews.ts` and `lodestoneFeed.ts` use them; tests; README's
   Project Structure, the roadmap's Done entry and the plan's task;
-  reviewed (pass), its three nits taken. Next: the PR.
+  reviewed (pass), its three nits taken; PR #270 open. Next: the owner merges.
 - Done: #269 (task 2.2) is merged.
 - Next: the plan's 2.4 (Lodestone's routes in their own file).
 - Open questions: whether to make `pr-title` a required check; whether
