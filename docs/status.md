@@ -14,7 +14,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   follow-ups' and Lodestone's settings use them; `isFollowUpDays` in
   `recruit/storage.ts`; tests; README's Project Structure, the roadmap's
   Done entry and the plan's task; reviewed (pass), its two nits taken.
-  Next: the PR.
+  PR #269 open. Next: the owner merges.
 - Done: #268 (task 2.1) is merged.
 - Next: the plan's 2.3 (one capped fetch for outside sources).
 - Open questions: whether to make `pr-title` a required check; whether

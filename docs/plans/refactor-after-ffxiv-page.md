@@ -218,7 +218,7 @@ Moved code counts twice, once removed and once added.
   `minecraft/downMark.ts` can use too.
 - About 120 lines, roughly 45 fewer in all.
 
-### ~~2.2 Ping roles and channel choices shared, not imported across features~~ (done, #PR)
+### ~~2.2 Ping roles and channel choices shared, not imported across features~~ (done, #269)
 
 - Branch `claude/refactor-ping-roles-shared`.
 - `lodestoneSettings.ts` imports `canPing` and `FollowUpRole` from
