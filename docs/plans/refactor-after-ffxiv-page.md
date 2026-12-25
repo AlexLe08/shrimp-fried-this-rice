@@ -185,6 +185,9 @@ question is kept with its reasoning, so a later session can see why.
   - The follow-ups and notices-channel forms stay editable while
     saving, so the answer overwrites what was typed meanwhile. Wrap them
     in `<fieldset disabled={saving}>`, as BridgeSettingsPage does.
+    (Done as `disabled={saving}` on each control instead: these forms
+    have nothing to put in a legend, so the fieldset would be an
+    unnamed group, and `base.css` draws a border around every fieldset.)
   - On the FFXIV page, `LodestoneSection.tsx`'s fieldsets carry an
     `aria-labelledby` pointing at their own `<legend>`, which already
     names them, so a screen reader may announce the name twice. Drop the

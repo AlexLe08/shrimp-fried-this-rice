@@ -343,8 +343,9 @@ describe("a collection's items on its catalog (B8f)", () => {
 
 		await vi.waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Select Kirin' })).toBeNull());
 		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Edit Fox' }).disabled).toBe(false);
-		// The row and its form went: the notice saying what went has focus.
-		expect(document.activeElement).toBe(screen.getByText('Removed 1 item.').closest('section'));
+		// The row and its form went: the notice saying what went has focus,
+		// moved there in an effect after the answer, which the wait above can beat.
+		await waitFor(() => expect(document.activeElement).toBe(screen.getByText('Removed 1 item.').closest('section')));
 	});
 
 	it('moves focus into an edit, and back to its Edit on Cancel or Save', async () => {

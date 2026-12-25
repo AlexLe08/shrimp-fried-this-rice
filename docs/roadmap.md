@@ -2519,7 +2519,7 @@ Later item), not a follow-up.
   names it, its subcommand and the server. Hono 4.13.21 to 4.13.28
   (Dependabot's #258), whose fix cancels a streaming `GET`'s body when
   answering `HEAD`: on 4.13.21, four `HEAD` requests filled an account's
-  live streams, so its pages were refused one (a test now). Five `/app` tests
+  live streams, so its pages were refused one (a test now). Six `/app` tests
   that checked focus the moment a message appeared, before the effect
   moving it there ran, wait for it. Not tried live.
 

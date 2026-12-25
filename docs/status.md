@@ -13,7 +13,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `/recruit` subcommands answer every refusal (`replyNotOpen`), resolve
   and remove through `trialMembers.ts`; the failed-command log's
   context; the two forms' controls off while saving; Lodestone's
-  doubled labels; five focus tests wait for focus; tests (each checked
+  doubled labels; six focus tests wait for focus; a HEAD test that
+  fails on hono 4.13.21; reviewed (pass), its plan note and missed flake
+  taken; tests (each checked
   to fail on `main`); the roadmap's Done entry and the plan's task.
   Next: the reviewer, then the PR.
 - Done: #266 (task 1.5) is merged.
