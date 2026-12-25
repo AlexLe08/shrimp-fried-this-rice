@@ -360,7 +360,8 @@ src/
       ready.ts            # catches each server up on startup
   dashboard/              # the web dashboard (decisions 0008 and 0009)
     app.ts                # the Hono app and its routes: /health, / redirecting to /app/, Discord login and log-out, the server list's data (/api/servers), a server's reminders' data (/api/servers/:guildId/reminders), its Minecraft servers' data (/api/servers/:guildId/minecraft), the form adding one and each one's settings, players, regenerating and removing, and a member's own My Minecraft accounts' data and writes (/api/servers/:guildId/minecraft/accounts), and the bundled generated pictures; /app's collections data under /api/; who may reach each (ROUTE_ACCESS), the session and server guards (in JSON under /api/), each server route's own right check (`requires`), the server settings' command access (read of Discord, judged by settings/commandAccess.ts), CSRF on log-out, the Origin check on /api/'s writes, and security headers
-    requestBody.ts        # reading /api's JSON bodies: JSON only (415 otherwise), and a body's fields, none if it isn't an object
+    requestBody.ts        # reading /api's JSON bodies: JSON only (415 otherwise), a body's fields, none if it isn't an object, a route's body limit (413) and a numeric id from the path
+    routeGuards.ts        # what app.ts gives the areas' route files (`RouteDeps`), and `afresh`, a change's check with Discord (decision 0012): the right, the server and, if asked, the member
     settingsApi.ts        # reading the server settings page's roles and notices channel (decision 0025)
     automationsRoutes.ts  # the Automations routes (registered by app.ts with its guards and lookups): the page, its live updates, saving, the switch and delete
     ffxivRoutes.ts        # the FFXIV page's routes (registered by app.ts with its guards and lookups): trial member follow-ups and the open trial members (live), the moderators' (decision 0030)
@@ -625,7 +626,8 @@ test/
     moderatorEntries.test.ts        # a moderator saving a member's entries: the batch applied with the moderator recorded, the member told once, nothing for no change, the notice refused, no IDs back, a role or timeout since the guard's answer
     moderatorRemove.test.ts         # a moderator taking a member out with their entries: told once, the notice refused, no IDs back, an admin without the role, a role or timeout since the guard's answer, another server's collection
     liveStreams.test.ts             # with fake timers: a page's stream opening with the data route's data, after changes (one for a burst), usernames for the owner only, comments, re-checks (logged out, left, at its own offset, usernames shown or hidden by the owner's setting, nothing sent when nothing changed), a deleted collection, the caps, shutdown, one build a change shared by the streams (a stream's opening read, and a change during a build, building afresh)
-    requestBody.test.ts             # a body's fields, and the automations and settings readers refusing a body that isn't an object
+    requestBody.test.ts             # a body's fields, and the automations and settings readers refusing a body that isn't an object; the body limit and the path's id
+    routeGuards.test.ts             # `afresh`: the server, and the member only when asked; refused without the right, the server or the member, Discord asked no further
     sharedReads.test.ts             # a read shared only when asked and while its topic hasn't changed, keys apart, a read under way shared, a failed one not kept
     fakeGuilds.ts                   # fake servers whose members are Administrators, have Manage Server alone, or neither, their owner, members' roles, cached roles and cached channels (their types, and the bot's and members' permissions there), for the two above
     formTokens.test.ts              # a token taken once, for its own form only, expiring, and the cap

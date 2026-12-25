@@ -263,7 +263,7 @@ Moved code counts twice, once removed and once added.
     `DEFAULT_LOCALE`, `ffxivPage`).
 - About 250 lines, mostly moved.
 
-### 2.5 One `RouteDeps` and one fresh-check helper for the dashboard's route files
+### ~~2.5 One `RouteDeps` and one fresh-check helper for the dashboard's route files~~ (done, #272)
 
 - Branch `claude/refactor-route-deps`.
 - `automationsRoutes.ts` and `ffxivRoutes.ts` take options that share 8
@@ -281,6 +281,13 @@ Moved code counts twice, once removed and once added.
   error texts depend on it, so it's left for later.
 - `jsonLimit(bytes)` in `requestBody.ts` replaces 8 copies of
   `bodyLimit({… 413})`, and `idParam(c, name)` the three id readers.
+- As done: `afresh` took the checks answering a 404 with the server
+  (both `adminAfresh`es, the notices channel's, follow-ups', trial
+  members'). Kept: collections' `refusedAfresh` (its 403s), pairing's
+  `memberIn`, and `app.ts`'s checks that need no server, which `afresh`
+  would give a server check (2.6 splits them out). `jsonLimit` replaced
+  nine copies; `idParam` two readers, `/recruit`'s keeping its own rule
+  (no 0, no leading zeros).
 - About 150 lines.
 
 ### 2.6 `dashboard/app.ts` split by area, one PR each

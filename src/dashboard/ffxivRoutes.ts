@@ -1,4 +1,4 @@
-import type { Context, Hono, MiddlewareHandler } from 'hono';
+import type { Hono, MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
 import type { MemberNames } from '../core/memberNames.ts';
 import type { LatestNews, Locale } from '../ffxiv/lodestone/source.ts';
@@ -19,45 +19,31 @@ import {
 	trialMembersPage,
 	type RowAnswer,
 } from '../ffxiv/recruit/trialMembers.ts';
-import type { DashboardGuild, DashboardMember, ServerRights } from './access.ts';
+import type { ServerRights } from './access.ts';
 import type { Env } from './app.ts';
-import type { LiveStreams } from './liveStreams.ts';
 import { registerLodestoneRoutes } from './lodestoneRoutes.ts';
 import { fieldsOf, jsonBody, notJson } from './requestBody.ts';
+import { afresh, type RouteDeps } from './routeGuards.ts';
 import { SESSION_COOKIE, sessionFromToken } from './sessions.ts';
 
 // The FFXIV page's routes (decision 0030): one section each, with its own
 // right. Trial member follow-ups are the moderators', as /recruit is.
 // Lodestone news, the admins', has its own file (lodestoneRoutes.ts).
 
-/** What the routes use of createApp's: its guards, member lookups, 404 and a body limit. */
-export interface FfxivRouteOptions {
-	now: () => number;
-	streams: LiveStreams;
-	guildIn(guildId: string): DashboardGuild | undefined;
-	/** `requires('admin')`: the server's admins (decision 0025). */
-	requireAdmin: MiddlewareHandler<Env>;
+/** What the routes use of createApp's (routeGuards.ts), and the FFXIV page's own lookups. */
+export interface FfxivRouteOptions extends RouteDeps {
 	/** `requires('moderator')`: the server's moderators, admins included (decision 0025). */
 	requireModerator: MiddlewareHandler<Env>;
-	/** The rights asked of Discord afresh, not the 30 s answer (decision 0012). */
-	freshRights(c: Context<Env>): Promise<ServerRights | null>;
 	/** The 30 s answer, as on a page load (decision 0012); null if they're not in the server. */
 	cachedRights(guildId: string, userId: string): Promise<ServerRights | null>;
 	/** Members' names, asked of Discord within a budget (core/memberNames.ts). */
 	memberNames: MemberNames;
-	/** The member fetched afresh, for their roles and permissions; null if gone or Discord failed. */
-	freshMember(guild: DashboardGuild, userId: string): Promise<DashboardMember | null>;
-	/** Counts a read that fetches the member afresh against the account's Discord checks (decision 0039). */
-	asksDiscord: MiddlewareHandler<Env>;
-	notFound(c: Context): Response | Promise<Response>;
-	/** The settings' own body limit. */
-	settingsLimit: MiddlewareHandler;
 	/** What the Lodestone poller last read for a locale, for the test post. */
 	latestNews(locale: Locale): LatestNews | undefined;
 }
 
 export function registerFfxivRoutes(app: Hono<Env>, options: FfxivRouteOptions): void {
-	const { guildIn, requireModerator, freshRights, freshMember, asksDiscord, notFound, settingsLimit } = options;
+	const { guildIn, requireModerator, freshMember, asksDiscord, notFound, settingsLimit } = options;
 
 	// Which channels and roles the moderator may choose depends on their own
 	// permissions, which the 30 s answer doesn't hold, so they're fetched
@@ -85,10 +71,9 @@ export function registerFfxivRoutes(app: Hono<Env>, options: FfxivRouteOptions):
 		const before = getRecruitSettings(server.id);
 		// Two calls to Discord: the rights afresh (decision 0012), then the
 		// member for their permissions in the channel, which the rights don't keep.
-		const fresh = await freshRights(c);
-		const guild = guildIn(server.id);
-		const moderator = fresh?.moderator && guild ? await freshMember(guild, c.get('session').user_id) : null;
-		if (!guild || !moderator) return notFound(c);
+		const found = await afresh(options, c, 'moderator', { member: true });
+		if (!found) return notFound(c);
+		const { guild, member: moderator } = found;
 		const refusal = followUpRefusal(guild, moderator, change, before);
 		if (refusal) return c.json({ error: refusal }, 400);
 		const saved = setRecruitSettings(server.id, change);
@@ -103,8 +88,7 @@ export function registerFfxivRoutes(app: Hono<Env>, options: FfxivRouteOptions):
 // /recruit is. Nothing in it depends on the viewer, so the 30 s answer is
 // enough to read it, as on a collection's page.
 function registerTrialMemberRoutes(app: Hono<Env>, options: FfxivRouteOptions): void {
-	const { now, streams, guildIn, requireModerator, freshRights, cachedRights, memberNames, notFound, settingsLimit } =
-		options;
+	const { now, streams, guildIn, requireModerator, cachedRights, memberNames, notFound, settingsLimit } = options;
 
 	// The database is read before the wait for names, which may outlast the
 	// stream and end after shutdown has closed it.
@@ -134,9 +118,8 @@ function registerTrialMemberRoutes(app: Hono<Env>, options: FfxivRouteOptions): 
 		if (body === undefined) return notJson(c);
 		const entry = readNewTrialMember(fieldsOf(body));
 		if (!entry) return c.json({ error: 'invalid' }, 400);
-		const fresh = await freshRights(c);
+		if (!(await afresh(options, c, 'moderator'))) return notFound(c);
 		const guildId = c.get('server').id;
-		if (!fresh?.moderator || !guildIn(guildId)) return notFound(c);
 		const added = addTrialMember(guildId, entry, c.get('session').user_id, now());
 		if (!added.ok) return c.json({ error: added.refusal }, 409);
 		const list = await listOf(guildId);
@@ -162,9 +145,8 @@ function registerTrialMemberRoutes(app: Hono<Env>, options: FfxivRouteOptions): 
 				if (body === undefined) return notJson(c);
 				const input = read(fieldsOf(body));
 				if (id === null || input === null) return c.json({ error: 'invalid' }, 400);
-				const fresh = await freshRights(c);
+				if (!(await afresh(options, c, 'moderator'))) return notFound(c);
 				const guildId = c.get('server').id;
-				if (!fresh?.moderator || !guildIn(guildId)) return notFound(c);
 				const done = act(guildId, id, input, c.get('session').user_id);
 				if (!done.ok) return c.json({ error: done.refusal }, 409);
 				const list = await listOf(guildId);

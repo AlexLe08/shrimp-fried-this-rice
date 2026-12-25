@@ -1,5 +1,4 @@
-import type { Context, Hono, MiddlewareHandler } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
+import type { Context, Hono } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { findLoop } from '../automations/loops.ts';
 import { parseSpec } from '../automations/spec.ts';
@@ -17,11 +16,11 @@ import {
 } from '../automations/storage.ts';
 import { isNoLongerMember } from '../core/discord.ts';
 import { tiersOf } from '../settings/tiers.ts';
-import type { DashboardGuild, DashboardMember, ServerRights } from './access.ts';
+import type { DashboardGuild, DashboardMember } from './access.ts';
 import type { Env } from './app.ts';
 import { automationsPage, problemWithServer, readAutomationInput, readEnabled } from './automationsApi.ts';
-import type { LiveStreams } from './liveStreams.ts';
-import { jsonBody, notJson } from './requestBody.ts';
+import { idParam, jsonBody, jsonLimit, notJson } from './requestBody.ts';
+import { afresh, type RouteDeps } from './routeGuards.ts';
 import { SESSION_COOKIE, sessionFromToken } from './sessions.ts';
 
 // Automations (decision 0028), the admins' to see and change (decision
@@ -30,56 +29,24 @@ import { SESSION_COOKIE, sessionFromToken } from './sessions.ts';
 // them, as for the notices channel.
 
 // A spec of ten steps with long messages, and its name: well under 32 KiB.
-const automationLimit = bodyLimit({ maxSize: 32 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+const automationLimit = jsonLimit(32 * 1024);
 
-/** What the routes use of createApp's: its clock, streams, guards, member lookups, 404, a body limit and the seeder. */
-export interface AutomationRouteOptions {
-	now: () => number;
-	streams: LiveStreams;
-	guildIn(guildId: string): DashboardGuild | undefined;
-	/** `requires('admin')`: the server's admins (decision 0025). */
-	requireAdmin: MiddlewareHandler<Env>;
-	/** The rights asked of Discord afresh, not the 30 s answer (decision 0012). */
-	freshRights(c: Context<Env>): Promise<ServerRights | null>;
-	/** The member fetched afresh, for their roles and permissions; null if gone or Discord failed. */
-	freshMember(guild: DashboardGuild, userId: string): Promise<DashboardMember | null>;
-	/** Counts a read that fetches the member afresh against the account's Discord checks (decision 0039). */
-	asksDiscord: MiddlewareHandler<Env>;
-	notFound(c: Context): Response | Promise<Response>;
-	/** The body limit of the switch and delete, as the settings' own. */
-	switchLimit: MiddlewareHandler;
+/** What the routes use of createApp's (routeGuards.ts), and the seeder. */
+export interface AutomationRouteOptions extends RouteDeps {
 	/** Catches a server's automations up with its members, seeding a newly watched role. */
 	seedAutomations?: (guildId: string) => Promise<void>;
 }
 
 export function registerAutomationRoutes(app: Hono<Env>, options: AutomationRouteOptions): void {
-	const {
-		now,
-		streams,
-		guildIn,
-		requireAdmin,
-		freshRights,
-		freshMember,
-		asksDiscord,
-		notFound,
-		switchLimit,
-		seedAutomations,
-	} = options;
+	const { now, streams, guildIn, requireAdmin, freshMember, asksDiscord, notFound, settingsLimit, seedAutomations } =
+		options;
 
-	const automationIdOf = (c: Context) => {
-		const id = c.req.param('automationId') ?? '';
-		return /^\d{1,15}$/.test(id) ? Number(id) : null;
-	};
+	const automationIdOf = (c: Context) => idParam(c, 'automationId');
 	const automationsPageOf = (guild: DashboardGuild, admin: DashboardMember) =>
 		automationsPage(guild, admin, getAutomations(guild.id), countRuns);
 	// A change checks with Discord (decision 0012), then fetches the admin for
 	// their roles and permissions, which the rights don't keep.
-	const adminAfresh = async (c: Context<Env>) => {
-		const fresh = await freshRights(c);
-		const guild = guildIn(c.get('server').id);
-		const admin = fresh?.admin && guild ? await freshMember(guild, c.get('session').user_id) : null;
-		return guild && admin ? { guild, admin } : null;
-	};
+	const adminAfresh = (c: Context<Env>) => afresh(options, c, 'admin', { member: true });
 	// A save that leaves a watched role not yet seeded catches the server up,
 	// which seeds it, so it counts now rather than from the next restart; a
 	// seed that failed is tried again at the next save. One at a time a
@@ -111,7 +78,7 @@ export function registerAutomationRoutes(app: Hono<Env>, options: AutomationRout
 		if (!parsed.ok) return c.json({ error: 'invalid-spec', ...parsed.error }, 400);
 		const found = await adminAfresh(c);
 		if (!found) return notFound(c);
-		const { guild, admin } = found;
+		const { guild, member: admin } = found;
 		const problem = problemWithServer(parsed.spec, guild, admin);
 		if (problem) return c.json(problem, 400);
 		// With the server's others, switched off too, so switching one on can't
@@ -198,7 +165,7 @@ export function registerAutomationRoutes(app: Hono<Env>, options: AutomationRout
 		return id === null ? notFound(c) : saveAutomation(c, id);
 	});
 
-	app.post('/api/servers/:guildId/automations/:automationId/enabled', requireAdmin, switchLimit, async (c) => {
+	app.post('/api/servers/:guildId/automations/:automationId/enabled', requireAdmin, settingsLimit, async (c) => {
 		const id = automationIdOf(c);
 		if (id === null) return notFound(c);
 		const body = await jsonBody(c);
@@ -213,21 +180,21 @@ export function registerAutomationRoutes(app: Hono<Env>, options: AutomationRout
 		if (enabled) {
 			const automation = getAutomation(found.guild.id, id);
 			if (!automation) return notFound(c);
-			const problem = problemWithServer(automation.spec, found.guild, found.admin);
+			const problem = problemWithServer(automation.spec, found.guild, found.member);
 			if (problem?.error === 'role-not-yours') return c.json(problem, 400);
 		}
 		// Turning one on clears its pause: the admin says the refusal is fixed.
 		if (!setAutomationEnabled(found.guild.id, id, enabled, now())) return notFound(c);
-		return c.json(automationsPageOf(found.guild, found.admin));
+		return c.json(automationsPageOf(found.guild, found.member));
 	});
 
-	app.post('/api/servers/:guildId/automations/:automationId/delete', requireAdmin, switchLimit, async (c) => {
+	app.post('/api/servers/:guildId/automations/:automationId/delete', requireAdmin, settingsLimit, async (c) => {
 		const id = automationIdOf(c);
 		if (id === null) return notFound(c);
 		const found = await adminAfresh(c);
 		if (!found) return notFound(c);
 		// As a collection's delete: already gone (another tab's) isn't an error.
 		const deleted = deleteAutomation(found.guild.id, id);
-		return c.json({ deleted, ...automationsPageOf(found.guild, found.admin) });
+		return c.json({ deleted, ...automationsPageOf(found.guild, found.member) });
 	});
 }
