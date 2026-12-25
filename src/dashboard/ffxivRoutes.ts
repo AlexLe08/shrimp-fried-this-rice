@@ -28,9 +28,7 @@ import { SESSION_COOKIE, sessionFromToken } from './sessions.ts';
 
 // The FFXIV page's routes (decision 0030): one section each, with its own
 // right. Trial member follow-ups are the moderators', as /recruit is.
-// Lodestone news is the admins' to change, as it posts in channels and pings
-// roles for the whole server; its moderators see it read-only while the
-// admins' toggle is on, and get a 404 for it otherwise.
+// Lodestone news, the admins', has its own file (lodestoneRoutes.ts).
 
 /** What the routes use of createApp's: its guards, member lookups, 404 and a body limit. */
 export interface FfxivRouteOptions {

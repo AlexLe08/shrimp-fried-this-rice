@@ -12,7 +12,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `dashboard/lodestoneRoutes.ts` with `lodestoneWrite`; `setNewsLocale`
   removed (its tests call `setNewsGeneral`); seven unused exports
   private; README's Project Structure, the roadmap's Done entry and the
-  plan's task. Next: the reviewer, then the PR.
+  plan's task; reviewed (pass), its comment nit taken. Next: the PR.
 - Done: #270 (task 2.3) is merged.
 - Next: the plan's 2.5 (one `RouteDeps` and one fresh-check helper).
 - Open questions: whether to make `pr-title` a required check; whether
