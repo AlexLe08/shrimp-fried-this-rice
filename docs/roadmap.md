@@ -2579,6 +2579,13 @@ Later item), not a follow-up.
   `jsonLimit(bytes)` replaces nine copies of the 413 body limit, and
   `idParam` two id readers; `/recruit`'s keeps its own rule. No
   behaviour change.
+- **`dashboard/app.ts` split by area, the settings first** (2026-12-25,
+  task 2.6a of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md)).
+  The server settings page's routes (roles, command access, the notices
+  channel) moved word for word into `dashboard/settingsRoutes.ts`, as
+  the Automations' did; `app.ts` builds one `routeDeps` for the
+  settings', Automations' and FFXIV routes. No behaviour change.
 
 ## Next up
 
