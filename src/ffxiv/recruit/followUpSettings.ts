@@ -4,8 +4,7 @@ import {
 	botCanPostIn,
 	canPing,
 	canPost,
-	choiceOf,
-	choosableChannels,
+	channelChoices,
 	pingableRoles,
 	pingRoleRefusal,
 	type ChannelChoice,
@@ -106,7 +105,7 @@ export function followUpsPage(guild: FollowUpsGuild, moderator: object, settings
 		followUpDays: settings?.follow_up_days ?? DEFAULT_FOLLOW_UP_DAYS,
 		/** A refused post paused them; saving with a channel resumes them. */
 		paused: settings?.enabled === 0,
-		channels: choosableChannels(guild, moderator, isFollowUpChannelType).map((channel) => choiceOf(guild, channel)),
+		channels: channelChoices(guild, moderator, isFollowUpChannelType),
 		roles: pingableRoles(guild),
 		minDays: MIN_FOLLOW_UP_DAYS,
 		maxDays: MAX_FOLLOW_UP_DAYS,

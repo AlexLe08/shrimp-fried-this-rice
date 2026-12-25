@@ -10,10 +10,11 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   the refactor the owner asked for)
 - Branch: `claude/refactor-ping-roles-shared`. Done: `canPing`,
   `pingRoleRefusal`, `pingableRoles`, `PingRole(sGuild)`,
-  `choosableChannels` and `choiceOf` in `core/postChannels.ts`; the
+  `choosableChannels`, `channelChoices` by type in `core/postChannels.ts`; the
   follow-ups' and Lodestone's settings use them; `isFollowUpDays` in
   `recruit/storage.ts`; tests; README's Project Structure, the roadmap's
-  Done entry and the plan's task. Next: the reviewer, then the PR.
+  Done entry and the plan's task; reviewed (pass), its two nits taken.
+  Next: the PR.
 - Done: #268 (task 2.1) is merged.
 - Next: the plan's 2.3 (one capped fetch for outside sources).
 - Open questions: whether to make `pr-title` a required check; whether

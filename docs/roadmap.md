@@ -2543,7 +2543,8 @@ Later item), not a follow-up.
   take it, `pingRoleRefusal` (the role check each copied) and
   `pingableRoles` from `core/postChannels.ts`, with `choosableChannels`
   (the channels a member may pick, of the types a feature takes), which
-  the notices channel's, follow-ups' and Lodestone's lists are built on.
+  the notices channel's, follow-ups' and Lodestone's lists are built on,
+  and `channelChoices` takes the types too.
   `isFollowUpDays` (`recruit/storage.ts`, beside its limits) replaces the
   follow-ups' and `trialMembers.ts`'s copies. No behaviour change: the
   existing tests pass unchanged.

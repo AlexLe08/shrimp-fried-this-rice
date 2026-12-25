@@ -77,14 +77,17 @@ export function choosableChannels(
 		.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** A channel as a choice, with whether the bot can post there now. */
-export function choiceOf(guild: PostChannelsGuild, channel: PostChannelCandidate): ChannelChoice {
-	return { id: channel.id, name: channel.name, botCanPost: botCanPostIn(guild, channel) };
-}
-
-/** The text and announcement channels the admin can view and send in, by name. */
-export function channelChoices(guild: PostChannelsGuild, admin: object): ChannelChoice[] {
-	return choosableChannels(guild, admin).map((channel) => choiceOf(guild, channel));
+/** `choosableChannels` as choices, with whether the bot can post in each now. */
+export function channelChoices(
+	guild: PostChannelsGuild,
+	chooser: object,
+	isType: (type: ChannelType) => boolean = isPostChannelType,
+): ChannelChoice[] {
+	return choosableChannels(guild, chooser, isType).map((channel) => ({
+		id: channel.id,
+		name: channel.name,
+		botCanPost: botCanPostIn(guild, channel),
+	}));
 }
 
 /** The admin may choose this channel: one of `channelChoices`. */

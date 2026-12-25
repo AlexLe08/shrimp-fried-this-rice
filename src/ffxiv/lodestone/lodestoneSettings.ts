@@ -35,8 +35,9 @@ import {
 // The FFXIV page's Lodestone section (decision 0030; docs/plans/ffxiv-page.md):
 // the admins set it up, and the moderators see it read-only while the admins'
 // toggle allows. A category's channel is one the admin can send in, as for the
-// notices channel; its role one they could ping there, by /recruit's rule
-// (never @everyone, checked only when the role or channel changes).
+// notices channel; its role one they could ping there (`core/postChannels.ts`'s
+// `pingRoleRefusal`: never @everyone, checked only when the role or channel
+// changes).
 
 /** What this uses of a server; discord.js's Guild fits it. */
 export interface LodestoneGuild extends PingRolesGuild {

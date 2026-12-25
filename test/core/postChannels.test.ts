@@ -62,6 +62,12 @@ describe('choosableChannels', () => {
 	});
 });
 
+it('channelChoices keeps to the types asked for', () => {
+	expect(channelChoices(guild([general, news]), admin, (type) => type === ChannelType.GuildText)).toEqual([
+		{ id: '1', name: 'general', botCanPost: true },
+	]);
+});
+
 describe('adminMayChoose', () => {
 	it('takes only one of the choices', () => {
 		const server = guild([general, news, readOnly, unseen, voice]);
