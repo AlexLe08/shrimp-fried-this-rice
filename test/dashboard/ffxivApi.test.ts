@@ -15,7 +15,6 @@ import {
 	pauseNewsSubscription,
 	recordNewsEvent,
 	setNewsGeneral,
-	setNewsLocale,
 	setNewsSubscription,
 } from '../../src/ffxiv/lodestone/storage.ts';
 import {
@@ -1189,7 +1188,7 @@ describe('Lodestone news, /api/servers/:guildId/ffxiv/lodestone (decision 0030)'
 			[
 				"a region the poller hasn't read since the bot started",
 				() => {
-					setNewsLocale('g1', 'jp', NOW);
+					setNewsGeneral('g1', { locale: 'jp', moderatorsSee: false }, NOW);
 					setNewsSubscription('g1', 'topics', { channelId: NEWS, mentionRoleId: null }, NOW);
 				},
 				409,

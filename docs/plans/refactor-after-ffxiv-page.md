@@ -246,7 +246,7 @@ Moved code counts twice, once removed and once added.
   source under decision 0036.
 - About 50 lines.
 
-### 2.4 `dashboard/ffxivRoutes.ts`: Lodestone's routes in their own file
+### ~~2.4 `dashboard/ffxivRoutes.ts`: Lodestone's routes in their own file~~ (done, #271)
 
 - Branch `claude/refactor-lodestone-routes`.
 - The four Lodestone admin `POST`s and `/test` repeat one shape: read

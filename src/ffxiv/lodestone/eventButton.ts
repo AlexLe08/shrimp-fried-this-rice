@@ -45,7 +45,7 @@ const FIELD = { name: 'name', start: 'start', end: 'end', zone: 'zone' } as cons
 // Each region's posts give their times in this zone (NA's in Pacific time,
 // EU's in UK time, and so on), so the form starts with it and a moderator
 // can copy the times as written.
-export const POST_TIME_ZONES: Record<Locale, string> = {
+const POST_TIME_ZONES: Record<Locale, string> = {
 	na: 'America/Los_Angeles',
 	eu: 'Europe/London',
 	fr: 'Europe/Paris',
@@ -58,7 +58,7 @@ export const POST_TIME_ZONES: Record<Locale, string> = {
 export const DEFAULT_LENGTH_MS = 60 * 60_000;
 // Far enough for a season announced months ahead, near enough to catch a
 // year typed wrong.
-export const MAX_AHEAD_MS = 366 * 24 * 60 * 60_000;
+const MAX_AHEAD_MS = 366 * 24 * 60 * 60_000;
 
 /**
  * Who may use the button: those Discord lets make events. Administrators

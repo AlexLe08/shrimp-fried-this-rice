@@ -19,7 +19,7 @@ import {
 	recordNewsEvent,
 	setAnnouncementEvents,
 	setNewsEvents,
-	setNewsLocale,
+	setNewsGeneral,
 	setNewsSubscription,
 } from '../../../src/ffxiv/lodestone/storage.ts';
 import { createMockChannel, createMockClient, discordError } from '../../mocks.ts';
@@ -139,7 +139,7 @@ describe('Lodestone news check', () => {
 	it('reads each locale in use once a read, at its own times rather than every minute', async () => {
 		subscribe('g1');
 		subscribe('g2');
-		setNewsLocale('g3', 'jp', Date.now());
+		setNewsGeneral('g3', { locale: 'jp', moderatorsSee: false }, Date.now());
 		subscribe('g3');
 		answers.jp = news();
 
@@ -155,7 +155,7 @@ describe('Lodestone news check', () => {
 	it('logs a locale it can’t read, still reads the others, and tries again at the next time', async () => {
 		const channel = createMockChannel();
 		subscribe('g1');
-		setNewsLocale('g2', 'eu', Date.now());
+		setNewsGeneral('g2', { locale: 'eu', moderatorsSee: false }, Date.now());
 		setNewsSubscription('g2', 'topics', { channelId: 'g2-channel', mentionRoleId: null }, Date.now());
 		const client = newsClient({ channels: { 'g1-channel': channel } });
 
@@ -291,7 +291,7 @@ describe('Lodestone news check', () => {
 		const channel = createMockChannel();
 		channel.send.mockImplementationOnce(async () => {
 			removeNewsSubscription('g1', 'topics');
-			setNewsLocale('g2', 'eu', Date.now());
+			setNewsGeneral('g2', { locale: 'eu', moderatorsSee: false }, Date.now());
 			return { id: 'm1', channelId: 'g1-channel' };
 		});
 		const other = createMockChannel();
@@ -310,7 +310,7 @@ describe('Lodestone news check', () => {
 
 	it("keeps each locale's last read for the test post, and nothing for a locale it couldn't read", async () => {
 		subscribe('g1');
-		setNewsLocale('g2', 'eu', START);
+		setNewsGeneral('g2', { locale: 'eu', moderatorsSee: false }, START);
 		subscribe('g2');
 		expect(lastRead('na')).toBeUndefined();
 

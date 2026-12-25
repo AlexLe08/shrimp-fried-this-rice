@@ -43,7 +43,7 @@ const MORE_RESERVE = MORE(1000).length + 1;
  * One post for a server's due follow-ups, and which of them it holds: as
  * many as fit in one message, in order. The rest stay due for the next poll.
  */
-export function followUpMessage(recruits: DueRecruit[]): { message: MessageCreateOptions; posted: DueRecruit[] } {
+function followUpMessage(recruits: DueRecruit[]): { message: MessageCreateOptions; posted: DueRecruit[] } {
 	const role = recruits[0]?.ping_role_id ?? null;
 	const ping = role ? `<@&${role}> ` : '';
 	const room = DISCORD_MESSAGE_LIMIT - ping.length - CLOSING.length - 1 - MORE_RESERVE;

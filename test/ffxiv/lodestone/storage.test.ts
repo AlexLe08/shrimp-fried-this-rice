@@ -31,7 +31,6 @@ import {
 	setAnnouncementEvents,
 	setNewsEvents,
 	setNewsGeneral,
-	setNewsLocale,
 	setNewsSubscription,
 	stillOwed,
 } from '../../../src/ffxiv/lodestone/storage.ts';
@@ -70,7 +69,7 @@ describe('settings and subscriptions', () => {
 		expect(getNewsSettings('g1')).toEqual({ ...DEFAULTS, locale: 'na', moderators_see: 0 });
 		subscribe('g1');
 		expect(getNewsSettings('g1')).toEqual({ ...DEFAULTS, locale: 'na', moderators_see: 0 });
-		setNewsLocale('g1', 'jp', T);
+		setNewsGeneral('g1', { locale: 'jp', moderatorsSee: false }, T);
 		subscribe('g1', 'maintenance');
 		expect(getNewsSettings('g1').locale).toBe('jp');
 	});
@@ -111,13 +110,13 @@ describe('settings and subscriptions', () => {
 	it('lists each locale a running subscription follows once', () => {
 		subscribe('g1');
 		subscribe('g2');
-		setNewsLocale('g3', 'jp', T);
+		setNewsGeneral('g3', { locale: 'jp', moderatorsSee: false }, T);
 		subscribe('g3');
-		setNewsLocale('g4', 'eu', T);
+		setNewsGeneral('g4', { locale: 'eu', moderatorsSee: false }, T);
 		subscribe('g4');
 		pauseNewsSubscription('g4', 'topics', 'c1', 'missing-permissions');
 		// A locale chosen without a subscription isn't read.
-		setNewsLocale('g5', 'fr', T);
+		setNewsGeneral('g5', { locale: 'fr', moderatorsSee: false }, T);
 		expect(localesInUse()).toEqual(['jp', 'na']);
 	});
 
@@ -136,8 +135,8 @@ describe('settings and subscriptions', () => {
 		const otherServer = changeCount(lodestoneTopic('g2'));
 		const steps: [string, () => void, number][] = [
 			['subscribing', () => subscribe('g1'), 1],
-			['the same locale', () => setNewsLocale('g1', 'na', T), 0],
-			['another locale', () => setNewsLocale('g1', 'eu', T), 1],
+			['the same locale', () => setNewsGeneral('g1', { locale: 'na', moderatorsSee: false }, T), 0],
+			['another locale', () => setNewsGeneral('g1', { locale: 'eu', moderatorsSee: false }, T), 1],
 			['the toggle on', () => setNewsGeneral('g1', { locale: 'eu', moderatorsSee: true }, T), 1],
 			['both as they are', () => setNewsGeneral('g1', { locale: 'eu', moderatorsSee: true }, T), 0],
 			['both changed', () => setNewsGeneral('g1', { locale: 'na', moderatorsSee: false }, T), 1],
@@ -201,7 +200,7 @@ describe('what the poller has seen', () => {
 		recordLatestNews('na', news({ topics: [item('a')] }), T);
 		subscribe('g1', 'topics', T - MINUTE);
 		subscribe('g2', 'topics', T + MINUTE);
-		setNewsLocale('g3', 'jp', T);
+		setNewsGeneral('g3', { locale: 'jp', moderatorsSee: false }, T);
 		subscribe('g3', 'topics', T - MINUTE);
 
 		const later = T + 10 * MINUTE;
@@ -279,9 +278,9 @@ describe('what the poller has seen', () => {
 
 	it('restarts a server’s subscriptions when its locale changes, and only then', () => {
 		subscribe('g1', 'topics', T);
-		setNewsLocale('g1', 'na', T + MINUTE);
+		setNewsGeneral('g1', { locale: 'na', moderatorsSee: false }, T + MINUTE);
 		expect(getNewsSubscriptions('g1')[0]!.since).toBe(T);
-		setNewsLocale('g1', 'eu', T + 2 * MINUTE);
+		setNewsGeneral('g1', { locale: 'eu', moderatorsSee: false }, T + 2 * MINUTE);
 		expect(getNewsSubscriptions('g1')[0]!.since).toBe(T + 2 * MINUTE);
 		expect(getNewsSettings('g1').locale).toBe('eu');
 	});

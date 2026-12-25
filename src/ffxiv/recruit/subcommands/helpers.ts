@@ -74,7 +74,7 @@ export async function replyNotOpen(interaction: GuildCommandInteraction, name: s
 
 // Where follow-ups are set up and resumed, the only place since /recruit
 // config was removed (decision 0030).
-export function ffxivPage(guildId: string): string {
+function ffxivPage(guildId: string): string {
 	return `the dashboard's ${dashboardLink('FFXIV page', `/app/servers/${guildId}/ffxiv`)}`;
 }
 
