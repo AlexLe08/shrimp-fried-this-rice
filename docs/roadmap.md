@@ -2566,6 +2566,19 @@ Later item), not a follow-up.
   gone: they call `setNewsGeneral` with the toggle off, as it was at
   each call, and expect what they did. Seven exports nothing imported
   are private. No behaviour change.
+- **One `RouteDeps` and one fresh check for the dashboard's route files**
+  (2026-12-25, task 2.5 of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md)).
+  The Automations and FFXIV routes' options share one `RouteDeps`
+  (`dashboard/routeGuards.ts`), `switchLimit` now `settingsLimit` as
+  everywhere else. `afresh(deps, c, right, { member })` is decision
+  0012's check where it answers a 404: both `adminAfresh`es, the notices
+  channel's, the follow-ups' and the trial members'. Collections'
+  `refusedAfresh` (403 `timed-out`), pairing's `memberIn` and the
+  checks that need no server keep theirs, their answers being different.
+  `jsonLimit(bytes)` replaces nine copies of the 413 body limit, and
+  `idParam` two id readers; `/recruit`'s keeps its own rule. No
+  behaviour change.
 
 ## Next up
 

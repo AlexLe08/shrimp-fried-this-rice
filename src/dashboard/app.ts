@@ -2,7 +2,6 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
 import { secureHeaders } from 'hono/secure-headers';
 import { DiscordRateLimitedError, authorizeUrl, discordUserFromCode, type AuthConfig, type Fetch } from './auth.ts';
@@ -76,7 +75,8 @@ import { dashboardEntriesNotice, memberRemovedNotice } from '../collections/mess
 import { MAX_IMPORT_BYTES, importCatalog } from '../collections/catalog.ts';
 import { exportCsv, exportFileName, readExport } from '../collections/exportCsv.ts';
 import { highestFirst, isNoLongerMember } from '../core/discord.ts';
-import { fieldsOf, jsonBody, notJson } from './requestBody.ts';
+import { fieldsOf, idParam, jsonBody, jsonLimit, notJson } from './requestBody.ts';
+import { afresh } from './routeGuards.ts';
 import { commandAccessIn, type AccessRole, type CommandOverridesReader } from '../settings/commandAccess.ts';
 import { reminderState } from '../reminders/reminderState.ts';
 import type { Announcer } from '../minecraft/announcement.ts';
@@ -351,27 +351,27 @@ interface RoleChoice {
 const bridgeRef = (bridge: MinecraftBridge) => ({ id: bridge.id, serverName: bridge.server_name });
 
 // A CSV import (B8g), as the command takes: its file's bytes.
-const importLimit = bodyLimit({ maxSize: MAX_IMPORT_BYTES, onError: (c) => c.json({ error: 'too-large' }, 413) });
+const importLimit = jsonLimit(MAX_IMPORT_BYTES);
 // The rows left out an import's answer names; how many there were is `invalid`.
 const SHOWN_INVALID_LINES = 100;
 // A batch of ticks names at most a collection's 500 items, each a few digits.
-const entriesLimit = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+const entriesLimit = jsonLimit(16 * 1024);
 // Who sees usernames: a flag and at most 10 role ids of 20 digits. The
 // notices channel: one id.
-const settingsLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+const settingsLimit = jsonLimit(1024);
 // My Minecraft accounts' writes: a bridge's id, a name of 16 letters and a picture's.
-const accountsLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+const accountsLimit = jsonLimit(1024);
 // Pairing: a token, two channel ids and a name of at most 80 characters.
 // Regenerating a config takes the token alone, and removing a bridge nothing.
-const pairingLimit = bodyLimit({ maxSize: 2048, onError: (c) => c.json({ error: 'too-large' }, 413) });
+const pairingLimit = jsonLimit(2048);
 // The server's settings: a flag and at most 10 role ids a tier, of 20 digits.
-const roleSettingsLimit = bodyLimit({ maxSize: 2048, onError: (c) => c.json({ error: 'too-large' }, 413) });
+const roleSettingsLimit = jsonLimit(2048);
 
 // A bridge's settings: four short fields, the post switches and the down
 // mark (an emoji is at most a few dozen bytes); far under 4 KiB.
-const bridgeLimit = bodyLimit({ maxSize: 4 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+const bridgeLimit = jsonLimit(4 * 1024);
 // A player's picture, or a link to remove: a name of 16 letters and a picture's.
-const playersLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+const playersLimit = jsonLimit(1024);
 
 // /app's data (decision 0019): its guards answer in JSON, which fetch can act on.
 const isApi = (c: Context) => c.req.path.startsWith('/api/');
@@ -642,11 +642,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		return c.json({ collections: collectionList(server.id), canAdmin: server.admin });
 	});
 
-	// Bounded so a long run of digits can't become an imprecise number.
-	const collectionIdOf = (c: Context) => {
-		const id = c.req.param('collectionId') ?? '';
-		return /^\d{1,15}$/.test(id) ? Number(id) : null;
-	};
+	const collectionIdOf = (c: Context) => idParam(c, 'collectionId');
 
 	// The member afresh before a write (decision 0012): leaving, a timeout or a
 	// role taken away within the 30 s answer counts. A member in timeout is
@@ -1296,10 +1292,9 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		if (!sent) return c.json({ error: 'invalid' }, 400);
 		// Two calls to Discord: the rights afresh (decision 0012), then the
 		// member for their permissions in the channel, which the rights don't keep.
-		const fresh = await freshRights(c);
-		const guild = guildIn(server.id);
-		const admin = fresh?.admin && guild ? await freshMember(guild, c.get('session').user_id) : null;
-		if (!guild || !admin) return notFound(c);
+		const found = await afresh({ guildIn, freshRights, freshMember }, c, 'admin', { member: true });
+		if (!found) return notFound(c);
+		const { guild, member: admin } = found;
 		// A channel the bot can't post in is accepted, and the page says so: the
 		// admin may grant the bot its permissions after choosing.
 		if (sent.channelId !== null && !adminMayChoose(guild, admin, sent.channelId)) {
@@ -1318,7 +1313,7 @@ export function createApp(options: AppOptions = { auth: null }): Hono<Env> {
 		freshMember,
 		asksDiscord,
 		notFound,
-		switchLimit: settingsLimit,
+		settingsLimit,
 		...(options.seedAutomations && { seedAutomations: options.seedAutomations }),
 	});
 

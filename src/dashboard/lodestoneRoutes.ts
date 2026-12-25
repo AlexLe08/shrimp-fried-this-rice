@@ -29,6 +29,7 @@ import type { Env } from './app.ts';
 import type { FfxivRouteOptions } from './ffxivRoutes.ts';
 import { createRateLimiter, MINUTE_MS, setRetryAfter } from './rateLimit.ts';
 import { fieldsOf, jsonBody, notJson } from './requestBody.ts';
+import { afresh } from './routeGuards.ts';
 import { SESSION_COOKIE, sessionFromToken } from './sessions.ts';
 
 // The FFXIV page's Lodestone section (decision 0030): the admins' to change,
@@ -41,18 +42,8 @@ import { SESSION_COOKIE, sessionFromToken } from './sessions.ts';
 const TEST_POSTS_PER_MINUTE = 1;
 
 export function registerLodestoneRoutes(app: Hono<Env>, options: FfxivRouteOptions): void {
-	const {
-		now,
-		streams,
-		guildIn,
-		requireAdmin,
-		requireModerator,
-		freshRights,
-		freshMember,
-		asksDiscord,
-		notFound,
-		settingsLimit,
-	} = options;
+	const { now, streams, guildIn, requireAdmin, requireModerator, freshMember, asksDiscord, notFound, settingsLimit } =
+		options;
 	const testPosts = createRateLimiter(TEST_POSTS_PER_MINUTE, MINUTE_MS, now);
 
 	const pageOf = (guild: DashboardGuild, viewer: DashboardMember, canEdit: boolean) =>
@@ -66,12 +57,7 @@ export function registerLodestoneRoutes(app: Hono<Env>, options: FfxivRouteOptio
 		);
 	// A change checks with Discord (decision 0012), then fetches the admin for
 	// their permissions in the channel, which the rights don't keep.
-	const adminAfresh = async (c: Context<Env>) => {
-		const fresh = await freshRights(c);
-		const guild = guildIn(c.get('server').id);
-		const admin = fresh?.admin && guild ? await freshMember(guild, c.get('session').user_id) : null;
-		return guild && admin ? { guild, admin } : null;
-	};
+	const adminAfresh = (c: Context<Env>) => afresh(options, c, 'admin', { member: true });
 
 	app.get('/api/servers/:guildId/ffxiv/lodestone', requireModerator, asksDiscord, async (c) => {
 		const server = c.get('server');
@@ -144,7 +130,7 @@ export function registerLodestoneRoutes(app: Hono<Env>, options: FfxivRouteOptio
 		read: (body: Record<string, unknown>) => T | null,
 		apply: (
 			c: Context<Env>,
-			found: { guild: DashboardGuild; admin: DashboardMember },
+			found: { guild: DashboardGuild; member: DashboardMember },
 			input: T,
 		) => Response | undefined | Promise<Response>,
 	) => {
@@ -155,13 +141,13 @@ export function registerLodestoneRoutes(app: Hono<Env>, options: FfxivRouteOptio
 			if (!input) return c.json({ error: 'invalid' }, 400);
 			const found = await adminAfresh(c);
 			if (!found) return notFound(c);
-			return (await apply(c, found, input)) ?? c.json(pageOf(found.guild, found.admin, true));
+			return (await apply(c, found, input)) ?? c.json(pageOf(found.guild, found.member, true));
 		});
 	};
 
 	// One category on (its channel and role) or off. Saving a paused one
 	// resumes it, receiving posts from now.
-	lodestoneWrite('categories', readCategoryChange, (c, { guild, admin }, change) => {
+	lodestoneWrite('categories', readCategoryChange, (c, { guild, member: admin }, change) => {
 		const { category, channelId, mentionRoleId } = change;
 		if (channelId === null) {
 			removeNewsSubscription(guild.id, category);
@@ -201,7 +187,7 @@ export function registerLodestoneRoutes(app: Hono<Env>, options: FfxivRouteOptio
 	// 0031's bound); pinging no one; not recorded as delivered, so the poller
 	// still sends it if it's new. A paused category may be tested too: that's
 	// how an admin checks a fix before saving it again.
-	lodestoneWrite('test', readTestCategory, async (c, { guild, admin }, category) => {
+	lodestoneWrite('test', readTestCategory, async (c, { guild, member: admin }, category) => {
 		const subscription = getNewsSubscriptions(guild.id).find((s) => s.category === category);
 		if (!subscription) return c.json({ error: 'not-subscribed' }, 400);
 		const channel = guild.channels.cache.get(subscription.channel_id);

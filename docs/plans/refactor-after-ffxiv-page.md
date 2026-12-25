@@ -263,7 +263,7 @@ Moved code counts twice, once removed and once added.
     `DEFAULT_LOCALE`, `ffxivPage`).
 - About 250 lines, mostly moved.
 
-### 2.5 One `RouteDeps` and one fresh-check helper for the dashboard's route files
+### ~~2.5 One `RouteDeps` and one fresh-check helper for the dashboard's route files~~ (done, #PR)
 
 - Branch `claude/refactor-route-deps`.
 - `automationsRoutes.ts` and `ffxivRoutes.ts` take options that share 8

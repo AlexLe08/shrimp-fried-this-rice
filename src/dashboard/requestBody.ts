@@ -1,4 +1,5 @@
-import type { Context } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 
 // Reading /api's JSON request bodies, for every area's routes and readers.
 
@@ -25,4 +26,15 @@ export function notJson(c: Context) {
  */
 export function fieldsOf(body: unknown): Record<string, unknown> {
 	return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+}
+
+/** A route's body limit, answered as /app reads it: 413 `too-large`. */
+export function jsonLimit(maxBytes: number): MiddlewareHandler {
+	return bodyLimit({ maxSize: maxBytes, onError: (c) => c.json({ error: 'too-large' }, 413) });
+}
+
+/** A numeric id from the path, bounded so a long run of digits can't become an imprecise number. */
+export function idParam(c: Context, name: string): number | null {
+	const id = c.req.param(name) ?? '';
+	return /^\d{1,15}$/.test(id) ? Number(id) : null;
 }
