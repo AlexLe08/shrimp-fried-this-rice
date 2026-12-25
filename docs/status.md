@@ -14,8 +14,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `eventLink` exported from `newsEmbed.ts`; `discordRefusalCode` in
   `core/discord.ts`, used by the 11 checks; tests; README's Project
   Structure, the roadmap's Done entry and the plan's task; reviewed
-  (pass), its test for `auto` mode's unrecorded event added. Next: the
-  PR.
+  (pass), its test for `auto` mode's unrecorded event added; PR #268 open.
+  Next: the owner merges.
 - Done: #267 (task 1.6) is merged; part 1 of the plan is complete.
 - Next: the plan's 2.2 (ping roles and channel choices shared).
 - Open questions: whether to make `pr-title` a required check; whether
