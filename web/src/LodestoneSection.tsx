@@ -445,10 +445,9 @@ export function LodestoneSection({
 					setDrafts((all) => ({ ...all, [category]: { ...draft, ...next } }));
 					setSaid(null);
 				};
-				const headingId = `lodestone-${category}`;
 				return (
-					<fieldset key={category} aria-labelledby={headingId}>
-						<legend id={headingId}>{LABELS[category]}</legend>
+					<fieldset key={category}>
+						<legend>{LABELS[category]}</legend>
 						<StatusLines lines={statusLines(subscription, section.canEdit, saved.channelId !== KEEP)} />
 						{section.canEdit && (
 							<form onSubmit={(event) => void saveOne(event, category)}>
@@ -510,8 +509,8 @@ export function LodestoneSection({
 				</Hint>
 			)}
 
-			<fieldset aria-labelledby="lodestone-events">
-				<legend id="lodestone-events">Maintenance events</legend>
+			<fieldset>
+				<legend>Maintenance events</legend>
 				<p>
 					A Discord event in the server for each maintenance of the kinds chosen, from its post's times, so members see
 					when it is. A later post about the same maintenance moves its event; one deleted in Discord isn't made again.
@@ -610,8 +609,8 @@ export function LodestoneSection({
 				)}
 			</fieldset>
 
-			<fieldset aria-labelledby="lodestone-announcements">
-				<legend id="lodestone-announcements">Events from announcements</legend>
+			<fieldset>
+				<legend>Events from announcements</legend>
 				<p>
 					A topic or notice that gives a date (a season, a seasonal event, a live letter) can become a Discord event.
 					With the Create event button, a member who may create events in the server presses it, types the times from

@@ -559,6 +559,7 @@ test/
   ffxiv/
     commands/
       recruit.test.ts               # every /recruit subcommand and the name autocomplete
+      recruitClosedMeanwhile.test.ts # the subcommands still answer when the entry closed before the write (mocks the shared rules, so its own file)
     recruit/
       storage.test.ts               # entries, open-name uniqueness, settings, pausing, the due query, and the live updates' topic
       followUps.test.ts             # the follow-up check run by the scheduler, using fake timers

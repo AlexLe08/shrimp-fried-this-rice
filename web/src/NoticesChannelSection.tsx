@@ -142,7 +142,7 @@ export function NoticesChannelSection({ guildId, fetchFn }: { guildId: string; f
 					<Field hint="Only text and announcement channels you can send messages in are listed.">
 						<label>
 							Channel{' '}
-							<select value={selected} onChange={(event) => setSelected(event.target.value)}>
+							<select value={selected} disabled={saving} onChange={(event) => setSelected(event.target.value)}>
 								<option value={NONE}>None</option>
 								{selectedOf(loaded.setting) === AS_IS && (
 									<option value={AS_IS} disabled>

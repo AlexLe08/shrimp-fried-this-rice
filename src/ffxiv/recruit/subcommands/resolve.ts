@@ -1,6 +1,7 @@
-import { resolveRecruit, type RecruitOutcome } from '../storage.ts';
+import { type RecruitOutcome } from '../storage.ts';
+import { resolveTrialMember } from '../trialMembers.ts';
 import { replyEphemeral } from '../../../core/discord.ts';
-import { findRecruit, nameOption, shownName, type RecruitSubcommand } from './helpers.ts';
+import { findRecruit, nameOption, replyNotOpen, shownName, type RecruitSubcommand } from './helpers.ts';
 
 const OUTCOMES: { name: string; value: RecruitOutcome }[] = [
 	{ name: 'Promoted to full member', value: 'promoted' },
@@ -25,7 +26,11 @@ export default {
 		const recruit = await findRecruit(interaction);
 		if (!recruit) return;
 
-		resolveRecruit(recruit.id, outcome, interaction.user.id, Date.now());
+		const resolved = resolveTrialMember(interaction.guildId, recruit.id, outcome, interaction.user.id, Date.now());
+		if (!resolved.ok) {
+			await replyNotOpen(interaction, recruit.name);
+			return;
+		}
 		await replyEphemeral(
 			interaction,
 			`${shownName(recruit.name)} ${outcome === 'promoted' ? 'was promoted' : 'left'}; they're off the list.`,

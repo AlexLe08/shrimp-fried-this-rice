@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PairingPage } from '../src/PairingPage.tsx';
 
@@ -83,7 +83,8 @@ describe('the pairing page', () => {
 
 		const said = await screen.findByText('Survival is paired.');
 		expect(sentBodies(fetchFn)).toEqual([{ token: 'token-1', serverName: 'Survival', chat: 'c1', alerts: 'c2' }]);
-		expect(document.activeElement).toBe(said);
+		// The page focuses it in an effect after it mounts, which a find can beat.
+		await waitFor(() => expect(document.activeElement).toBe(said));
 		expect(screen.getByText(/shown only this once/)).toBeTruthy();
 		const box = screen.getByLabelText('mcbridge.json') as HTMLTextAreaElement;
 		expect(box.readOnly).toBe(true);

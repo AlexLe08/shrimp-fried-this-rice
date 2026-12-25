@@ -84,6 +84,39 @@ describe('interactionCreate event', () => {
 		consoleSpy.mockRestore();
 	});
 
+	it('logs a failed command with its subcommand and server, or as in a DM', async () => {
+		const error = new Error('boom');
+		const commands = new Collection<string, unknown>();
+		commands.set('recruit', { data: { name: 'recruit' }, execute: vi.fn().mockRejectedValue(error) });
+		commands.set('ping', { data: { name: 'ping' }, execute: vi.fn().mockRejectedValue(error) });
+		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+		await interactionCreateEvent.execute(
+			createMockInteraction({
+				isChatInputCommand: true,
+				commandName: 'recruit',
+				guild: { id: 'g1' },
+				options: { subcommand: 'edit' },
+				user: { id: 'u1', username: 'tester' },
+				client: { commands, cooldowns: new Collection() },
+			}) as never,
+		);
+		await interactionCreateEvent.execute(
+			createMockInteraction({
+				isChatInputCommand: true,
+				commandName: 'ping',
+				user: { id: 'u1', username: 'tester' },
+				client: { commands, cooldowns: new Collection() },
+			}) as never,
+		);
+
+		expect(consoleSpy.mock.calls).toEqual([
+			['/recruit edit failed in server g1:', error],
+			['/ping failed in a DM:', error],
+		]);
+		consoleSpy.mockRestore();
+	});
+
 	it('uses followUp instead of reply when the interaction was already deferred', async () => {
 		const execute = vi.fn().mockRejectedValue(new Error('boom'));
 		const commands = new Collection<string, unknown>();

@@ -42,6 +42,24 @@ describe('the notices channel section (decisions 0024 and 0025)', () => {
 		cleanup();
 	});
 
+	it("keeps the channel off while it saves, so its answer can't overwrite a choice made meanwhile", async () => {
+		let answer: (response: Response) => void = () => {};
+		const fetchFn = vi.fn((_url: string, init?: RequestInit) =>
+			init?.method === 'POST'
+				? new Promise<Response>((resolve) => (answer = resolve))
+				: Promise.resolve(new Response(JSON.stringify(setting({ state: 'unset' })))),
+		);
+		render(<NoticesChannelSection guildId={GUILD} fetchFn={fetchFn as unknown as typeof fetch} />);
+		const select = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Channel' });
+		fireEvent.change(select, { target: { value: '11' } });
+
+		fireEvent.click(saveButton());
+
+		expect(select.disabled).toBe(true);
+		answer(new Response(JSON.stringify(setting({ state: 'set', id: '11', name: 'general', botCanPost: true }))));
+		await waitFor(() => expect(select.disabled).toBe(false));
+	});
+
 	it("offers None and the admin's channels, marking those the bot can't post in, with nothing to save until a change", async () => {
 		const select = await renderSection(bot([ok(setting({ state: 'unset' }))]));
 
