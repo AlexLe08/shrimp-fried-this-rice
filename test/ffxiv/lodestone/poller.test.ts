@@ -451,6 +451,29 @@ describe('automatic events from announcements (auto)', () => {
 		expect(g3.edit).not.toHaveBeenCalled();
 	});
 
+	it("keeps the post's Create event button when its event was made but couldn't be recorded", async () => {
+		const g1 = server('g1');
+		subscribe('g1');
+		setAnnouncementEvents('g1', 'auto');
+		const prepare = db.prepare.bind(db);
+		vi.spyOn(db, 'prepare').mockImplementation((sql: string) => {
+			if (sql.includes('INTO news_events')) throw new Error('disk I/O error');
+			return prepare(sql);
+		});
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+		await postLive(
+			newsClient({ channels: { 'g1-channel': g1.channel } }, { g1: g1.guild }),
+			bodiesOf({ [liveKey]: BODY }),
+		);
+
+		expect(g1.guild.scheduledEvents.create).toHaveBeenCalledOnce();
+		// Fix times and Remove event couldn't find it, so the button stays.
+		expect(g1.edit).not.toHaveBeenCalled();
+		expect(log).toHaveBeenCalledWith('Lodestone: event g1-event made but not recorded (guild g1):', expect.any(Error));
+		vi.mocked(db.prepare).mockRestore();
+	});
+
 	it('asks no feed while no server is in auto, or for a post that looks undated', async () => {
 		const g1 = server('g1');
 		subscribe('g1');

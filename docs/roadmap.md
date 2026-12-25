@@ -2533,7 +2533,9 @@ Later item), not a follow-up.
   from `newsEmbed.ts`, and `discordRefusalCode` (`core/discord.ts`)
   replaces 11 `isRefusedByDiscord(error) && error.code === …` checks,
   `minecraft/downMark.ts`'s among them. No behaviour change: the
-  existing tests pass unchanged.
+  existing tests pass, two of them only importing a type from its new
+  place; a new one checks `auto` mode keeps the post's button for an
+  event made but not recorded.
 
 ## Next up
 
