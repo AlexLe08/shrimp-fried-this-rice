@@ -85,7 +85,7 @@ export interface PendingDelivery {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-export const DEFAULT_LOCALE: Locale = 'na';
+const DEFAULT_LOCALE: Locale = 'na';
 // Past this since the locale was last read (a long outage, or no server
 // following it for a while), what's there now is recorded without posting:
 // news from a day ago would arrive as a flood, not news. A restart for a
@@ -168,29 +168,12 @@ export function eventKindsOf(settings: NewsGuildSettings): EventKind[] {
 const ensureSettings = db.prepare('INSERT OR IGNORE INTO news_guild_settings (guild_id) VALUES (?)');
 
 /**
- * Sets the server's locale. A change restarts its subscriptions from `now`:
- * posts are recorded per locale, so the new one's last day would otherwise
- * be owed, and posts already received come again in the other language.
- */
-export function setNewsLocale(guildId: string, locale: Locale, now: number): void {
-	const changed = getNewsSettings(guildId).locale !== locale;
-	db.transaction(() => {
-		if (getNewsSettings(guildId).locale !== locale) {
-			db.prepare('UPDATE news_subscriptions SET since = ? WHERE guild_id = ?').run(now, guildId);
-		}
-		db.prepare(
-			`INSERT INTO news_guild_settings (guild_id, locale) VALUES (?, ?)
-			 ON CONFLICT(guild_id) DO UPDATE SET locale = excluded.locale`,
-		).run(guildId, locale);
-	})();
-	told(guildId, changed, undefined);
-}
-
-/**
  * The section's region and whether the server's moderators see it,
  * read-only (the admins' toggle), as the page sends them: in one
  * transaction, so a failure saves neither, and its open pages are told once.
- * A locale change restarts the subscriptions, as `setNewsLocale` says.
+ * A locale change restarts the subscriptions from `now`: posts are recorded
+ * per locale, so the new one's last day would otherwise be owed, and posts
+ * already received come again in the other language.
  */
 export function setNewsGeneral(guildId: string, change: { locale: Locale; moderatorsSee: boolean }, now: number): void {
 	const before = getNewsSettings(guildId);

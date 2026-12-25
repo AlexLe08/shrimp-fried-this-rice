@@ -31,7 +31,7 @@ export function feedOf(category: Category): Feed | null {
 	return 'news';
 }
 
-export function feedUrl(locale: Locale, feed: Feed): string {
+function feedUrl(locale: Locale, feed: Feed): string {
 	return `https://${locale}.finalfantasyxiv.com/lodestone/news/${feed}.xml`;
 }
 

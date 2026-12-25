@@ -142,7 +142,7 @@ const BOT_NEEDS = {
 export type BotPermission = keyof typeof BOT_NEEDS;
 
 /** What the bot lacks in the channel; null while discord.js hasn't the bot's member, when it can't tell. */
-export function botMissingIn(guild: PostChannelsGuild, channel: PostChannelCandidate): BotPermission[] | null {
+function botMissingIn(guild: PostChannelsGuild, channel: PostChannelCandidate): BotPermission[] | null {
 	const me = guild.members.me;
 	if (!me) return null;
 	const permissions = channel.permissionsFor?.(me);

@@ -2556,6 +2556,16 @@ Later item), not a follow-up.
   `fetchCapped` in `core/readCapped.ts`, for any outside source; each source wraps its `FetchFailedError` in its own,
   so the logged lines are the same. No behaviour change: the existing
   tests pass unchanged.
+- **Lodestone's routes in their own file, and dead code** (2026-12-25,
+  task 2.4 of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md)).
+  `registerLodestoneRoutes` moved to `dashboard/lodestoneRoutes.ts`, its
+  five admin writes one `lodestoneWrite` (read the body, ask Discord
+  afresh for the admin, apply, answer with the section) as the trial
+  members' `rowAction` is. `setNewsLocale`, which only tests called, is
+  gone: they call `setNewsGeneral` with the toggle off, as it was at
+  each call, and expect what they did. Seven exports nothing imported
+  are private. No behaviour change.
 
 ## Next up
 
