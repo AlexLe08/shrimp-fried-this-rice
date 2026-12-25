@@ -1,4 +1,4 @@
-import { TooLargeError, readCapped } from '../../core/readCapped.ts';
+import { FetchFailedError, causeOf, fetchCapped } from '../../core/readCapped.ts';
 import { CATEGORIES, isLocale, type LatestNews, type Locale, type NewsItem, type NewsSource } from './source.ts';
 
 // Lodestone News (lodestonenews.com), C0's choice of source: every category
@@ -24,17 +24,6 @@ export class LodestoneNewsError extends Error {
 		super(`Lodestone News (${locale}): ${reason}`, options);
 		this.locale = locale;
 	}
-}
-
-/**
- * Why an answer that isn't ok is refused. A redirect is never followed
- * (decision 0036): the source could send the bot to any host, the VM's own
- * included, and neither source redirects today (checked 2026-12-15).
- */
-export function refusalOf(response: Response): string {
-	if (response.status < 300 || response.status >= 400) return `HTTP ${response.status}`;
-	const host = URL.parse(response.headers.get('Location') ?? '', response.url || undefined)?.host;
-	return `redirected (HTTP ${response.status})${host ? ` to ${host}` : ''}, which isn't followed`;
 }
 
 // Where every post and image the Lodestone publishes lives (each locale's
@@ -130,31 +119,17 @@ function parse(locale: Locale, body: unknown): LatestNews {
 async function latest(locale: Locale, signal: AbortSignal): Promise<LatestNews> {
 	// Locales come from the database too, where the type doesn't reach.
 	if (!isLocale(locale)) throw new LodestoneNewsError(String(locale), 'not a Lodestone locale');
-	// setTimeout rather than AbortSignal.timeout, which fake timers can't advance.
-	const timeout = new AbortController();
-	const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS);
 	let text: string;
 	try {
-		const response = await fetch(`${BASE_URL}?locale=${locale}`, {
+		text = await fetchCapped(`${BASE_URL}?locale=${locale}`, {
 			headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-			redirect: 'manual',
-			signal: AbortSignal.any([signal, timeout.signal]),
+			signal,
+			timeoutMs: TIMEOUT_MS,
+			maxBytes: MAX_ANSWER_BYTES,
 		});
-		if (!response.ok) {
-			// Unread, it holds the connection until garbage collection.
-			await response.body?.cancel();
-			throw new LodestoneNewsError(locale, refusalOf(response));
-		}
-		text = await readCapped(response, MAX_ANSWER_BYTES);
 	} catch (error) {
-		// The caller's own abort (shutdown) isn't the source failing: it goes back as it came.
-		if (signal.aborted) throw signal.reason;
-		if (error instanceof LodestoneNewsError) throw error;
-		if (error instanceof TooLargeError) throw new LodestoneNewsError(locale, error.message);
-		const reason = timeout.signal.aborted ? `no answer within ${TIMEOUT_MS / 1000} s` : 'the request failed';
-		throw new LodestoneNewsError(locale, reason, { cause: error });
-	} finally {
-		clearTimeout(timer);
+		if (error instanceof FetchFailedError) throw new LodestoneNewsError(locale, error.message, causeOf(error));
+		throw error;
 	}
 	let body: unknown;
 	try {

@@ -236,7 +236,7 @@ Moved code counts twice, once removed and once added.
   limits.
 - About 80 lines.
 
-### 2.3 One capped fetch for outside sources
+### ~~2.3 One capped fetch for outside sources~~ (done, #PR)
 
 - Branch `claude/refactor-fetch-capped`.
 - `lodestoneNews.ts:130-158` and `lodestoneFeed.ts:252-275` repeat the
