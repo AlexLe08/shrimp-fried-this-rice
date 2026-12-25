@@ -2548,6 +2548,14 @@ Later item), not a follow-up.
   `isFollowUpDays` (`recruit/storage.ts`, beside its limits) replaces the
   follow-ups' and `trialMembers.ts`'s copies. No behaviour change: the
   existing tests pass unchanged.
+- **One capped fetch for outside sources** (2026-12-25, task 2.3 of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md)).
+  Lodestone News and the Square Enix feeds each repeated decision 0036's
+  steps: the timeout, refusing redirects, cancelling an answer that isn't
+  ok, the size cap and the failure's wording. They are one
+  `fetchCapped` in `core/readCapped.ts`, for any outside source; each source wraps its `FetchFailedError` in its own,
+  so the logged lines are the same. No behaviour change: the existing
+  tests pass unchanged.
 
 ## Next up
 

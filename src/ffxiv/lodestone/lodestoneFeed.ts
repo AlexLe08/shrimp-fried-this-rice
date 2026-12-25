@@ -1,5 +1,5 @@
-import { TooLargeError, readCapped } from '../../core/readCapped.ts';
-import { MAX_ANSWER_BYTES, USER_AGENT, refusalOf } from './lodestoneNews.ts';
+import { FetchFailedError, causeOf, fetchCapped } from '../../core/readCapped.ts';
+import { MAX_ANSWER_BYTES, USER_AGENT } from './lodestoneNews.ts';
 import { isLocale, type Category, type Locale } from './source.ts';
 
 // The bodies of Lodestone posts, which Lodestone News doesn't give (C0), from
@@ -252,29 +252,17 @@ export function postKey(url: string): string {
 export async function postBodies(locale: Locale, feed: Feed, signal: AbortSignal): Promise<Map<string, string>> {
 	// The locale goes into the host name: never one the bot doesn't know.
 	if (!isLocale(locale)) throw new LodestoneFeedError(String(locale), feed, 'not a Lodestone locale');
-	// setTimeout rather than AbortSignal.timeout, which fake timers can't advance.
-	const timeout = new AbortController();
-	const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS);
 	let xml: string;
 	try {
-		const response = await fetch(feedUrl(locale, feed), {
+		xml = await fetchCapped(feedUrl(locale, feed), {
 			headers: { 'User-Agent': USER_AGENT, Accept: 'application/atom+xml, application/xml' },
-			redirect: 'manual',
-			signal: AbortSignal.any([signal, timeout.signal]),
+			signal,
+			timeoutMs: TIMEOUT_MS,
+			maxBytes: MAX_ANSWER_BYTES,
 		});
-		if (!response.ok) {
-			await response.body?.cancel();
-			throw new LodestoneFeedError(locale, feed, refusalOf(response));
-		}
-		xml = await readCapped(response, MAX_ANSWER_BYTES);
 	} catch (error) {
-		if (signal.aborted) throw signal.reason;
-		if (error instanceof LodestoneFeedError) throw error;
-		if (error instanceof TooLargeError) throw new LodestoneFeedError(locale, feed, error.message);
-		const reason = timeout.signal.aborted ? `no answer within ${TIMEOUT_MS / 1000} s` : 'the request failed';
-		throw new LodestoneFeedError(locale, feed, reason, { cause: error });
-	} finally {
-		clearTimeout(timer);
+		if (error instanceof FetchFailedError) throw new LodestoneFeedError(locale, feed, error.message, causeOf(error));
+		throw error;
 	}
 	const entries = readFeed(xml);
 	// An answer with no entries read is the feed changing shape, not a quiet day: it always lists 20.

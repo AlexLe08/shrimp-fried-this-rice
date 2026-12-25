@@ -262,7 +262,7 @@ src/
     dashboardUrl.ts       # the dashboard's origin from DASHBOARD_URL (https, or http on this machine, no path), for login and for commands linking a page; the page named without a link where there's none
     postChannels.ts       # the channels an admin may point the bot at (text or announcement, theirs to view and send in, or of the types a feature takes), for the notices channel, automations' posts, follow-ups and Lodestone news; whether the bot can post there, and whether a member can view one; the role a feature pings, which its chooser must be able to ping (never @everyone), and the roles offered
     discord.ts            # shared Discord helpers: Discord IDs, roles in Discord's order (highest first, the older of a tie first), ephemeral replies, timestamps, fitting text under Discord's limits, refused requests, failures described without their URL, members gone, autocomplete ranking
-    readCapped.ts         # an outside service's answer read as it streams, refused past a size (decision 0036)
+    readCapped.ts         # an outside service asked under decision 0036's rules (`fetchCapped`): no redirect followed, a timeout, and the answer read as it streams, refused past a size
     zonedTime.ts          # a date and time typed in a form ("2026-12-17 01:00") in a named time zone, to epoch ms, and back, with Node's Intl (no library)
     types/
       command.ts          # shared Command interface
@@ -531,7 +531,7 @@ test/
     version.test.ts                 # the checkout's commit, and null (logged) outside a checkout
     customEmoji.test.ts             # which custom emoji are warned about, per server, channel permission and DM
     confirm.test.ts                 # Confirm, Cancel, no answer within a minute, only the caller's click, other failures let through
-    readCapped.test.ts              # an answer within the cap read whole, one past it refused by its Content-Length or as it streams
+    readCapped.test.ts              # an answer within the cap read whole, one past it refused by its Content-Length or as it streams; `fetchCapped`'s refusals, timeout, failed request and the caller's own abort
     zonedTime.test.ts               # times in a zone on either side of clock changes, and what it refuses; an instant written back as read
     discord.test.ts                 # the shared Discord helpers in core/discord.ts
     dashboardUrl.test.ts            # DASHBOARD_URL taken or refused (http away from this machine, a path), and a page linked or only named
