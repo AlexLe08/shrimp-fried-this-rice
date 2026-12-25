@@ -42,6 +42,11 @@ export const DEFAULT_FOLLOW_UP_DAYS = 30;
 export const MIN_FOLLOW_UP_DAYS = 1;
 export const MAX_FOLLOW_UP_DAYS = 365;
 
+/** A whole number of days in the follow-ups' range, as `/recruit` and the FFXIV page take it. */
+export function isFollowUpDays(days: unknown): days is number {
+	return typeof days === 'number' && Number.isInteger(days) && days >= MIN_FOLLOW_UP_DAYS && days <= MAX_FOLLOW_UP_DAYS;
+}
+
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Names are matched however they're capitalised or spaced at the ends, so

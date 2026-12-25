@@ -1,12 +1,16 @@
 import { PermissionFlagsBits } from 'discord.js';
-import { highestFirst, isSnowflake } from '../../core/discord.ts';
+import { isSnowflake } from '../../core/discord.ts';
 import {
 	adminMayChoose,
+	canPing,
+	choosableChannels,
 	isPostChannelType,
+	pingableRoles,
+	pingRoleRefusal,
+	type PingRolesGuild,
 	type PostChannelCandidate,
 	type PostChannelsGuild,
 } from '../../core/postChannels.ts';
-import { canPing, type FollowUpRole } from '../recruit/followUpSettings.ts';
 import {
 	DATA_CENTERS,
 	EVENT_KINDS,
@@ -31,15 +35,14 @@ import {
 // The FFXIV page's Lodestone section (decision 0030; docs/plans/ffxiv-page.md):
 // the admins set it up, and the moderators see it read-only while the admins'
 // toggle allows. A category's channel is one the admin can send in, as for the
-// notices channel; its role one they could ping there, by /recruit's rule
-// (never @everyone, checked only when the role or channel changes).
+// notices channel; its role one they could ping there (`core/postChannels.ts`'s
+// `pingRoleRefusal`: never @everyone, checked only when the role or channel
+// changes).
 
 /** What this uses of a server; discord.js's Guild fits it. */
-export interface LodestoneGuild extends PostChannelsGuild {
-	id: string;
+export interface LodestoneGuild extends PingRolesGuild {
 	/** The bot, whose server-wide permissions say whether it may make events; null before discord.js has it. */
 	members: { me?: { permissions?: { has(permission: bigint): boolean } } | null };
-	roles: { cache: { get(id: string): FollowUpRole | undefined; values(): Iterable<FollowUpRole> } };
 }
 
 /** A category on, with its channel and the role to ping; or off, with `channelId` null. */
@@ -122,10 +125,12 @@ export function categoryRefusal(
 ): CategoryRefusal | null {
 	if (!adminMayChoose(guild, admin, change.channelId)) return 'unusable-channel';
 	if (change.mentionRoleId === null) return null;
-	const role = guild.roles.cache.get(change.mentionRoleId);
-	if (!role || role.id === guild.id) return 'unknown-role';
-	if (saved?.mention_role_id === change.mentionRoleId && saved.channel_id === change.channelId) return null;
-	return canPing(role, guild.channels.cache.get(change.channelId), admin) ? null : 'role-not-pingable';
+	return pingRoleRefusal(
+		guild,
+		admin,
+		{ roleId: change.mentionRoleId, channelId: change.channelId },
+		saved && { roleId: saved.mention_role_id, channelId: saved.channel_id },
+	);
 }
 
 /** What the bot needs in a channel to post there: the posts are embeds, which Send Messages alone doesn't allow. */
@@ -226,27 +231,15 @@ export function lodestonePage(
 			autoEvents: counts,
 		},
 		categories,
-		channels: canEdit ? channelChoices(guild, viewer) : [],
-		// Every role but @everyone, highest first, each saying whether anyone
-		// may mention it: one that doesn't takes Mention Everyone in the
-		// channel, which the save checks.
-		roles: canEdit
-			? [...guild.roles.cache.values()]
-					.filter((r) => r.id !== guild.id)
-					.sort(highestFirst)
-					.map((r) => ({ id: r.id, name: r.name, mentionable: r.mentionable }))
+		// The text and announcement channels the admin can post in, as the
+		// notices channel's, with what the bot lacks in each.
+		channels: canEdit
+			? choosableChannels(guild, viewer).map((channel) => ({
+					id: channel.id,
+					name: channel.name,
+					botMissing: botMissingIn(guild, channel),
+				}))
 			: [],
+		roles: canEdit ? pingableRoles(guild) : [],
 	};
-}
-
-// The text and announcement channels the admin can post in, as the notices
-// channel's, with what the bot lacks in each.
-function channelChoices(guild: LodestoneGuild, admin: object) {
-	const choices: { id: string; name: string; botMissing: BotPermission[] | null }[] = [];
-	for (const channel of guild.channels.cache.values()) {
-		if (adminMayChoose(guild, admin, channel.id)) {
-			choices.push({ id: channel.id, name: channel.name, botMissing: botMissingIn(guild, channel) });
-		}
-	}
-	return choices.sort((a, b) => a.name.localeCompare(b.name));
 }

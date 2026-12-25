@@ -7,6 +7,7 @@ import {
 	getOpenRecruitCount,
 	getOpenRecruits,
 	getRecruitSettings,
+	isFollowUpDays,
 	markRecruitReminded,
 	pauseRecruitFollowUps,
 	recruitNameKey,
@@ -32,6 +33,13 @@ function add(name: string, overrides: { guildId?: string; dueAt?: number; note?:
 		dueAt: overrides.dueAt ?? 5_000,
 	});
 }
+
+describe('isFollowUpDays', () => {
+	it('takes a whole number of days from 1 to 365, and nothing else', () => {
+		expect([1, 30, 365].map(isFollowUpDays)).toEqual([true, true, true]);
+		expect([0, 366, 1.5, '30', null, undefined, Number.NaN].map(isFollowUpDays)).toEqual(Array(7).fill(false));
+	});
+});
 
 describe('recruit settings', () => {
 	it('needs a channel the first time, and saves nothing without one', () => {

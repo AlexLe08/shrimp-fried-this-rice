@@ -3,8 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
 	adminMayChoose,
 	botCanPostIn,
+	canPing,
 	channelChoices,
+	choosableChannels,
 	memberCanView,
+	pingableRoles,
+	pingRoleRefusal,
+	type PingRole,
+	type PingRolesGuild,
 	type PostChannelCandidate,
 	type PostChannelsGuild,
 } from '../../src/core/postChannels.ts';
@@ -46,6 +52,22 @@ describe('channelChoices', () => {
 	});
 });
 
+describe('choosableChannels', () => {
+	it('keeps to the types asked for, by name', () => {
+		const all = guild([general, news, readOnly, unseen, voice]);
+		expect(choosableChannels(all, admin).map((c) => c.name)).toEqual(['announcements', 'general']);
+		expect(choosableChannels(all, admin, (type) => type === ChannelType.GuildText).map((c) => c.name)).toEqual([
+			'general',
+		]);
+	});
+});
+
+it('channelChoices keeps to the types asked for', () => {
+	expect(channelChoices(guild([general, news]), admin, (type) => type === ChannelType.GuildText)).toEqual([
+		{ id: '1', name: 'general', botCanPost: true },
+	]);
+});
+
 describe('adminMayChoose', () => {
 	it('takes only one of the choices', () => {
 		const server = guild([general, news, readOnly, unseen, voice]);
@@ -69,5 +91,60 @@ describe('memberCanView', () => {
 	it('needs View Channel', () => {
 		expect(memberCanView(readOnly, admin)).toBe(true);
 		expect(memberCanView(readOnly, { id: 'stranger' })).toBe(false);
+	});
+});
+
+describe('ping roles', () => {
+	const EVERYONE = PermissionFlagsBits.MentionEveryone;
+	const role = (id: string, name: string, position: number, mentionable: boolean): PingRole => ({
+		id,
+		name,
+		position,
+		mentionable,
+	});
+	const open = role('r1', 'Officers', 2, true);
+	const quiet = role('r2', 'Quiet', 5, false);
+	const everyone = role('g1', '@everyone', 0, true);
+	const pinging = channel('6', 'pings', ChannelType.GuildText, both([VIEW, SEND, EVERYONE], [VIEW, SEND]));
+
+	function rolesGuild(): PingRolesGuild {
+		return {
+			...guild([general, pinging]),
+			id: 'g1',
+			roles: { cache: new Map([open, quiet, everyone].map((r) => [r.id, r])) },
+		};
+	}
+
+	it('lets anyone ping a role anyone may mention, and a quiet one only with Mention Everyone in the channel', () => {
+		expect(canPing(open, general, admin)).toBe(true);
+		expect(canPing(quiet, general, admin)).toBe(false);
+		expect(canPing(quiet, pinging, admin)).toBe(true);
+		expect(canPing(quiet, pinging, null)).toBe(false);
+	});
+
+	it('refuses @everyone, a role not there, and a quiet one where the chooser lacks Mention Everyone', () => {
+		const g = rolesGuild();
+		expect(pingRoleRefusal(g, admin, { roleId: 'g1', channelId: '1' }, undefined)).toBe('unknown-role');
+		expect(pingRoleRefusal(g, admin, { roleId: 'gone', channelId: '1' }, undefined)).toBe('unknown-role');
+		expect(pingRoleRefusal(g, admin, { roleId: 'r2', channelId: '1' }, undefined)).toBe('role-not-pingable');
+		expect(pingRoleRefusal(g, admin, { roleId: 'r2', channelId: '6' }, undefined)).toBeNull();
+		expect(pingRoleRefusal(g, admin, { roleId: 'r1', channelId: '1' }, undefined)).toBeNull();
+	});
+
+	it('leaves a quiet role someone else chose, while neither it nor the channel changes', () => {
+		const g = rolesGuild();
+		const saved = { roleId: 'r2', channelId: '1' };
+		expect(pingRoleRefusal(g, admin, { roleId: 'r2', channelId: '1' }, saved)).toBeNull();
+		expect(pingRoleRefusal(g, admin, { roleId: 'r2', channelId: '6' }, { roleId: 'r2', channelId: '2' })).toBeNull();
+		expect(pingRoleRefusal(g, admin, { roleId: 'r2', channelId: '1' }, { roleId: 'r2', channelId: '2' })).toBe(
+			'role-not-pingable',
+		);
+	});
+
+	it('lists every role but @everyone, highest first, saying whether anyone may mention it', () => {
+		expect(pingableRoles(rolesGuild())).toEqual([
+			{ id: 'r2', name: 'Quiet', mentionable: false },
+			{ id: 'r1', name: 'Officers', mentionable: true },
+		]);
 	});
 });
