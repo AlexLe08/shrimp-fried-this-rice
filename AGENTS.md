@@ -346,9 +346,29 @@ the workflow, indexed in its `README.md`.
 - Stay inside the task: no drive-by refactors, renames, or new
   dependencies; list what you noticed instead.
 - Commit in small logical steps; agents may commit and push their task
-  branch (never `--force`). The `reviewer` subagent (`.claude/agents/`)
-  reviews the branch before the PR is opened; only the owner approves,
-  merges, and approves deploys.
+  branch (never `--force`). Only the owner approves, merges, and approves
+  deploys.
+- Review, once the PR is open
+  ([decision 0043](docs/decisions/0043-file-comments-then-review-on-the-open-pr.md)):
+  - **File comments.** The agent re-reads the diff and posts one comment
+    on each changed file: what changed and why it had to change this way.
+    Use `gh api repos/{owner}/{repo}/pulls/<n>/comments` with
+    `subject_type=file`, `path` and `commit_id` (the head); `gh pr
+    review` is denied. Each is about a paragraph, longer only for a
+    drastic change. A bookkeeping file (`docs/status.md`, a plan's row)
+    gets a sentence, and a file moved unchanged says what it came from
+    and any substitution. A change that shouldn't be there, found while
+    writing, is fixed before the review.
+  - **The reviewer.** The `reviewer` subagent (`.claude/agents/`) is
+    given the worktree and the PR number. It reads the diff and the file
+    comments, and checks that each comment says what the code does. Its
+    report comes back to the agent, which fixes what it finds or says
+    why not.
+  - **Replies.** On GitHub, the reviewer replies only to a comment that
+    misstates the code, so the thread the owner reads corrects itself.
+    Agreement and other findings go in its report.
+  - **After the fixes.** The agent pushes them, and edits any file
+    comment they made stale.
 - A change users can see updates the README's Features, Commands or
   Design notes in its own PR, not in a follow-up.
 - The roadmap's Done entry goes in the feature's own PR, which also moves

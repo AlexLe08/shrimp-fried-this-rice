@@ -1,6 +1,6 @@
 ---
 name: start-task
-description: Start the next task in this repository, from the cleanup after the last merge to the PR: read the handoff, clean up merged worktrees, check the task isn't blocked, make its worktree, plan the cut, build, check, review and open the PR. Use when the owner says "start P11", "start the next roadmap task", "start C2 from docs/status.md" or names an issue to begin.
+description: Start the next task in this repository, from the cleanup after the last merge to the PR: read the handoff, clean up merged worktrees, check the task isn't blocked, make its worktree, plan the cut, build, check, open the PR, comment on each file and review it. Use when the owner says "start P11", "start the next roadmap task", "start C2 from docs/status.md" or names an issue to begin.
 argument-hint: "[roadmap item, plan step or issue, e.g. P11 or #250]"
 ---
 
@@ -87,8 +87,6 @@ Where this and AGENTS.md differ, AGENTS.md wins; say so.
   notes, Project Structure, Testing, setup, Production Deployment) and the
   roadmap's Done entry, with its Next up or Later item moved, in this
   PR.
-- The `reviewer` subagent, given the worktree's path and the task. Fix
-  what it finds, or say why not, before the PR.
 - `git push -u origin <branch>`, then `gh pr create`:
   - Use `.github/pull_request_template.md`, with a conventional-commit
     title.
@@ -104,4 +102,11 @@ Where this and AGENTS.md differ, AGENTS.md wins; say so.
     or a schema change, as the template asks.
   - The Not verified section names anything not tried against a live
     Discord server.
+- The file comments (AGENTS.md, Workflow, Review). Re-read the diff, then
+  post one comment on each changed file: what changed and why it had to
+  change this way, about a paragraph. Fix anything found that shouldn't be
+  there.
+- The `reviewer` subagent, given the worktree's path, the task and the PR
+  number. Fix what it finds, or say why not. Push, then edit the file
+  comments the fixes made stale.
 - Stop there: the owner merges and approves the deploy.

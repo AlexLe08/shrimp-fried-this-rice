@@ -25,7 +25,7 @@ and Design notes sections; the history behind them is in
 
 | Record | Decision | Status |
 | --- | --- | --- |
-| [0001](0001-workflow-from-wol-character-panel.md) | Work the way wol-character-panel does: worktrees, small squash-merged PRs, a reviewer pass | Accepted · 2026-11-19; superseded in part by 0026 (agents' branch names) and 0037 (how small a PR is, and where to cut one) |
+| [0001](0001-workflow-from-wol-character-panel.md) | Work the way wol-character-panel does: worktrees, small squash-merged PRs, a reviewer pass | Accepted · 2026-11-19; superseded in part by 0026 (agents' branch names), 0037 (how small a PR is, and where to cut one) and 0043, proposed (the reviewer on the open PR) |
 | [0002](0002-schema-migrations-with-user-version.md) | Schema migrations in `storage.ts`, versioned by SQLite's `user_version`, applied on startup | Accepted · 2026-11-19 |
 | [0003](0003-pre-release-schema-resets.md) | Before the bot has users, a breaking schema change may reset the database instead of migrating | Accepted · 2026-11-19 |
 | [0004](0004-feature-storage-modules.md) | `core/database.ts` opens SQLite and owns the schema; each area's storage module queries it | Accepted · 2026-11-20 |
@@ -67,3 +67,4 @@ and Design notes sections; the history behind them is in
 | [0040](0040-threat-model-of-the-scheduled-events-intent.md) | Threat model and limits of 0033's Guild Scheduled Events intent: deletions acted on only for the bot's own rows, matched by server; RSVPs received but never read; the `auto` removal count open to anyone with Manage Events; and when to revisit | Accepted · 2026-12-22 |
 | [0041](0041-prs-labelled-as-quick-start-repo-labels-them.md) | PRs labelled by quick-start-repo's `pr-title.yml`, copied here: the title's type checked and labelled; documentation and accessibility added by the agent; `deep-read` and triage labels the owner's | Accepted · 2026-12-22 |
 | [0042](0042-trial-members-stream-opening-uncounted.md) | Opening the FFXIV page's trial members' stream counts towards neither account budget, as a collection's does; the stream routes left out of the 120 are named one by one (`STREAM_ROUTES`), which restores 0039 for the automations and Lodestone streams; with its threat model | Accepted · 2026-12-23 |
+| [0043](0043-file-comments-then-review-on-the-open-pr.md) | Once a PR is open, the agent posts a comment on each changed file (what changed and why), then the reviewer reviews the open PR, checking the comments against the code and replying only to one that misstates it; its report still comes back to the agent; supersedes 0001's reviewer before the PR; with its threat model | Proposed · 2026-12-26 |
