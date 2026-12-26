@@ -1,8 +1,7 @@
 import { ChannelType, PermissionFlagsBits, RESTJSONErrorCodes, type MessageCreateOptions } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/dashboard/app.ts';
-import type { AuthConfig } from '../../src/dashboard/auth.ts';
-import { endSession, startSession } from '../../src/dashboard/sessions.ts';
+import { endSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests, db } from '../../src/core/database.ts';
 import { LiveStreams, RECHECK_MS, SEND_DELAY_MS } from '../../src/dashboard/liveStreams.ts';
 import { ACCESS_CACHE_MS } from '../../src/dashboard/access.ts';
@@ -28,9 +27,7 @@ import {
 import { setRoles } from '../settings/roles.ts';
 import { discordError } from '../mocks.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
-
-const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
-const NOW = 1_000_000;
+import { NOW, auth, signedIn } from './fixtures.ts';
 
 beforeEach(() => {
 	__resetForTests();
@@ -42,10 +39,6 @@ beforeEach(() => {
 afterEach(() => {
 	vi.restoreAllMocks();
 });
-
-function signedIn(userId: string): { Cookie: string } {
-	return { Cookie: `__Host-session=${startSession({ id: userId, username: 'Alex' }, NOW).token}` };
-}
 
 function post(userId: string, body: unknown, headers: Record<string, string> = {}): RequestInit {
 	return {

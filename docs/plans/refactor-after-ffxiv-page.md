@@ -300,7 +300,7 @@ Moved code counts twice, once removed and once added.
   |---|---|---|
   | ~~2.6a~~ (done, #273) | `settingsRoutes.ts` | 140 |
   | ~~2.6b~~ (done, #274) | `minecraftAccountsRoutes.ts` (member tier, 0014) | 140 |
-  | 2.6c | `minecraftRoutes.ts`, first part: the bridge list, settings and players | 220 |
+  | ~~2.6c~~ (done, #PR) | `minecraftRoutes.ts`, first part: the bridge list, settings and players | 220 |
   | 2.6d | `minecraftRoutes.ts`, second part: pairing, regenerate and remove | 200 |
   | 2.6e | `collectionsRoutes.ts` | 470 |
 

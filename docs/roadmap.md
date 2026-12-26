@@ -2592,6 +2592,17 @@ Later item), not a follow-up.
   A member's own Minecraft accounts' routes (decision 0014's member
   tier) moved word for word into `dashboard/minecraftAccountsRoutes.ts`,
   with the helpers only they use. No behaviour change.
+- **`dashboard/app.ts` split by area: the Minecraft servers, first part**
+  (2026-12-25, task 2.6c of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md)).
+  The bridge list, each one's settings, players' pictures and members'
+  links moved word for word into `dashboard/minecraftRoutes.ts`;
+  `bridgeIn`, a lookup with no closure, is exported from it for the
+  pairing, regenerate and remove routes still in `app.ts` until 2.6d.
+  The dashboard tests share `test/dashboard/fixtures.ts` (`auth`, `NOW`,
+  `signedIn`, nine copies before), and the bridges' tests moved out of
+  `servers.test.ts` into `minecraftBridges.test.ts`, the same 130 tests
+  between them. No behaviour change.
 
 ## Next up
 

@@ -1,9 +1,7 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/dashboard/app.ts';
-import type { AuthConfig } from '../../src/dashboard/auth.ts';
 import { readNoticesChannel, readRoleSettings } from '../../src/dashboard/settingsApi.ts';
-import { startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import {
 	MAX_ROLES_PER_TIER,
@@ -15,9 +13,8 @@ import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 import { createCollection } from '../../src/collections/storage.ts';
 import { testBridge } from '../minecraft/testBridge.ts';
 import type { CommandOverrides, CommandOverridesReader } from '../../src/settings/commandAccess.ts';
+import { NOW, auth, signedIn } from './fixtures.ts';
 
-const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
-const NOW = 1_000_000;
 const path = '/api/servers/g1/settings';
 
 beforeEach(() => {
@@ -29,10 +26,6 @@ beforeEach(() => {
 afterEach(() => {
 	vi.restoreAllMocks();
 });
-
-function signedIn(userId: string): { Cookie: string } {
-	return { Cookie: `__Host-session=${startSession({ id: userId, username: 'Alex' }, NOW).token}` };
-}
 
 function post(userId: string, body: unknown, headers: Record<string, string> = {}): RequestInit {
 	return {

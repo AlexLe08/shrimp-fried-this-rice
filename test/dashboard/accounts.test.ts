@@ -5,8 +5,6 @@ import {
 	createApp,
 	createLinkCodeRequests,
 } from '../../src/dashboard/app.ts';
-import type { AuthConfig } from '../../src/dashboard/auth.ts';
-import { startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import { HelperHub } from '../../src/minecraft/helperHub.ts';
 import { LinkCodes } from '../../src/minecraft/linking.ts';
@@ -21,11 +19,10 @@ import {
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 import { testBridge } from '../minecraft/testBridge.ts';
 import { hashName } from '../../src/minecraft/bridge/avatars.ts';
+import { NOW, auth, signedIn } from './fixtures.ts';
 
 // My Minecraft accounts: any member's page for their own links (decision
 // 0007), the third access level decision 0013 foresaw.
-const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
-const NOW = 1_000_000;
 let time = NOW;
 
 // u1 and u2 are plain members of g1 (no Manage Server, not the owner); u3 is in g2 only.
@@ -42,10 +39,6 @@ beforeEach(() => {
 afterEach(() => {
 	vi.restoreAllMocks();
 });
-
-function signedIn(userId = 'u1'): { Cookie: string } {
-	return { Cookie: `__Host-session=${startSession({ id: userId, username: 'Alex' }, NOW).token}` };
-}
 
 function setup(ownerId?: string) {
 	const linkCodes = new LinkCodes(() => time);
