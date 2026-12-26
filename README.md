@@ -359,7 +359,7 @@ src/
       roleDelete.ts       # pauses the automations naming a deleted role, and forgets who held it
       ready.ts            # catches each server up on startup
   dashboard/              # the web dashboard (decisions 0008 and 0009)
-    app.ts                # the Hono app and its routes: /health, / redirecting to /app/, Discord login and log-out, the server list's data (/api/servers), a server's reminders' data (/api/servers/:guildId/reminders) and the bundled generated pictures; /app's collections data under /api/; who may reach each (ROUTE_ACCESS), the session and server guards (in JSON under /api/), each server route's own right check (`requires`), CSRF on log-out, the Origin check on /api/'s writes, and security headers
+    app.ts                # the Hono app and its routes: /health, / redirecting to /app/, Discord login and log-out, the server list's data (/api/servers), a server's reminders' data (/api/servers/:guildId/reminders) and the bundled generated pictures; who may reach each (ROUTE_ACCESS), the session and server guards (in JSON under /api/), each server route's own right check (`requires`), CSRF on log-out, the Origin check on /api/'s writes, and security headers
     requestBody.ts        # reading /api's JSON bodies: JSON only (415 otherwise), a body's fields, none if it isn't an object, a route's body limit (413) and a numeric id from the path
     routeGuards.ts        # what app.ts gives the areas' route files (`RouteDeps`), and `afresh`, a change's check with Discord (decision 0012): the right, the server and, if asked, the member
     settingsApi.ts        # reading the server settings page's roles and notices channel (decision 0025)
@@ -370,6 +370,7 @@ src/
     ffxivRoutes.ts        # the FFXIV page's routes (registered by app.ts with its guards and lookups): trial member follow-ups and the open trial members (live), the moderators' (decision 0030)
     lodestoneRoutes.ts    # the FFXIV page's Lodestone section, registered by ffxivRoutes.ts: the admins' to change, each change one `lodestoneWrite` (the body read, the admin asked of Discord afresh), read-only for moderators while the admins' toggle allows, with its live updates and test post (decision 0030)
     automationsApi.ts     # the Automations routes' checks: the body read, each role the server's (not @everyone), each given or taken one the admin could manage, each channel one they could post in; whether the bot can give each role; the page they answer with (decision 0028)
+    collectionsRoutes.ts  # a server's collections on /app (registered by app.ts with its guards and lookups): their pages and live updates, a member's entries and joining, a moderator's Save and removal of another member's, the admins' catalog, items, import and export
     collectionsApi.ts     # /app's collections data: a server's collections, a collection's page (members by place, no IDs, usernames for those who may see them, ticks as bitsets; read from the database first, then named, then each viewer's place), and reading a batch of ticks
     liveStreams.ts        # the pages' server-sent event streams (decision 0020): data on open and after each change, comments every 25 s, a re-check a minute, caps, `restarting` at shutdown
     sharedReads.ts        # one build of a page shared by the streams reading after the same change
