@@ -12,7 +12,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   settings and players in `dashboard/minecraftRoutes.ts`;
   `test/dashboard/fixtures.ts` in nine test files; the bridges' tests in
   `minecraftBridges.test.ts`; README's Project Structure, the roadmap's
-  Done entry and the plan's row; reviewed (pass). Next: the PR. 2.6d
+  Done entry and the plan's row; reviewed (pass); PR #275 open. Next: the owner merges. 2.6d
   also drops `minecraftRoutes.ts`'s note that pairing stays in `app.ts`.
 - Done: #274 (task 2.6b) is merged.
 - Next: the plan's 2.6d (pairing, regenerate and remove into
