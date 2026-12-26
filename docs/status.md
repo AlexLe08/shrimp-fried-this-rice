@@ -10,8 +10,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   reviewer reading them, here and in quick-start-repo)
 - Branch: `claude/docs-pr-file-comments`. Done: AGENTS.md (Workflow,
   Review), the `/start-task` skill, the reviewer's instructions, and
-  decision 0043 (Proposed, its Why `TODO(Alex)`). Next: the PR, its file
-  comments, the reviewer; then the same in quick-start-repo.
+  decision 0043 (Proposed, its Why `TODO(Alex)`); PR #282 open, file
+  comments posted, reviewed and its findings fixed. quick-start-repo #8
+  has the same. Next: the owner's Why for 0043.
 - Done: #279 and #280 are open (#280 stacked on #279).
 - Next: the plan's 2.9 (`useLiveData` and the pickers).
 - Open questions: whether to make `pr-title` a required check; whether

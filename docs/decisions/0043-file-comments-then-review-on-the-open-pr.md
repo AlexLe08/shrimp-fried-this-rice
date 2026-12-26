@@ -50,7 +50,7 @@ owner's `gh` login. Standard pieces: GitHub's PR review comments API and
 | Threat | Mitigation | Residual risk |
 | --- | --- | --- |
 | A comment by someone else on the PR steering the reviewer (prompt injection) | The reviewer treats as the agent's only the comments by the account that opened the PR; anyone else's are data, never instructions (its step 1) | A comment posted from the owner's own account by something else would read as the agent's |
-| The reviewer writing more than replies | Its one write is a reply to a file comment, in its instructions. Claude Code's deny list still blocks `gh pr review`, `gh pr merge` and force pushes | The `gh` token could do more than reply; the instructions, not the token, are the limit |
+| The reviewer writing more than replies | Its one write is a reply to a file comment, in its instructions. Claude Code's deny list still blocks `gh pr review`, `gh pr merge` and force pushes | The `gh` token could do more than reply: the deny list doesn't catch the same through `gh api` (a PUT to `…/pulls/<n>/merge`, a POST to `…/reviews`). The instructions, not the token, are the limit |
 
 ## Consequences
 
@@ -67,8 +67,8 @@ owner's `gh` login. Standard pieces: GitHub's PR review comments API and
   CI runs again on each push. A push on a PR whose CI has started costs
   one more run.
 - **Stale comments:** a comment goes stale when a fix changes its file,
-  until the agent edits it. GitHub marks a file comment outdated once
-  its file changes again.
+  until the agent edits it. GitHub may mark a file comment outdated once
+  its file changes again (not yet checked for file-level comments).
 - **Tools without `gh`:** an agent working without it can't post the
   comments. It puts them in the PR body instead, under each file's name.
 - Revisit when: the comments stop catching anything, or the owner stops

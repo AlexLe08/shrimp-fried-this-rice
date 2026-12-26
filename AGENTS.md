@@ -358,7 +358,8 @@ the workflow, indexed in its `README.md`.
     drastic change. A bookkeeping file (`docs/status.md`, a plan's row)
     gets a sentence, and a file moved unchanged says what it came from
     and any substitution. A change that shouldn't be there, found while
-    writing, is fixed before the review.
+    writing, is fixed before the review. An agent without `gh` puts the
+    comments in the PR body instead, under each file's name.
   - **The reviewer.** The `reviewer` subagent (`.claude/agents/`) is
     given the worktree and the PR number. It reads the diff and the file
     comments, and checks that each comment says what the code does. Its
@@ -389,7 +390,8 @@ and GitHub issues
 - Update `docs/status.md` in every commit, not only at the end: a limit
   can stop an agent mid-task, and the next one starts from that file.
   Replace its fields rather than adding a log; Git keeps the history.
-- Open a PR and stop there; never merge it or approve its deploy. The
+- Open the PR, do its review (Workflow, Review), and stop there; never
+  merge it or approve its deploy. The
   owner merges and approves deploys.
 - Issues meant for an agent carry one label saying which: `agent:claude`
   (Claude Code), `agent:codex` (Codex CLI) or `agent:free` (a free tool,
