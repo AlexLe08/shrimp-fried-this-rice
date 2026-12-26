@@ -2586,6 +2586,12 @@ Later item), not a follow-up.
   channel) moved word for word into `dashboard/settingsRoutes.ts`, as
   the Automations' did; `app.ts` builds one `routeDeps` for the
   settings', Automations' and FFXIV routes. No behaviour change.
+- **`dashboard/app.ts` split by area: My Minecraft accounts** (2026-12-25,
+  task 2.6b of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md)).
+  A member's own Minecraft accounts' routes (decision 0014's member
+  tier) moved word for word into `dashboard/minecraftAccountsRoutes.ts`,
+  with the helpers only they use. No behaviour change.
 
 ## Next up
 
