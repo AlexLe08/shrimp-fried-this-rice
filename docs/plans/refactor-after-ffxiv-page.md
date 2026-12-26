@@ -320,7 +320,7 @@ Moved code counts twice, once removed and once added.
   along the same lines go in 2.6c and 2.6d. These are tests, so they
   don't count towards the size.
 
-### ~~2.7 `eventButton.ts` (566 lines) split by button~~ (done, #PR)
+### ~~2.7 `eventButton.ts` (566 lines) split by button~~ (done, #278)
 
 - After 2.1. Branch `claude/refactor-event-button-split`.
 - Split into three files:

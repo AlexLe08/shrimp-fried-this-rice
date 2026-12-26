@@ -12,7 +12,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   split into `eventForm.ts`, `createEventButton.ts` and
   `autoEventButtons.ts`, its tests the same way; README's Project
   Structure, the roadmap's Done entry and the plan's heading; reviewed
-  (pass, a deep-read candidate by size). Next: the PR.
+  (pass, a deep-read candidate by size); PR #278 open. Next: the owner
+  merges.
 - Done: #277 (task 2.6e) is merged, ending 2.6.
 - Next: the plan's 2.8 (`/app`'s `useBotLoad`).
 - Open questions: whether to make `pr-title` a required check; whether
