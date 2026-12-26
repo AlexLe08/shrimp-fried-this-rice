@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PermissionFlagsBits } from 'discord.js';
 import { createApp } from '../../src/dashboard/app.ts';
-import type { AuthConfig } from '../../src/dashboard/auth.ts';
-import { startSession } from '../../src/dashboard/sessions.ts';
 import { __resetForTests } from '../../src/core/database.ts';
 import { onChange } from '../../src/core/liveUpdates.ts';
 import {
@@ -20,12 +18,11 @@ import {
 import { setNoticesChannel } from '../../src/settings/storage.ts';
 import { fakeClient, fakeGuild } from './fakeGuilds.ts';
 import { setRoles } from '../settings/roles.ts';
+import { NOW, auth, signedIn } from './fixtures.ts';
 
 // A moderator taking a member out of a collection on the collections page
 // (decision 0024), `POST /api/servers/:guildId/collections/:collectionId/members/remove`.
 
-const auth: AuthConfig = { clientId: 'client-1', clientSecret: 'secret-1', origin: 'https://dash.example' };
-const NOW = 1_000_000;
 const { ViewChannel: view, SendMessages: send } = PermissionFlagsBits;
 
 const NOTICES = 'c-notices';
@@ -41,10 +38,6 @@ beforeEach(() => {
 afterEach(() => {
 	vi.restoreAllMocks();
 });
-
-function signedIn(userId: string): { Cookie: string } {
-	return { Cookie: `__Host-session=${startSession({ id: userId, username: 'Alex' }, NOW).token}` };
-}
 
 function item(c: Collection, name: string): GuildItem {
 	const result = addItem(c.guild_id, c.id, { name, category: 'Trials' });
