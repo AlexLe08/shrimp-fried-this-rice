@@ -93,7 +93,9 @@ export function LoadProblem({
 /**
  * A page's own data that couldn't be had: Try again, unless trying again
  * can't help. Signed out goes to the dashboard to sign in; not found (not
- * theirs to see, or gone) to `notFound`, or the dashboard too.
+ * theirs to see, or gone) to `notFound`, or the dashboard too. A section
+ * passes `notFound="retry"`: its page loaded with the same rights a moment
+ * before, so its not found is likelier Discord not answering.
  */
 export function LoadFailure({
 	problem,
@@ -104,13 +106,19 @@ export function LoadFailure({
 	problem: string;
 	text: ReactNode;
 	retry: () => void;
-	notFound?: { href: string; label: string };
+	notFound?: { href: string; label: string } | 'retry';
 }) {
 	const dashboard = { href: HOME_PATH, label: 'Go to the dashboard' };
 	return (
 		<LoadProblem
 			text={text}
-			way={problem === 'signed-out' ? dashboard : problem === 'not-found' ? (notFound ?? dashboard) : { retry }}
+			way={
+				problem === 'signed-out'
+					? dashboard
+					: problem !== 'not-found' || notFound === 'retry'
+						? { retry }
+						: (notFound ?? dashboard)
+			}
 		/>
 	);
 }

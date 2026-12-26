@@ -166,6 +166,17 @@ describe('the notices channel section (decisions 0024 and 0025)', () => {
 		expect(fetchFn).toHaveBeenCalledTimes(2);
 	});
 
+	it('offers Try again when not found, as its page loaded a moment before', async () => {
+		const fetchFn = bot([
+			{ status: 404, body: {} },
+			{ status: 200, body: setting({ state: 'unset' }) },
+		]);
+		render(<NoticesChannelSection guildId={GUILD} fetchFn={fetchFn as unknown as typeof fetch} />);
+		fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+		await screen.findByRole('button', { name: 'Save channel' });
+		expect(screen.queryByRole('link', { name: 'Go to the dashboard' })).toBeNull();
+	});
+
 	it('sends the signed out to the dashboard instead of offering Try again', async () => {
 		render(
 			<NoticesChannelSection guildId={GUILD} fetchFn={bot([{ status: 401, body: {} }]) as unknown as typeof fetch} />,

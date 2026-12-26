@@ -133,7 +133,7 @@ export function NoticesChannelSection({ guildId, fetchFn }: { guildId: string; f
 			</p>
 			{loaded.state === 'loading' && <p aria-live="polite">Loading your channels…</p>}
 			{loaded.state === 'problem' && (
-				<LoadFailure problem={loaded.problem} text={problemText(loaded.problem)} retry={retry} />
+				<LoadFailure problem={loaded.problem} text={problemText(loaded.problem)} retry={retry} notFound="retry" />
 			)}
 			{loaded.state === 'ready' && (
 				<form onSubmit={(event) => void onSubmit(event)}>

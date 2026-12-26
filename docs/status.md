@@ -10,7 +10,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Branch: `claude/fix-settings-sections-try-again`, stacked on
   `claude/refactor-app-load-hook` (#279). Done: Try again on the
   follow-ups and notices channel sections, with tests; README's Dashboard
-  note and the roadmap's Done entry. Next: the reviewer, then the PR.
+  note and the roadmap's Done entry; reviewed, its fix in (a section's
+  not found offers Try again). Next: the PR.
 - Done: #279 (task 2.8) is open.
 - Next: the plan's 2.9 (`useLiveData` and the pickers).
 - Open questions: whether to make `pr-title` a required check; whether
