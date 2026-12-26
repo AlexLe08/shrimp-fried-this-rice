@@ -5,7 +5,8 @@ import event from '../../../src/ffxiv/events/interactionCreate.ts';
 import { FIX_EVENT_MODAL, REMOVE_EVENT_CONFIRM } from '../../../src/ffxiv/lodestone/autoEventButtons.ts';
 import { CREATE_EVENT_BUTTON, FIX_EVENT_BUTTON, REMOVE_EVENT_BUTTON } from '../../../src/ffxiv/lodestone/newsEmbed.ts';
 
-// Only the routing: the button and form themselves are createEventButton.test.ts's and autoEventButtons.test.ts's.
+// Only the routing: the buttons and forms themselves are
+// createEventButton.test.ts's and autoEventButtons.test.ts's.
 function interaction(kind: 'button' | 'modal' | 'command', customId = CREATE_EVENT_BUTTON) {
 	return {
 		customId,
