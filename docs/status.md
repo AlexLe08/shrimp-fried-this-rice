@@ -11,7 +11,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Branch: `claude/refactor-minecraft-pairing-routes`. Done: pairing,
   regenerate and remove in `dashboard/minecraftRoutes.ts`; their tests in
   `minecraftPairing.test.ts`; README's Project Structure, the roadmap's
-  Done entry and the plan's row; reviewed (pass). Next: the PR.
+  Done entry and the plan's row; reviewed (pass); PR #276 open. Next: the owner merges.
 - Done: #275 (task 2.6c) is merged.
 - Next: the plan's 2.6e (`collectionsRoutes.ts`, the one over 600 lines,
   all moved).
