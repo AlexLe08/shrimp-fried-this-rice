@@ -67,8 +67,9 @@ owner's `gh` login. Standard pieces: GitHub's PR review comments API and
   CI runs again on each push. A push on a PR whose CI has started costs
   one more run.
 - **Stale comments:** a comment goes stale when a fix changes its file,
-  until the agent edits it. GitHub may mark a file comment outdated once
-  its file changes again (not yet checked for file-level comments).
+  until the agent edits it. GitHub doesn't mark a file-level comment
+  outdated when its file changes (seen on #282), so nothing on the page
+  shows a stale one.
 - **Tools without `gh`:** an agent working without it can't post the
   comments. It puts them in the PR body instead, under each file's name.
 - Revisit when: the comments stop catching anything, or the owner stops
