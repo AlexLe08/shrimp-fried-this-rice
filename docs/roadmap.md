@@ -2620,7 +2620,8 @@ Later item), not a follow-up.
   import and export) moved word for word into
   `dashboard/collectionsRoutes.ts` with the helpers they share
   (`buildPage`, `refusedAfresh`, `storageRefusal`, the shared page reads)
-  and their body limits. `app.ts` went from 1845 lines to 643: the
+  and their body limits. Over 2.6, `app.ts` went from 1845 lines to 643
+  (1150 before this one): the
   options, middleware, guards, sign-in, the server list, reminders and
   `ROUTE_ACCESS`. No behaviour change.
 

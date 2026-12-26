@@ -10,8 +10,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   the refactor the owner asked for)
 - Branch: `claude/refactor-collections-routes`. Done: the collections'
   routes in `dashboard/collectionsRoutes.ts`; README's Project Structure,
-  the roadmap's Done entry and the plan's row. Next: the reviewer, then
-  the PR.
+  the roadmap's Done entry and the plan's row; reviewed (pass, a
+  deep-read candidate). Next: the PR.
 - Done: #276 (task 2.6d) is merged.
 - Next: the plan's 2.7 (`eventButton.ts` split by button).
 - Open questions: whether to make `pr-title` a required check; whether
