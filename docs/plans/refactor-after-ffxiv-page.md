@@ -302,7 +302,7 @@ Moved code counts twice, once removed and once added.
   | ~~2.6b~~ (done, #274) | `minecraftAccountsRoutes.ts` (member tier, 0014) | 140 |
   | ~~2.6c~~ (done, #275) | `minecraftRoutes.ts`, first part: the bridge list, settings and players | 220 |
   | ~~2.6d~~ (done, #276) | `minecraftRoutes.ts`, second part: pairing, regenerate and remove | 200 |
-  | 2.6e | `collectionsRoutes.ts` | 470 |
+  | ~~2.6e~~ (done, #PR) | `collectionsRoutes.ts` | 470 |
 
 - `ROUTE_ACCESS` stays in `app.ts`: one deny-by-default list is easier
   to review than lists spread over several files, and its test reads it.

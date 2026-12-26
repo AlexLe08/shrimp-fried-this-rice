@@ -2612,6 +2612,17 @@ Later item), not a follow-up.
   own again. Their tests moved from `servers.test.ts` into
   `minecraftPairing.test.ts`, the same tests byte for byte. No behaviour
   change.
+- **`dashboard/app.ts` split by area: the collections** (2026-12-26,
+  task 2.6e of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md),
+  the last of 2.6). The collections' routes (their pages and live updates,
+  entries, joining, a moderator's Save and removal, the catalog, items,
+  import and export) moved word for word into
+  `dashboard/collectionsRoutes.ts` with the helpers they share
+  (`buildPage`, `refusedAfresh`, `storageRefusal`, the shared page reads)
+  and their body limits. `app.ts` went from 1845 lines to 643: the
+  options, middleware, guards, sign-in, the server list, reminders and
+  `ROUTE_ACCESS`. No behaviour change.
 
 ## Next up
 
