@@ -36,6 +36,7 @@ beforeEach(() => {
 afterEach(() => {
 	vi.restoreAllMocks();
 });
+
 describe('GET /api/servers/:guildId/minecraft (decision 0038, P5)', () => {
 	// Each paired after the last, as bridges are listed by when they were paired.
 	let paired = 0;
