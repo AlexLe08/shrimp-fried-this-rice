@@ -11,7 +11,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Branch: `claude/refactor-minecraft-accounts-routes`. Done: My Minecraft
   accounts' routes in `dashboard/minecraftAccountsRoutes.ts`; README's
   Project Structure, the roadmap's Done entry and the plan's row; reviewed
-  (pass, no findings). Next: the PR.
+  (pass, no findings); PR #274 open. Next: the owner merges.
 - Done: #273 (task 2.6a) is merged.
 - Next: the plan's 2.6c (`minecraftRoutes.ts`, first part), with the
   shared test fixtures.
