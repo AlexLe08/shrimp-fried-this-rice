@@ -2603,6 +2603,15 @@ Later item), not a follow-up.
   `signedIn`, nine copies before), and the bridges' tests moved out of
   `servers.test.ts` into `minecraftBridges.test.ts`, the same 130 tests
   between them. No behaviour change.
+- **`dashboard/app.ts` split by area: the Minecraft servers, second part**
+  (2026-12-25, task 2.6d of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md)).
+  Pairing a Minecraft server, regenerating its config and removing it
+  moved word for word into `dashboard/minecraftRoutes.ts`, which now
+  holds every route of the admins' Minecraft pages; `bridgeIn` is its
+  own again. Their tests moved from `servers.test.ts` into
+  `minecraftPairing.test.ts`, the same tests byte for byte. No behaviour
+  change.
 
 ## Next up
 

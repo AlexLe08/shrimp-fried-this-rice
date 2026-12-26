@@ -11,6 +11,7 @@ import {
 	type PictureField,
 } from '../minecraft/bridgeSettings.ts';
 import { MARK_PERMISSIONS, isUnknownEmoji } from '../minecraft/downMark.ts';
+import type { BridgePairing } from '../minecraft/dashboardPairing.ts';
 import { LEASE_MS, POLL_HOLD_MS, type HelperHub } from '../minecraft/helperHub.ts';
 import { queueLinkChanged } from '../minecraft/linkedPictures.ts';
 import { BOT_PERMISSIONS, type BotPermission } from '../minecraft/pairing.ts';
@@ -31,23 +32,28 @@ import {
 } from '../minecraft/storage.ts';
 import { getServerSettings } from '../settings/storage.ts';
 import type { Env } from './app.ts';
+import type { AuthConfig } from './auth.ts';
+import type { FormTokens } from './formTokens.ts';
 import { fieldsOf, jsonBody, jsonLimit, notJson } from './requestBody.ts';
 import type { RouteDeps } from './routeGuards.ts';
 
 // A server's Minecraft bridges as its admins see them on /app (decision
-// 0038): the list, each one's settings, its players' pictures and members'
-// links. Registered by app.ts; pairing, regenerating and removing stay there
-// for now (the plan's 2.6d).
+// 0038): the list, pairing one, each one's settings, its players' pictures
+// and members' links, regenerating its config and removing it. Registered by
+// app.ts.
 
 // A bridge's settings: four short fields, the post switches and the down
 // mark (an emoji is at most a few dozen bytes); far under 4 KiB.
 const bridgeLimit = jsonLimit(4 * 1024);
+// Pairing: a token, two channel ids and a name of at most 80 characters.
+// Regenerating a config takes the token alone, and removing a bridge nothing.
+const pairingLimit = jsonLimit(2048);
 // A player's picture, or a link to remove: a name of 16 letters and a picture's.
 const playersLimit = jsonLimit(1024);
 
 // The bridge in the path, if it's this server's: another server's is as
 // unknown as one that doesn't exist, with the same 404.
-export function bridgeIn(c: Context<Env>) {
+function bridgeIn(c: Context<Env>) {
 	const bridge = getBridge(c.req.param('bridgeId') ?? '');
 	return bridge && bridge.guild_id === c.get('server').id ? bridge : undefined;
 }
@@ -59,10 +65,17 @@ export interface MinecraftRouteOptions extends RouteDeps {
 	memberNames: MemberNames;
 	/** Usernames of those who've left, asked of Discord by ID. */
 	usernames: Usernames;
+	/** One-time tokens, so a second send of a form can't pair or regenerate twice. */
+	formTokens: FormTokens;
+	/** Pairing, regenerating and removing; absent, they answer 503. */
+	pairing?: BridgePairing;
+	/** The dashboard's login, whose origin a new config names; absent, pairing answers 503. */
+	auth?: AuthConfig;
 }
 
 export function registerMinecraftRoutes(app: Hono<Env>, options: MinecraftRouteOptions): void {
-	const { guildIn, requireAdmin, freshRights, notFound, hub, memberNames, usernames } = options;
+	const { guildIn, requireAdmin, asksDiscord, freshRights, notFound, hub, memberNames, usernames, formTokens, auth } =
+		options;
 
 	// A server's Minecraft bridges (decision 0038, P5), its admins' to see.
 	// Built field by field: a bridge's row also holds its webhooks' URLs and
@@ -94,6 +107,96 @@ export function registerMinecraftRoutes(app: Hono<Env>, options: MinecraftRouteO
 			}),
 		});
 	});
+
+	const atLimit = (guildId: string) => getGuildBridges(guildId).length >= MAX_BRIDGES_PER_GUILD;
+	const pairForm = (guildId: string, userId: string) => `pair:${guildId}:${userId}`;
+
+	// Pairing a Minecraft server from /app (decision 0038, P6). The secret is
+	// only in the POST's answer, so the GET issues a one-time token the POST
+	// uses up before anything changes (item 7): a second send of the same
+	// form, a double click or a retry after a lost answer, can't pair twice.
+	// The channels offered are asked of Discord, not the access cache, so the
+	// form offers exactly those pairing would accept from the member now.
+	const pairingForm = async (guildId: string, userId: string) => {
+		const choices = await options.pairing?.channelChoices(guildId, userId);
+		return choices ? { token: formTokens.issue(pairForm(guildId, userId)), choices } : null;
+	};
+
+	app.get('/api/servers/:guildId/minecraft/new', requireAdmin, asksDiscord, async (c) => {
+		const server = c.get('server');
+		if (!options.pairing) return c.json({ error: 'pairing-off' }, 503);
+		if (atLimit(server.id)) return c.json({ error: 'bridge-limit', max: MAX_BRIDGES_PER_GUILD }, 409);
+		const form = await pairingForm(server.id, c.get('session').user_id);
+		return form ? c.json(form) : notFound(c);
+	});
+
+	app.post('/api/servers/:guildId/minecraft/new', requireAdmin, pairingLimit, async (c) => {
+		const server = c.get('server');
+		const pairing = options.pairing;
+		if (!pairing || !auth) return c.json({ error: 'pairing-off' }, 503);
+		const userId = c.get('session').user_id;
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const fields = fieldsOf(body);
+		const text = (name: string) => {
+			const value = fields[name];
+			return typeof value === 'string' ? value.trim() : '';
+		};
+		// Used up before anything else, synchronously, so a second send of the
+		// same token can't pair a second bridge.
+		if (!formTokens.take(text('token'), pairForm(server.id, userId))) return c.json({ error: 'sent' }, 409);
+
+		// A refusal comes with a new token and the member's channels afresh.
+		// It names a channel by id alone, for the page to name from those
+		// choices: pairing refuses some channels before checking the member
+		// can see them, so the bot's cache could name one they can't.
+		const again = async (refusal: Record<string, unknown>, status: 400 | 502) => {
+			const form = await pairingForm(server.id, userId);
+			return form ? c.json({ ...refusal, ...form }, status) : notFound(c);
+		};
+		const chat = text('chat');
+		const alerts = text('alerts');
+		if (!chat || !alerts) return again({ error: 'no-channel' }, 400);
+
+		const answer = await pairing.pair({
+			guildId: server.id,
+			userId,
+			chatChannelId: chat,
+			alertsChannelId: alerts,
+			serverName: text('serverName'),
+			dashboardUrl: auth.origin,
+		});
+		// Every bot answer is `no-store`, this one with the secret included.
+		if (answer.ok) return c.json({ serverName: answer.bridge.server_name, config: answer.config });
+		// Checked fresh, they may no longer: the same 404 as the guard's.
+		if (answer.reason === 'not-allowed') return notFound(c);
+		if (answer.reason === 'bridge-limit') return c.json({ error: 'bridge-limit', max: answer.max }, 409);
+		switch (answer.reason) {
+			case 'bad-name':
+				return again({ error: 'bad-name' }, 400);
+			case 'unusable-channel':
+			case 'member-cant-manage-channel':
+				return again({ error: answer.reason, channelId: answer.channelId }, 400);
+			case 'bot-missing-permissions':
+				return again({ error: answer.reason, channelId: answer.channelId, missing: answer.missing }, 400);
+			case 'webhook-limit':
+				return again({ error: answer.reason, channelId: answer.channelId, scope: answer.scope }, 400);
+			// Only regenerating gives the others; pairing never should.
+			default:
+				return again({ error: 'error' }, 502);
+		}
+	});
+
+	const channelNameIn = (guildId: string) => (id: string) => guildIn(guildId)?.channels.cache.get(id)?.name ?? null;
+	// An old webhook Discord wouldn't delete still posts for anyone with the
+	// old config, so it's named for the admin to delete by hand.
+	const undeletedIn = (guildId: string, webhooks: { channelId: string; webhookId: string }[]) =>
+		webhooks.map(({ channelId, webhookId }) => ({
+			channel: { id: channelId, name: channelNameIn(guildId)(channelId) },
+			webhookId,
+		}));
+	const regenerateForm = (guildId: string, userId: string, bridgeId: string) =>
+		`regenerate:${guildId}:${userId}:${bridgeId}`;
 
 	// Bridges paired before pairing asked for Add Reactions may lack it
 	// (decision 0015). Read from the cache; empty when it can't tell.
@@ -262,5 +365,104 @@ export function registerMinecraftRoutes(app: Hono<Env>, options: MinecraftRouteO
 		const { name } = fieldsOf(body);
 		if (typeof name === 'string' && deleteLink(bridge.id, name)) queueLinkChanged(hub, bridge.id, name);
 		return c.json(await playersOf(bridge));
+	});
+
+	// Regenerating a bridge's config from /app (decision 0038, P9). As with
+	// pairing, the new secret is only in the POST's answer, so the GET issues a
+	// one-time token the POST uses up before anything changes (item 7): a
+	// second send would revoke the config the first one showed.
+	app.get('/api/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requireAdmin, (c) => {
+		// As its POST: the new config names the dashboard's public origin.
+		if (!options.pairing || !auth) return c.json({ error: 'pairing-off' }, 503);
+		const bridge = bridgeIn(c);
+		if (!bridge) return notFound(c);
+		const token = formTokens.issue(regenerateForm(c.get('server').id, c.get('session').user_id, bridge.id));
+		return c.json({ serverName: bridge.server_name, token });
+	});
+
+	app.post('/api/servers/:guildId/minecraft/bridges/:bridgeId/regenerate', requireAdmin, pairingLimit, async (c) => {
+		const server = c.get('server');
+		const pairing = options.pairing;
+		if (!pairing || !auth) return c.json({ error: 'pairing-off' }, 503);
+		const body = await jsonBody(c);
+		if (body === undefined) return notJson(c);
+		const bridge = bridgeIn(c);
+		if (!bridge) return notFound(c);
+		const userId = c.get('session').user_id;
+		const { token } = fieldsOf(body);
+		// Used up before anything else, synchronously, so a second send of the
+		// same token can't regenerate twice.
+		if (!formTokens.take(typeof token === 'string' ? token : '', regenerateForm(server.id, userId, bridge.id))) {
+			return c.json({ error: 'sent' }, 409);
+		}
+
+		const answer = await pairing.regenerate({
+			guildId: server.id,
+			userId,
+			bridgeId: bridge.id,
+			dashboardUrl: auth.origin,
+		});
+		if (answer.ok) {
+			// Its helper's poll held with the old keys would still get chat.
+			hub.end(bridge.id);
+			// Every bot answer is `no-store`, this one with the secret included.
+			return c.json({
+				serverName: answer.bridge.server_name,
+				config: answer.config,
+				undeleted: undeletedIn(server.id, answer.undeletedWebhooks),
+			});
+		}
+		// Checked fresh, they may no longer, or it was removed meanwhile.
+		if (answer.reason === 'not-allowed' || answer.reason === 'unknown-bridge') return notFound(c);
+		// A refusal comes with a new token, to try again. Its channel is one of
+		// the bridge's own, named from the bot's cache as its Minecraft list
+		// names them: unlike pairing's, the admin didn't pick it.
+		const again = formTokens.issue(regenerateForm(server.id, userId, bridge.id));
+		const channel = (id: string) => ({ id, name: channelNameIn(server.id)(id) });
+		switch (answer.reason) {
+			case 'unusable-channel':
+			case 'member-cant-manage-channel':
+				return c.json({ error: answer.reason, channel: channel(answer.channelId), token: again }, 400);
+			case 'bot-missing-permissions':
+				return c.json(
+					{ error: answer.reason, channel: channel(answer.channelId), missing: answer.missing, token: again },
+					400,
+				);
+			case 'webhook-limit':
+				return c.json(
+					{ error: answer.reason, channel: channel(answer.channelId), scope: answer.scope, token: again },
+					400,
+				);
+			case 'bridge-changed':
+				return c.json({ error: answer.reason, token: again }, 400);
+			// Only pairing gives the others; regenerating never should.
+			default:
+				return c.json({ error: 'error', token: again }, 502);
+		}
+	});
+
+	// No one-time token: nothing in the answer is secret, and removing twice
+	// finds nothing the second time. A JSON body, though it carries nothing, as
+	// /api's other writes take: a page elsewhere can't send one unasked.
+	app.post('/api/servers/:guildId/minecraft/bridges/:bridgeId/remove', requireAdmin, pairingLimit, async (c) => {
+		const server = c.get('server');
+		if (!options.pairing) return c.json({ error: 'pairing-off' }, 503);
+		if ((await jsonBody(c)) === undefined) return notJson(c);
+		const bridge = bridgeIn(c);
+		if (!bridge) return notFound(c);
+		const answer = await options.pairing.remove({
+			guildId: server.id,
+			userId: c.get('session').user_id,
+			bridgeId: bridge.id,
+		});
+		if (answer.ok) {
+			hub.end(bridge.id);
+			return c.json({
+				serverName: answer.bridge.server_name,
+				undeleted: undeletedIn(server.id, answer.undeletedWebhooks),
+			});
+		}
+		if (answer.reason === 'error') return c.json({ error: 'error' }, 502);
+		return notFound(c);
 	});
 }
