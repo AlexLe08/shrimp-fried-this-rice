@@ -2624,6 +2624,14 @@ Later item), not a follow-up.
   (1150 before this one): the
   options, middleware, guards, sign-in, the server list, reminders and
   `ROUTE_ACCESS`. No behaviour change.
+- **`ffxiv/lodestone/eventButton.ts` split by button** (2026-12-26, task
+  2.7 of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md)).
+  The Create event button (C4) is `createEventButton.ts`, Fix times and
+  Remove event (C5b) `autoEventButtons.ts`, and what both use (the form,
+  reading it, asking Discord whether the event is still there)
+  `eventForm.ts`, moved word for word; the tests split the same way. No
+  behaviour change.
 
 ## Next up
 

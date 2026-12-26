@@ -290,7 +290,7 @@ Moved code counts twice, once removed and once added.
   (no 0, no leading zeros).
 - About 150 lines.
 
-### 2.6 `dashboard/app.ts` split by area, one PR each
+### ~~2.6 `dashboard/app.ts` split by area, one PR each~~ (done, #273 to #277)
 
 - After 2.5. `app.ts` is 1845 lines, with 69 routes in one closure.
 - Each group moves word for word into a `register…Routes(app, deps)`
@@ -320,7 +320,7 @@ Moved code counts twice, once removed and once added.
   along the same lines go in 2.6c and 2.6d. These are tests, so they
   don't count towards the size.
 
-### 2.7 `eventButton.ts` (566 lines) split by button
+### ~~2.7 `eventButton.ts` (566 lines) split by button~~ (done, #278)
 
 - After 2.1. Branch `claude/refactor-event-button-split`.
 - Split into three files:
@@ -328,6 +328,12 @@ Moved code counts twice, once removed and once added.
   - `createEventButton.ts`: C4;
   - `autoEventButtons.ts`: Fix times and Remove event.
 - About 450 lines, all moved.
+- As done: `askEventExists`, which both buttons ask, went to
+  `eventForm.ts` with the form. The tests split the same way, into
+  `eventForm.test.ts`, `createEventButton.test.ts` and
+  `autoEventButtons.test.ts`. Counted, it's 1130 lines (578 added, 552
+  deleted): splitting a file counts every line twice, which the estimate
+  above left out.
 
 ### 2.8 `/app`: one load hook, one failure, one text for request problems
 

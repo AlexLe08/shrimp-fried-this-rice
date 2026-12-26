@@ -310,7 +310,9 @@ src/
       maintenance.ts      # reading a maintenance post's title: its kind (All Worlds and emergencies, a data center, the Lodestone, the companion app, the Mog Station, other), the stem that ties a follow-up to its post, the data centers, and the regions with usable times
       maintenanceEvents.ts # the Discord scheduled event for a maintenance post a server was sent: made, edited by a follow-up, never remade once deleted, skipped by Track C's rules (decision 0031)
       announcements.ts    # whether a post looks like a dated announcement (topics and notices, English titles), for the Create event button
-      eventButton.ts      # the Create event button and its form: who may use it (Create Events), the times read in the post's own time zone, the event made, recorded and linked, the button taken off; and an `auto` event's Fix times (the form with its times) and Remove event (asked first), for Manage Events, the Create event button put back once it's gone
+      eventForm.ts        # what both buttons share: the form, its times read in the post's own time zone, and asking Discord whether the post's event is still there
+      createEventButton.ts # the Create event button and its form: who may use it (Create Events), the event made, recorded and linked, a second refused, the button taken off
+      autoEventButtons.ts # an `auto` event's Fix times (the form with its times) and Remove event (asked first), for Manage Events, the Create event button put back once it's gone
       autoEvents.ts       # `auto` mode: the event made from a dated announcement's times, recorded, and the post's button swapped for a link, Fix times and Remove event; anything short of that leaves the button; a post's event reserved while it's made, by the bot or a member
       postEvent.ts        # what the three ways of making an event from a post share: Discord's limits, the event's options (outside any channel, at the post's link), and making then recording it, logging one made but not recorded
       lodestoneFeed.ts    # post bodies from Square Enix's own Atom feeds, matched to the news by URL, read without an XML parser and in linear time, for `auto` mode (decisions 0032 and 0036)
@@ -588,7 +590,9 @@ test/
       maintenanceEvents.test.ts     # each event rule (off, region, kind, window, under way, over, dismissed), and making, editing and dismissing an event, Discord's refusals logged
       postEvent.test.ts             # the options an event from a post is made with, and an event made but not recorded: logged by its id, and said so
       announcements.test.ts         # which of the NA topics C0 saved look dated, notices, and the categories and regions without the button
-      eventButton.test.ts           # the form read (zones, a blank end, each refusal), the button's refusals, the event made, recorded and linked, a second refused, Discord's refusals; Fix times and Remove event, an event found deleted, the counts
+      eventForm.test.ts             # the form read (zones, a blank end, each refusal)
+      createEventButton.test.ts     # the button's refusals, the event made, recorded and linked, a second refused, Discord's refusals
+      autoEventButtons.test.ts      # Fix times and Remove event, an event found deleted, the counts
       lodestoneFeed.test.ts         # the Atom feeds read from the fixtures, matched to the news API's items by URL, the request, refusals, timeouts and an answer over the cap; hostile input at the cap read in linear time
       announcementTimes.test.ts     # every NA and EU topic saved read or left to its button, and each rule (zones, weekdays, ranges, other dates, the horizon, a text too long)
       newsEvents.test.ts            # the notifier: listeners told, one that throws logged
