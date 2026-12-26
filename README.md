@@ -442,7 +442,7 @@ web/                      # the dashboard's /app site (decision 0019): its own p
       base.css            # plain elements (buttons, inputs, fieldsets, tables, headings)
       components.css      # the classes ui.tsx writes, and no page does
       pages.css           # the shell's layout, then the styles one page names for itself (the automations, the grid)
-    ui.tsx                # the shared components pages are built from, and the only file writing layout class names: Button (its type required, a danger form), ButtonRow, Notice, FormOutcome, LoadProblem (with a heading of a given level where it stands in for a page or section), StatusLines, PageHeader, PageSection (collapsible by its heading where a page asks), Field, Hint, ChoiceList, VisuallyHidden, ConnectionStatus, TableScroll, CopyText (a read-only box of text to copy, such as a config shown once), PageErrorBoundary (a page that throws as it renders shows a problem in its place)
+    ui.tsx                # the shared components pages are built from, and the only file writing layout class names: Button (its type required, a danger form), ButtonRow, Notice, FormOutcome, LoadProblem (with a heading of a given level where it stands in for a page or section), LoadFailure (a page's own load: Try again, or the way out when signed out or not found), StatusLines, PageHeader, PageSection (collapsible by its heading where a page asks), Field, Hint, ChoiceList, VisuallyHidden, ConnectionStatus, TableScroll, CopyText (a read-only box of text to copy, such as a config shown once), PageErrorBoundary (a page that throws as it renders shows a problem in its place)
     App.tsx               # the page for the path, under whether the bot is reachable and a reload once it was redeployed; the server's navigation kept while its pages swap, focus on the new page's heading
     navigation.ts         # opening another of /app's pages in place (no router library): plain clicks on /app links, Back and Forward, a question before leaving unsaved changes, full loads once the bot was redeployed
     routes.ts             # which page a path is, matched by hand (no router library): /app, a server's reminders, its Minecraft servers, pairing one, a member's Minecraft accounts, its settings, its automations, its FFXIV page, its collections (also at its old collection settings' path), one collection, its catalog, else not found
@@ -497,7 +497,8 @@ web/                      # the dashboard's /app site (decision 0019): its own p
     moderation.ts         # a moderator's Save (decision 0024): the request, its refusals in words, the pending batch, the member followed by when they joined
     columns.ts            # who has a grid column: everyone at 10 members or fewer, else up to 10 pins, kept in the browser by name
     ticks.ts              # the viewer's ticks in batches: shown at once, at most one batch every 5 s, at once when hidden, undone when refused
-    problemText.ts        # the collections pages' problems in words
+    problemText.ts        # the collections pages' problems in words, and requestProblemText, the words every page shares for too many requests, no answer and a failure
+    useBotLoad.ts         # a page's data from the bot: loaded on open and when what it's for changes, an earlier answer dropped, Try again, and a save's answer put in
     useBotStatus.ts       # asks /health on load and every 30 s; "updated" once the bot's version differs from the first seen (decision 0022)
     health.ts             # reads /health: ok and Bot-Version, or not reachable
     liveData.ts           # a page's live data from its stream: live, restarting, reconnecting, and loading it every 30 s when the stream keeps failing (decision 0020)

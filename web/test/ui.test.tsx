@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HOME_PATH } from '../src/routes.ts';
 import { createRef } from 'react';
 import {
 	Button,
@@ -10,6 +11,7 @@ import {
 	Field,
 	FormOutcome,
 	Hint,
+	LoadFailure,
 	LoadProblem,
 	Notice,
 	PageHeader,
@@ -245,6 +247,51 @@ describe('LoadProblem', () => {
 		expect(screen.getByRole('heading', { level: 3, name: 'No data' })).toBeTruthy();
 		// Inside the notice, so the heading names the problem it's for.
 		expect(screen.getByRole('heading').closest('.notice-problem')).toBeTruthy();
+	});
+});
+
+describe('LoadFailure', () => {
+	const home = () => screen.getByRole('link', { name: 'Go to the dashboard' }).getAttribute('href');
+
+	it('offers Try again for a problem trying again can help with', () => {
+		for (const problem of ['too-many-requests', 'unreachable', 'failed']) {
+			const retry = vi.fn();
+			render(<LoadFailure problem={problem} text="It failed." retry={retry} />);
+			fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+			expect(retry).toHaveBeenCalledTimes(1);
+			cleanup();
+		}
+	});
+
+	it('sends the signed out to the dashboard, to sign in', () => {
+		render(
+			<LoadFailure
+				problem="signed-out"
+				text="You're signed out."
+				retry={vi.fn()}
+				notFound={{ href: '/app/servers/1/minecraft', label: 'Go to its Minecraft servers' }}
+			/>,
+		);
+		expect(screen.queryByRole('button')).toBeNull();
+		expect(home()).toBe(HOME_PATH);
+	});
+
+	it('sends a page not found to the dashboard, or where the page says', () => {
+		const { rerender } = render(<LoadFailure problem="not-found" text="Not found." retry={vi.fn()} />);
+		expect(screen.queryByRole('button')).toBeNull();
+		expect(home()).toBe(HOME_PATH);
+
+		rerender(
+			<LoadFailure
+				problem="not-found"
+				text="Not found."
+				retry={vi.fn()}
+				notFound={{ href: '/app/servers/1/minecraft', label: 'Go to its Minecraft servers' }}
+			/>,
+		);
+		expect(screen.getByRole('link', { name: 'Go to its Minecraft servers' }).getAttribute('href')).toBe(
+			'/app/servers/1/minecraft',
+		);
 	});
 });
 

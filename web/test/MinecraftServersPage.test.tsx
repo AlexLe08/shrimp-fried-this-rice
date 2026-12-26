@@ -1,20 +1,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { MinecraftServersPage } from '../src/MinecraftServersPage.tsx';
 import type { Bridge, MinecraftServers } from '../src/minecraftServers.ts';
+import { answering, json } from './fakeBot.ts';
 
 const GUILD = '123456789012345678';
-
-const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
-
-/** A fetch giving each answer in turn, the last one from then on. */
-function answering(...answers: (Response | Error)[]) {
-	let call = 0;
-	return vi.fn(() => {
-		const answer = answers[Math.min(call++, answers.length - 1)]!;
-		return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer.clone());
-	}) as unknown as typeof fetch;
-}
 
 let ids = 0;
 function bridge(serverName: string, rest: Partial<Bridge> = {}): Bridge {

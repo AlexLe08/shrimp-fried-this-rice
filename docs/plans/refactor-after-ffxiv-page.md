@@ -335,7 +335,7 @@ Moved code counts twice, once removed and once added.
   deleted): splitting a file counts every line twice, which the estimate
   above left out.
 
-### 2.8 `/app`: one load hook, one failure, one text for request problems
+### ~~2.8 `/app`: one load hook, one failure, one text for request problems~~ (done, #PR)
 
 - Branch `claude/refactor-app-load-hook`.
 - 17 pages copy the same load effect (a `stale` flag, load, set, an
@@ -352,6 +352,28 @@ Moved code counts twice, once removed and once added.
 - Shared `web/test/fakeBot.ts` (`json`, `answering`, `bot`, copied into
   10 to 17 tests).
 - About 300 lines, mostly removed.
+- As done:
+  - `useBotLoad(load, deps, onLoad?)` takes the page's own state shape,
+    so no page's render changed. `onLoad` covers what a page sets from
+    the answer besides (a form's first values). Its deps are checked at
+    each call by exhaustive-deps (`additionalHooks`).
+  - 12 pages use it. Five keep their own effect, each for a reason:
+    - `CollectionsListPage` goes to the only collection instead of
+      showing the list;
+    - `PairingPage` sets three states from the answer;
+    - `CommandAccessSection` loads per check asked;
+    - `LodestoneSection` opens its stream (2.10);
+    - `ServerNav` keeps the last summary while loading.
+  - `LoadFailure` covers six pages. The others have a different way out
+    (Catalog's, Regenerate's, the collections') or always offer Try again.
+  - `requestProblemText` replaced 11 copies. HomePage and
+    LodestoneSection keep their own words.
+  - `fakeBot.ts` has `json` and `answering`, eight copies each. The
+    tests' `bot` fakes differ in shape, so they stay.
+  - 653 counted lines (282 added, 371 deleted), just over 600 and 89
+    fewer in all. The three pieces meet in the same pages' load and
+    problem blocks, so shipping them apart would edit those 12 pages
+    twice, for two approvals of one change.
 
 ### 2.9 `/app`: live sections, pickers and confirmations shared
 

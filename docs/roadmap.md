@@ -2632,6 +2632,15 @@ Later item), not a follow-up.
   reading it, asking Discord whether the event is still there)
   `eventForm.ts`, moved word for word; the tests split the same way. No
   behaviour change.
+- **`/app`'s pages share one load hook, one failure notice and one text
+  for request problems** (2026-12-26, task 2.8 of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md)).
+  `useBotLoad` replaces 12 pages' copies of the same effect (a stale
+  flag, Try again's counter), `LoadFailure` six copies of the problem
+  block's way out, and `requestProblemText` 11 copies of the three
+  shared sentences. The tests share `json` and `answering`
+  (`web/test/fakeBot.ts`). No behaviour change: every text a user reads
+  is the same.
 
 ## Next up
 
