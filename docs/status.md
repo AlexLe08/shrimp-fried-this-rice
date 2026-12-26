@@ -11,7 +11,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   `claude/refactor-app-load-hook` (#279). Done: Try again on the
   follow-ups and notices channel sections, with tests; README's Dashboard
   note and the roadmap's Done entry; reviewed, its fix in (a section's
-  not found offers Try again). Next: the PR.
+  not found offers Try again); PR #280 open, stacked on #279. Next: the
+  owner merges #279, then #280.
 - Done: #279 (task 2.8) is open.
 - Next: the plan's 2.9 (`useLiveData` and the pickers).
 - Open questions: whether to make `pr-title` a required check; whether
