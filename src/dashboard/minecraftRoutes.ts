@@ -69,7 +69,7 @@ export interface MinecraftRouteOptions extends RouteDeps {
 	formTokens: FormTokens;
 	/** Pairing, regenerating and removing; absent, they answer 503. */
 	pairing?: BridgePairing;
-	/** The dashboard's login, whose origin a new config names; absent, pairing answers 503. */
+	/** The dashboard's login, whose origin a new config names; absent, pairing and regenerating answer 503. */
 	auth?: AuthConfig;
 }
 
