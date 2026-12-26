@@ -335,7 +335,7 @@ Moved code counts twice, once removed and once added.
   deleted): splitting a file counts every line twice, which the estimate
   above left out.
 
-### ~~2.8 `/app`: one load hook, one failure, one text for request problems~~ (done, #PR)
+### ~~2.8 `/app`: one load hook, one failure, one text for request problems~~ (done, #279)
 
 - Branch `claude/refactor-app-load-hook`.
 - 17 pages copy the same load effect (a `stale` flag, load, set, an

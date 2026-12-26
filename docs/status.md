@@ -11,8 +11,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Branch: `claude/refactor-app-load-hook`. Done: `useBotLoad`,
   `LoadFailure`, `requestProblemText` and `web/test/fakeBot.ts`, with
   tests; README's Project Structure, the roadmap's Done entry and the
-  plan's heading; reviewed (pass, a deep-read candidate by size). Next:
-  the PR.
+  plan's heading; reviewed (pass, a deep-read candidate by size); PR
+  #279 open. Next: the owner merges.
 - Done: #278 (task 2.7) is merged.
 - Next: the plan's 2.9 (`useLiveData` and the pickers).
 - Open questions: whether to make `pr-title` a required check; whether
