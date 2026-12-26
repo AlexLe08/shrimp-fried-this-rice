@@ -1,16 +1,14 @@
 import { Events, MessageFlags, type Interaction } from 'discord.js';
 import type { Event } from '../../core/types/event.ts';
 import {
-	CREATE_EVENT_MODAL,
 	FIX_EVENT_MODAL,
 	REMOVE_EVENT_CONFIRM,
-	onCreateEventButton,
-	onCreateEventModal,
 	onFixEventButton,
 	onFixEventModal,
 	onRemoveEventButton,
 	onRemoveEventConfirm,
-} from '../lodestone/eventButton.ts';
+} from '../lodestone/autoEventButtons.ts';
+import { CREATE_EVENT_MODAL, onCreateEventButton, onCreateEventModal } from '../lodestone/createEventButton.ts';
 import { CREATE_EVENT_BUTTON, FIX_EVENT_BUTTON, REMOVE_EVENT_BUTTON } from '../lodestone/newsEmbed.ts';
 
 // The Lodestone's event buttons and forms on a post (C4's Create event; C5b's
