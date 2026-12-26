@@ -200,4 +200,22 @@ describe('trial member follow-ups on the FFXIV page (decision 0030)', () => {
 		expect(await screen.findByText(/No one may mention that role/)).toBeTruthy();
 		expect(select('Ping').value).toBe('8');
 	});
+
+	it('offers Try again when the load failed, and loads on it', async () => {
+		const fetchFn = bot([
+			{ status: 500, body: {} },
+			{ status: 200, body: UNSET },
+		]);
+		render(<FollowUpsSection guildId={GUILD} fetchFn={fetchFn as unknown as typeof fetch} />);
+		await screen.findByText('Something went wrong. Please try again.');
+		fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+		await screen.findByRole('button', { name: 'Save follow-ups' });
+		expect(fetchFn).toHaveBeenCalledTimes(2);
+	});
+
+	it('sends the signed out to the dashboard instead of offering Try again', async () => {
+		render(<FollowUpsSection guildId={GUILD} fetchFn={bot([{ status: 401, body: {} }]) as unknown as typeof fetch} />);
+		await screen.findByRole('link', { name: 'Go to the dashboard' });
+		expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+	});
 });

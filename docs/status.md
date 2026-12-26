@@ -6,14 +6,12 @@ The agent that just worked replaces the fields below in every commit
 the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-26 by claude
-- Issue: none (task 2.8 of `docs/plans/refactor-after-ffxiv-page.md`,
-  the refactor the owner asked for)
-- Branch: `claude/refactor-app-load-hook`. Done: `useBotLoad`,
-  `LoadFailure`, `requestProblemText` and `web/test/fakeBot.ts`, with
-  tests; README's Project Structure, the roadmap's Done entry and the
-  plan's heading; reviewed (pass, a deep-read candidate by size); PR
-  #279 open. Next: the owner merges.
-- Done: #278 (task 2.7) is merged.
+- Issue: none (the owner asked for it after trying #279 on the dev bot)
+- Branch: `claude/fix-settings-sections-try-again`, stacked on
+  `claude/refactor-app-load-hook` (#279). Done: Try again on the
+  follow-ups and notices channel sections, with tests; README's Dashboard
+  note and the roadmap's Done entry. Next: the reviewer, then the PR.
+- Done: #279 (task 2.8) is open.
 - Next: the plan's 2.9 (`useLiveData` and the pickers).
 - Open questions: whether to make `pr-title` a required check; whether
   the preview should apply `_headers`' policy (taken as yes in P4b, as recommended, until the

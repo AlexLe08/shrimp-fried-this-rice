@@ -6,7 +6,7 @@ import {
 	type NoticesChannelProblem,
 	type NoticesChannelState,
 } from './noticesChannel.ts';
-import { Button, Field, FormOutcome, Notice, PageSection } from './ui.tsx';
+import { Button, Field, FormOutcome, LoadFailure, Notice, PageSection } from './ui.tsx';
 import { useBotLoad } from './useBotLoad.ts';
 import { requestProblemText } from './problemText.ts';
 
@@ -83,7 +83,11 @@ function Status({ setting }: { setting: NoticesChannel }) {
  */
 export function NoticesChannelSection({ guildId, fetchFn }: { guildId: string; fetchFn?: typeof fetch | undefined }) {
 	const [selected, setSelected] = useState(NONE);
-	const { loaded, replace: setLoaded } = useBotLoad(
+	const {
+		loaded,
+		retry,
+		replace: setLoaded,
+	} = useBotLoad(
 		(): Promise<Loaded> =>
 			loadNoticesChannel(guildId, fetchFn).then((answer) =>
 				answer.ok ? { state: 'ready', setting: answer.setting } : { state: 'problem', problem: answer.problem },
@@ -128,7 +132,9 @@ export function NoticesChannelSection({ guildId, fetchFn }: { guildId: string; f
 				channel they can all see.
 			</p>
 			{loaded.state === 'loading' && <p aria-live="polite">Loading your channels…</p>}
-			{loaded.state === 'problem' && <Notice kind="problem">{problemText(loaded.problem)}</Notice>}
+			{loaded.state === 'problem' && (
+				<LoadFailure problem={loaded.problem} text={problemText(loaded.problem)} retry={retry} />
+			)}
 			{loaded.state === 'ready' && (
 				<form onSubmit={(event) => void onSubmit(event)}>
 					<Status setting={loaded.setting} />

@@ -2641,6 +2641,12 @@ Later item), not a follow-up.
   shared sentences. The tests share `json` and `answering`
   (`web/test/fakeBot.ts`). No behaviour change: every text a user reads
   is the same.
+- **Try again on the settings sections** (2026-12-26). The FFXIV page's
+  trial member follow-ups and Server settings' notices channel showed a
+  failed load as a plain notice with no way to load again but reloading
+  the page, which the owner found trying #279 with the bot stopped. They
+  now show the pages' own `LoadFailure`: Try again, or the dashboard when
+  signed out or not found.
 
 ## Next up
 
