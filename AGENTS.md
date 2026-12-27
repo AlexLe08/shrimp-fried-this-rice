@@ -364,7 +364,14 @@ the workflow, indexed in its `README.md`.
     given the worktree and the PR number. It reads the diff and the file
     comments, and checks that each comment says what the code does. Its
     report comes back to the agent, which fixes what it finds or says
-    why not.
+    why not. It runs on Sonnet; the agent asks for Opus instead (Claude
+    Code's Agent tool, `model: opus`) for a PR the reviewer would mark a
+    deep-read candidate: one the threat-model rule covers, one over 600
+    lines of production code, or one that changes the scheduler, startup
+    or shutdown, `core/database.ts` or a migration, the deploy path, or
+    `ROUTE_ACCESS` and its guards. A PR the Sonnet review marks a
+    candidate unexpectedly is reviewed again on Opus
+    ([decision 0045](docs/decisions/0045-reviewer-model-by-risk.md)).
   - **Replies.** On GitHub, the reviewer replies only to a comment that
     misstates the code, so the thread the owner reads corrects itself.
     Agreement and other findings go in its report.

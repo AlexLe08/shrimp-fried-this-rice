@@ -107,6 +107,7 @@ Where this and AGENTS.md differ, AGENTS.md wins; say so.
   change this way, about a paragraph. Fix anything found that shouldn't be
   there.
 - The `reviewer` subagent, given the worktree's path, the task and the PR
-  number. Fix what it finds, or say why not. Push, then edit the file
+  number, with `model: opus` for a deep-read candidate (AGENTS.md,
+  Workflow, Review; Sonnet otherwise). Fix what it finds, or say why not. Push, then edit the file
   comments the fixes made stale.
 - Stop there: the owner merges and approves the deploy.
