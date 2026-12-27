@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
 	loadNoticesChannel,
 	saveNoticesChannel,
@@ -7,6 +7,8 @@ import {
 	type NoticesChannelState,
 } from './noticesChannel.ts';
 import { Button, Field, FormOutcome, Notice, PageSection } from './ui.tsx';
+import { useBotLoad } from './useBotLoad.ts';
+import { requestProblemText } from './problemText.ts';
 
 type Loaded =
 	| { state: 'loading' }
@@ -30,11 +32,9 @@ function problemText(problem: NoticesChannelProblem): string {
 		case 'unusable-channel':
 			return "You can't choose that channel now: it's gone, or you can no longer send messages there. The list is up to date: choose again.";
 		case 'too-many-requests':
-			return 'Too many requests. Wait a minute, then try again.';
 		case 'unreachable':
-			return "The bot didn't answer. It may be restarting: try again in a moment.";
 		case 'failed':
-			return 'Something went wrong. Please try again.';
+			return requestProblemText(problem);
 	}
 }
 
@@ -82,8 +82,17 @@ function Status({ setting }: { setting: NoticesChannel }) {
  * post in may be chosen, and is marked, so the admin can grant it after.
  */
 export function NoticesChannelSection({ guildId, fetchFn }: { guildId: string; fetchFn?: typeof fetch | undefined }) {
-	const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
 	const [selected, setSelected] = useState(NONE);
+	const { loaded, replace: setLoaded } = useBotLoad(
+		(): Promise<Loaded> =>
+			loadNoticesChannel(guildId, fetchFn).then((answer) =>
+				answer.ok ? { state: 'ready', setting: answer.setting } : { state: 'problem', problem: answer.problem },
+			),
+		[guildId, fetchFn],
+		(answer) => {
+			if (answer.state === 'ready') setSelected(selectedOf(answer.setting));
+		},
+	);
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<Outcome | null>(null);
 
@@ -91,22 +100,6 @@ export function NoticesChannelSection({ guildId, fetchFn }: { guildId: string; f
 		setLoaded({ state: 'ready', setting });
 		setSelected(selectedOf(setting));
 	};
-
-	useEffect(() => {
-		let stale = false;
-		void loadNoticesChannel(guildId, fetchFn).then((answer) => {
-			if (stale) return;
-			if (!answer.ok) {
-				setLoaded({ state: 'problem', problem: answer.problem });
-				return;
-			}
-			setLoaded({ state: 'ready', setting: answer.setting });
-			setSelected(selectedOf(answer.setting));
-		});
-		return () => {
-			stale = true;
-		};
-	}, [guildId, fetchFn]);
 
 	const onSubmit = async (event: FormEvent) => {
 		event.preventDefault();

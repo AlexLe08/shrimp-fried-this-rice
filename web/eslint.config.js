@@ -16,6 +16,8 @@ export default defineConfig([
 		rules: {
 			'@typescript-eslint/no-floating-promises': 'error',
 			'@typescript-eslint/no-misused-promises': 'error',
+			// useBotLoad's deps are an effect's: checked against its load as useEffect's are.
+			'react-hooks/exhaustive-deps': ['warn', { additionalHooks: '^useBotLoad$' }],
 		},
 	},
 ]);

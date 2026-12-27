@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import type { RequestProblem } from './api.ts';
 import {
 	LINK_PICTURES,
@@ -14,25 +14,24 @@ import {
 	type LinkPicture,
 	type PictureRefusal,
 } from './minecraftAccounts.ts';
-import { HOME_PATH } from './routes.ts';
-import { Button, Field, FormOutcome, LoadProblem, Notice, PageSection, TableScroll, VisuallyHidden } from './ui.tsx';
+import { requestProblemText } from './problemText.ts';
+import { Button, Field, FormOutcome, LoadFailure, Notice, PageSection, TableScroll, VisuallyHidden } from './ui.tsx';
+import { useBotLoad } from './useBotLoad.ts';
 
 type Loaded = { state: 'loading' } | { state: 'problem'; problem: RequestProblem } | ({ state: 'ready' } & Accounts);
 
 type Outcome = { kind: 'saved' | 'problem'; text: string } | null;
 
-function requestProblemText(problem: RequestProblem): string {
+function problemText(problem: RequestProblem): string {
 	switch (problem) {
 		case 'signed-out':
 			return "You're signed out. Sign in on the dashboard, then open this page again.";
 		case 'not-found':
 			return "Not found. This page is for members of a server the bot is in. If that's you, Discord may not have answered: try again in a minute.";
 		case 'too-many-requests':
-			return 'Too many requests. Wait a minute, then try again.';
 		case 'unreachable':
-			return "The bot didn't answer. It may be restarting: try again in a moment.";
 		case 'failed':
-			return 'Something went wrong. Please try again.';
+			return requestProblemText(problem);
 	}
 }
 
@@ -47,7 +46,7 @@ function codeProblemText(problem: RequestProblem | CodeRefusal): string {
 		case 'too-many-requests':
 			return 'You’ve asked for several codes in the last few minutes. Wait a few minutes, then try again.';
 		default:
-			return requestProblemText(problem);
+			return problemText(problem);
 	}
 }
 
@@ -58,7 +57,7 @@ function pictureProblemText(problem: RequestProblem | PictureRefusal): string {
 		case 'link':
 			return 'That Minecraft account isn’t linked to you here any more.';
 		default:
-			return requestProblemText(problem);
+			return problemText(problem);
 	}
 }
 
@@ -258,7 +257,17 @@ function LinkForm({
  * in memory, so a reload doesn't show it again.
  */
 export function MinecraftAccountsPage({ guildId, fetchFn }: { guildId: string; fetchFn?: typeof fetch }) {
-	const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
+	const {
+		loaded,
+		retry,
+		replace: setLoaded,
+	} = useBotLoad(
+		(): Promise<Loaded> =>
+			loadAccounts(guildId, fetchFn).then((answer) =>
+				answer.ok ? { state: 'ready', ...answer.value } : { state: 'problem', problem: answer.problem },
+			),
+		[guildId, fetchFn],
+	);
 	const [code, setCode] = useState<LinkCode | null>(null);
 	const [unlinking, setUnlinking] = useState<string | null>(null);
 	// Picture saves under way. Each answer is the whole list, so no two writes
@@ -267,42 +276,14 @@ export function MinecraftAccountsPage({ guildId, fetchFn }: { guildId: string; f
 	// Skin previews, off until asked for on each visit, as the bot's page was.
 	const [showSkins, setShowSkins] = useState(false);
 	const [unlinkProblem, setUnlinkProblem] = useState<Outcome>(null);
-	// Bumped by "Try again", to load once more.
-	const [attempt, setAttempt] = useState(0);
 	const linkedId = useId();
 	const picturesId = useId();
 	const linkId = useId();
 
-	useEffect(() => {
-		let stale = false;
-		void loadAccounts(guildId, fetchFn).then((answer) => {
-			if (stale) return;
-			setLoaded(answer.ok ? { state: 'ready', ...answer.value } : { state: 'problem', problem: answer.problem });
-		});
-		return () => {
-			stale = true;
-		};
-	}, [guildId, fetchFn, attempt]);
-
 	if (loaded.state === 'loading') return <p>Loading your Minecraft accounts…</p>;
 
 	if (loaded.state === 'problem') {
-		const final = loaded.problem === 'signed-out' || loaded.problem === 'not-found';
-		return (
-			<LoadProblem
-				text={requestProblemText(loaded.problem)}
-				way={
-					final
-						? { href: HOME_PATH, label: 'Go to the dashboard' }
-						: {
-								retry: () => {
-									setLoaded({ state: 'loading' });
-									setAttempt((count) => count + 1);
-								},
-							}
-				}
-			/>
-		);
+		return <LoadFailure problem={loaded.problem} text={problemText(loaded.problem)} retry={retry} />;
 	}
 
 	const keyOf = (link: AccountLink) => `${link.bridgeId}/${link.name}`;
@@ -313,7 +294,7 @@ export function MinecraftAccountsPage({ guildId, fetchFn }: { guildId: string; f
 		const answer = await unlink(guildId, { bridge: link.bridgeId, name: link.name }, fetchFn);
 		setUnlinking(null);
 		if (answer.ok) setLoaded({ state: 'ready', ...answer.value });
-		else setUnlinkProblem({ kind: 'problem', text: requestProblemText(answer.problem) });
+		else setUnlinkProblem({ kind: 'problem', text: problemText(answer.problem) });
 	};
 
 	const savePicture = async (link: AccountLink, picture: LinkPicture): Promise<Outcome> => {

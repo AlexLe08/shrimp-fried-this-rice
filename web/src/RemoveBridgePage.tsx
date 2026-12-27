@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { RequestProblem } from './api.ts';
 import { problemText, removeBridge, type ConfigStop, type Removed } from './bridgeConfig.ts';
 import { loadBridgeSettings } from './bridgeSettings.ts';
-import { HOME_PATH } from './routes.ts';
-import { Button, FormOutcome, LoadProblem, Notice, PageHeader } from './ui.tsx';
+import { Button, FormOutcome, LoadFailure, Notice, PageHeader } from './ui.tsx';
+import { useBotLoad } from './useBotLoad.ts';
 import { UndeletedWebhooks } from './UndeletedWebhooks.tsx';
 
 type Shown =
@@ -47,28 +47,23 @@ export function RemoveBridgePage({
 	bridgeId: string;
 	fetchFn?: typeof fetch;
 }) {
-	const [shown, setShown] = useState<Shown>({ state: 'loading' });
-	const [sending, setSending] = useState(false);
-	const [sendProblem, setSendProblem] = useState<SendProblem | null>(null);
-	// Bumped by "Try again", to load once more.
-	const [attempt, setAttempt] = useState(0);
-	const minecraftPath = `/app/servers/${guildId}/minecraft`;
-
-	useEffect(() => {
-		let stale = false;
+	const {
+		loaded: shown,
+		retry,
+		replace: setShown,
+	} = useBotLoad(
 		// Its settings give its name; nothing more is needed to ask.
-		void loadBridgeSettings(guildId, bridgeId, fetchFn).then((answer) => {
-			if (stale) return;
-			setShown(
+		(): Promise<Shown> =>
+			loadBridgeSettings(guildId, bridgeId, fetchFn).then((answer) =>
 				answer.ok
 					? { state: 'confirm', serverName: answer.value.settings.serverName }
 					: { state: 'stopped', problem: answer.problem },
-			);
-		});
-		return () => {
-			stale = true;
-		};
-	}, [guildId, bridgeId, fetchFn, attempt]);
+			),
+		[guildId, bridgeId, fetchFn],
+	);
+	const [sending, setSending] = useState(false);
+	const [sendProblem, setSendProblem] = useState<SendProblem | null>(null);
+	const minecraftPath = `/app/servers/${guildId}/minecraft`;
 
 	const onRemove = async () => {
 		setSending(true);
@@ -94,20 +89,11 @@ export function RemoveBridgePage({
 				{shown.state === 'loading' ? (
 					<p>Loading…</p>
 				) : (
-					<LoadProblem
+					<LoadFailure
+						problem={shown.problem}
 						text={problemText(shown.problem)}
-						way={
-							shown.problem === 'signed-out'
-								? { href: HOME_PATH, label: 'Go to the dashboard' }
-								: shown.problem === 'not-found'
-									? { href: minecraftPath, label: 'Go to its Minecraft servers' }
-									: {
-											retry: () => {
-												setShown({ state: 'loading' });
-												setAttempt((count) => count + 1);
-											},
-										}
-						}
+						retry={retry}
+						notFound={{ href: minecraftPath, label: 'Go to its Minecraft servers' }}
 					/>
 				)}
 			</>

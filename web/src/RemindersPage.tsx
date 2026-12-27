@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useId } from 'react';
 import type { RequestProblem } from './api.ts';
 import {
 	fromNowText,
@@ -9,8 +9,9 @@ import {
 	type ReminderState,
 	type ServerReminders,
 } from './reminders.ts';
-import { HOME_PATH } from './routes.ts';
-import { LoadProblem, PageSection } from './ui.tsx';
+import { requestProblemText } from './problemText.ts';
+import { LoadFailure, PageSection } from './ui.tsx';
+import { useBotLoad } from './useBotLoad.ts';
 
 type Loaded =
 	{ state: 'loading' } | { state: 'problem'; problem: RequestProblem } | ({ state: 'ready' } & ServerReminders);
@@ -22,11 +23,9 @@ function problemText(problem: RequestProblem): string {
 		case 'not-found':
 			return "Not found. This page is for a server's admins, in a server the bot is in. If that's you, Discord may not have answered: try again in a minute.";
 		case 'too-many-requests':
-			return 'Too many requests. Wait a minute, then try again.';
 		case 'unreachable':
-			return "The bot didn't answer. It may be restarting: try again in a moment.";
 		case 'failed':
-			return 'Something went wrong. Please try again.';
+			return requestProblemText(problem);
 	}
 }
 
@@ -97,40 +96,18 @@ function ReminderSection({ reminder, now }: { reminder: Reminder; now: number })
  * the bot's own page's, moved as it was.
  */
 export function RemindersPage({ guildId, fetchFn }: { guildId: string; fetchFn?: typeof fetch }) {
-	const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
-	// Bumped by "Try again", to load once more.
-	const [attempt, setAttempt] = useState(0);
-
-	useEffect(() => {
-		let stale = false;
-		void loadReminders(guildId, fetchFn).then((answer) => {
-			if (stale) return;
-			setLoaded(answer.ok ? { state: 'ready', ...answer.value } : { state: 'problem', problem: answer.problem });
-		});
-		return () => {
-			stale = true;
-		};
-	}, [guildId, fetchFn, attempt]);
+	const { loaded, retry } = useBotLoad(
+		(): Promise<Loaded> =>
+			loadReminders(guildId, fetchFn).then((answer) =>
+				answer.ok ? { state: 'ready', ...answer.value } : { state: 'problem', problem: answer.problem },
+			),
+		[guildId, fetchFn],
+	);
 
 	if (loaded.state === 'loading') return <p>Loading the reminders…</p>;
 
 	if (loaded.state === 'problem') {
-		const final = loaded.problem === 'signed-out' || loaded.problem === 'not-found';
-		return (
-			<LoadProblem
-				text={problemText(loaded.problem)}
-				way={
-					final
-						? { href: HOME_PATH, label: 'Go to the dashboard' }
-						: {
-								retry: () => {
-									setLoaded({ state: 'loading' });
-									setAttempt((count) => count + 1);
-								},
-							}
-				}
-			/>
-		);
+		return <LoadFailure problem={loaded.problem} text={problemText(loaded.problem)} retry={retry} />;
 	}
 
 	return (

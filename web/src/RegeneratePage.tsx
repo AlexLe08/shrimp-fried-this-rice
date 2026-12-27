@@ -13,6 +13,7 @@ import {
 import { HOME_PATH } from './routes.ts';
 import { Button, CopyText, FormOutcome, LoadProblem, Notice, PageHeader } from './ui.tsx';
 import { UndeletedWebhooks } from './UndeletedWebhooks.tsx';
+import { useBotLoad } from './useBotLoad.ts';
 
 type Shown =
 	| { state: 'loading' }
@@ -73,33 +74,23 @@ export function RegeneratePage({
 	bridgeId: string;
 	fetchFn?: typeof fetch;
 }) {
-	const [shown, setShown] = useState<Shown>({ state: 'loading' });
 	const [sending, setSending] = useState(false);
 	const [sendProblem, setSendProblem] = useState<SendProblem | null>(null);
-	// Bumped to load the page again.
-	const [attempt, setAttempt] = useState(0);
-	const minecraftPath = `/app/servers/${guildId}/minecraft`;
-
-	useEffect(() => {
-		let stale = false;
-		void loadRegenerateForm(guildId, bridgeId, fetchFn).then((answer) => {
-			if (stale) return;
-			setSendProblem(null);
-			setShown(
+	const {
+		loaded: shown,
+		retry: loadAgain,
+		replace: setShown,
+	} = useBotLoad(
+		(): Promise<Shown> =>
+			loadRegenerateForm(guildId, bridgeId, fetchFn).then((answer) =>
 				answer.ok
 					? { state: 'confirm', form: answer.value, refusal: null }
 					: { state: 'stopped', problem: answer.problem },
-			);
-		});
-		return () => {
-			stale = true;
-		};
-	}, [guildId, bridgeId, fetchFn, attempt]);
-
-	const loadAgain = () => {
-		setShown({ state: 'loading' });
-		setAttempt((count) => count + 1);
-	};
+			),
+		[guildId, bridgeId, fetchFn],
+		() => setSendProblem(null),
+	);
+	const minecraftPath = `/app/servers/${guildId}/minecraft`;
 
 	const onRegenerate = async (form: RegenerateForm) => {
 		setSending(true);
