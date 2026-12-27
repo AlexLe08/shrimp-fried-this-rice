@@ -2633,11 +2633,13 @@ Later item), not a follow-up.
   `eventForm.ts`, moved word for word; the tests split the same way. No
   behaviour change.
 - **File comments, then the reviewer on the open PR** (2026-12-26, the
-  owner's ask; decision 0043, proposed). Once a PR is open, the agent
+  owner's ask; decision 0043). Once a PR is open, the agent
   posts a comment on each changed file (what changed and why), then the
   `reviewer` reviews the open PR, checking the comments against the code
   and replying on GitHub only to one that misstates it; its report still
-  comes back to the agent. #280 was the first PR done this way.
+  comes back to the agent, and its findings, with what was done about
+  each, go in the PR body's Review section. #280 was the first PR done
+  this way.
   quick-start-repo has the same (its #8, decision 0009).
 
 ## Next up
