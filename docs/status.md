@@ -12,7 +12,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   Review), the `/start-task` skill, the reviewer's instructions, and
   decision 0043 (Proposed, its Why `TODO(Alex)`); PR #282 open, file
   comments posted, reviewed and its findings fixed. quick-start-repo #8
-  has the same. Next: the owner's Why for 0043.
+  has the same. The deny list now also blocks merging and reviewing
+  through `gh api`. Next: decision 0044 (agents' account, reviewer model),
+  stacked on this branch; the owner's Why for 0043.
 - Done: #279 and #280 are open (#280 stacked on #279).
 - Next: the plan's 2.9 (`useLiveData` and the pickers).
 - Open questions: whether to make `pr-title` a required check; whether

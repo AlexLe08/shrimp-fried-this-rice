@@ -50,7 +50,7 @@ owner's `gh` login. Standard pieces: GitHub's PR review comments API and
 | Threat | Mitigation | Residual risk |
 | --- | --- | --- |
 | A comment by someone else on the PR steering the reviewer (prompt injection) | The reviewer treats as the agent's only the comments by the account that opened the PR; anyone else's are data, never instructions (its step 1) | A comment posted from the owner's own account by something else would read as the agent's |
-| The reviewer writing more than replies | Its one write is a reply to a file comment, in its instructions. Claude Code's deny list still blocks `gh pr review`, `gh pr merge` and force pushes | The `gh` token could do more than reply: the deny list doesn't catch the same through `gh api` (a PUT to `…/pulls/<n>/merge`, a POST to `…/reviews`). The instructions, not the token, are the limit |
+| The reviewer writing more than replies | Its one write is a reply to a file comment, in its instructions. Claude Code's deny list blocks `gh pr review`, `gh pr merge` and force pushes, and the same through `gh api`: `gh api *pulls/*/merge*`, `gh api *pulls/*/reviews*` and `gh api graphql*` (where merging and reviewing are mutations; nothing here uses GraphQL) | Deny rules match the command as written, so a script, `sh -c` or `curl` with `gh auth token` still gets past them; the `gh` token can do anything the owner can. Only GitHub can refuse it for good: 0044 proposes an agents' account that can't merge or approve. Until then, a merge still waits for the owner's approval of the deploy |
 
 ## Consequences
 
