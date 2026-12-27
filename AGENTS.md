@@ -375,8 +375,11 @@ the workflow, indexed in its `README.md`.
   - **Replies.** On GitHub, the reviewer replies only to a comment that
     misstates the code, so the thread the owner reads corrects itself.
     Agreement and other findings go in its report.
-  - **After the fixes.** The agent pushes them, and edits any file
-    comment they made stale.
+  - **After the fixes.** The agent pushes them, edits any file comment
+    they made stale, and adds a **Review** section to the PR body (the
+    template has it): each finding, its severity, and what was done
+    about it, fixed or why not, and the replies the reviewer posted. The
+    review then outlives the session it ran in.
 - A change users can see updates the README's Features, Commands or
   Design notes in its own PR, not in a follow-up.
 - The roadmap's Done entry goes in the feature's own PR, which also moves

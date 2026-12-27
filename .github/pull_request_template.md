@@ -11,6 +11,12 @@ definition (registered on deploy) or a database schema change. -->
 - [ ] README updated if commands, behaviour, setup or deployment changed
 - [ ] `docs/roadmap.md`: Done entry added, and its Next up or Later item moved or removed
 
+## Review
+
+<!-- Filled in after the review (AGENTS.md, Workflow, Review): each
+finding with its severity, and what was done about it (fixed, or why
+not); the replies the reviewer posted; or "No findings". -->
+
 ## Not verified
 
 <!-- Anything you couldn't check (e.g. not tried against a live Discord

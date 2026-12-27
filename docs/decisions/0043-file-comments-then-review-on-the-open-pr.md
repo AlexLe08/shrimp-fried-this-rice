@@ -1,6 +1,6 @@
 # 0043: File comments on the open PR, then the reviewer reads them
 
-Status: Proposed · 2026-12-26
+Status: Accepted · 2026-12-27
 
 ## Context
 
@@ -36,10 +36,13 @@ only for a drastic change. A bookkeeping file gets a sentence. Then the
 each comment says what the code does. It replies on GitHub only to a
 comment that misstates the code. Everything else goes in its report to
 the agent, which fixes or answers each finding, pushes, and edits the
-comments a fix made stale. `AGENTS.md` (Workflow, Review), the
+comments a fix made stale. Then it adds a **Review** section to the PR
+body: each finding, its severity, and what was done about it (fixed, or
+why not), so the review outlives the session it ran in. `AGENTS.md`
+(Workflow, Review), the pull request template, the
 `/start-task` skill and `.claude/agents/reviewer.md` say so.
 
-**Why:** TODO(Alex)
+**Why:** The current work process keeps any reviews and feedback in the chat session, so when a session were to get deleted it would be tough to review past conversations and implementation reasoning. By setting up commenting and reviews to leave written records on GitHub, this should help me, other agents, and other people reading the PRs obtain more insight and context into the changes being made in the code.
 
 ## Threat model
 
@@ -59,6 +62,9 @@ owner's `gh` login. Standard pieces: GitHub's PR review comments API and
   review.
 - The reviewer checks the agent's claims against the code, which it
   didn't before.
+- The review is on the PR: its findings and what became of them in the
+  body's Review section, its corrections as replies. Nothing of it
+  depends on the chat session surviving.
 - **Token cost:** about a paragraph of writing per file (a few thousand
   tokens for a typical PR), and a few thousand more for the reviewer to
   read the comments. That's small beside building and reviewing the PR.
