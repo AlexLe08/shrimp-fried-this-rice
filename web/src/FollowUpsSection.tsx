@@ -6,7 +6,7 @@ import {
 	type FollowUpsChange,
 	type FollowUpsProblem,
 } from './followUps.ts';
-import { Button, Field, FormOutcome, Notice, PageSection, StatusLines } from './ui.tsx';
+import { Button, Field, FormOutcome, LoadFailure, PageSection, StatusLines } from './ui.tsx';
 import { useBotLoad } from './useBotLoad.ts';
 import { requestProblemText } from './problemText.ts';
 
@@ -100,7 +100,11 @@ function Status({ setting }: { setting: FollowUps }) {
  */
 export function FollowUpsSection({ guildId, fetchFn }: { guildId: string; fetchFn?: typeof fetch | undefined }) {
 	const [form, setForm] = useState<Form>({ channelId: '', pingRoleId: NO_PING, days: '' });
-	const { loaded, replace: setLoaded } = useBotLoad(
+	const {
+		loaded,
+		retry,
+		replace: setLoaded,
+	} = useBotLoad(
 		(): Promise<Loaded> =>
 			loadFollowUps(guildId, fetchFn).then((answer) =>
 				answer.ok ? { state: 'ready', setting: answer.setting } : { state: 'problem', problem: answer.problem },
@@ -156,7 +160,9 @@ export function FollowUpsSection({ guildId, fetchFn }: { guildId: string; fetchF
 				Where <code>/recruit</code> posts when a trial member's follow-up is due, and who it pings.
 			</p>
 			{loaded.state === 'loading' && <p aria-live="polite">Loading your channels…</p>}
-			{loaded.state === 'problem' && <Notice kind="problem">{problemText(loaded.problem)}</Notice>}
+			{loaded.state === 'problem' && (
+				<LoadFailure problem={loaded.problem} text={problemText(loaded.problem)} retry={retry} notFound="retry" />
+			)}
 			{loaded.state === 'ready' && (
 				<FollowUpsForm
 					setting={loaded.setting}

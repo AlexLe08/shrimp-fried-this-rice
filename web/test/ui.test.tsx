@@ -293,6 +293,17 @@ describe('LoadFailure', () => {
 			'/app/servers/1/minecraft',
 		);
 	});
+
+	it("offers Try again for a section's not found, still sending the signed out to the dashboard", () => {
+		const retry = vi.fn();
+		const { rerender } = render(<LoadFailure problem="not-found" text="Not found." retry={retry} notFound="retry" />);
+		fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+		expect(retry).toHaveBeenCalledTimes(1);
+
+		rerender(<LoadFailure problem="signed-out" text="You're signed out." retry={retry} notFound="retry" />);
+		expect(screen.queryByRole('button')).toBeNull();
+		expect(home()).toBe(HOME_PATH);
+	});
 });
 
 describe('PageErrorBoundary', () => {
