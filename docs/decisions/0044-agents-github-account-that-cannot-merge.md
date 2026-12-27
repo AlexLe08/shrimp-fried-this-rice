@@ -73,15 +73,26 @@ Setting it up is the owner's (agents can't create accounts, and
    and approval of the most recent push, with Repository admin on the
    bypass list; add `.github/CODEOWNERS` with `* @AlexLe08` (a change to
    it then needs the owner's approval too).
-5. Close the owner's own login to agents (see the threat model). The
-   strong way is for agents to run as a separate macOS user, which has
-   none of the owner's `gh` or keychain logins. Short of that, an agent
-   that drops `GH_TOKEN` reaches the owner's login, and this record
-   stops only the machine account's token.
+5. Close the owner's own login to agents (see the threat model): run
+   agents as a separate macOS user, which has none of the owner's `gh`
+   or keychain logins. No desktop login is needed: `sudo -iu <user>` in
+   a Terminal tab, then `claude`, while the owner stays logged in. That
+   user needs its own Claude Code login and `~/.claude`, and the repo's
+   drive readable and writable by both. Claude Code's own sandbox was
+   tested on 2026-12-26 and doesn't do it: with `denyRead` on
+   `~/.config/gh`, a sandboxed command couldn't read `gh`'s files or get
+   its token through `gh`, but still read the owner's GitHub credentials
+   from the macOS keychain, through `git credential-osxkeychain` and
+   `security find-generic-password`. Its docs say as much: the keychain
+   isn't covered, and the sandbox "isn't a security boundary". A
+   container (Docker) would also do it, at the cost of a Linux build of
+   the project's native modules and forwarded ports. Short of step 5, an
+   agent that drops `GH_TOKEN` reaches the owner's login, and this
+   record stops only the machine account's token.
 6. Then a PR changes `AGENTS.md`: the PR's opener is the machine account,
    and the reviewer's "comments by the PR's opener" means it.
 
-**Why:** TODO(Alex)
+**Why:** Separating the agents from my main account should help enforce the deny rulesset in this project as well as help mitigate cases where the agent does unintended actions in my name. 
 
 ## Threat model
 
@@ -95,7 +106,7 @@ tokens. Custom: nothing but the setup steps above.
 | Threat | Mitigation | Residual risk |
 | --- | --- | --- |
 | An agent merging into `main` with the machine account's token, by any command or script | The ruleset requires a code owner's approval, which only the owner can give; the machine account isn't on the bypass list | None from that token; a misconfigured ruleset or `CODEOWNERS` would reopen it |
-| An agent reaching the owner's own login on the same machine (`env -u GH_TOKEN gh …`, the keychain through git) | Setup step 5: agents as a separate macOS user, without the owner's logins | Until step 5 is done, the owner's login is one command away and goes through the owner's bypass; the deny rules and the deploy approval are what's left |
+| An agent reaching the owner's own login on the same machine (`env -u GH_TOKEN gh …`, the keychain through git) | Setup step 5: agents as a separate macOS user, without the owner's logins (Claude Code's sandbox was tested and leaves the keychain readable) | Until step 5 is done, the owner's login is one command away and goes through the owner's bypass; the deny rules and the deploy approval are what's left |
 | An agent approving, then merging, a PR it didn't open (Dependabot's, the owner's) | Only a code owner's approval counts | None, while `CODEOWNERS` names only the owner |
 | A workflow approving or merging | No Workflows permission on the token; Actions can't approve PRs (repository setting) | Turning either on reopens it; the setting isn't checked by anything |
 | An agent changing settings, rulesets, secrets or environments | Write role and a token without Administration, Secrets or Environments | Write can still push branches, open and close PRs and issues, and delete branches other than `main` |
