@@ -29,18 +29,22 @@ The owner asked on 2026-12-26 to close the gap.
 | Keep the owner's login (as now) | The gap stays; the deploy approval is the only hard stop |
 
 GitHub's terms allow one free machine account besides a person's own,
-made by that person, who answers for it
+made by that person, who answers for it, and used only for automated
+tasks
 ([Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service)).
 Required approvals in a ruleset are free on a public repository.
 
 ## Decision
 
 Agents work as a machine account. It gets the repository's Write role,
-not Admin. The `main` ruleset also requires one approving review, with
-approval of the most recent push. Its bypass list holds only the
+not Admin. The `main` ruleset also requires one approving review from a
+code owner, with approval of the most recent push, and `CODEOWNERS`
+names only the owner (`* @AlexLe08`), so no one else's approval counts,
+the machine account's included. Its bypass list holds only the
 repository admin role (the owner), for PRs the owner opens by hand. An
-agent opens a PR as the machine account; the owner approves it, then
-merges.
+agent opens a PR as the machine account; the owner approves it and
+merges (the machine account could also merge it once approved, which
+is harmless).
 
 Setting it up is the owner's (agents can't create accounts, and
 `gh ruleset` is denied):
@@ -48,15 +52,33 @@ Setting it up is the owner's (agents can't create accounts, and
 1. Create the machine account, with its own email, and invite it as a
    collaborator with Write.
 2. On that account, make a fine-grained token for this repository and
-   quick-start-repo: Contents, Pull requests and Issues read and write,
-   Metadata read; no Administration, no Secrets, no Environments.
+   quick-start-repo, with an expiry: Contents, Pull requests and Issues
+   read and write, Metadata read; no Administration, Secrets,
+   Environments or Workflows. Without Workflows, GitHub refuses a push
+   that changes `.github/workflows/`, on purpose: a branch's workflow
+   runs with the repository's secrets outside environments and its own
+   `GITHUB_TOKEN`. Keep "Allow GitHub Actions to create and approve pull
+   requests" off in the repository's settings, so no workflow can
+   approve either.
 3. Give it to agents only: `GH_TOKEN` in `.claude/settings.local.json`'s
-   `env` (gitignored), so the owner's own `gh` keeps the owner's login.
-   Pushes go over HTTPS through `gh`'s credential helper, so they're the
-   machine account's too.
-4. In the `main` ruleset: require one approval and approval of the most
-   recent push, with Repository admin on the bypass list.
-5. Then a PR changes `AGENTS.md`: the PR's opener is the machine account,
+   `env` (gitignored), so the owner's own `gh` keeps the owner's login;
+   `scripts/setup-worktree.sh` copies that file into each worktree as it
+   does `.env` (a change in the follow-up PR; check that a session in a
+   worktree sees the token). Git's credential helper on this machine is
+   the macOS keychain (Homebrew's system `gitconfig`), which holds the
+   owner's login, so run `gh auth setup-git` too: git then asks `gh`,
+   which uses `GH_TOKEN` first. A test push should show the machine
+   account as its pusher.
+4. In the `main` ruleset: require one approval, review from code owners
+   and approval of the most recent push, with Repository admin on the
+   bypass list; add `.github/CODEOWNERS` with `* @AlexLe08` (a change to
+   it then needs the owner's approval too).
+5. Close the owner's own login to agents (see the threat model). The
+   strong way is for agents to run as a separate macOS user, which has
+   none of the owner's `gh` or keychain logins. Short of that, an agent
+   that drops `GH_TOKEN` reaches the owner's login, and this record
+   stops only the machine account's token.
+6. Then a PR changes `AGENTS.md`: the PR's opener is the machine account,
    and the reviewer's "comments by the PR's opener" means it.
 
 **Why:** TODO(Alex)
@@ -72,15 +94,23 @@ tokens. Custom: nothing but the setup steps above.
 
 | Threat | Mitigation | Residual risk |
 | --- | --- | --- |
-| An agent merging into `main`, by any command or script | The ruleset requires an approval the machine account can't give its own PR; it isn't on the bypass list | An agent with the owner's token (an old login, or the owner's shell) could still bypass; keep `GH_TOKEN` the only token agents see |
+| An agent merging into `main` with the machine account's token, by any command or script | The ruleset requires a code owner's approval, which only the owner can give; the machine account isn't on the bypass list | None from that token; a misconfigured ruleset or `CODEOWNERS` would reopen it |
+| An agent reaching the owner's own login on the same machine (`env -u GH_TOKEN gh …`, the keychain through git) | Setup step 5: agents as a separate macOS user, without the owner's logins | Until step 5 is done, the owner's login is one command away and goes through the owner's bypass; the deny rules and the deploy approval are what's left |
+| An agent approving, then merging, a PR it didn't open (Dependabot's, the owner's) | Only a code owner's approval counts | None, while `CODEOWNERS` names only the owner |
+| A workflow approving or merging | No Workflows permission on the token; Actions can't approve PRs (repository setting) | Turning either on reopens it; the setting isn't checked by anything |
 | An agent changing settings, rulesets, secrets or environments | Write role and a token without Administration, Secrets or Environments | Write can still push branches, open and close PRs and issues, and delete branches other than `main` |
 | The machine account's token leaking | Fine-grained, two repositories, an expiry date; kept out of Git (`settings.local.json`) | Until it expires or is revoked, whoever holds it can do what the account can |
 | The owner approving without reading | Approval is now a step of every agent PR, beside the deploy's | Two clicks can become habit; the deep-read label stays the real read |
 
 ## Consequences
 
-- Merging becomes something only the owner can do, whatever an agent
-  runs. The deny rules stay, as a first catch.
+- The machine account's token can't merge or approve, whatever an agent
+  runs with it. Merging becomes the owner's alone only once agents can't
+  reach the owner's own login (step 5). The deny rules stay, as a first
+  catch.
+- Agents can't open `ci:` PRs that change workflows: GitHub refuses the
+  push without the Workflows permission. Those become the owner's, or
+  the token gains it for one PR.
 - Agents' comments and PRs show under the machine account, so the owner
   can tell them from their own.
 - Each agent PR costs one more click (approve). Dependabot's PRs need

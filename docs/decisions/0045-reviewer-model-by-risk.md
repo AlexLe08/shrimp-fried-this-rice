@@ -16,7 +16,7 @@ cheaper review that doesn't miss what matters.
 
 | Option | Cost |
 | --- | --- |
-| **Sonnet by default, Opus for a deep-read candidate; no `check.sh` rerun on a Markdown-only diff** | A subtler bug in a routine PR is likelier to slip past; the agent must judge "candidate" before the review |
+| **Sonnet by default, Opus for a deep-read candidate; no `check.sh` rerun on a Markdown-only diff CI has passed** | A subtler bug in a routine PR is likelier to slip past; the agent must judge "candidate" before the review |
 | Opus for every review (as before) | The most thorough, and the most tokens on PRs that don't need it |
 | Haiku for docs-only PRs too | Cheaper still, but too weak to check comments against code or records against rules |
 | Skip the reviewer on docs-only PRs | Saves a run; loses the check that the comments and records match, which found real gaps on #282 |
@@ -29,8 +29,10 @@ over the agent file) when the PR is a deep-read candidate by the
 reviewer's own rule: the threat-model rule covers it, it's over 600
 lines of production code, or it changes the scheduler, startup or
 shutdown, `core/database.ts` or a migration, the deploy path, or
-`ROUTE_ACCESS`. The reviewer skips `scripts/check.sh` when the diff is
-Markdown only, as the agent has run it and CI runs it. `AGENTS.md`
+`ROUTE_ACCESS` and its guards. The reviewer skips `scripts/check.sh`
+when the diff is Markdown other than `README.md` (which a test reads)
+and CI's `test` passed on the PR. A stacked PR, which CI doesn't run
+until it targets `main`, still gets it. `AGENTS.md`
 (Workflow, Review), the `/start-task` skill and the reviewer's file say
 so.
 

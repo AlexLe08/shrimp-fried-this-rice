@@ -12,8 +12,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   Done: decisions 0044 (agents' machine account, setup the owner's) and
   0045 (reviewer on Sonnet, Opus for deep-read candidates, no
   `check.sh` rerun on docs), both Proposed with the Why `TODO(Alex)`;
-  0045 in AGENTS.md, the skill and reviewer.md. Next: the PR, its file
-  comments and the review.
+  0045 in AGENTS.md, the skill and reviewer.md. PR #283 open, reviewed on
+  Opus, its findings fixed. Next: the owner's Whys, and 0044's setup.
 - Done: #279, #280, #282 and quick-start-repo #8 are open.
 - Next: the plan's 2.9 (`useLiveData` and the pickers).
 - Open questions: whether to make `pr-title` a required check; whether
