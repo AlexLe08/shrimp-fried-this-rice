@@ -11,7 +11,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Branch: `claude/docs-pr-file-comments`, PR #282. Done: AGENTS.md
   (Workflow, Review), the `/start-task` skill, the reviewer's file, the
   PR template's Review section, decision 0043 (Accepted with the owner's
-  Why), and deny rules for merging and reviewing through `gh api`.
+  Why), and deny rules for merging and reviewing through `gh api`. File
+  comments are kept short (about 500 characters, split into paragraphs
+  when longer) and rewritten, not appended to, after fixes.
   quick-start-repo #8 has the same. Next: #283 (0044 and 0045), then
   the two-mode record (attended as a separate macOS user, unattended in
   cloud sessions).

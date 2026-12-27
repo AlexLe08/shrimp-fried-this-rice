@@ -102,12 +102,12 @@ Where this and AGENTS.md differ, AGENTS.md wins; say so.
     or a schema change, as the template asks.
   - The Not verified section names anything not tried against a live
     Discord server.
-- The file comments (AGENTS.md, Workflow, Review). Re-read the diff, then
-  post one comment on each changed file: what changed and why it had to
-  change this way, about a paragraph. Fix anything found that shouldn't be
-  there.
+- The file comments (AGENTS.md, Workflow, Review). Re-read the diff,
+  then post one comment on each changed file: what changed and why it
+  had to change this way, a few sentences, split into short paragraphs
+  when longer. Fix anything found that shouldn't be there.
 - The `reviewer` subagent, given the worktree's path, the task and the PR
-  number. Fix what it finds, or say why not. Push, then edit the file
+  number. Fix what it finds, or say why not. Push, then rewrite the file
   comments the fixes made stale, and fill in the PR body's Review
   section: each finding, its severity, and what was done about it.
 - Stop there: the owner merges and approves the deploy.
