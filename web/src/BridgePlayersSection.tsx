@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import type { RequestProblem } from './api.ts';
 import { problemText } from './bridgeSettings.ts';
 import {
@@ -11,6 +11,7 @@ import {
 	type BridgePlayers as Players,
 } from './bridgePlayers.ts';
 import { Button, Field, FormOutcome, LoadProblem, PageSection, TableScroll, VisuallyHidden } from './ui.tsx';
+import { useBotLoad } from './useBotLoad.ts';
 
 type Loaded =
 	{ state: 'loading' } | { state: 'problem'; problem: RequestProblem } | { state: 'ready'; players: Players };
@@ -43,41 +44,30 @@ export function BridgePlayersSection({
 	bridgeId: string;
 	fetchFn?: typeof fetch;
 }) {
-	const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
+	const {
+		loaded,
+		retry,
+		replace: setLoaded,
+	} = useBotLoad(
+		(): Promise<Loaded> =>
+			loadPlayers(guildId, bridgeId, fetchFn).then((answer) =>
+				answer.ok ? { state: 'ready', players: answer.value } : { state: 'problem', problem: answer.problem },
+			),
+		[guildId, bridgeId, fetchFn],
+	);
 	const [busy, setBusy] = useState(false);
 	const [name, setName] = useState('');
 	const [picture, setPictureChoice] = useState('generated');
 	const [pictureOutcome, setPictureOutcome] = useState<Outcome>(null);
 	const [linkOutcome, setLinkOutcome] = useState<Outcome>(null);
-	// Bumped by "Try again", to load once more.
-	const [attempt, setAttempt] = useState(0);
 	const picturesId = useId();
 	const linksId = useId();
-
-	useEffect(() => {
-		let stale = false;
-		void loadPlayers(guildId, bridgeId, fetchFn).then((answer) => {
-			if (stale) return;
-			setLoaded(answer.ok ? { state: 'ready', players: answer.value } : { state: 'problem', problem: answer.problem });
-		});
-		return () => {
-			stale = true;
-		};
-	}, [guildId, bridgeId, fetchFn, attempt]);
 
 	if (loaded.state !== 'ready') {
 		return loaded.state === 'loading' ? (
 			<p>Loading its players…</p>
 		) : (
-			<LoadProblem
-				text={problemText(loaded.problem)}
-				way={{
-					retry: () => {
-						setLoaded({ state: 'loading' });
-						setAttempt((count) => count + 1);
-					},
-				}}
-			/>
+			<LoadProblem text={problemText(loaded.problem)} way={{ retry }} />
 		);
 	}
 

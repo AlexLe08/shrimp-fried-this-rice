@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
 	loadServerSettings,
 	saveServerSettings,
@@ -8,8 +8,9 @@ import {
 } from './serverSettings.ts';
 import { CommandAccessSection } from './CommandAccessSection.tsx';
 import { NoticesChannelSection } from './NoticesChannelSection.tsx';
-import { Button, ChoiceList, Field, FormOutcome, Hint, LoadProblem } from './ui.tsx';
-import { HOME_PATH } from './routes.ts';
+import { requestProblemText } from './problemText.ts';
+import { Button, ChoiceList, Field, FormOutcome, Hint, LoadFailure } from './ui.tsx';
+import { useBotLoad } from './useBotLoad.ts';
 
 type Loaded =
 	| { state: 'loading' }
@@ -37,11 +38,9 @@ function problemText(problem: ServerSettingsProblem, maxRoles: number): string {
 		case 'admins-not-yours':
 			return "Only the server's owner and Administrators can change the admins, and you no longer can. The page shows the admins as they are now, with your changes to the moderators kept: check them and save again.";
 		case 'too-many-requests':
-			return 'Too many requests. Wait a minute, then try again.';
 		case 'unreachable':
-			return "The bot didn't answer. It may be restarting: try again in a moment.";
 		case 'failed':
-			return 'Something went wrong. Please try again.';
+			return requestProblemText(problem);
 	}
 }
 
@@ -115,52 +114,32 @@ function sameChange(a: ServerSettingsChange, b: ServerSettingsChange): boolean {
  * enforces only saves a refusal.
  */
 export function ServerSettingsPage({ guildId, fetchFn }: { guildId: string; fetchFn?: typeof fetch }) {
-	const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
 	const [form, setForm] = useState<ServerSettingsChange>({
 		manageServerIsAdmin: false,
 		adminRoleIds: [],
 		moderatorRoleIds: [],
 	});
+	const {
+		loaded,
+		retry,
+		replace: setLoaded,
+	} = useBotLoad(
+		(): Promise<Loaded> =>
+			loadServerSettings(guildId, fetchFn).then((answer) =>
+				answer.ok ? { state: 'ready', saved: answer.settings } : { state: 'problem', problem: answer.problem },
+			),
+		[guildId, fetchFn],
+		(answer) => {
+			if (answer.state === 'ready') setForm(changeOf(answer.saved));
+		},
+	);
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<Outcome | null>(null);
-	// An effect's dependency, so "Try again" loads afresh without a reload.
-	const [attempt, setAttempt] = useState(0);
-
-	useEffect(() => {
-		let stale = false;
-		void loadServerSettings(guildId, fetchFn).then((answer) => {
-			if (stale) return;
-			if (!answer.ok) {
-				setLoaded({ state: 'problem', problem: answer.problem });
-				return;
-			}
-			setLoaded({ state: 'ready', saved: answer.settings });
-			setForm(changeOf(answer.settings));
-		});
-		return () => {
-			stale = true;
-		};
-	}, [guildId, fetchFn, attempt]);
 
 	if (loaded.state === 'loading') return <p>Loading the settings…</p>;
 
 	if (loaded.state === 'problem') {
-		const final = loaded.problem === 'signed-out' || loaded.problem === 'not-found';
-		return (
-			<LoadProblem
-				text={problemText(loaded.problem, 0)}
-				way={
-					final
-						? { href: HOME_PATH, label: 'Go to the dashboard' }
-						: {
-								retry: () => {
-									setLoaded({ state: 'loading' });
-									setAttempt((count) => count + 1);
-								},
-							}
-				}
-			/>
-		);
+		return <LoadFailure problem={loaded.problem} text={problemText(loaded.problem, 0)} retry={retry} />;
 	}
 
 	const { saved } = loaded;

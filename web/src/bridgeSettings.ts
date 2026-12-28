@@ -1,4 +1,5 @@
 import { askBot, isRecord, postJson, type BotAnswer, type RequestProblem } from './api.ts';
+import { requestProblemText } from './problemText.ts';
 
 /** The kinds of post besides chat a bridge can turn off, in the order offered (src/minecraft/bridge/settings.ts). */
 export const POST_KINDS = ['status', 'joins', 'leaves', 'deaths', 'named-deaths', 'advancements', 'say', 'me'] as const;
@@ -203,10 +204,8 @@ export function problemText(problem: RequestProblem): string {
 		case 'not-found':
 			return "Not found. This page is for a server's admins, about a Minecraft server paired with it. If that's you, Discord may not have answered: try again in a minute.";
 		case 'too-many-requests':
-			return 'Too many requests. Wait a minute, then try again.';
 		case 'unreachable':
-			return "The bot didn't answer. It may be restarting: try again in a moment.";
 		case 'failed':
-			return 'Something went wrong. Please try again.';
+			return requestProblemText(problem);
 	}
 }
