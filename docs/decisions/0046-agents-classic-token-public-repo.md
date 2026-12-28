@@ -1,6 +1,6 @@
 # 0046: The agents' token is a classic one with only `public_repo`
 
-Status: Proposed · 2026-12-28
+Status: Accepted · 2026-12-28
 
 ## Context
 
@@ -57,7 +57,7 @@ already on another branch;
 [scopes for OAuth apps](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps)),
 as 0044 meant the missing Workflows permission to.
 
-**Why:** TODO(Alex)
+**Why:** As part of efforts to include a multi-agent workflow to this project, a classic token is used to learn and observe the results of this new workflow. Moving the repos to an organization or running a GitHub App costs more than it's worth until the workflow has proven itself. Best practice states to only give permissions that it needs for its job, and `public_repo` is the narrowest classic scope that does the job. What it allows beyond that is in the threat model.
 
 ## Threat model
 
