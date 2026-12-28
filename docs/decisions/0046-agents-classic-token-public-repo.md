@@ -63,12 +63,14 @@ as 0044 meant the missing Workflows permission to.
 
 This replaces only 0044's threats about the token; the rest of its
 threat model stands. Standard pieces: GitHub's classic token scopes,
-collaborator roles and token expiry. Custom: none.
+collaborator roles and token expiry. Custom: `GH_TOKEN` through
+`settings.local.json`'s `env`, and `gh auth setup-git` putting `gh`
+ahead of the keychain's helper for github.com.
 
 | Threat | Mitigation | Residual risk |
 | --- | --- | --- |
-| The token used on repositories other than these two (issues, comments, PRs or forks under the machine account, by an agent misled by text it read) | `public_repo` writes only where the account may: it is a collaborator on these two repositories alone, and owns none | Anywhere public, it can open issues and PRs, comment, fork and star as the machine account, which the owner answers for under GitHub's terms |
-| The token leaking | Kept out of Git (`settings.local.json` is gitignored), 90-day expiry, revocable on the machine account's token page | Until it expires or is revoked: push to branches, PRs and issues on these two repositories, and the above anywhere public |
+| The token used on repositories other than these two (issues, comments, PRs or forks under the machine account, by an agent misled by text it read) | `public_repo` writes only where the account may: it is a collaborator on these two repositories alone, and owns none today | Anywhere public, it can open issues and PRs, comment, fork and star as the machine account, and create public repositories under it, which the owner answers for under GitHub's terms |
+| The token leaking | Kept out of Git (`settings.local.json` is gitignored), 90-day expiry, revocable on the machine account's token page | Every process an agent starts inherits `GH_TOKEN` (`npm ci`'s install scripts, tests, the dev bot), as 0044 accepted; until it expires or is revoked: push to branches, PRs and issues on these two repositories, and the above anywhere public |
 | An agent changing a workflow so a branch runs with the repository's secrets | No `workflow` scope: the push is refused | A workflow file already on another branch can be pushed unchanged |
 | A wider scope added later (`repo`, `workflow`) | 0044's step 2 and this record name the scopes; the owner makes the token | Nothing checks the token's scopes; GitHub shows them in the `X-OAuth-Scopes` header of any API answer |
 | A repository made private | Not a threat: the token then can't reach it, and agents stop | Agents can't push until a new token with `repo` |

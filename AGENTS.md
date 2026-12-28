@@ -353,8 +353,8 @@ the workflow, indexed in its `README.md`.
   its token (`GH_TOKEN`, from the main checkout's gitignored
   `.claude/settings.local.json`) pushes their branches and opens their PRs,
   so the PR's opener, whose comments the reviewer reads as the agent's, is
-  that account. The `main` ruleset counts only a code owner's approval
-  (`.github/CODEOWNERS`: the owner). The token has no `workflow` scope
+  that account. Once 0044's step 4 is set, the `main` ruleset counts only
+  a code owner's approval (`.github/CODEOWNERS`: the owner). The token has no `workflow` scope
   ([decision 0046](docs/decisions/0046-agents-classic-token-public-repo.md)),
   so GitHub refuses a push that changes `.github/workflows/`: leave those
   changes to the owner and say so.
