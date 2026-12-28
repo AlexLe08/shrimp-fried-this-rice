@@ -6,18 +6,21 @@ The agent that just worked replaces the fields below in every commit
 the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-27 by claude
-- Issue: none (the owner's asks: file comments on each PR, the reviewer
-  reading them, the review kept on the PR)
-- Branch: `claude/docs-pr-file-comments`, PR #282. Done: AGENTS.md
-  (Workflow, Review), the `/start-task` skill, the reviewer's file, the
-  PR template's Review section, decision 0043 (Accepted with the owner's
-  Why), and deny rules for merging and reviewing through `gh api`. File
-  comments are kept short (about 500 characters, split into paragraphs
-  when longer) and rewritten, not appended to, after fixes.
-  quick-start-repo #8 has the same. Next: #283 (0044 and 0045), then
-  the two-mode record (attended as a separate macOS user, unattended in
-  cloud sessions).
-- Done: #279 and #280 merged.
+- Updated: 2026-12-27 by claude
+- Issue: none (the owner's asks: close the deny list's gap, and cheaper
+  reviews)
+- Branch: `claude/docs-agents-account-reviewer-model`, PR #283, on
+  `main` since #282 merged. Done: decisions 0044 (agents' machine
+  account, setup the owner's; the owner's Why written) and 0045
+  (reviewer on Sonnet, Opus for deep-read candidates, no `check.sh`
+  rerun on docs CI passed), both Accepted 2026-12-27 with the owner's
+  Whys; the Review section names the reviewing model; 0045 in AGENTS.md,
+  the skill and reviewer.md. Reviewed on Opus, findings fixed. The
+  sandbox was tested for 0044's step 5 and leaves the keychain readable.
+  Next: the owner sets up 0044, then merges #283 and quick-start-repo
+  #8; then roadmap Next up item 8 (agents in two modes) and the
+  refactor's tasks 2.9 to 2.11 (item 7), each in a new session.
+- Done: #279, #280 and #282 merged; quick-start-repo #8 open.
 - Next: the plan's 2.9 (`useLiveData` and the pickers).
 - Open questions: whether to make `pr-title` a required check; whether
   the preview should apply `_headers`' policy (taken as yes in P4b, as recommended, until the

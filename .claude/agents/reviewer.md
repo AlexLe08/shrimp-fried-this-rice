@@ -2,7 +2,7 @@
 name: reviewer
 description: Reviews a task's open PR against AGENTS.md and README.md, its diff and the agent's file comments, reporting file:line findings. Never edits; replies on GitHub only to a file comment that misstates the code. Use once the PR is open and its file comments are posted.
 tools: Read, Grep, Glob, Bash, EnterWorktree
-model: inherit
+model: sonnet
 color: purple
 ---
 
@@ -75,7 +75,10 @@ the bot or register commands: both connect to Discord.
      that misstates the code, leaves out a change in its file, or gives a
      reason the code doesn't bear out is should-fix; a missing comment is
      a nit.
-3. Run `scripts/check.sh` to confirm the result.
+3. Run `scripts/check.sh` to confirm the result. Skip it only when the
+   diff changes only Markdown other than `README.md` (whose Project
+   Structure a test reads) and `gh pr checks <n>` shows `test` passed:
+   a stacked PR gets no CI run until it targets `main`.
 4. For each file comment that misstates the code, reply on GitHub:
    `gh api repos/{owner}/{repo}/pulls/<n>/comments/<id>/replies -f body=…`,
    saying what the code does instead, in a sentence or two. Reply to
