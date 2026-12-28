@@ -1,6 +1,6 @@
 # 0045: The reviewer on Sonnet, Opus for deep-read candidates
 
-Status: Proposed · 2026-12-26
+Status: Accepted · 2026-12-27
 
 ## Context
 
@@ -32,9 +32,11 @@ shutdown, `core/database.ts` or a migration, the deploy path, or
 `ROUTE_ACCESS` and its guards. The reviewer skips `scripts/check.sh`
 when the diff is Markdown other than `README.md` (which a test reads)
 and CI's `test` passed on the PR. A stacked PR, which CI doesn't run
-until it targets `main`, still gets it. `AGENTS.md`
-(Workflow, Review), the `/start-task` skill and the reviewer's file say
-so.
+until it targets `main`, still gets it. The PR body's Review section
+([0043](0043-file-comments-then-review-on-the-open-pr.md)) names the
+model that reviewed, so Sonnet's reviews can be compared with Opus's
+over time. `AGENTS.md` (Workflow, Review), the pull request template,
+the `/start-task` skill and the reviewer's file say so.
 
 **Why:** Token use has been high throughout the project at times, so this is a method to try to help save on tokens with multi agents. In the future it is likely to start adding models from other sources such as Codex, Ollama, or Antigravity, who also come with multiple models to choose from. By getting an agent as Sonnet, we can start observing the results of this decision and how effective it is, and use it as a reference for further task splitting if needed with other models.
 
@@ -49,6 +51,9 @@ so.
   The owner's review, CI and the deploy approval are still there.
 - Other tools (Codex, Antigravity) choose their own models. The rule is
   Claude Code's, and AGENTS.md names it as such.
+- Each PR's Review section says which model reviewed it. A bug the
+  owner's deep read or a later fix finds in a Sonnet-reviewed PR is
+  then traceable, and is the evidence the first Revisit trigger needs.
 - Revisit when: a Sonnet review misses something an Opus review would
   have caught; model prices or names change; or reviews of PRs the owner
   deep-reads stop finding anything Sonnet's don't.

@@ -2659,13 +2659,13 @@ Later item), not a follow-up.
   this way.
   quick-start-repo has the same (its #8, decision 0009).
 - **The reviewer's model by risk** (2026-12-27, the owner's ask;
-  decision 0045, proposed). The `reviewer` runs on Sonnet, and on Opus
+  decision 0045). The `reviewer` runs on Sonnet, and on Opus
   for a deep-read candidate (a threat model, over 600 lines, the
   scheduler, startup or shutdown, the database, the deploy path,
   `ROUTE_ACCESS`); one a Sonnet review flags unexpectedly is reviewed
   again on Opus. It skips `scripts/check.sh` on a Markdown-only diff
-  other than `README.md` once CI has passed. Decision 0044 (proposed)
-  sets out an agents' GitHub account that can't merge, for the owner to
+  other than `README.md` once CI has passed, and the PR body's Review
+  section names the model. Decision 0044 sets out an agents' GitHub account that can't merge, for the owner to
   set up.
 
 ## Next up

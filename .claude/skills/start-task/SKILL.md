@@ -110,6 +110,6 @@ Where this and AGENTS.md differ, AGENTS.md wins; say so.
   number, with `model: opus` for a deep-read candidate (AGENTS.md,
   Workflow, Review; Sonnet otherwise). Fix what it finds, or say why not.
   Push, then rewrite the file comments the fixes made stale, and fill in
-  the PR body's Review section: each finding, its severity, and what was
-  done about it.
+  the PR body's Review section: the model that reviewed, each finding,
+  its severity, and what was done about it.
 - Stop there: the owner merges and approves the deploy.

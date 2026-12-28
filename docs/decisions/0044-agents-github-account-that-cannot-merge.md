@@ -1,6 +1,6 @@
 # 0044: Agents on their own GitHub account, which can't merge or approve
 
-Status: Proposed · 2026-12-26
+Status: Accepted · 2026-12-27
 
 ## Context
 

@@ -380,9 +380,11 @@ the workflow, indexed in its `README.md`.
   - **After the fixes.** The agent pushes them, rewrites any file
     comment they made stale so it describes the final diff (not "since
     then" notes added to the end), and adds a **Review** section to the
-    PR body (the template has it): each finding, its severity, and what
+    PR body (the template has it): the model that reviewed (Sonnet, or
+    Opus for a deep-read candidate), each finding, its severity, and what
     was done about it, fixed or why not, and the replies the reviewer
-    posted. The review then outlives the session it ran in.
+    posted. The review then outlives the session it ran in, and the
+    model line shows how Sonnet's reviews compare (decision 0045).
 - A change users can see updates the README's Features, Commands or
   Design notes in its own PR, not in a follow-up.
 - The roadmap's Done entry goes in the feature's own PR, which also moves
