@@ -7,8 +7,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 
 - Updated: 2026-12-28 by claude
 - Issue: none (the owner's ask: decision 0044's setup, steps 4 onwards)
-- Branch: `claude/docs-ruleset-step-4-set`: AGENTS.md and the roadmap
-  say the ruleset is set (0044's step 4, done by the owner 2026-12-28).
+- Branch: `claude/docs-ruleset-step-4-set`, PR #286: AGENTS.md, the
+  README and the roadmap say the ruleset is set (0044's step 4, done by the owner 2026-12-28).
   Also the check that it holds: this PR, opened by `AlexLe08-dev`, should
   stay blocked with CI green until the owner approves it.
 - Done: #285 merged (CODEOWNERS, decision 0046 accepted).

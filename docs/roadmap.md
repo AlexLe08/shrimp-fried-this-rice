@@ -2672,8 +2672,8 @@ Later item), not a follow-up.
   Write on this repository and quick-start-repo, with a classic
   `public_repo` token in `GH_TOKEN` (a fine-grained one can't reach a
   repository it only collaborates on), and ran `gh auth setup-git`.
-  `.github/CODEOWNERS` names the owner, so once the ruleset requires a
-  code owner's review only the owner's approval counts; AGENTS.md says
+  `.github/CODEOWNERS` names the owner, so the ruleset's required
+  code-owner review counts only the owner's approval; AGENTS.md says
   agents work as the machine account. This PR is the first it opened.
   On 2026-12-28 the owner set the ruleset (0044's step 4: one approval,
   code owners, approval of the most recent push, Repository admin
