@@ -348,6 +348,16 @@ the workflow, indexed in its `README.md`.
 - Commit in small logical steps; agents may commit and push their task
   branch (never `--force`). Only the owner approves, merges, and approves
   deploys.
+- Agents work on GitHub as the machine account `AlexLe08-dev`
+  ([decision 0044](docs/decisions/0044-agents-github-account-that-cannot-merge.md)):
+  its token (`GH_TOKEN`, from the main checkout's gitignored
+  `.claude/settings.local.json`) pushes their branches and opens their PRs,
+  so the PR's opener, whose comments the reviewer reads as the agent's, is
+  that account. The `main` ruleset counts only a code owner's approval
+  (`.github/CODEOWNERS`: the owner). The token has no `workflow` scope
+  ([decision 0046](docs/decisions/0046-agents-classic-token-public-repo.md)),
+  so GitHub refuses a push that changes `.github/workflows/`: leave those
+  changes to the owner and say so.
 - Review, once the PR is open
   ([decision 0043](docs/decisions/0043-file-comments-then-review-on-the-open-pr.md)):
   - **File comments.** The agent re-reads the diff and posts one comment

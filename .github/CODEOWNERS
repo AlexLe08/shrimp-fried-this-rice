@@ -1,0 +1,4 @@
+# Only the owner's approval counts towards the main ruleset's required review
+# (decision 0044), so the agents' machine account can't approve its own PRs
+# or anyone else's. A change to this file needs that approval too.
+* @AlexLe08
