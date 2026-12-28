@@ -92,7 +92,7 @@ Setting it up is the owner's (agents can't create accounts, and
 6. Then a PR changes `AGENTS.md`: the PR's opener is the machine account,
    and the reviewer's "comments by the PR's opener" means it.
 
-**Why:** Separating the agents from my main account should help enforce the deny rulesset in this project as well as help mitigate cases where the agent does unintended actions in my name. 
+**Why:** Separating the agents from my main account should help enforce the deny ruleset in this project as well as help mitigate cases where the agent does unintended actions in my name. 
 
 ## Threat model
 

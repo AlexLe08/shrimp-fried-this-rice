@@ -36,7 +36,7 @@ until it targets `main`, still gets it. `AGENTS.md`
 (Workflow, Review), the `/start-task` skill and the reviewer's file say
 so.
 
-**Why:** TODO(Alex)
+**Why:** Token use has been high throughout the project at times, so this is a method to try to help save on tokens with multi agents. In the future it is likely to start adding models from other sources such as Codex, Ollama, or Antigravity, who also come with multiple models to choose from. By getting an agent as Sonnet, we can start observing the results of this decision and how effective it is, and use it as a reference for further task splitting if needed with other models.
 
 ## Consequences
 
