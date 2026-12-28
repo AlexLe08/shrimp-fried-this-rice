@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
 	loadFollowUps,
 	saveFollowUps,
@@ -6,7 +6,9 @@ import {
 	type FollowUpsChange,
 	type FollowUpsProblem,
 } from './followUps.ts';
-import { Button, Field, FormOutcome, Notice, PageSection, StatusLines } from './ui.tsx';
+import { Button, Field, FormOutcome, LoadFailure, PageSection, StatusLines } from './ui.tsx';
+import { useBotLoad } from './useBotLoad.ts';
+import { requestProblemText } from './problemText.ts';
 
 type Loaded =
 	{ state: 'loading' } | { state: 'problem'; problem: FollowUpsProblem } | { state: 'ready'; setting: FollowUps };
@@ -37,11 +39,9 @@ function problemText(problem: FollowUpsProblem): string {
 		case 'role-not-pingable':
 			return 'No one may mention that role, and you can\'t mention it yourself (Mention Everyone) in that channel, so the bot won\'t ping it for you. Turn on "Allow anyone to @mention this role" in its settings, or choose another.';
 		case 'too-many-requests':
-			return 'Too many requests. Wait a minute, then try again.';
 		case 'unreachable':
-			return "The bot didn't answer. It may be restarting: try again in a moment.";
 		case 'failed':
-			return 'Something went wrong. Please try again.';
+			return requestProblemText(problem);
 	}
 }
 
@@ -99,8 +99,21 @@ function Status({ setting }: { setting: FollowUps }) {
  * again on save.
  */
 export function FollowUpsSection({ guildId, fetchFn }: { guildId: string; fetchFn?: typeof fetch | undefined }) {
-	const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
 	const [form, setForm] = useState<Form>({ channelId: '', pingRoleId: NO_PING, days: '' });
+	const {
+		loaded,
+		retry,
+		replace: setLoaded,
+	} = useBotLoad(
+		(): Promise<Loaded> =>
+			loadFollowUps(guildId, fetchFn).then((answer) =>
+				answer.ok ? { state: 'ready', setting: answer.setting } : { state: 'problem', problem: answer.problem },
+			),
+		[guildId, fetchFn],
+		(answer) => {
+			if (answer.state === 'ready') setForm(formOf(answer.setting));
+		},
+	);
 	const [saving, setSaving] = useState(false);
 	const [notice, setNotice] = useState<Outcome | null>(null);
 
@@ -108,18 +121,6 @@ export function FollowUpsSection({ guildId, fetchFn }: { guildId: string; fetchF
 		setLoaded({ state: 'ready', setting });
 		setForm(formOf(setting));
 	};
-
-	useEffect(() => {
-		let stale = false;
-		void loadFollowUps(guildId, fetchFn).then((answer) => {
-			if (stale) return;
-			if (answer.ok) show(answer.setting);
-			else setLoaded({ state: 'problem', problem: answer.problem });
-		});
-		return () => {
-			stale = true;
-		};
-	}, [guildId, fetchFn]);
 
 	const edit = (next: Partial<Form>) => {
 		setForm({ ...form, ...next });
@@ -159,7 +160,9 @@ export function FollowUpsSection({ guildId, fetchFn }: { guildId: string; fetchF
 				Where <code>/recruit</code> posts when a trial member's follow-up is due, and who it pings.
 			</p>
 			{loaded.state === 'loading' && <p aria-live="polite">Loading your channels…</p>}
-			{loaded.state === 'problem' && <Notice kind="problem">{problemText(loaded.problem)}</Notice>}
+			{loaded.state === 'problem' && (
+				<LoadFailure problem={loaded.problem} text={problemText(loaded.problem)} retry={retry} notFound="retry" />
+			)}
 			{loaded.state === 'ready' && (
 				<FollowUpsForm
 					setting={loaded.setting}

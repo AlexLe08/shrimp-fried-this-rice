@@ -1,5 +1,6 @@
 import { askBot, isRecord, namedErrors, postJson, type RequestProblem } from './api.ts';
 import { fromNowText } from './reminders.ts';
+import { requestProblemText } from './problemText.ts';
 
 /** One open trial member, as `/recruit list` shows them. */
 export interface TrialMember {
@@ -180,11 +181,9 @@ export function problemText(problem: Exclude<RequestProblem, 'not-found'> | 'inv
 		case 'signed-out':
 			return "You're signed out. Sign in on the dashboard, then open this page again.";
 		case 'too-many-requests':
-			return 'Too many requests. Wait a minute, then try again.';
 		case 'unreachable':
-			return "The bot didn't answer. It may be restarting: try again in a moment.";
 		case 'failed':
-			return 'Something went wrong. Please try again.';
+			return requestProblemText(problem);
 	}
 }
 

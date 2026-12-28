@@ -5,6 +5,7 @@
 
 import { askBot, isRecord, namedErrors, postJson } from './api.ts';
 import type { ChannelChoice, RoleChoice as OfferedRole } from './choices.ts';
+import { requestProblemText } from './problemText.ts';
 
 export type Trigger =
 	{ kind: 'member_joined' } | { kind: 'role_gained'; roleId: string } | { kind: 'role_lost'; roleId: string };
@@ -124,11 +125,9 @@ export function automationsProblemText(problem: AutomationsProblem): string {
 		case 'role-not-yours':
 			return "It gives or takes a role you can't give in Discord yourself, so only an admin above that role can switch it on.";
 		case 'too-many-requests':
-			return 'Too many requests. Wait a minute, then try again.';
 		case 'unreachable':
-			return "The bot didn't answer. It may be restarting: try again in a moment.";
 		case 'failed':
-			return 'Something went wrong. Please try again.';
+			return requestProblemText(problem);
 	}
 }
 

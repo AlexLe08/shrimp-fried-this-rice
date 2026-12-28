@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RegeneratePage } from '../src/RegeneratePage.tsx';
+import { answering, json } from './fakeBot.ts';
 
 const GUILD = '123456789012345678';
 const BRIDGE = 'AbCdEfGhIjKlMnOpQr_-12';
@@ -12,18 +13,8 @@ const CONFIG = {
 	bot: { url: 'https://dash.example/minecraft/', bridge: BRIDGE, secret: 'the-new-secret' },
 };
 
-const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const form = (token = 'token-1') => json(200, { serverName: 'Survival', token });
 const regenerated = (undeleted: unknown[] = []) => json(200, { serverName: 'Survival', config: CONFIG, undeleted });
-
-/** A fetch giving each answer in turn, the last one from then on. */
-function answering(...answers: (Response | Error)[]) {
-	let call = 0;
-	return vi.fn(() => {
-		const answer = answers[Math.min(call++, answers.length - 1)]!;
-		return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer.clone());
-	}) as unknown as typeof fetch & ReturnType<typeof vi.fn>;
-}
 
 const sentTokens = (fetchFn: ReturnType<typeof vi.fn>) =>
 	fetchFn.mock.calls

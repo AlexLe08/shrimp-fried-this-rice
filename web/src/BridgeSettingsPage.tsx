@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { RequestProblem } from './api.ts';
 import {
 	PICTURE_CHOICES,
@@ -15,8 +15,8 @@ import {
 	type SettingsForm,
 } from './bridgeSettings.ts';
 import { BridgePlayersSection } from './BridgePlayersSection.tsx';
-import { HOME_PATH } from './routes.ts';
-import { Button, Field, FormOutcome, LoadProblem, Notice, PageHeader } from './ui.tsx';
+import { Button, Field, FormOutcome, LoadFailure, Notice, PageHeader } from './ui.tsx';
+import { useBotLoad } from './useBotLoad.ts';
 
 type Loaded =
 	| { state: 'loading' }
@@ -54,27 +54,22 @@ export function BridgeSettingsPage({
 	bridgeId: string;
 	fetchFn?: typeof fetch;
 }) {
-	const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
-	const [saving, setSaving] = useState(false);
-	const [outcome, setOutcome] = useState<Outcome | null>(null);
-	// Bumped by "Try again", to load once more.
-	const [attempt, setAttempt] = useState(0);
-	const minecraftPath = `/app/servers/${guildId}/minecraft`;
-
-	useEffect(() => {
-		let stale = false;
-		void loadBridgeSettings(guildId, bridgeId, fetchFn).then((answer) => {
-			if (stale) return;
-			setLoaded(
+	const {
+		loaded,
+		retry,
+		replace: setLoaded,
+	} = useBotLoad(
+		(): Promise<Loaded> =>
+			loadBridgeSettings(guildId, bridgeId, fetchFn).then((answer) =>
 				answer.ok
 					? { state: 'ready', bridge: answer.value, form: formOf(answer.value.settings) }
 					: { state: 'problem', problem: answer.problem },
-			);
-		});
-		return () => {
-			stale = true;
-		};
-	}, [guildId, bridgeId, fetchFn, attempt]);
+			),
+		[guildId, bridgeId, fetchFn],
+	);
+	const [saving, setSaving] = useState(false);
+	const [outcome, setOutcome] = useState<Outcome | null>(null);
+	const minecraftPath = `/app/servers/${guildId}/minecraft`;
 
 	if (loaded.state !== 'ready') {
 		return (
@@ -83,20 +78,11 @@ export function BridgeSettingsPage({
 				{loaded.state === 'loading' ? (
 					<p>Loading its settings…</p>
 				) : (
-					<LoadProblem
+					<LoadFailure
+						problem={loaded.problem}
 						text={problemText(loaded.problem)}
-						way={
-							loaded.problem === 'signed-out'
-								? { href: HOME_PATH, label: 'Go to the dashboard' }
-								: loaded.problem === 'not-found'
-									? { href: minecraftPath, label: 'Go to its Minecraft servers' }
-									: {
-											retry: () => {
-												setLoaded({ state: 'loading' });
-												setAttempt((count) => count + 1);
-											},
-										}
-						}
+						retry={retry}
+						notFound={{ href: minecraftPath, label: 'Go to its Minecraft servers' }}
 					/>
 				)}
 			</>

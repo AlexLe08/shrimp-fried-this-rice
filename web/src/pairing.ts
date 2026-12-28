@@ -1,4 +1,5 @@
 import { askBot, isRecord, postJson, type BotAnswer, type RequestProblem } from './api.ts';
+import { requestProblemText } from './problemText.ts';
 
 /** A channel the admin may pick for a bridge: one they can view and make webhooks in. */
 export interface PairingChoice {
@@ -174,10 +175,8 @@ export function problemText(problem: RequestProblem | PairingStop): string {
 		case 'not-found':
 			return "Not found. This page is for a server's admins, in a server the bot is in. If that's you, Discord may not have answered: try again in a minute.";
 		case 'too-many-requests':
-			return 'Too many requests. Wait a minute, then try again.';
 		case 'unreachable':
-			return "The bot didn't answer. It may be restarting: try again in a moment.";
 		case 'failed':
-			return 'Something went wrong. Please try again.';
+			return requestProblemText(stop.problem);
 	}
 }

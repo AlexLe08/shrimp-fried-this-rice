@@ -13,6 +13,7 @@ import { CatalogCsv } from './CatalogCsv.tsx';
 import { CatalogItems } from './CatalogItems.tsx';
 import { navigate as navigateTo } from './navigation.ts';
 import { collectionPagePath } from './collections.ts';
+import { useBotLoad } from './useBotLoad.ts';
 
 type Loaded =
 	{ state: 'loading' } | { state: 'problem'; problem: CatalogProblem } | { state: 'ready'; catalog: Catalog };
@@ -45,10 +46,21 @@ export function CatalogPage({
 	fetchFn?: typeof fetch;
 	navigate?: (path: string) => void;
 }) {
-	const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
-	// Bumped by "Try again", and after a change, to load once more.
-	const [attempt, setAttempt] = useState(0);
 	const [name, setName] = useState('');
+	const {
+		loaded,
+		retry,
+		replace: setLoaded,
+	} = useBotLoad(
+		(): Promise<Loaded> =>
+			loadCatalog(guildId, collectionId, fetchFn).then((answer) =>
+				answer.ok ? { state: 'ready', catalog: answer.value } : { state: 'problem', problem: answer.problem },
+			),
+		[guildId, collectionId, fetchFn],
+		(answer) => {
+			if (answer.state === 'ready') setName(answer.catalog.collection.name);
+		},
+	);
 	const [busy, setBusy] = useState(false);
 	const [confirmingDelete, setConfirmingDelete] = useState(false);
 	const [notice, setNotice] = useState<Notice | null>(null);
@@ -78,19 +90,6 @@ export function CatalogPage({
 		}
 	};
 
-	useEffect(() => {
-		let stale = false;
-		void loadCatalog(guildId, collectionId, fetchFn).then((answer) => {
-			if (stale) return;
-			if (!answer.ok) return setLoaded({ state: 'problem', problem: answer.problem });
-			setLoaded({ state: 'ready', catalog: answer.value });
-			setName(answer.value.collection.name);
-		});
-		return () => {
-			stale = true;
-		};
-	}, [guildId, collectionId, fetchFn, attempt]);
-
 	if (loaded.state === 'loading') {
 		return (
 			<>
@@ -107,16 +106,7 @@ export function CatalogPage({
 				<PageHeader title="Catalog" />
 				<LoadProblem
 					text={catalogProblemText(loaded.problem)}
-					way={
-						final
-							? { href: `/app/servers/${guildId}/collections`, label: 'Go to the collections' }
-							: {
-									retry: () => {
-										setLoaded({ state: 'loading' });
-										setAttempt((count) => count + 1);
-									},
-								}
-					}
+					way={final ? { href: `/app/servers/${guildId}/collections`, label: 'Go to the collections' } : { retry }}
 				/>
 			</>
 		);

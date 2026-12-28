@@ -12,6 +12,16 @@ export function problemText(problem: CollectionsProblem): string {
 		case 'not-joined':
 			return "You're not in this collection: a moderator may have taken you out. Join it again to tick your items.";
 		case 'too-many-requests':
+		case 'unreachable':
+		case 'failed':
+			return requestProblemText(problem);
+	}
+}
+
+/** A request that failed in a way every page words the same. */
+export function requestProblemText(problem: 'too-many-requests' | 'unreachable' | 'failed'): string {
+	switch (problem) {
+		case 'too-many-requests':
 			return 'Too many requests. Wait a minute, then try again.';
 		case 'unreachable':
 			return "The bot didn't answer. It may be restarting: try again in a moment.";

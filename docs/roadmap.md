@@ -2632,9 +2632,26 @@ Later item), not a follow-up.
   reading it, asking Discord whether the event is still there)
   `eventForm.ts`, moved word for word; the tests split the same way. No
   behaviour change.
+- **`/app`'s pages share one load hook, one failure notice and one text
+  for request problems** (2026-12-26, task 2.8 of
+  [`plans/refactor-after-ffxiv-page.md`](plans/refactor-after-ffxiv-page.md)).
+  `useBotLoad` replaces 12 pages' copies of the same effect (a stale
+  flag, Try again's counter), `LoadFailure` six copies of the problem
+  block's way out, and `requestProblemText` 11 copies of the three
+  shared sentences. The tests share `json` and `answering`
+  (`web/test/fakeBot.ts`). No behaviour change: every text a user reads
+  is the same.
+- **Try again on the settings sections** (2026-12-26). The FFXIV page's
+  trial member follow-ups and Server settings' notices channel showed a
+  failed load as a plain notice with no way to load again but reloading
+  the page, which the owner found trying #279 with the bot stopped. They
+  now show the pages' own `LoadFailure`: Try again, or the dashboard when
+  signed out. Not found offers Try again too in a section: its page loaded
+  with the same rights a moment before, so it's likelier Discord not
+  answering, as the sections' texts say.
 - **File comments, then the reviewer on the open PR** (2026-12-26, the
-  owner's ask; decision 0043). Once a PR is open, the agent
-  posts a comment on each changed file (what changed and why), then the
+  owner's ask; decision 0043). Once a PR is open, the agent posts
+  a comment on each changed file (what changed and why), then the
   `reviewer` reviews the open PR, checking the comments against the code
   and replying on GitHub only to one that misstates it; its report still
   comes back to the agent, and its findings, with what was done about

@@ -1,8 +1,9 @@
-import { useEffect, useId, useState } from 'react';
+import { useId } from 'react';
 import type { RequestProblem } from './api.ts';
 import { SERVER_PAGE_LINKS } from './serverNav.ts';
 import { loadServerList, type ServerList, type ServerListEntry } from './serverList.ts';
 import { Button, LoadProblem, PageHeader, PageSection } from './ui.tsx';
+import { useBotLoad } from './useBotLoad.ts';
 
 const TITLE = 'Shrimp Fried Rice dashboard';
 
@@ -51,23 +52,16 @@ function ServerItem({ server }: { server: ServerListEntry }) {
  * so it works even when the list couldn't be loaded.
  */
 export function HomePage({ fetchFn }: { fetchFn?: typeof fetch }) {
-	const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
-	// Bumped by "Try again", to load once more.
-	const [attempt, setAttempt] = useState(0);
+	const { loaded, retry } = useBotLoad(
+		(): Promise<Loaded> =>
+			loadServerList(fetchFn).then((answer) => {
+				if (answer.ok) return { state: 'ready', ...answer.value };
+				if (answer.problem === 'signed-out') return { state: 'signed-out' };
+				return { state: 'problem', problem: answer.problem };
+			}),
+		[fetchFn],
+	);
 	const serversId = useId();
-
-	useEffect(() => {
-		let stale = false;
-		void loadServerList(fetchFn).then((answer) => {
-			if (stale) return;
-			if (answer.ok) return setLoaded({ state: 'ready', ...answer.value });
-			if (answer.problem === 'signed-out') return setLoaded({ state: 'signed-out' });
-			setLoaded({ state: 'problem', problem: answer.problem });
-		});
-		return () => {
-			stale = true;
-		};
-	}, [fetchFn, attempt]);
 
 	if (loaded.state === 'loading') {
 		return (
@@ -101,15 +95,7 @@ export function HomePage({ fetchFn }: { fetchFn?: typeof fetch }) {
 		return (
 			<>
 				<PageHeader title={TITLE}>{logOut}</PageHeader>
-				<LoadProblem
-					text={problemText(loaded.problem)}
-					way={{
-						retry: () => {
-							setLoaded({ state: 'loading' });
-							setAttempt((count) => count + 1);
-						},
-					}}
-				/>
+				<LoadProblem text={problemText(loaded.problem)} way={{ retry }} />
 			</>
 		);
 	}
