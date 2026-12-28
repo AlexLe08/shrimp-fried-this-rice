@@ -81,8 +81,11 @@ ahead of the keychain's helper for github.com.
   both repositories. Their commits still show the `user.name` and
   `user.email` git has; only step 5's user can set those to the machine
   account's.
-- `gh` commands that need `read:org` or `gist` fail for agents. None of
-  the project's do.
+- `gh` commands that need `read:org` or `gist` fail for agents.
+  `gh pr edit` is one (its GraphQL query reads teams; seen on #285), so
+  an agent changes a PR's title or body through REST instead:
+  `gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@<file>`.
+  `gh pr create`, `gh pr view`, `gh pr checks` and `gh api` work.
 - Agents can't change `.github/workflows/`; those PRs are the owner's
   (as in 0044).
 - It doesn't scale past public repositories, or to agents that need

@@ -357,7 +357,9 @@ the workflow, indexed in its `README.md`.
   a code owner's approval (`.github/CODEOWNERS`: the owner). The token has no `workflow` scope
   ([decision 0046](docs/decisions/0046-agents-classic-token-public-repo.md)),
   so GitHub refuses a push that changes `.github/workflows/`: leave those
-  changes to the owner and say so.
+  changes to the owner and say so. Nor has it `read:org`, which `gh pr
+  edit` needs: change a PR's title or body with
+  `gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@<file>`.
 - Review, once the PR is open
   ([decision 0043](docs/decisions/0043-file-comments-then-review-on-the-open-pr.md)):
   - **File comments.** The agent re-reads the diff and posts one comment
