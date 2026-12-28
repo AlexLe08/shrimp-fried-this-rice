@@ -2649,6 +2649,15 @@ Later item), not a follow-up.
   signed out. Not found offers Try again too in a section: its page loaded
   with the same rights a moment before, so it's likelier Discord not
   answering, as the sections' texts say.
+- **File comments, then the reviewer on the open PR** (2026-12-26, the
+  owner's ask; decision 0043). Once a PR is open, the agent posts
+  a comment on each changed file (what changed and why), then the
+  `reviewer` reviews the open PR, checking the comments against the code
+  and replying on GitHub only to one that misstates it; its report still
+  comes back to the agent, and its findings, with what was done about
+  each, go in the PR body's Review section. #280 was the first PR done
+  this way.
+  quick-start-repo has the same (its #8, decision 0009).
 
 ## Next up
 
