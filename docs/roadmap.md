@@ -2843,6 +2843,30 @@ them ahead of items 5 and 6.
    behaviour change (part 2) in fifteen PRs, one per task but five
    for splitting `dashboard/app.ts`. The owner's four calls
    (2026-12-23) are at the top of the plan.
+   Done up to task 2.8 (#279) and its fix (#280); left: 2.9
+   (`useLiveData`, the pickers and confirmations), 2.10 (split
+   `LodestoneSection`) and 2.11 (`core/time.ts`, dead exports). The last
+   one adds the series' Done entry and removes this item.
+8. **Agents in two modes** (the owner's ask, 2026-12-27; needs 0044 set
+   up first). A record for attended work as a separate macOS user and
+   unattended work in Claude Code cloud sessions on the agents' account,
+   with a dev container as the fallback; an agent-user setup guide (its
+   own clone off the external drive, whose "Ignore ownership" would show
+   it every project there); then the same for quick-start-repo. Checked
+   on 2026-12-27 in a Docker copy of the cloud image (Ubuntu 24.04,
+   x86_64, fresh clone, no `.env`): `npm ci` and `scripts/check.sh` pass
+   on Node 24. Still to do for the cloud:
+   - Node 22 is its default and `npm ci` doesn't refuse it, so a
+     `SessionStart` hook, only when `CLAUDE_CODE_REMOTE=true`, puts
+     `/opt/node24/bin` first through `CLAUDE_ENV_FILE`, then installs.
+   - `gh pr` and `gh issue` get 403 there (GraphQL is blocked): a cloud
+     section in AGENTS.md gives their REST (`gh api`) equivalents and
+     skips worktrees, cleanup and the dev bot.
+   - Cloud commits get a `Claude-Session:` trailer, and the repo builds
+     squash commits from commit messages (`COMMIT_MESSAGES`): the owner
+     switches the default to the PR title and description.
+   - One read-only cloud session confirms the setup's time, how its PRs
+     are attributed, and `/web-setup` with the machine account.
 
 ## Later (candidates, unordered)
 

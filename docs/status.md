@@ -17,8 +17,9 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   Whys; the Review section names the reviewing model; 0045 in AGENTS.md,
   the skill and reviewer.md. Reviewed on Opus, findings fixed. The
   sandbox was tested for 0044's step 5 and leaves the keychain readable.
-  Next: the two-mode record (attended as a separate macOS user,
-  unattended in cloud sessions).
+  Next: the owner sets up 0044, then merges #283 and quick-start-repo
+  #8; then roadmap Next up item 8 (agents in two modes) and the
+  refactor's tasks 2.9 to 2.11 (item 7), each in a new session.
 - Done: #279, #280 and #282 merged; quick-start-repo #8 open.
 - Next: the plan's 2.9 (`useLiveData` and the pickers).
 - Open questions: whether to make `pr-title` a required check; whether
