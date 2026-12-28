@@ -2675,7 +2675,9 @@ Later item), not a follow-up.
   `.github/CODEOWNERS` names the owner, so once the ruleset requires a
   code owner's review only the owner's approval counts; AGENTS.md says
   agents work as the machine account. This PR is the first it opened.
-  Left for the owner: the ruleset (0044's step 4) and agents as a
+  On 2026-12-28 the owner set the ruleset (0044's step 4: one approval,
+  code owners, approval of the most recent push, Repository admin
+  bypassing for pull requests only). Left for the owner: agents as a
   separate macOS user (step 5).
 
 ## Next up
