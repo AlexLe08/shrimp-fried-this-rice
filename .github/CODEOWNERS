@@ -1,0 +1,4 @@
+# Only the owner's approval counts towards the main ruleset's required review
+# (decision 0044), so the agents' machine account's approval never satisfies
+# it. A change to this file needs that approval too.
+* @AlexLe08

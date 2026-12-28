@@ -2667,6 +2667,16 @@ Later item), not a follow-up.
   other than `README.md` once CI has passed, and the PR body's Review
   section names the model. Decision 0044 sets out an agents' GitHub account that can't merge, for the owner to
   set up.
+- **The agents' machine account, first part** (2026-12-28; decisions
+  0044 and 0046). The owner made `AlexLe08-dev`, a collaborator with
+  Write on this repository and quick-start-repo, with a classic
+  `public_repo` token in `GH_TOKEN` (a fine-grained one can't reach a
+  repository it only collaborates on), and ran `gh auth setup-git`.
+  `.github/CODEOWNERS` names the owner, so once the ruleset requires a
+  code owner's review only the owner's approval counts; AGENTS.md says
+  agents work as the machine account. This PR is the first it opened.
+  Left for the owner: the ruleset (0044's step 4) and agents as a
+  separate macOS user (step 5).
 
 ## Next up
 
