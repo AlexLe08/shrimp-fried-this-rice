@@ -8,15 +8,15 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Updated: 2026-12-28 by claude
 - Issue: none (the owner's ask: write up 0044's setup, steps 1 to 5,
   the attended half of roadmap Next up item 8)
-- Branch: `claude/docs-agents-macos-user`: decision 0047 (proposed,
-  Why `TODO(Alex)`), agents as the Standard macOS user `agents-home` with
+- Branch: `claude/docs-agents-macos-user`: decision 0047 (accepted
+  2026-12-28, the owner's Why), agents as the Standard macOS user `agents-home` with
   their own clones; `docs/AGENT_USER_SETUP.md`; AGENTS.md's token source
   and who runs the dev bot and hostname; the roadmap's Done entries.
 - Done: #286 merged (the ruleset, 0044's step 4); the owner finished
   step 5 on 2026-12-28.
-- Next: the owner adds the dotfiles' Phase 13 (the drive's folders
-  and metadata, and `use_pty`, are done, 2026-12-28), then writes 0047's Why and
-  accepts it; then item 8's cloud
+- Next: the owner approves and merges #287, and adds the dotfiles'
+  Phase 13, which the guide links to (the drive's folders and metadata,
+  `use_pty` and 0047's Why are done, 2026-12-28); then item 8's cloud
   half and the refactor's 2.9.
 - Open questions: whether to set `disableClaudeAiConnectors` in
   `agents-home`'s `~/.claude/settings.json` (0047's threat model); whether quick-start-repo gets its own `CODEOWNERS`

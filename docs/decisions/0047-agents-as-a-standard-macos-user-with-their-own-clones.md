@@ -1,6 +1,6 @@
 # 0047: Agents as a Standard macOS user, with their own clones
 
-Status: Proposed · 2026-12-28
+Status: Accepted · 2026-12-28
 
 ## Context
 
@@ -95,7 +95,7 @@ from `.claude/settings.local.json`. This supersedes the part of 0044's
 step 5 that shares the drive between both users, and the part of 0046
 that names `settings.local.json` as where the token lives.
 
-**Why:** TODO(Alex)
+**Why:** Step 5 of 0044 only helps if the agents can't reach anything that runs as me. A checkout we both write to would let an agent plant a git hook or a script that I'd then run as myself, with my GitHub login and keychain, which is the gap the machine account is closing. Giving the agents their own Standard user and their own clones keeps their work on their side, and it reaches me only through a PR I review. A container would have done the same, but a Linux build of the native modules and forwarded ports cost more than a second macOS user for attended work. Closing the drive and my home was part of the same step: once ownership was honoured, anything left with the wrong owner was theirs to open.
 
 ## Threat model
 

@@ -2681,7 +2681,7 @@ Later item), not a follow-up.
   pull request approvals when new commits are pushed", which 0044
   didn't name. Step 5 followed the same day (next entry).
 - **Agents as a Standard macOS user, the attended half of Next up 8**
-  (2026-12-28; decision 0047, proposed). The owner set up `agents-home`
+  (2026-12-28; decision 0047). The owner set up `agents-home`
   (0044's step 5) with its own clones in `/Users/agents-home/code`, not
   the shared drive, since a checkout both users write would let an agent
   leave a hook or script the owner runs as themselves: the drive's
