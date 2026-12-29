@@ -3040,3 +3040,15 @@ runtime dependency is the owner's decision.
   show as text unwarned.
 - Bot-owned application emoji (usable anywhere, no Use External Emojis
   needed), for example for bundled reminder icons.
+- **Demo videos of `/app` pages with Playwright** (the owner's ask,
+  2026-12-29, as in their other projects): a script recording a page
+  in the built site (`npm --prefix web run preview`) against fake data,
+  for PRs and for sharing. Playwright is a new dev dependency, so the
+  owner's call, and its PR names the friction it fixes. It needs no
+  claude.ai connector (decision 0048 keeps those off): it runs in the
+  session or container like the tests. Open: how a video reaches a PR
+  (GitHub's attachments take a browser upload; committing one bloats
+  the history; an Actions artifact is a workflow change, the owner's),
+  and whether the cloud's Limited network allows Playwright's browser
+  download (else a custom allowed domain). The bot's side in Discord
+  can't be recorded there: no session has a Discord token.

@@ -11,7 +11,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   (proposed, Why `TODO(Alex)`), unattended agents in Claude Code cloud
   sessions acting as the machine account through `/web-setup`, with a
   dev container as the fallback; its index row; roadmap item 8. PR
-  #288, reviewed on Opus, its six findings fixed.
+  #288, reviewed on Opus, its six findings fixed. A Later item for
+  Playwright demo videos of `/app` pages (the owner's ask, 2026-12-29).
 - Done: #287 merged (decision 0047, the attended half), 2026-12-28.
 - Next: the owner reads 0048, writes its Why and accepts it (or
   changes course); then the read-only cloud session, the `SessionStart`
