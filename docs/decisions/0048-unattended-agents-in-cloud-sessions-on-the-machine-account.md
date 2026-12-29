@@ -1,6 +1,6 @@
 # 0048: Unattended agents in Claude Code cloud sessions, on the machine account
 
-Status: Proposed · 2026-12-29
+Status: Accepted · 2026-12-29
 
 ## Context
 
@@ -104,7 +104,7 @@ fallback is a dev container on the Mac, run as a non-root user with
 Claude Code's reference firewall, holding only the machine account's
 token and the agents' Claude token, never the owner's files.
 
-**Why:** TODO(Alex)
+**Why:** Autonomous agent work is a long term goal for me as a developer. This is one of the first steps towards that goal, as well as a simple implementation to experience how well this workflow fits for me. As mentioned, if any consequences or other friction points come up, then a dev container becomes the fallback to try. At this time it seems best to rely on a cloud environment so that stronger hardware is not a concern.
 
 ## Threat model
 
@@ -146,7 +146,7 @@ credits off) and the fallback container's configuration; later the
   no worktrees, no `cleanup-merged.sh` and no dev bot: a session has one
   clone and one branch, and nothing that logs in to Discord runs there.
   So nothing in the cloud is tried against a live Discord server.
-- To follow, each in its own PR once this is accepted: a `SessionStart`
+- To follow, each in its own PR: a `SessionStart`
   hook, run only when `CLAUDE_CODE_REMOTE=true`, putting
   `/opt/node24/bin` first through `CLAUDE_ENV_FILE` and running `npm ci`
   (Node 22 is the default and `npm ci` doesn't refuse it); AGENTS.md's

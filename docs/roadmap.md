@@ -2884,13 +2884,13 @@ them ahead of items 5 and 6.
    one adds the series' Done entry and removes this item.
 8. **Agents in two modes** (the owner's ask, 2026-12-27). The attended
    half, a separate macOS user, is done (decision 0047, Done). The cloud
-   half is proposed in
+   half is decided in
    [decision 0048](decisions/0048-unattended-agents-in-cloud-sessions-on-the-machine-account.md):
    cloud sessions acting as the machine account through `/web-setup`
    from `agents-home` (never the owner's login or the Claude GitHub App,
    whose identity bypasses the ruleset), started by the owner's prompt,
-   with a dev container as the fallback. Left, once the owner accepts it
-   and writes its Why: the steps below, then the same records and guide
+   with a dev container as the fallback (accepted 2026-12-29). Left: the
+   steps below, then the same records and guide
    for quick-start-repo (the agents' user already has its clone).
    Checked on 2026-12-27 in a Docker copy of the cloud image (Ubuntu
    24.04, x86_64, fresh clone, no `.env`): `npm ci` and
