@@ -64,7 +64,9 @@ the workflow, indexed in its `README.md`.
   (`test/setup.ts` sets `DB_PATH=':memory:'`); `npm run test:coverage`
   adds coverage (report in `coverage/`); `npm run test:watch` watches
 - `npm run dev` / `npm start`: run the bot (`--watch` / once). Both log in
-  to Discord with the token in `.env`; ask before running them.
+  to Discord with the token in `.env`; ask before running them. The
+  owner may be running one as their own macOS user, which nothing here
+  can see (`docs/AGENT_USER_SETUP.md`).
 - `npm run deploycommands`: registers every command globally for the
   application in `.env`. Ask before running it.
 - `web/` (the dashboard's `/app` site) has its own `package.json`,
@@ -88,7 +90,8 @@ the workflow, indexed in its `README.md`.
 - `scripts/dev-hostname.sh`: the development hostname (the local-dev
   bot, the preview and the tunnel; `ORACLE_CLOUD_DEPLOYMENT.md` section
   15). It logs in to Discord and puts the dashboard on the internet: ask before
-  running it.
+  running it. It's the owner's only: agents' macOS user can't read the
+  tunnel's credentials (decision 0047).
 - `scripts/cleanup-merged.sh [--apply]`: after a merge, lists (or with
   `--apply` removes) worktrees and local branches whose PR merged,
   stopping a development hostname running from one first.
@@ -350,8 +353,9 @@ the workflow, indexed in its `README.md`.
   deploys.
 - Agents work on GitHub as the machine account `AlexLe08-dev`
   ([decision 0044](docs/decisions/0044-agents-github-account-that-cannot-merge.md)):
-  its token (`GH_TOKEN`, from the main checkout's gitignored
-  `.claude/settings.local.json`) pushes their branches and opens their PRs,
+  its token (`GH_TOKEN`, from the agents' macOS user's `~/.zprofile.local`;
+  [decision 0047](docs/decisions/0047-agents-as-a-standard-macos-user-with-their-own-clones.md),
+  setup in `docs/AGENT_USER_SETUP.md`) pushes their branches and opens their PRs,
   so the PR's opener, whose comments the reviewer reads as the agent's, is
   that account. The `main` ruleset counts only a code owner's approval
   (`.github/CODEOWNERS`: the owner), so the owner approves each agent PR
