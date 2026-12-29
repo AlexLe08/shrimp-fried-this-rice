@@ -1,6 +1,6 @@
 # 0046: The agents' token is a classic one with only `public_repo`
 
-Status: Accepted · 2026-12-28
+Status: Accepted · 2026-12-28; superseded in part by [0047](0047-agents-as-a-standard-macos-user-with-their-own-clones.md) (`GH_TOKEN` from the agents' user's `~/.zprofile.local`, not `settings.local.json`)
 
 ## Context
 

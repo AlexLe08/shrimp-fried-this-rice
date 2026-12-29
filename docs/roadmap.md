@@ -2677,8 +2677,31 @@ Later item), not a follow-up.
   agents work as the machine account. This PR is the first it opened.
   On 2026-12-28 the owner set the ruleset (0044's step 4: one approval,
   code owners, approval of the most recent push, Repository admin
-  bypassing for pull requests only). Left for the owner: agents as a
-  separate macOS user (step 5).
+  bypassing for pull requests only), and also turned on "Dismiss stale
+  pull request approvals when new commits are pushed", which 0044
+  didn't name. Step 5 followed the same day (next entry).
+- **Agents as a Standard macOS user, the attended half of Next up 8**
+  (2026-12-28; decision 0047). The owner set up `agents-home`
+  (0044's step 5) with its own clones in `/Users/agents-home/code`, not
+  the shared drive, since a checkout both users write would let an agent
+  leave a hook or script the owner runs as themselves: the drive's
+  "Ignore ownership" off, "Development Projects" and the owner's home
+  `700`; the shell from the owner's dotfiles (`bootstrap.sh`), with
+  `GH_TOKEN`, a `claude setup-token` token and auto-update off in
+  `~/.zprofile.local`, and the machine account's identity in
+  `~/.gitconfig.local`. As that user, `gh api user` is `AlexLe08-dev`,
+  `env -u GH_TOKEN gh api user` fails and the keychain has no github.com
+  entry. `docs/AGENT_USER_SETUP.md` holds this repository's part and
+  links to the dotfiles' `SETUP.md` (a Phase 13 the owner is adding) for the
+  machine's; AGENTS.md says `dev-hostname.sh` is the owner's and the dev
+  bot runs from one user at a time. The review found the drive's seven
+  other top-level folders owned by `agents-home`'s uid (501, likely the
+  owner's on an earlier Mac), open to it; the owner gave them back the
+  same day. Of the volume's six hidden metadata items (uid 99, macOS's
+  unknown owner, so `agents-home` could `chmod` them), all are
+  given back (root's or the owner's); nothing on the drive is
+  `agents-home`'s.
+  `sudo`'s `use_pty`, already on, is set in `/etc/sudoers.d/use_pty`.
 
 ## Next up
 
@@ -2859,12 +2882,12 @@ them ahead of items 5 and 6.
    (`useLiveData`, the pickers and confirmations), 2.10 (split
    `LodestoneSection`) and 2.11 (`core/time.ts`, dead exports). The last
    one adds the series' Done entry and removes this item.
-8. **Agents in two modes** (the owner's ask, 2026-12-27; needs 0044 set
-   up first). A record for attended work as a separate macOS user and
-   unattended work in Claude Code cloud sessions on the agents' account,
-   with a dev container as the fallback; an agent-user setup guide (its
-   own clone off the external drive, whose "Ignore ownership" would show
-   it every project there); then the same for quick-start-repo. Checked
+8. **Agents in two modes** (the owner's ask, 2026-12-27). The attended
+   half, a separate macOS user, is done (decision 0047, Done). Left: a
+   record for unattended work in Claude Code cloud sessions on the
+   agents' account, with a dev container as the fallback; then the same
+   records and guide for quick-start-repo (the agents' user already has
+   its clone). Checked
    on 2026-12-27 in a Docker copy of the cloud image (Ubuntu 24.04,
    x86_64, fresh clone, no `.env`): `npm ci` and `scripts/check.sh` pass
    on Node 24. Still to do for the cloud:

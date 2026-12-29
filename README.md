@@ -712,7 +712,7 @@ test/
       linkedPictures.test.ts        # pictures asked at login and kept for the UUID asked with, an hour, a minute after no answer, never for offline UUIDs, forgotten on a changed name or a new run
 ```
 
-Repository workflow (for AI agents and contributors) lives in `AGENTS.md` (Claude Code reads it through `CLAUDE.md`), `docs/status.md` (where the work in progress stands, for the next agent), `scripts/` (worktrees, `check.sh` mirroring CI, `pr-size.sh` counting a PR's code, cleanup after merges), `docs/decisions/`, and `docs/roadmap.md` (status and next steps). Setting up the Minecraft bridge: `docs/MINECRAFT_BRIDGE.md`.
+Repository workflow (for AI agents and contributors) lives in `AGENTS.md` (Claude Code reads it through `CLAUDE.md`), `docs/status.md` (where the work in progress stands, for the next agent), `scripts/` (worktrees, `check.sh` mirroring CI, `pr-size.sh` counting a PR's code, cleanup after merges), `docs/decisions/`, and `docs/roadmap.md` (status and next steps). Agents run as their own macOS user, with their own clones: `docs/AGENT_USER_SETUP.md` (decision 0047). Setting up the Minecraft bridge: `docs/MINECRAFT_BRIDGE.md`.
 
 ## Available Scripts
 

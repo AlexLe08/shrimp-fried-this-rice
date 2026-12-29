@@ -1,6 +1,6 @@
 # 0044: Agents on their own GitHub account, which can't merge or approve
 
-Status: Accepted · 2026-12-27; superseded in part by [0046](0046-agents-classic-token-public-repo.md) (a classic `public_repo` token instead of a fine-grained one; no copy of `settings.local.json` into worktrees)
+Status: Accepted · 2026-12-27; superseded in part by [0046](0046-agents-classic-token-public-repo.md) (a classic `public_repo` token instead of a fine-grained one; no copy of `settings.local.json` into worktrees) and by [0047](0047-agents-as-a-standard-macos-user-with-their-own-clones.md) (step 5: the agents' user has its own clones, not the drive shared by both)
 
 ## Context
 
