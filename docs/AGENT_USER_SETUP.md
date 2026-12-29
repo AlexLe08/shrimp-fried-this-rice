@@ -28,6 +28,26 @@ What the user ends up with, which this repository relies on:
 | `~/.gitconfig.local` | `user.name AlexLe08-dev`, `user.email 374527390+AlexLe08-dev@users.noreply.github.com` |
 | `~/code/` | the agents' clones of this repository and quick-start-repo |
 
+### The drive
+
+With "Ignore ownership" off, whatever on the drive belongs to a uid
+`agents-home` matches (501, or 99, macOS's "unknown" owner, which
+every user sees as their own) is that user's to `chmod` and open, so
+the owner gives it back (`sudo chown`), the volume's hidden system
+folders included (`.fseventsd`, `.Spotlight-V100`,
+`.DocumentRevisions-V100`, `.Trashes`, `.TemporaryItems`; 0047's
+Context).
+
+- `chown` on those system folders needs Full Disk Access for the
+  Terminal app the owner runs it from, even with `sudo`. Turn it on
+  for that one step, then off again **before starting any
+  `agents-home` session**: `sudo -iu agents-home` runs in that same
+  Terminal, so whatever privacy permissions Terminal holds, the agents'
+  processes get too.
+- To list what's there, use `ls -lna "<drive>"`: `-a` shows the
+  dot-folders, and `-n` prints numeric uids, which tells 99, 501 and
+  502 apart where names wouldn't.
+
 ## This repository
 
 As `agents-home`:
@@ -64,7 +84,6 @@ is for.
 As `agents-home`, each should hold (all did on 2026-12-28, once the
 owner gave the drive's folders and hidden metadata back; 0047's
 Context). The drive line matters more than modes: whatever this user
-owns, it can `chmod` and open. The drive line matters more than modes: whatever this user
 owns, it can `chmod` and open.
 
 ```sh
@@ -73,6 +92,7 @@ env -u GH_TOKEN gh api user               # fails: no gh login
 security find-internet-password -s github.com   # fails: nothing in the keychain
 ls "<drive>/Development Projects" /Users/<owner> /Users/<owner>/.cloudflared   # Permission denied
 find "<drive>" -maxdepth 2 -user "$(id -u)" 2>/dev/null | head   # prints nothing
+ls -lna "<drive>"                         # every entry 0 (root) or 502, none 501 or 99
 [ -w /opt/homebrew/bin ] || [ -w /usr/local/bin ] && echo writable   # prints nothing
 git config user.email                     # the machine account's noreply address
 ```
