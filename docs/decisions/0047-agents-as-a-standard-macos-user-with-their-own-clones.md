@@ -40,8 +40,13 @@ What the owner set up, as `agents-home`, and checked on 2026-12-28:
   found, on 2026-12-28, that the drive's seven other top-level folders
   are owned by uid 501, which on this Mac is `agents-home` (likely the
   owner's uid on an earlier Mac), so with ownership honoured that user
-  can read and write them. The owner gives them back (`chown` to 502,
-  or `700`) before this record is accepted. The tunnel's credentials (`~/.cloudflared`) are in the
+  could read and write them. The owner gave them back the same day: all
+  eight are uid 502, five `700` and three `755` (readable, not writable,
+  as meant). The volume's hidden metadata folders stayed uid 501:
+  `.fseventsd`, the file-change log, which names the paths of changes
+  anywhere on the drive (not their contents), is readable by
+  `agents-home` until the owner gives it back too; the Spotlight index
+  and saved versions aren't. The tunnel's credentials (`~/.cloudflared`) are in the
   owner's home, so `scripts/dev-hostname.sh` runs only as the owner.
 - The user's shell from the owner's public dotfiles repository (its own
   clone, `bootstrap.sh`; the Brewfile and `macos.sh` skipped, as
@@ -76,8 +81,8 @@ repository's part.
 Agents run as the Standard macOS user `agents-home`, in their own
 clones under `/Users/agents-home/code`, not in the owner's checkout on
 the shared drive. The owner's files (the drive's projects, the
-owner's home, and every other folder on the drive once the owner has
-given them back) are closed to that user. The machine account's token
+owner's home, and nothing on the drive owned by that user) are closed
+to it, except folders the owner leaves readable on purpose. The machine account's token
 reaches agents as `GH_TOKEN` from that user's `~/.zprofile.local`, not
 from `.claude/settings.local.json`. This supersedes the part of 0044's
 step 5 that shares the drive between both users, and the part of 0046
@@ -101,7 +106,7 @@ steps above.
 | --- | --- | --- |
 | An agent reaching the owner's `gh` or keychain login (0044's second threat) | Another macOS user, with no `gh` login and no `github.com` keychain entry (checked); git asks only `gh` for github.com | Anything the owner later puts in a place every user reads (`/Users/Shared`, a world-readable file) |
 | An agent planting a hook or script the owner then runs as themselves | Separate clones: the owner never works in the agents' clones, nor they in the owner's; "Development Projects" and the owner's home are `700`, "Ignore ownership" off | `agents-home`'s home is `750` with group `staff`, so the owner can still open the agents' clones: running `git`, `npm` or a script there as the owner reopens it. What an agent pushes reaches the owner only through a PR, which the owner reviews |
-| An agent reading or changing the owner's other files on the drive | "Development Projects" is `700` and owned by the owner; the other top-level folders to be given back to the owner (Context) | Open until then: seven folders are owned by `agents-home`'s uid, readable and writable by it, and may hold deploy or personal files. A file the owner copies there later with uid 501 reopens it; the guide's check lists any folder this user can read |
+| An agent reading or changing the owner's other files on the drive | Every top-level folder is the owner's (uid 502); the private ones are `700` (Context) | Folders left `755` can be read, not changed. `.fseventsd` names changed paths across the drive until it is given back. Anything later written with uid 501 (copied from the earlier Mac, say) is `agents-home`'s; the guide's check lists anything on the drive this user owns |
 | A process an agent starts reaching the owner's terminal, since `sudo -iu agents-home` runs in the owner's own Terminal tab (escape sequences; typing into the owner's shell with `TIOCSTI` after the session ends) | `sudo`'s `use_pty` gives the session its own pseudo-terminal, so nothing it starts holds the owner's; on by default since sudo 1.9.14 (this Mac has 1.9.17p2) | A `Defaults !use_pty` in sudoers turns it off, which the agents' user can't read to check: the owner checks with `sudo grep -r use_pty /etc/sudoers /etc/sudoers.d`. Output still reaches the owner's terminal emulator, and macOS privacy permissions granted to Terminal cover what starts from it, under Unix permissions |
 | An agent changing tools the owner runs (Homebrew's `claude`, `gh`, `node`) | A Standard user can't write `/opt/homebrew` or `/usr/local/bin` (checked); no `sudo` | None while the user stays Standard |
 | An agent using the tunnel's credentials to put a dashboard on the internet | `~/.cloudflared` is in the owner's closed home; `dev-hostname.sh` is the owner's only | None from this user |

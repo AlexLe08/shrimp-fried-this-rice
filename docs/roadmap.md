@@ -2695,8 +2695,9 @@ Later item), not a follow-up.
   links to the dotfiles' `SETUP.md` (a Phase 13 the owner is adding) for the
   machine's; AGENTS.md says `dev-hostname.sh` is the owner's and the dev
   bot runs from one user at a time. The review found the drive's seven
-  other top-level folders owned by `agents-home`'s uid, open to it; the
-  owner gives them back before accepting 0047.
+  other top-level folders owned by `agents-home`'s uid (501, likely the
+  owner's on an earlier Mac), open to it; the owner gave them back the
+  same day. The volume's `.fseventsd` is still uid 501.
 
 ## Next up
 

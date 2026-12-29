@@ -61,16 +61,17 @@ is for.
 
 ## Checks
 
-As `agents-home`, each should hold. All but the drive loop did on
-2026-12-28; that one lists seven folders owned by this user's uid
-until the owner gives them back (0047's Context).
+As `agents-home`, each should hold. All did on 2026-12-28 once the
+owner gave the drive's folders back, except the drive line, which still
+lists the volume's hidden metadata folders (`.fseventsd` among them;
+0047's Context).
 
 ```sh
 gh api user --jq .login                   # AlexLe08-dev
 env -u GH_TOKEN gh api user               # fails: no gh login
 security find-internet-password -s github.com   # fails: nothing in the keychain
 ls "<drive>/Development Projects" /Users/<owner> /Users/<owner>/.cloudflared   # Permission denied
-for d in "<drive>"/*/; do [ -r "$d" ] && echo "open: $d"; done   # prints nothing
+find "<drive>" -maxdepth 2 -user "$(id -u)" 2>/dev/null | head   # prints nothing
 [ -w /opt/homebrew/bin ] || [ -w /usr/local/bin ] && echo writable   # prints nothing
 git config user.email                     # the machine account's noreply address
 ```
