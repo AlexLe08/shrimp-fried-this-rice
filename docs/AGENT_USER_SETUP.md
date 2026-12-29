@@ -61,9 +61,10 @@ is for.
 
 ## Checks
 
-As `agents-home`, each should hold. All did on 2026-12-28 but the
-drive line, which still lists four of the volume's hidden metadata
-items (0047's Context). The drive line matters more than modes: whatever this user
+As `agents-home`, each should hold (all did on 2026-12-28, once the
+owner gave the drive's folders and hidden metadata back; 0047's
+Context). The drive line matters more than modes: whatever this user
+owns, it can `chmod` and open. The drive line matters more than modes: whatever this user
 owns, it can `chmod` and open.
 
 ```sh

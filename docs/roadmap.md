@@ -2698,8 +2698,9 @@ Later item), not a follow-up.
   other top-level folders owned by `agents-home`'s uid (501, likely the
   owner's on an earlier Mac), open to it; the owner gave them back the
   same day. Of the volume's six hidden metadata items (uid 99, macOS's
-  unknown owner, so `agents-home` could `chmod` them), `.fseventsd` and
-  `.DS_Store` are given back; four still show as `agents-home`'s.
+  unknown owner, so `agents-home` could `chmod` them), all are
+  given back (root's or the owner's); nothing on the drive is
+  `agents-home`'s.
   `sudo`'s `use_pty`, already on, is set in `/etc/sudoers.d/use_pty`.
 
 ## Next up
