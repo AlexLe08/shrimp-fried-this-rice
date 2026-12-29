@@ -10,7 +10,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
 - Branch: `claude/docs-unattended-cloud-sessions`: decision 0048
   (proposed, Why `TODO(Alex)`), unattended agents in Claude Code cloud
   sessions acting as the machine account through `/web-setup`, with a
-  dev container as the fallback; its index row; roadmap item 8.
+  dev container as the fallback; its index row; roadmap item 8. PR
+  #288, reviewed on Opus, its six findings fixed.
 - Done: #287 merged (decision 0047, the attended half), 2026-12-28.
 - Next: the owner reads 0048, writes its Why and accepts it (or
   changes course); then the read-only cloud session, the `SessionStart`
