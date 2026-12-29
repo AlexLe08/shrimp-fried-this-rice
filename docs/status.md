@@ -14,9 +14,11 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   and who runs the dev bot and hostname; the roadmap's Done entries.
 - Done: #286 merged (the ruleset, 0044's step 4); the owner finished
   step 5 on 2026-12-28.
-- Next: the owner gives the drive's `.fseventsd` back (the folders
-  were, 2026-12-28; 0047's Context), checks sudoers'
-  `use_pty`, adds the dotfiles' Phase 13, then writes 0047's Why and
+- Next: the owner gives back the drive's four metadata items still
+  showing as `agents-home`'s (`.Spotlight-V100`,
+  `.DocumentRevisions-V100`, `.Trashes`, `.TemporaryItems`; the
+  folders, `.fseventsd` and `use_pty` are done, 2026-12-28), adds the
+  dotfiles' Phase 13, then writes 0047's Why and
   accepts it; then item 8's cloud
   half and the refactor's 2.9.
 - Open questions: whether to set `disableClaudeAiConnectors` in

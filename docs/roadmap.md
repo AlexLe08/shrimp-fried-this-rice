@@ -2697,7 +2697,10 @@ Later item), not a follow-up.
   bot runs from one user at a time. The review found the drive's seven
   other top-level folders owned by `agents-home`'s uid (501, likely the
   owner's on an earlier Mac), open to it; the owner gave them back the
-  same day. The volume's `.fseventsd` is still uid 501.
+  same day. Of the volume's six hidden metadata items (uid 99, macOS's
+  unknown owner, so `agents-home` could `chmod` them), `.fseventsd` and
+  `.DS_Store` are given back; four still show as `agents-home`'s.
+  `sudo`'s `use_pty`, already on, is set in `/etc/sudoers.d/use_pty`.
 
 ## Next up
 

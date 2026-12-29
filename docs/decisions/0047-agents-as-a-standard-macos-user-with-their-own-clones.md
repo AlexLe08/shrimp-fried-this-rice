@@ -42,11 +42,19 @@ What the owner set up, as `agents-home`, and checked on 2026-12-28:
   owner's uid on an earlier Mac), so with ownership honoured that user
   could read and write them. The owner gave them back the same day: all
   eight are uid 502, five `700` and three `755` (readable, not writable,
-  as meant). The volume's hidden metadata folders stayed uid 501:
-  `.fseventsd`, the file-change log, which names the paths of changes
-  anywhere on the drive (not their contents), is readable by
-  `agents-home` until the owner gives it back too; the Spotlight index
-  and saved versions aren't. The tunnel's credentials (`~/.cloudflared`) are in the
+  as meant). The volume's six hidden metadata items (`.fseventsd`, the
+  file-change log, which names the paths of changes anywhere on the
+  drive; the Spotlight index; saved versions; the trash, temporary
+  items and `.DS_Store`) were uid 99, macOS's "unknown" owner, which is
+  why `agents-home` saw itself as their owner (`stat` showed 501). An
+  owner can `chmod`, so their modes didn't keep it out: it could have
+  opened any of them. The owner then gave them back: on re-check,
+  `.fseventsd` is root's and `.DS_Store` the owner's, but the other
+  four still showed as `agents-home`'s, and a `chmod` to their own mode
+  went through. Of those, macOS refuses to list the Spotlight index and
+  saved versions whatever their mode (`Operation not permitted`); the
+  trash and temporary items are drop folders this user could `chmod`
+  open. The tunnel's credentials (`~/.cloudflared`) are in the
   owner's home, so `scripts/dev-hostname.sh` runs only as the owner.
 - The user's shell from the owner's public dotfiles repository (its own
   clone, `bootstrap.sh`; the Brewfile and `macos.sh` skipped, as
@@ -106,8 +114,8 @@ steps above.
 | --- | --- | --- |
 | An agent reaching the owner's `gh` or keychain login (0044's second threat) | Another macOS user, with no `gh` login and no `github.com` keychain entry (checked); git asks only `gh` for github.com | Anything the owner later puts in a place every user reads (`/Users/Shared`, a world-readable file) |
 | An agent planting a hook or script the owner then runs as themselves | Separate clones: the owner never works in the agents' clones, nor they in the owner's; "Development Projects" and the owner's home are `700`, "Ignore ownership" off | `agents-home`'s home is `750` with group `staff`, so the owner can still open the agents' clones: running `git`, `npm` or a script there as the owner reopens it. What an agent pushes reaches the owner only through a PR, which the owner reviews |
-| An agent reading or changing the owner's other files on the drive | Every top-level folder is the owner's (uid 502); the private ones are `700` (Context) | Folders left `755` can be read, not changed. `.fseventsd` names changed paths across the drive until it is given back. Anything later written with uid 501 (copied from the earlier Mac, say) is `agents-home`'s; the guide's check lists anything on the drive this user owns |
-| A process an agent starts reaching the owner's terminal, since `sudo -iu agents-home` runs in the owner's own Terminal tab (escape sequences; typing into the owner's shell with `TIOCSTI` after the session ends) | `sudo`'s `use_pty` gives the session its own pseudo-terminal, so nothing it starts holds the owner's; on by default since sudo 1.9.14 (this Mac has 1.9.17p2) | A `Defaults !use_pty` in sudoers turns it off, which the agents' user can't read to check: the owner checks with `sudo grep -r use_pty /etc/sudoers /etc/sudoers.d`. Output still reaches the owner's terminal emulator, and macOS privacy permissions granted to Terminal cover what starts from it, under Unix permissions |
+| An agent reading or changing the owner's other files on the drive | Every top-level folder is the owner's (uid 502); the private ones are `700` (Context) | Folders left `755` can be read, not changed. `.fseventsd` is root's; the Spotlight index and saved versions are refused by macOS whatever their mode; the trash and temporary items still show as this user's, so it can `chmod` and open them until they're given back. A mode alone doesn't protect what this user owns. Anything later written with uid 501 or 99 (copied from the earlier Mac, say) is `agents-home`'s; the guide's check lists anything on the drive this user owns |
+| A process an agent starts reaching the owner's terminal, since `sudo -iu agents-home` runs in the owner's own Terminal tab (escape sequences; typing into the owner's shell with `TIOCSTI` after the session ends) | `sudo`'s `use_pty` gives the session its own pseudo-terminal, so nothing it starts holds the owner's; on by default since sudo 1.9.14 (this Mac has 1.9.17p2) | It was on already (the owner's tab and the session had separate terminal devices, `/dev/ttys001` and `/dev/ttys011`), and the owner set it explicitly in `/etc/sudoers.d/use_pty` on 2026-12-28, so a later default change doesn't turn it off. Output still reaches the owner's terminal emulator, and macOS privacy permissions granted to Terminal cover what starts from it, under Unix permissions |
 | An agent changing tools the owner runs (Homebrew's `claude`, `gh`, `node`) | A Standard user can't write `/opt/homebrew` or `/usr/local/bin` (checked); no `sudo` | None while the user stays Standard |
 | An agent using the tunnel's credentials to put a dashboard on the internet | `~/.cloudflared` is in the owner's closed home; `dev-hostname.sh` is the owner's only | None from this user |
 | Two local-dev bots on one token (README's warning), one per user | AGENTS.md: the dev bot runs from either user, never both at once | Nothing checks across users: `cleanup-merged.sh` looks only for processes in its own clone's worktrees. Rests on the agent asking first (AGENTS.md, Commands) |

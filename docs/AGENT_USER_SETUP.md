@@ -61,10 +61,10 @@ is for.
 
 ## Checks
 
-As `agents-home`, each should hold. All did on 2026-12-28 once the
-owner gave the drive's folders back, except the drive line, which still
-lists the volume's hidden metadata folders (`.fseventsd` among them;
-0047's Context).
+As `agents-home`, each should hold. All did on 2026-12-28 but the
+drive line, which still lists four of the volume's hidden metadata
+items (0047's Context). The drive line matters more than modes: whatever this user
+owns, it can `chmod` and open.
 
 ```sh
 gh api user --jq .login                   # AlexLe08-dev
