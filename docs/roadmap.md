@@ -2692,9 +2692,11 @@ Later item), not a follow-up.
   `~/.gitconfig.local`. As that user, `gh api user` is `AlexLe08-dev`,
   `env -u GH_TOKEN gh api user` fails and the keychain has no github.com
   entry. `docs/AGENT_USER_SETUP.md` holds this repository's part and
-  links to the dotfiles' `SETUP.md` (Phase 13, the owner's) for the
+  links to the dotfiles' `SETUP.md` (a Phase 13 the owner is adding) for the
   machine's; AGENTS.md says `dev-hostname.sh` is the owner's and the dev
-  bot runs from one user at a time.
+  bot runs from one user at a time. The review found the drive's seven
+  other top-level folders owned by `agents-home`'s uid, open to it; the
+  owner gives them back before accepting 0047.
 
 ## Next up
 

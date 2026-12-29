@@ -12,7 +12,8 @@ sessions) isn't covered yet (roadmap, Next up).
 
 The user itself is set up from the owner's dotfiles, whose
 [`SETUP.md`](https://github.com/AlexLe08/dotfiles/blob/main/SETUP.md)
-(Phase 13) has the steps: a Standard user, `agents-home`, reached with
+(a Phase 13 the owner is adding; until it's on `main`, this list is
+the summary) has the steps: a Standard user, `agents-home`, reached with
 `sudo -iu agents-home` in a Terminal tab (no desktop login); its own
 clone of the dotfiles and `bootstrap.sh` (not the Brewfile or
 `macos.sh`); the drive's "Ignore ownership" off and the owner's folders
@@ -38,7 +39,7 @@ As `agents-home`:
 2. Put the local-dev application's `.env` in the clone's root, `600`
    (the owner copies it over; it's the same local-dev token as the
    owner's, never production's). `scripts/new-worktree.sh` copies it
-   into each worktree.
+   into each worktree (through `scripts/setup-worktree.sh`).
 3. `npm ci`, then `scripts/check.sh`.
 
 The owner's checkout stays the owner's: to try an agent's branch, the
@@ -60,13 +61,17 @@ is for.
 
 ## Checks
 
-As `agents-home`, each should hold (all did on 2026-12-28):
+As `agents-home`, each should hold. All but the drive loop did on
+2026-12-28; that one lists seven folders owned by this user's uid
+until the owner gives them back (0047's Context).
 
 ```sh
 gh api user --jq .login                   # AlexLe08-dev
 env -u GH_TOKEN gh api user               # fails: no gh login
 security find-internet-password -s github.com   # fails: nothing in the keychain
-ls "<drive>/Development Projects" /Users/<owner>   # Permission denied
+ls "<drive>/Development Projects" /Users/<owner> /Users/<owner>/.cloudflared   # Permission denied
+for d in "<drive>"/*/; do [ -r "$d" ] && echo "open: $d"; done   # prints nothing
+[ -w /opt/homebrew/bin ] || [ -w /usr/local/bin ] && echo writable   # prints nothing
 git config user.email                     # the machine account's noreply address
 ```
 
