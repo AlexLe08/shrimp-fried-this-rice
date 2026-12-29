@@ -2883,25 +2883,33 @@ them ahead of items 5 and 6.
    `LodestoneSection`) and 2.11 (`core/time.ts`, dead exports). The last
    one adds the series' Done entry and removes this item.
 8. **Agents in two modes** (the owner's ask, 2026-12-27). The attended
-   half, a separate macOS user, is done (decision 0047, Done). Left: a
-   record for unattended work in Claude Code cloud sessions on the
-   agents' account, with a dev container as the fallback; then the same
-   records and guide for quick-start-repo (the agents' user already has
-   its clone). Checked
-   on 2026-12-27 in a Docker copy of the cloud image (Ubuntu 24.04,
-   x86_64, fresh clone, no `.env`): `npm ci` and `scripts/check.sh` pass
-   on Node 24. Still to do for the cloud:
+   half, a separate macOS user, is done (decision 0047, Done). The cloud
+   half is proposed in
+   [decision 0048](decisions/0048-unattended-agents-in-cloud-sessions-on-the-machine-account.md):
+   cloud sessions acting as the machine account through `/web-setup`
+   from `agents-home` (never the owner's login or the Claude GitHub App,
+   whose identity bypasses the ruleset), started by the owner's prompt,
+   with a dev container as the fallback. Left, once the owner accepts it
+   and writes its Why: the steps below, then the same records and guide
+   for quick-start-repo (the agents' user already has its clone).
+   Checked on 2026-12-27 in a Docker copy of the cloud image (Ubuntu
+   24.04, x86_64, fresh clone, no `.env`): `npm ci` and
+   `scripts/check.sh` pass on Node 24. Still to do for the cloud:
    - Node 22 is its default and `npm ci` doesn't refuse it, so a
      `SessionStart` hook, only when `CLAUDE_CODE_REMOTE=true`, puts
      `/opt/node24/bin` first through `CLAUDE_ENV_FILE`, then installs.
    - `gh pr` and `gh issue` get 403 there (GraphQL is blocked): a cloud
      section in AGENTS.md gives their REST (`gh api`) equivalents and
      skips worktrees, cleanup and the dev bot.
-   - Cloud commits get a `Claude-Session:` trailer, and the repo builds
-     squash commits from commit messages (`COMMIT_MESSAGES`): the owner
-     switches the default to the PR title and description.
-   - One read-only cloud session confirms the setup's time, how its PRs
-     are attributed, and `/web-setup` with the machine account.
+   - Cloud commits get a `Claude-Session:` trailer unless a settings
+     file the session reads sets `attribution.sessionUrl` to `false`,
+     which `.claude/settings.json` already does. Only if the trailer
+     still shows does the owner switch the squash commit default
+     (`COMMIT_MESSAGES`) to the PR title and description.
+   - One read-only cloud session confirms the setup's time, that its
+     PRs and comments show as `AlexLe08-dev`, the trailer, and
+     `/web-setup` from `agents-home` (whose Claude login is a
+     `setup-token` one).
 
 ## Later (candidates, unordered)
 
