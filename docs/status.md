@@ -5,19 +5,22 @@ The agent that just worked replaces the fields below in every commit
 (see "Handoff between agents" in [`AGENTS.md`](../AGENTS.md)); Git keeps
 the history. Plans live in [`roadmap.md`](roadmap.md).
 
-- Updated: 2026-12-28 by claude
-- Issue: none (the owner's ask: write up 0044's setup, steps 1 to 5,
-  the attended half of roadmap Next up item 8)
-- Branch: `claude/docs-agents-macos-user`: decision 0047 (accepted
-  2026-12-28, the owner's Why), agents as the Standard macOS user `agents-home` with
-  their own clones; `docs/AGENT_USER_SETUP.md`; AGENTS.md's token source
-  and who runs the dev bot and hostname; the roadmap's Done entries.
-- Done: #286 merged (the ruleset, 0044's step 4); the owner finished
-  step 5 on 2026-12-28.
-- Next: the owner approves and merges #287, and adds the dotfiles'
-  Phase 13, which the guide links to (the drive's folders and metadata,
-  `use_pty` and 0047's Why are done, 2026-12-28); then item 8's cloud
-  half and the refactor's 2.9.
+- Updated: 2026-12-29 by claude
+- Issue: none (roadmap Next up item 8, the cloud half)
+- Branch: `claude/docs-unattended-cloud-sessions`: decision 0048
+  (accepted 2026-12-29, the owner's Why), unattended agents in Claude Code cloud
+  sessions acting as the machine account through `/web-setup`, with a
+  dev container as the fallback; its index row; roadmap item 8. PR
+  #288, reviewed on Opus, its six findings fixed. A Later item for
+  Playwright demo videos of `/app` pages (the owner's ask, 2026-12-29).
+- Done: #287 merged (decision 0047, the attended half), 2026-12-28.
+- Next: the owner approves and merges #288 (0048's Why revised from
+  the owner's draft, at their OK); Remote Control of `agents-home`'s
+  sessions, to discuss in a new session (roadmap item 8's last bullet,
+  likely record 0049); then the read-only cloud
+  session (0048's checks), the `SessionStart` hook and AGENTS.md's
+  cloud section, each in its own PR; then quick-start-repo's records
+  and the refactor's 2.9. The dotfiles' Phase 13 is still the owner's.
 - Open questions: whether to set `disableClaudeAiConnectors` in
   `agents-home`'s `~/.claude/settings.json` (0047's threat model); whether quick-start-repo gets its own `CODEOWNERS`
   and ruleset change; whether to make `pr-title` a required check;
