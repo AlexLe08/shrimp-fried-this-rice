@@ -14,7 +14,10 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   #288, reviewed on Opus, its six findings fixed. A Later item for
   Playwright demo videos of `/app` pages (the owner's ask, 2026-12-29).
 - Done: #287 merged (decision 0047, the attended half), 2026-12-28.
-- Next: the owner approves and merges #288; then the read-only cloud
+- Next: the owner approves and merges #288 (0048's Why revised from
+  the owner's draft, at their OK); Remote Control of `agents-home`'s
+  sessions, to discuss in a new session (roadmap item 8's last bullet,
+  likely record 0049); then the read-only cloud
   session (0048's checks), the `SessionStart` hook and AGENTS.md's
   cloud section, each in its own PR; then quick-start-repo's records
   and the refactor's 2.9. The dotfiles' Phase 13 is still the owner's.

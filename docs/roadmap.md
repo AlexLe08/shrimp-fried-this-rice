@@ -2910,6 +2910,19 @@ them ahead of items 5 and 6.
      PRs and comments show as `AlexLe08-dev`, the trailer, and
      `/web-setup` from `agents-home` (whose Claude login is a
      `setup-token` one).
+   - Remote Control of `agents-home`'s sessions from the owner's account
+     or phone (the owner's ask, 2026-12-29; to discuss in a session of
+     its own). A `setup-token` login can't do it; a full claude.ai
+     `/login` can. It didn't stick before likely because
+     `CLAUDE_CODE_OAUTH_TOKEN` outranks `/login`, and the user has no
+     login keychain (never signed in to a desktop). Leaning towards: one
+     desktop sign-in to create the keychain, a `/login` from its
+     browser, the token dropped, connectors off
+     (`disableClaudeAiConnectors`), "Require trusted devices" on;
+     record 0049 superseding 0047's login. Open: user or managed
+     settings for the connectors switch (an agent can edit its own),
+     and whether an always-signed-in desktop (Claude's desktop app, its
+     own Terminal) is worth about 0.5 to 1 GB of the Mac's 16.
 
 ## Later (candidates, unordered)
 

@@ -104,7 +104,7 @@ fallback is a dev container on the Mac, run as a non-root user with
 Claude Code's reference firewall, holding only the machine account's
 token and the agents' Claude token, never the owner's files.
 
-**Why:** Autonomous agent work is a long term goal for me as a developer. This is one of the first steps towards that goal, as well as a simple implementation to experience how well this workflow fits for me. As mentioned, if any consequences or other friction points come up, then a dev container becomes the fallback to try. At this time it seems best to rely on a cloud environment so that stronger hardware is not a concern.
+**Why:** Autonomous agent work is a long-term goal for me as a developer, and this is one of the first steps towards it: a simple setup to learn how well the workflow fits me before building more around it. The agents act as the machine account, never as me, because a cloud session's push gets through any rule my own access can bypass, and that would undo what 0044 set up. A cloud environment means the work doesn't depend on my Mac being on or powerful enough. If that changes, or friction keeps coming back (slow setup, sessions stalling on prompts, unattended runs eating into my plan), the dev container is the fallback to try.
 
 ## Threat model
 
