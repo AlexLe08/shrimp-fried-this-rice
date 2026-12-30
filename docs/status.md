@@ -13,7 +13,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   off in managed settings, trusted devices on; written from the owner's
   trial (2026-12-29 and 30). Also 0047's and 0048's status lines, the
   index row, `AGENT_USER_SETUP.md` (login, settings, checks), the
-  roadmap's Done entry and item 8.
+  roadmap's Done entry and item 8. PR #290, reviewed on Opus: five
+  should-fix and four nits, all fixed.
 - Done: #288 merged (decision 0048), 2026-12-29.
 - Next: the owner writes 0049's Why, then approves and merges this PR.
   The owner also deletes the commented `CLAUDE_CODE_OAUTH_TOKEN` line in
@@ -21,8 +22,12 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   watches trusted devices' re-sign-in over a few days. Then
   quick-start-repo's records and the refactor's 2.9; 0048's cloud steps
   wait until agents need to run with the Mac off.
-- Open questions: whether to turn off the claude.ai account's synced
-  plugins (`github`, `playwright`) for `agents-home` (0049); whether quick-start-repo gets its own `CODEOWNERS`
+- Open questions: whether to turn off the account's synced plugins and
+  servers (`github`, `playwright`, `easel`, `claude-artifacts`,
+  `claude-code-remote`) for `agents-home`, and disconnect unused
+  connectors at claude.ai (0049: the managed setting doesn't bind the
+  login itself); whether that login alone can steer the owner's
+  Remote Control sessions (unchecked); whether quick-start-repo gets its own `CODEOWNERS`
   and ruleset change; whether to make `pr-title` a required check;
   whether the preview should apply `_headers`' policy (taken as yes in
   P4b, as recommended, until the owner says otherwise); which

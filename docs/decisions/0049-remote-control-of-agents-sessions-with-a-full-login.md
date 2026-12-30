@@ -102,8 +102,11 @@ What the owner did and found, as `agents-home`, on 2026-12-29 and
   so it fails to connect (it would act as whatever token that variable
   held), and `playwright` (`npx @playwright/mcp@latest`, unpinned, a
   local browser running as `agents-home`). Claude Code's built-in
-  servers stay too: `claude-artifacts` publishes private pages to the
-  owner's claude.ai account.
+  servers stay too, acting on the owner's claude.ai account: an agent
+  session on 2026-12-30 listed `claude-artifacts` (publishes private
+  pages, and lists, reads and deletes the owner's artifacts, their
+  comments and their data, a delete asking first), `claude-code-remote`
+  (reads what the owner's cloud sessions said) and an `easel` plugin.
 - **Remote Control works.** After the restart, switching away from a
   session and back keeps Remote Control on, and the owner's and
   `agents-home`'s sessions show in one list in the Claude mobile app
@@ -125,7 +128,9 @@ startup and push to the owner's phone when they wait on an answer. The
 owner's claude.ai connectors are switched off for both macOS users in
 root-owned managed settings (`disableClaudeAiConnectors`), which
 `agents-home` can't change, and "Require trusted devices" is on for
-the claude.ai account. Agents stay in `agents-home` (0047). This
+the claude.ai account. The dotfiles set the same Remote Control and
+push settings for the owner's own macOS user, so both users' sessions
+are in one list. Agents stay in `agents-home` (0047). This
 supersedes 0047's login (the `setup-token` token in
 `~/.zprofile.local`) and 0048's assumption that `agents-home`'s login
 keeps the connectors out; 0048's cloud steps wait until agents need to
@@ -138,8 +143,10 @@ run with the Mac off.
 This adds to 0044's, 0046's, 0047's and 0048's threat models; theirs
 stand otherwise. Assets: the owner's claude.ai account and what its
 connectors reach (Gmail, Drive, Vercel, the owner's GitHub identity on
-the ruleset's bypass list), `main`, the agents' sessions on the Mac,
-and the owner's phone. Actors: an agent acting wrongly through
+the ruleset's bypass list), its artifacts and cloud-session
+transcripts, `main`, the agents' sessions on the Mac, the owner's own
+Claude Code sessions (on Remote Control too, running as the owner's
+macOS user with their `gh` login), and the owner's phone. Actors: an agent acting wrongly through
 confusion or an injected prompt, now with the owner often away and
 answering from a phone; and anyone who gets into the owner's claude.ai
 account or phone. Trust boundaries: the macOS user (0047), the root-owned
@@ -154,11 +161,11 @@ file's one key, and the setup steps above.
 | --- | --- | --- |
 | An agent using the owner's claude.ai connectors: sending mail, sharing Drive files, buying from Vercel, merging a PR as the owner's GitHub account, which the ruleset lets through | `disableClaudeAiConnectors: true` in `/Library/Application Support/ClaudeCode/managed-settings.json`, root-owned, so a Standard user can't change it, and a `true` wins from any file; `/mcp` lists none (checked 2026-12-30) | Rests on Claude Code honouring the key; a new kind of account integration that isn't a "connector" wouldn't be covered. The owner's own Claude Code sessions lose the connectors too. A `/mcp` check after Claude Code updates is the only test |
 | Plugins synced from the claude.ai account running in agents' sessions | `github` fails to connect: the variable its header needs isn't set for `agents-home`. `playwright` runs as `agents-home`, with only that user's files | Setting that variable for `agents-home` would hand the token to every agent session; `playwright` is fetched at `@latest` on each start; any plugin the owner adds to the account later reaches this user too. Whether to turn them off here is open (Consequences) |
-| An agent publishing what it reads through `claude-artifacts` | Pages it publishes are private to the owner's claude.ai account; the server can't share them | The owner sharing one without reading it; nothing private is in `agents-home` but the local-dev `.env` and the tokens |
-| Someone steering an agent's session from another device | Remote Control sessions appear only in the owner's account's apps; trusted devices require an enrolled device and a sign-in under 18 hours old, else Face ID or a passkey; "Log out of all devices" revokes | Anyone holding the owner's unlocked phone, or a device the owner enrolled, steers agents as `agents-home`. The 18-hour rule is still to watch over a few days |
-| The owner answering an agent's permission prompt by mistake, from a phone, thinking it's their own session or misreading it | Prompts stay open until answered, so there's no timeout to beat | Both users' sessions are in one list, and telling them apart rests on the owner reading which session asks (how the app labels them wasn't checked); a phone shows less of the command than the terminal. What a prompt allows still can't merge (0044) |
+| An agent using Claude Code's built-in servers on the owner's account: publishing through `claude-artifacts`, reading or deleting the owner's artifacts, reading the owner's cloud sessions through `claude-code-remote` | Published pages are private to the owner's account, and the server can't share them; a delete asks the user first | An agent can read every artifact and cloud-session transcript of the owner's account, and with them anything private in them; the owner sharing a page without reading it. Whether to turn these off for `agents-home` is open (Consequences) |
+| Someone steering a session from another device | Remote Control sessions appear only in the owner's account's apps; trusted devices require an enrolled device and a sign-in under 18 hours old, else Face ID or a passkey; "Log out of all devices" revokes | Anyone holding the owner's unlocked phone, or a device the owner enrolled, steers agents as `agents-home` and the owner's own sessions as the owner, whose `gh` login can merge. The 18-hour rule is still to watch over a few days |
+| The owner answering a permission prompt in the wrong session, from a phone | Prompts stay open until answered, so there's no timeout to beat | Both users' sessions are in one list, and telling them apart rests on the owner reading which session asks (how the app labels them wasn't checked); a phone shows less of the command than the terminal. In an agent's session a prompt still can't merge (0044); approving one in the owner's own session, taken for an agent's, runs with the owner's logins |
 | Session transcripts leaving the Mac | Remote Control is outbound HTTPS only, no inbound port; transcripts are stored by Anthropic as other Claude Code conversations already are | Whatever a session prints (a line of `.env`, a token from `~/.zprofile.local`) is in the stored transcript |
-| The full login read by a process an agent starts | It's in `agents-home`'s login keychain, not an environment variable every process inherits (as the token was) | A process running as `agents-home` can still ask the unlocked keychain for it; revoked by signing out at claude.ai. The old `setup-token` token stays valid, and readable in `~/.zprofile.local` as a commented line, until the owner deletes the line and revokes it |
+| The full login read and used outside Claude Code by a process an agent starts | It's in `agents-home`'s login keychain, not an environment variable every process inherits (as the token was); revoked by signing out at claude.ai. Connectors not needed disconnected at claude.ai/customize/connectors (GitHub above all, as 0048 suggests), which holds whatever client uses the login | `disableClaudeAiConnectors` binds Claude Code, not the credential: a process running as `agents-home` can ask the unlocked keychain for the login and call claude.ai with it directly, reaching any connector still connected (GitHub's merge as the owner) and possibly the owner's own Remote Control sessions. Whether the login alone, without an enrolled device, can read or steer another session wasn't checked (Consequences). The old `setup-token` token stays valid, and readable in `~/.zprofile.local` as a commented line, until the owner deletes the line and revokes it |
 | A login or settings change not reaching daemon-hosted sessions | Restart the `claude daemon` (or the Mac) after any change to `agents-home`'s login, environment or managed settings | A session parked before the change keeps the old environment until then; nothing warns |
 
 ## Consequences
@@ -167,8 +174,9 @@ file's one key, and the setup steps above.
   phone, so a session waits minutes rather than until the owner is back
   at the desk. Their PRs still wait for the owner's approval and merge.
 - After every restart of the Mac, the owner unlocks `agents-home`'s
-  keychain once (the first `claude` as that user prompts and starts
-  signed out; the second has the login). Until then no agent session or
+  keychain once (seen after the one restart so far: the first `claude`
+  as that user prompted and started signed out; the second had the
+  login). Until then no agent session or
   Remote Control works: there's no recovery from a restart while the
   owner is away.
 - A change to `agents-home`'s login, environment or settings reaches
@@ -176,13 +184,25 @@ file's one key, and the setup steps above.
 - The connectors are off for the owner's own Claude Code sessions too,
   which the managed file covers; claude.ai's own apps keep them.
 - Plugin sync came with the login, so the owner's account's plugins
-  reach agents. Open: whether to turn off `github` and `playwright` for
-  `agents-home`.
+  and Claude Code's account-backed servers reach agents. Open: whether
+  to turn off `github`, `playwright`, `easel`, `claude-artifacts` and
+  `claude-code-remote` for `agents-home`, and whether to disconnect the
+  connectors the owner doesn't use at claude.ai (GitHub's first), since
+  the managed setting doesn't bind the login itself.
+- Still to check: whether the login, used without Claude Code and from
+  no enrolled device, can read or steer the owner's Remote Control
+  sessions.
 - Pushes come only when the owner isn't typing in the connected
   terminal, and only for the two kinds the settings name.
 - One login less to renew: the year-long token goes once the owner
-  deletes its line and revokes it. The full login renews itself; with
-  trusted devices on, the phone signs in again past 18 hours.
+  deletes its line and revokes it. How long the full login lasts before
+  a new `claude auth login` wasn't checked; with trusted devices on,
+  the phone signs in again past 18 hours.
+- 0048's fallback dev container held "the agents' Claude token, as
+  `agents-home` already has": that token goes, so the container would
+  need its own Claude credential (a fresh `setup-token`, or a login
+  inside it, which brings the connectors back unless switched off
+  there too).
 - 0048's worry about `/web-setup` needing a claude.ai sign-in in
   `agents-home` is gone: that user now has one.
 - Its limits: it needs the Mac on, awake and signed in once since its

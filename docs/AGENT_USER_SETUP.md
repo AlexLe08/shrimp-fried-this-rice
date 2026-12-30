@@ -28,8 +28,8 @@ What the user ends up with, which this repository relies on:
 
 | Where | What |
 | --- | --- |
-| `~/.zprofile.local` (`600`) | `GH_TOKEN` (the machine account's token, 0046), `CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE=0` (Homebrew is the owner's); no `CLAUDE_CODE_OAUTH_TOKEN`, which would outrank the login below and turn Remote Control off |
-| The login keychain | Claude Code's claude.ai login (the owner's account), from `claude auth login` (0049). Locked after every restart of the Mac: the first `claude` as this user prompts for it and starts signed out, the second has the login |
+| `~/.zprofile.local` (`600`) | `GH_TOKEN` (the machine account's token, 0046), `CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE=0` (Homebrew is the owner's); no `CLAUDE_CODE_OAUTH_TOKEN`, which would outrank the login below and turn Remote Control off (its line stays commented out until the owner revokes that token) |
+| The login keychain | Claude Code's claude.ai login (the owner's account), from `claude auth login` (0049). Locked after a restart of the Mac (seen once, 2026-12-29): the first `claude` as this user prompts for it and starts signed out, the second has the login |
 | `~/.claude/settings.json` (from the dotfiles) | `remoteControlAtStartup`, `agentPushNotifEnabled` and `inputNeededNotifEnabled` on: sessions connect to Remote Control and push to the owner's phone |
 | `/Library/Application Support/ClaudeCode/managed-settings.json` (root's, both users) | `{ "disableClaudeAiConnectors": true }`: the owner's claude.ai connectors stay out of every Claude Code session on the Mac, and this user can't change it |
 | `~/.gitconfig.local` | `user.name AlexLe08-dev`, `user.email 374527390+AlexLe08-dev@users.noreply.github.com` |
@@ -110,8 +110,9 @@ In a Claude Code session as `agents-home` (0049):
 - `/mcp` lists no claude.ai connector (Gmail, Drive, Vercel, GitHub).
   The full login brings them back unless the managed settings file
   above keeps them off. The plugins synced from the claude.ai account
-  (`github`, which fails to connect, and `playwright`) and Claude
-  Code's built-in servers are listed and expected.
+  (`github`, which fails to connect, `playwright`, `easel`) and Claude
+  Code's built-in servers (`claude-artifacts`, `claude-code-remote`)
+  are listed; whether to turn them off is open (0049).
 - The session shows in the Claude app on the owner's phone.
 
 After changing this user's login, environment or settings, restart the
