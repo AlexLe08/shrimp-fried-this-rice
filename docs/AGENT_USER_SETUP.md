@@ -4,17 +4,21 @@ How AI agents get their own macOS user for attended work on this
 repository, and why
 ([decision 0047](decisions/0047-agents-as-a-standard-macos-user-with-their-own-clones.md),
 building on [0044](decisions/0044-agents-github-account-that-cannot-merge.md)
-and [0046](decisions/0046-agents-classic-token-public-repo.md)). The
-owner set it up on 2026-12-28. Unattended work (Claude Code cloud
+and [0046](decisions/0046-agents-classic-token-public-repo.md); its
+Claude login is
+[0049](decisions/0049-remote-control-of-agents-sessions-with-a-full-login.md)'s).
+The owner set it up on 2026-12-28, and moved it to a full claude.ai
+login with Remote Control on 2026-12-30. Unattended work (Claude Code cloud
 sessions) isn't covered yet (roadmap, Next up).
 
 ## The machine
 
 The user itself is set up from the owner's dotfiles, whose
 [`SETUP.md`](https://github.com/AlexLe08/dotfiles/blob/main/SETUP.md)
-(a Phase 13 the owner is adding; until it's on `main`, this list is
-the summary) has the steps: a Standard user, `agents-home`, reached with
-`sudo -iu agents-home` in a Terminal tab (no desktop login); its own
+(its Phase 13, with the full login since the dotfiles' #18) has the
+steps: a Standard user, `agents-home`, reached with
+`sudo -iu agents-home` in a Terminal tab (signed in to the desktop
+once, to create its login keychain); its own
 clone of the dotfiles and `bootstrap.sh` (not the Brewfile or
 `macos.sh`); the drive's "Ignore ownership" off and the owner's folders
 closed; and the logins below. That file is the owner's to change (the
@@ -24,7 +28,10 @@ What the user ends up with, which this repository relies on:
 
 | Where | What |
 | --- | --- |
-| `~/.zprofile.local` (`600`) | `GH_TOKEN` (the machine account's token, 0046), `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`, as the interactive login doesn't stick under `sudo -iu`), `CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE=0` (Homebrew is the owner's) |
+| `~/.zprofile.local` (`600`) | `GH_TOKEN` (the machine account's token, 0046), `CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE=0` (Homebrew is the owner's); no `CLAUDE_CODE_OAUTH_TOKEN`, which would outrank the login below and turn Remote Control off |
+| The login keychain | Claude Code's claude.ai login (the owner's account), from `claude auth login` (0049). Locked after every restart of the Mac: the first `claude` as this user prompts for it and starts signed out, the second has the login |
+| `~/.claude/settings.json` (from the dotfiles) | `remoteControlAtStartup`, `agentPushNotifEnabled` and `inputNeededNotifEnabled` on: sessions connect to Remote Control and push to the owner's phone |
+| `/Library/Application Support/ClaudeCode/managed-settings.json` (root's, both users) | `{ "disableClaudeAiConnectors": true }`: the owner's claude.ai connectors stay out of every Claude Code session on the Mac, and this user can't change it |
 | `~/.gitconfig.local` | `user.name AlexLe08-dev`, `user.email 374527390+AlexLe08-dev@users.noreply.github.com` |
 | `~/code/` | the agents' clones of this repository and quick-start-repo |
 
@@ -97,7 +104,17 @@ ls -lna "<drive>"                         # every entry 0 (root) or 502, none 50
 git config user.email                     # the machine account's noreply address
 ```
 
-Claude.ai connectors (Gmail, Drive and others) belong to the Claude
-account: with the `setup-token` login they don't load, but a `/login`
-would bring them back (0047's threat model). `/mcp` in a session shows
-what's connected.
+In a Claude Code session as `agents-home` (0049):
+
+- `/status` says "Login method: Claude Pro account" (not a token).
+- `/mcp` lists no claude.ai connector (Gmail, Drive, Vercel, GitHub).
+  The full login brings them back unless the managed settings file
+  above keeps them off. The plugins synced from the claude.ai account
+  (`github`, which fails to connect, and `playwright`) and Claude
+  Code's built-in servers are listed and expected.
+- The session shows in the Claude app on the owner's phone.
+
+After changing this user's login, environment or settings, restart the
+`claude daemon` (a restart of the Mac does it): sessions parked there
+keep the environment it started with, and Remote Control stays rejected
+in them until it restarts.

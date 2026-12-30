@@ -2702,6 +2702,21 @@ Later item), not a follow-up.
   given back (root's or the owner's); nothing on the drive is
   `agents-home`'s.
   `sudo`'s `use_pty`, already on, is set in `/etc/sudoers.d/use_pty`.
+- **Remote Control of the agents' sessions** (2026-12-30; decision
+  0049). The owner tried it before the record was written: one desktop
+  sign-in gave `agents-home` a login keychain, `claude auth login` a
+  full claude.ai login, and the `setup-token` token was commented out.
+  Sessions connect to Remote Control, show beside the owner's in the
+  Claude mobile app, and push a permission prompt to the phone once
+  `inputNeededNotifEnabled` is set (the dotfiles' #17; #18 documents the
+  login). Found on the way: the `claude daemon` keeps the environment it
+  started with, so the login reached parked sessions only after a
+  restart; after every restart the owner unlocks that keychain once;
+  and the login brought the owner's claude.ai connectors (Gmail, Drive,
+  Vercel, GitHub's merge) into agent sessions, now off for both users
+  in root-owned managed settings (`disableClaudeAiConnectors`).
+  "Require trusted devices" is on. `docs/AGENT_USER_SETUP.md` has the
+  new login and checks.
 
 ## Next up
 
@@ -2883,8 +2898,10 @@ them ahead of items 5 and 6.
    `LodestoneSection`) and 2.11 (`core/time.ts`, dead exports). The last
    one adds the series' Done entry and removes this item.
 8. **Agents in two modes** (the owner's ask, 2026-12-27). The attended
-   half, a separate macOS user, is done (decision 0047, Done). The cloud
-   half is decided in
+   half, a separate macOS user, is done (decision 0047, Done), with
+   Remote Control of its sessions from the owner's phone (decision
+   0049, Done). The cloud half, on hold until agents need to run with
+   the Mac off (0049), is decided in
    [decision 0048](decisions/0048-unattended-agents-in-cloud-sessions-on-the-machine-account.md):
    cloud sessions acting as the machine account through `/web-setup`
    from `agents-home` (never the owner's login or the Claude GitHub App,
@@ -2908,21 +2925,8 @@ them ahead of items 5 and 6.
      (`COMMIT_MESSAGES`) to the PR title and description.
    - One read-only cloud session confirms the setup's time, that its
      PRs and comments show as `AlexLe08-dev`, the trailer, and
-     `/web-setup` from `agents-home` (whose Claude login is a
-     `setup-token` one).
-   - Remote Control of `agents-home`'s sessions from the owner's account
-     or phone (the owner's ask, 2026-12-29; to discuss in a session of
-     its own). A `setup-token` login can't do it; a full claude.ai
-     `/login` can. It didn't stick before likely because
-     `CLAUDE_CODE_OAUTH_TOKEN` outranks `/login`, and the user has no
-     login keychain (never signed in to a desktop). Leaning towards: one
-     desktop sign-in to create the keychain, a `/login` from its
-     browser, the token dropped, connectors off
-     (`disableClaudeAiConnectors`), "Require trusted devices" on;
-     record 0049 superseding 0047's login. Open: user or managed
-     settings for the connectors switch (an agent can edit its own),
-     and whether an always-signed-in desktop (Claude's desktop app, its
-     own Terminal) is worth about 0.5 to 1 GB of the Mac's 16.
+     `/web-setup` from `agents-home` (whose Claude login is a full
+     claude.ai one since 0049).
 
 ## Later (candidates, unordered)
 

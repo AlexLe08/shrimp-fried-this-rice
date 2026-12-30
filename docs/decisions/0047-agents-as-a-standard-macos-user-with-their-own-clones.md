@@ -1,6 +1,6 @@
 # 0047: Agents as a Standard macOS user, with their own clones
 
-Status: Accepted · 2026-12-28
+Status: Accepted · 2026-12-28; superseded in part by [0049](0049-remote-control-of-agents-sessions-with-a-full-login.md) (a full claude.ai login in the user's keychain instead of the `setup-token` token; connectors off in managed settings)
 
 ## Context
 
