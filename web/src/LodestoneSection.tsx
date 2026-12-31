@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
+import { useEffect, useState, type FormEvent } from 'react';
+import { pingLines } from './choices.ts';
+import { ChannelSelect, RoleSelect } from './ChoiceSelects.tsx';
+import type { LiveStatus } from './liveData.ts';
+import { liveStatusText, useLiveData } from './useLiveData.ts';
 import { Button, ButtonRow, ChoiceList, Field, FormOutcome, Hint, PageSection, StatusLines } from './ui.tsx';
 import {
 	isLodestoneSection,
@@ -79,15 +82,7 @@ const PAUSES: Record<PauseReason, string> = {
 };
 
 // Only the stream's states that say something a viewer can act on; `live` says nothing.
-const LIVE_TEXT: Partial<Record<LiveStatus, string>> = {
-	restarting: 'The bot is restarting. This section reconnects by itself.',
-	reconnecting: 'The live connection dropped. Reconnecting…',
-	polling: 'Not live: the section reloads every 30 seconds while it tries to reconnect.',
-	'signed-out':
-		"You're signed out, so this section has stopped updating. Sign in on the dashboard, then open it again.",
-	outdated:
-		"This section can't show what the bot sent, so it has stopped updating. The dashboard may have been updated: reload the page, in a minute if it shows this again.",
-};
+const LIVE_TEXT: Partial<Record<LiveStatus, string>> = liveStatusText('section');
 
 function problemText(problem: LodestoneProblem, testing = false): string {
 	switch (problem) {
@@ -180,13 +175,7 @@ function statusLines(
 			});
 	}
 	if (subscription.paused) lines.push({ text: PAUSES[subscription.paused], problem: true });
-	if (mentionRole && mentionRole.name === null)
-		lines.push({ text: 'The role it pinged was deleted, so it pings no one.', problem: true });
-	else if (mentionRole && !subscription.botCanPing)
-		lines.push({
-			text: 'The bot may not reach the role: allow anyone to mention it, or give the bot Mention Everyone in the channel.',
-			problem: true,
-		});
+	lines.push(...pingLines(mentionRole && { exists: mentionRole.name !== null, botCanPing: subscription.botCanPing }));
 	return lines;
 }
 
@@ -207,51 +196,39 @@ export function LodestoneSection({
 	fetchFn?: typeof fetch | undefined;
 	EventSourceImpl?: typeof EventSource | undefined;
 }) {
-	const [section, setSection] = useState<Section | null>(null);
-	const [status, setStatus] = useState<LiveStatus>('connecting');
+	// What the first load found, for the server it was for: the stream opens
+	// only after it, and not for a moderator it refused (below).
+	const [first, setFirst] = useState<{ guildId: string; refused: 'not-found' | 'signed-out' | null } | null>(null);
+	const opened = first?.guildId === guildId ? first : null;
+	const live = useLiveData(opened && !opened.refused ? lodestoneUrl(guildId) : null, isLodestoneSection, {
+		fetchFn,
+		EventSourceImpl,
+	});
+	const { data: section, setData: setSection, since } = live;
+	const status = opened?.refused ?? live.status;
 	const [drafts, setDrafts] = useState<Partial<Record<Category, Draft>>>({});
 	const [general, setGeneral] = useState<{ locale: string; moderatorsSee: boolean } | null>(null);
 	const [mode, setMode] = useState<AnnouncementMode | null>(null);
 	const [events, setEvents] = useState<{ on: boolean; kinds: EventKind[]; dataCenter: string | null } | null>(null);
 	const [busy, setBusy] = useState<About | null>(null);
 	const [said, setSaid] = useState<Said>(null);
-	// Sections the stream has brought: an action's answer older than the
-	// latest isn't shown over it (another admin's change, or a pause).
-	const streamed = useRef(0);
-
 	// Asked once before the stream opens: a browser's EventSource can't tell a
 	// 404 from a dropped connection, so a moderator the admins haven't let see
 	// the section (the usual case, as the toggle starts off) would otherwise
 	// wait through the stream's retries before it went.
 	useEffect(() => {
 		let stale = false;
-		let stop: (() => void) | undefined;
 		void loadLodestone(guildId, fetchFn).then((answer) => {
 			if (stale) return;
-			if (!answer.ok && (answer.problem === 'not-found' || answer.problem === 'signed-out')) {
-				setStatus(answer.problem);
-				return;
-			}
 			if (answer.ok) setSection(answer.section);
-			const deps: LiveDataDeps = { ...(fetchFn && { fetchFn }), ...(EventSourceImpl && { EventSourceImpl }) };
-			stop = openLiveData<Section>(
-				lodestoneUrl(guildId),
-				{
-					isData: isLodestoneSection,
-					onData: (next) => {
-						streamed.current++;
-						setSection(next);
-					},
-					onStatus: setStatus,
-				},
-				deps,
-			);
+			const refused =
+				!answer.ok && (answer.problem === 'not-found' || answer.problem === 'signed-out') ? answer.problem : null;
+			setFirst({ guildId, refused });
 		});
 		return () => {
 			stale = true;
-			stop?.();
 		};
-	}, [guildId, fetchFn, EventSourceImpl]);
+	}, [guildId, fetchFn, setSection]);
 
 	// A moderator without the admins' leave, or one whose leave was taken
 	// back (the stream ends), doesn't see the section at all; nor does anyone
@@ -281,14 +258,14 @@ export function LodestoneSection({
 	const act = async (about: About, request: () => Promise<LodestoneAnswer>, done: string, testing = false) => {
 		setBusy(about);
 		setSaid(null);
-		const before = streamed.current;
+		const show = since();
 		const answer = await request();
 		setBusy(null);
 		if (!answer.ok) {
 			setSaid({ about, text: problemText(answer.problem, testing), problem: true });
 			return false;
 		}
-		if (streamed.current === before) setSection(answer.section);
+		show(answer.section);
 		setSaid({ about, text: done, problem: false });
 		return true;
 	};
@@ -453,38 +430,35 @@ export function LodestoneSection({
 							<form onSubmit={(event) => void saveOne(event, category)}>
 								<label>
 									Channel{' '}
-									<select value={draft.channelId} onChange={(event) => edit({ channelId: event.target.value })}>
+									<ChannelSelect
+										channels={section.channels}
+										note={(choice) =>
+											choice.botMissing && choice.botMissing.length > 0
+												? ` (the bot lacks ${choice.botMissing.map((name) => PERMISSION_NAMES[name]).join(', ')})`
+												: ''
+										}
+										value={draft.channelId}
+										onChange={(channelId) => edit({ channelId })}
+									>
 										{draft.channelId === KEEP && (
 											<option value={KEEP} disabled>
 												Choose a channel
 											</option>
 										)}
 										<option value={OFF}>Off</option>
-										{section.channels.map((choice) => (
-											<option key={choice.id} value={choice.id}>
-												#{choice.name}
-												{choice.botMissing && choice.botMissing.length > 0
-													? ` (the bot lacks ${choice.botMissing.map((name) => PERMISSION_NAMES[name]).join(', ')})`
-													: ''}
-											</option>
-										))}
-									</select>
+									</ChannelSelect>
 								</label>
 								<label>
 									Ping{' '}
-									<select
+									<RoleSelect
+										ping
+										roles={section.roles}
 										value={draft.mentionRoleId}
 										disabled={draft.channelId === OFF || draft.channelId === KEEP}
-										onChange={(event) => edit({ mentionRoleId: event.target.value })}
+										onChange={(mentionRoleId) => edit({ mentionRoleId })}
 									>
 										<option value={NO_PING}>No one</option>
-										{section.roles.map((role) => (
-											<option key={role.id} value={role.id}>
-												@{role.name}
-												{role.mentionable ? '' : ' (takes Mention Everyone)'}
-											</option>
-										))}
-									</select>
+									</RoleSelect>
 								</label>
 								<ButtonRow>
 									<Button type="submit" disabled={busy !== null || !changed || draft.channelId === KEEP}>

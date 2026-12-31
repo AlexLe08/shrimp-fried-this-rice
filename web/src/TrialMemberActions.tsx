@@ -14,6 +14,7 @@ import {
 	type TrialMembers,
 } from './trialMembers.ts';
 import { Button, ButtonRow, Field, FormOutcome, Notice } from './ui.tsx';
+import { useConfirmFocus } from './useConfirmFocus.ts';
 
 type Outcome = { kind: 'saved' | 'problem'; text: string };
 
@@ -66,9 +67,6 @@ export function TrialMemberActions({
 	fetchFn?: typeof fetch | undefined;
 }) {
 	const headingRef = useRef<HTMLHeadingElement>(null);
-	const askRemoveRef = useRef<HTMLButtonElement>(null);
-	const confirmRemoveRef = useRef<HTMLButtonElement>(null);
-	const wasConfirming = useRef(false);
 	const [busy, setBusy] = useState(false);
 	const [confirming, setConfirming] = useState(false);
 	const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -82,11 +80,7 @@ export function TrialMemberActions({
 
 	useEffect(() => headingRef.current?.focus(), []);
 	// The question replaces its button, so focus moves to it, and back on Cancel.
-	useEffect(() => {
-		if (confirming) confirmRemoveRef.current?.focus();
-		else if (wasConfirming.current) askRemoveRef.current?.focus();
-		wasConfirming.current = confirming;
-	}, [confirming]);
+	const { askRef: askRemoveRef, confirmRef: confirmRemoveRef } = useConfirmFocus(confirming);
 
 	const inRange = (text: string) => {
 		const days = Number(text);

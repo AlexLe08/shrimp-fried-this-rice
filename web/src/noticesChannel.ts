@@ -1,5 +1,5 @@
 import { askBot, isRecord, namedErrors, postJson } from './api.ts';
-import type { ChannelChoice } from './choices.ts';
+import { isChannelChoice, type ChannelChoice } from './choices.ts';
 
 /** A channel the admin may choose, and whether the bot can post there now. */
 export type NoticesChannelChoice = ChannelChoice;
@@ -61,23 +61,17 @@ async function ask(fetchFn: typeof fetch, url: string, init: RequestInit): Promi
 	return answer.ok ? { ok: true, setting: answer.value } : answer;
 }
 
-function isChoice(value: unknown): value is NoticesChannelChoice {
-	return (
-		isRecord(value) &&
-		typeof value['id'] === 'string' &&
-		typeof value['name'] === 'string' &&
-		typeof value['botCanPost'] === 'boolean'
-	);
-}
-
 function isState(value: unknown): value is NoticesChannelState {
 	if (!isRecord(value)) return false;
 	const state = value['state'];
-	return state === 'unset' || state === 'missing' || state === 'hidden' || (state === 'set' && isChoice(value));
+	return state === 'unset' || state === 'missing' || state === 'hidden' || (state === 'set' && isChannelChoice(value));
 }
 
 function isNoticesChannel(body: unknown): body is NoticesChannel {
 	return (
-		isRecord(body) && isState(body['current']) && Array.isArray(body['choices']) && body['choices'].every(isChoice)
+		isRecord(body) &&
+		isState(body['current']) &&
+		Array.isArray(body['choices']) &&
+		body['choices'].every(isChannelChoice)
 	);
 }

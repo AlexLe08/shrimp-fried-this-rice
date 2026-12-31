@@ -13,7 +13,8 @@ import {
 	type ViewerPage,
 } from './collections.ts';
 import { MAX_PINS, everyoneShown, gridColumns, loadPins, pinsKey, rankMembers, savePins } from './columns.ts';
-import { isFinal, openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
+import { isFinal, type LiveStatus } from './liveData.ts';
+import { liveStatusText, useLiveData } from './useLiveData.ts';
 import {
 	followTarget,
 	needsSettings,
@@ -59,14 +60,9 @@ interface EditMessage {
 const LIVE_TEXT: Record<LiveStatus, string> = {
 	connecting: 'Connecting…',
 	live: 'Live: changes show here as they happen.',
-	restarting: 'The bot is restarting. This page reconnects by itself.',
-	reconnecting: 'The live connection dropped. Reconnecting…',
-	polling: 'Not live: the page reloads the data every 30 seconds while it tries to reconnect.',
-	'signed-out': "You're signed out, so this page has stopped updating. Sign in on the dashboard, then open it again.",
+	...liveStatusText('page'),
 	'not-found':
 		"This collection isn't there any more, or you're no longer a member of its server. The page has stopped updating.",
-	outdated:
-		"This page can't show what the bot sent, so it has stopped updating. The dashboard may have been updated: reload the page, in a minute if it shows this again.",
 };
 
 function noticeText(notice: TickNotice): string {
@@ -94,8 +90,6 @@ export interface CollectionPageProps {
  * once they've joined, kept live over the bot's stream (decision 0020).
  */
 export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl, storage }: CollectionPageProps) {
-	const [data, setData] = useState<ViewerPage | null>(null);
-	const [status, setStatus] = useState<LiveStatus>('connecting');
 	const [queue] = useState(() => new TickQueue((batch) => sendTicks(guildId, collectionId, batch, fetchFn)));
 	const ticks = useSyncExternalStore(queue.subscribe, queue.getState);
 	const key = pinsKey(guildId, collectionId);
@@ -116,26 +110,19 @@ export function CollectionPage({ guildId, collectionId, fetchFn, EventSourceImpl
 	// The latest data, for a Save's answer arriving after it.
 	const latest = useRef<ViewerPage | null>(null);
 
-	useEffect(() => {
-		const deps: LiveDataDeps = { ...(fetchFn && { fetchFn }), ...(EventSourceImpl && { EventSourceImpl }) };
-		return openLiveData<ViewerPage>(
-			collectionUrl(guildId, collectionId),
-			{
-				isData: isViewerPage,
-				onData: (next) => {
-					latest.current = next;
-					setData(next);
-					queue.dataArrived();
-					// A Save's changes are in this data, so the edit is over.
-					setEdit((current) => (current?.saved ? null : current));
-					// Joined: should they be taken out later, the button is there again.
-					if (next.you !== null) setJoining({ state: 'idle' });
-				},
-				onStatus: setStatus,
-			},
-			deps,
-		);
-	}, [guildId, collectionId, fetchFn, EventSourceImpl, queue]);
+	const { data, status } = useLiveData(
+		collectionUrl(guildId, collectionId),
+		isViewerPage,
+		{ fetchFn, EventSourceImpl },
+		(next) => {
+			latest.current = next;
+			queue.dataArrived();
+			// A Save's changes are in this data, so the edit is over.
+			setEdit((current) => (current?.saved ? null : current));
+			// Joined: should they be taken out later, the button is there again.
+			if (next.you !== null) setJoining({ state: 'idle' });
+		},
+	);
 
 	// Ticks waiting for their batch go at once when the page is hidden or closed.
 	useEffect(() => {

@@ -447,7 +447,8 @@ web/                      # the dashboard's /app site (decision 0019): its own p
     navigation.ts         # opening another of /app's pages in place (no router library): plain clicks on /app links, Back and Forward, a question before leaving unsaved changes, full loads once the bot was redeployed
     routes.ts             # which page a path is, matched by hand (no router library): /app, a server's reminders, its Minecraft servers, pairing one, a member's Minecraft accounts, its settings, its automations, its FFXIV page, its collections (also at its old collection settings' path), one collection, its catalog, else not found
     api.ts                # asking the bot's /api: askBot (unreachable, 401, 404, 429, then each module's own refusals), namedErrors, postJson, isRecord
-    choices.ts            # the role and channel choices' types the settings and automations pages share
+    choices.ts            # the role and channel choices' types the settings and automations pages share, isChannelChoice, and pingLines (a ping role deleted or out of the bot's reach)
+    ChoiceSelects.tsx     # ChannelSelect and RoleSelect: the bot's channels and roles as options after each page's own, a channel's note, roles to ping as mentions
     serverNav.ts          # a server's pages, linked in one order by the server list and the navigation; its name and which of them the viewer may open, for the navigation; null on any failure
     serverList.ts         # GET /api/servers' client: who is signed in and their servers, signed-out for the home page to offer login
     HomePage.tsx          # the home page at /app: Login signed out; signed in, who they are, Log out, and each server's pages
@@ -502,6 +503,8 @@ web/                      # the dashboard's /app site (decision 0019): its own p
     useBotStatus.ts       # asks /health on load and every 30 s; "updated" once the bot's version differs from the first seen (decision 0022)
     health.ts             # reads /health: ok and Bot-Version, or not reachable
     liveData.ts           # a page's live data from its stream: live, restarting, reconnecting, and loading it every 30 s when the stream keeps failing (decision 0020)
+    useLiveData.ts        # a page's live data as React state: opened while its URL is given, an action's answer shown unless the stream brought newer data, and the words every live page shares for its stream's state
+    useConfirmFocus.ts    # focus to a confirmation's button when it replaces the one that asked, and back on Cancel
   scripts/publishedCommit.ts  # for the deploy job: the commit the site was last published from, out of Wrangler's JSON
   test/                   # Vitest in jsdom, with Testing Library
   public/_headers         # Cloudflare's headers for /app: the CSP (nothing inline, everything from the dashboard's origin; My Minecraft accounts' images from Discord's CDN and mc-heads.net too)

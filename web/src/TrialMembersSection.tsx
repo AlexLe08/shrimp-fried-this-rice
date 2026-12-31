@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { isFinal, openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
+import { isFinal, type LiveStatus } from './liveData.ts';
+import { liveStatusText, useLiveData } from './useLiveData.ts';
 import { fromNowText } from './reminders.ts';
 import {
 	isTrialMembers,
@@ -18,16 +19,10 @@ import { Button, Field, FormOutcome, PageSection, TableScroll, VisuallyHidden } 
 
 // Only the stream's states that say something a viewer can act on; `live` says nothing.
 const LIVE_TEXT: Partial<Record<LiveStatus, string>> = {
+	...liveStatusText('section'),
 	connecting: 'Loading the trial members…',
-	restarting: 'The bot is restarting. This section reconnects by itself.',
-	reconnecting: 'The live connection dropped. Reconnecting…',
-	polling: 'Not live: the section reloads every 30 seconds while it tries to reconnect.',
-	'signed-out':
-		"You're signed out, so this section has stopped updating. Sign in on the dashboard, then open it again.",
 	'not-found':
 		"The bot couldn't show the trial members: they're for the server's moderators and admins. Try again in a minute.",
-	outdated:
-		"This section can't show what the bot sent, so it has stopped updating. The dashboard may have been updated: reload the page, in a minute if it shows this again.",
 };
 
 /**
@@ -46,8 +41,11 @@ export function TrialMembersSection({
 	fetchFn?: typeof fetch | undefined;
 	EventSourceImpl?: typeof EventSource | undefined;
 }) {
-	const [list, setList] = useState<TrialMembers | null>(null);
-	const [status, setStatus] = useState<LiveStatus>('connecting');
+	const {
+		data: list,
+		setData: setList,
+		status,
+	} = useLiveData(trialMembersUrl(guildId), isTrialMembers, { fetchFn, EventSourceImpl });
 	// The one whose actions are open, by id, with their name then for once they're off the list.
 	const [managing, setManaging] = useState<{ id: number; name: string } | null>(null);
 	// A resolve or remove's outcome, once the panel has gone, in a region that stays mounted.
@@ -64,15 +62,6 @@ export function TrialMembersSection({
 		if (typeof after === 'number') manageRefs.current.get(after)?.focus();
 		else if (after === 'said') saidRef.current?.focus();
 	}, [managing]);
-
-	useEffect(() => {
-		const deps: LiveDataDeps = { ...(fetchFn && { fetchFn }), ...(EventSourceImpl && { EventSourceImpl }) };
-		return openLiveData<TrialMembers>(
-			trialMembersUrl(guildId),
-			{ isData: isTrialMembers, onData: setList, onStatus: setStatus },
-			deps,
-		);
-	}, [guildId, fetchFn, EventSourceImpl]);
 
 	// What's shown stays up while the stream reconnects; a final state replaces it.
 	const final = isFinal(status);

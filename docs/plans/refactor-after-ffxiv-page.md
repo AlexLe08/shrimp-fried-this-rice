@@ -375,7 +375,7 @@ Moved code counts twice, once removed and once added.
     problem blocks, so shipping them apart would edit those 12 pages
     twice, for two approvals of one change.
 
-### 2.9 `/app`: live sections, pickers and confirmations shared
+### ~~2.9 `/app`: live sections, pickers and confirmations shared~~ (done, #291)
 
 - After 2.8. Branch `claude/refactor-app-live-and-pickers`.
 - Replace four copies of the live-section scaffold (`LIVE_TEXT`, the
@@ -387,6 +387,24 @@ Moved code counts twice, once removed and once added.
 - `useConfirmFocus` replaces four copies of the confirm-then-focus
   effect.
 - About 200 lines.
+- Done:
+  - `useLiveData(url, isData, deps, onData?)` → `{ data, status,
+    setData, since }`. `since()` replaces the counter. `url` is null
+    until Lodestone's first load answers, which keeps that load ahead
+    of the stream. `liveStatusText('page' | 'section')` holds the five
+    states the four word alike; each keeps its own `connecting`,
+    `live` and `not-found`.
+  - `ChannelSelect` takes each page's note after a channel's name, as
+    automations says "can't post here yet" and Lodestone lists what
+    the bot lacks; `RoleSelect` lists names, or with `ping`, mentions.
+    The leading options (None, Off, No one) stay each page's. Nothing
+    a user reads changes.
+  - `isChannelChoice` replaced `followUps.ts`' and `noticesChannel.ts`'
+    copies. Lodestone's choices carry `botMissing`, so its check
+    stays.
+  - 574 counted lines (324 added, 250 deleted), more than the 200
+    guessed: the call sites are rewritten as well as removed, and the
+    new modules carry their doc comments.
 
 ### 2.10 `LodestoneSection.tsx` (695 lines) split by form
 

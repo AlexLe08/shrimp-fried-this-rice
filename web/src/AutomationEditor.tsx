@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { ChannelSelect, RoleSelect } from './ChoiceSelects.tsx';
 import { Button, ButtonRow, ChoiceList, Hint, Notice, VisuallyHidden } from './ui.tsx';
 import {
 	UNIT_MINUTES,
@@ -202,15 +203,14 @@ function StepFields({
 					<p>
 						<label>
 							{place}: post in{' '}
-							<select value={step.channelId} onChange={(event) => onChange({ ...step, channelId: event.target.value })}>
+							<ChannelSelect
+								channels={channels}
+								note={(channel) => (channel.botCanPost ? '' : " (the bot can't post here yet)")}
+								value={step.channelId}
+								onChange={(channelId) => onChange({ ...step, channelId })}
+							>
 								<option value="">Choose a channel</option>
-								{channels.map((channel) => (
-									<option key={channel.id} value={channel.id}>
-										#{channel.name}
-										{channel.botCanPost ? '' : " (the bot can't post here yet)"}
-									</option>
-								))}
-							</select>
+							</ChannelSelect>
 						</label>
 					</p>
 					<p>
@@ -461,14 +461,13 @@ export function AutomationEditor({ guildId, page, editing, start, fetchFn, onSav
 					<p {...fieldProps('role')}>
 						<label>
 							Role{' '}
-							<select value={draft.roleId} onChange={(event) => setDraft(withTriggerRole(draft, event.target.value))}>
+							<RoleSelect
+								roles={page.roles}
+								value={draft.roleId}
+								onChange={(roleId) => setDraft(withTriggerRole(draft, roleId))}
+							>
 								<option value="">Choose a role</option>
-								{page.roles.map((role) => (
-									<option key={role.id} value={role.id}>
-										{role.name}
-									</option>
-								))}
-							</select>
+							</RoleSelect>
 						</label>
 					</p>
 				)}
