@@ -1,6 +1,6 @@
 # 0048: Unattended agents in Claude Code cloud sessions, on the machine account
 
-Status: Accepted · 2026-12-29
+Status: Accepted · 2026-12-29; superseded in part by [0049](0049-remote-control-of-agents-sessions-with-a-full-login.md) (managed settings, not `agents-home`'s login, keep the connectors out; the fallback container needs its own Claude credential, as `agents-home` no longer has a token)
 
 ## Context
 
