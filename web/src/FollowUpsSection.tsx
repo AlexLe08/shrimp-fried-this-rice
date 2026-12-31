@@ -6,6 +6,8 @@ import {
 	type FollowUpsChange,
 	type FollowUpsProblem,
 } from './followUps.ts';
+import { pingLines } from './choices.ts';
+import { ChannelSelect, RoleSelect, cantPostNote } from './ChoiceSelects.tsx';
 import { Button, Field, FormOutcome, LoadFailure, PageSection, StatusLines } from './ui.tsx';
 import { useBotLoad } from './useBotLoad.ts';
 import { requestProblemText } from './problemText.ts';
@@ -80,13 +82,11 @@ function Status({ setting }: { setting: FollowUps }) {
 			text: 'Follow-ups are paused: Discord refused one. Saving the channel resumes them, once the bot may post there.',
 			problem: true,
 		});
-	if (setting.pingRoleId !== null && !setting.pingRoleExists)
-		lines.push({ text: 'The role it pinged was deleted, so it pings no one.', problem: true });
-	else if (setting.pingRoleId !== null && !setting.botCanPing)
-		lines.push({
-			text: 'The bot may not reach the role: allow anyone to mention it, or give the bot Mention Everyone in the channel.',
-			problem: true,
-		});
+	lines.push(
+		...pingLines(
+			setting.pingRoleId === null ? null : { exists: setting.pingRoleExists, botCanPing: setting.botCanPing },
+		),
+	);
 	return <StatusLines lines={lines} />;
 }
 
@@ -207,38 +207,30 @@ function FollowUpsForm({
 			<Field hint="Only text channels you can send messages in are listed.">
 				<label>
 					Channel{' '}
-					<select
+					<ChannelSelect
+						channels={setting.channels}
+						note={cantPostNote}
 						value={form.channelId}
 						disabled={saving}
-						onChange={(event) => edit({ channelId: event.target.value })}
+						onChange={(channelId) => edit({ channelId })}
 					>
 						<option value="" disabled>
 							Choose a channel
 						</option>
-						{setting.channels.map((choice) => (
-							<option key={choice.id} value={choice.id}>
-								#{choice.name}
-								{choice.botCanPost ? '' : " (the bot can't post here)"}
-							</option>
-						))}
-					</select>
+					</ChannelSelect>
 				</label>
 			</Field>
 			<label>
 				Ping{' '}
-				<select
+				<RoleSelect
+					ping
+					roles={setting.roles}
 					value={form.pingRoleId}
 					disabled={saving}
-					onChange={(event) => edit({ pingRoleId: event.target.value })}
+					onChange={(pingRoleId) => edit({ pingRoleId })}
 				>
 					<option value={NO_PING}>No one</option>
-					{setting.roles.map((role) => (
-						<option key={role.id} value={role.id}>
-							@{role.name}
-							{role.mentionable ? '' : ' (takes Mention Everyone)'}
-						</option>
-					))}
-				</select>
+				</RoleSelect>
 			</label>
 			<Field hint={`For trial members added from now on, ${setting.minDays} to ${setting.maxDays} days.`}>
 				<label>

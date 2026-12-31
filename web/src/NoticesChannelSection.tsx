@@ -6,6 +6,7 @@ import {
 	type NoticesChannelProblem,
 	type NoticesChannelState,
 } from './noticesChannel.ts';
+import { ChannelSelect, cantPostNote } from './ChoiceSelects.tsx';
 import { Button, Field, FormOutcome, LoadFailure, Notice, PageSection } from './ui.tsx';
 import { useBotLoad } from './useBotLoad.ts';
 import { requestProblemText } from './problemText.ts';
@@ -141,20 +142,20 @@ export function NoticesChannelSection({ guildId, fetchFn }: { guildId: string; f
 					<Field hint="Only text and announcement channels you can send messages in are listed.">
 						<label>
 							Channel{' '}
-							<select value={selected} disabled={saving} onChange={(event) => setSelected(event.target.value)}>
+							<ChannelSelect
+								channels={loaded.setting.choices}
+								note={cantPostNote}
+								value={selected}
+								disabled={saving}
+								onChange={setSelected}
+							>
 								<option value={NONE}>None</option>
 								{selectedOf(loaded.setting) === AS_IS && (
 									<option value={AS_IS} disabled>
 										{asIsLabel(loaded.setting.current)}
 									</option>
 								)}
-								{loaded.setting.choices.map((choice) => (
-									<option key={choice.id} value={choice.id}>
-										#{choice.name}
-										{choice.botCanPost ? '' : " (the bot can't post here)"}
-									</option>
-								))}
-							</select>
+							</ChannelSelect>
 						</label>
 					</Field>
 					<Button type="submit" disabled={saving || selected === AS_IS || selected === selectedOf(loaded.setting)}>

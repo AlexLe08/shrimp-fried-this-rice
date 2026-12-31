@@ -16,7 +16,9 @@ import {
 	type AutomationsProblem,
 	type Names,
 } from './automations.ts';
-import { isFinal, openLiveData, type LiveDataDeps, type LiveStatus } from './liveData.ts';
+import { isFinal, type LiveStatus } from './liveData.ts';
+import { useConfirmFocus } from './useConfirmFocus.ts';
+import { liveStatusText, useLiveData } from './useLiveData.ts';
 import { AutomationEditor } from './AutomationEditor.tsx';
 import { draftOf, template, type Draft, type TemplateName } from './automationDraft.ts';
 import { HOME_PATH } from './routes.ts';
@@ -31,13 +33,8 @@ const TEMPLATES: { name: TemplateName; label: string }[] = [
 const LIVE_TEXT: Record<LiveStatus, string> = {
 	connecting: 'Connecting…',
 	live: 'Live: changes show here as they happen, whoever makes them.',
-	restarting: 'The bot is restarting. This page reconnects by itself.',
-	reconnecting: 'The live connection dropped. Reconnecting…',
-	polling: 'Not live: the page reloads the data every 30 seconds while it tries to reconnect.',
-	'signed-out': "You're signed out, so this page has stopped updating. Sign in on the dashboard, then open it again.",
+	...liveStatusText('page'),
 	'not-found': "You're no longer an admin of this server, or the bot isn't in it. The page has stopped updating.",
-	outdated:
-		"This page can't show what the bot sent, so it has stopped updating. The dashboard may have been updated: reload the page, in a minute if it shows this again.",
 };
 
 function plural(count: number, unit: string): string {
@@ -81,21 +78,13 @@ function Automation({
 	final: boolean;
 }) {
 	const { name, spec, enabled, pausedReason, runsUnderWay } = automation;
-	const askRef = useRef<HTMLButtonElement>(null);
-	const confirmRef = useRef<HTMLButtonElement>(null);
-	const wasConfirming = useRef(false);
 	const editRef = useRef<HTMLButtonElement>(null);
 
 	useEffect(() => {
 		if (focusEdit) editRef.current?.focus();
 	}, [focusEdit]);
 
-	// The question replaces its button, so focus moves to it, and back on Cancel.
-	useEffect(() => {
-		if (confirming) confirmRef.current?.focus();
-		else if (wasConfirming.current) askRef.current?.focus();
-		wasConfirming.current = confirming;
-	}, [confirming]);
+	const { askRef, confirmRef } = useConfirmFocus(confirming);
 
 	const state = pausedReason !== null ? 'paused' : enabled ? 'on' : 'off';
 	return (
@@ -188,17 +177,13 @@ export interface AutomationsPageProps {
  * and switch (decision 0028), kept live over the bot's stream (decision 0020).
  */
 export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: AutomationsPageProps) {
-	const [data, setData] = useState<PageData | null>(null);
-	const [status, setStatus] = useState<LiveStatus>('connecting');
+	const { data, status, since } = useLiveData(automationsUrl(guildId), isPage, { fetchFn, EventSourceImpl });
 	const [busy, setBusy] = useState<Busy>(null);
 	const [problem, setProblem] = useState<Problem>(null);
 	const [confirming, setConfirming] = useState<number | null>(null);
 	// The last outcome, read out by an ever-present live region: a region
 	// mounted with its text often isn't announced.
 	const [said, setSaid] = useState('');
-	// Pages the stream has brought: an action's answer older than the latest
-	// isn't shown over it (another admin's change, or the runner pausing one).
-	const streamPages = useRef(0);
 	// Where focus goes once a deleted automation, and the button it was on, has gone.
 	const statusRef = useRef<HTMLParagraphElement>(null);
 	// The form open: a new automation's (id null) or one's, from its draft.
@@ -206,7 +191,8 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 	const [startFrom, setStartFrom] = useState<TemplateName>('check-in');
 	// The automation whose form just closed, whose Edit button takes focus back.
 	const [backTo, setBackTo] = useState<number | null>(null);
-	const pagesAtSave = useRef(0);
+	// Shows a save's answer, unless the stream has brought a newer page since it was sent.
+	const showSaved = useRef<((page: PageData) => void) | null>(null);
 	// The automation being changed was deleted meanwhile (another admin, another
 	// tab): its form has nothing left to save, so the page is as if it closed.
 	const editedGone =
@@ -217,22 +203,6 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 	useEffect(() => {
 		if (editedGone) statusRef.current?.focus();
 	}, [editedGone]);
-
-	useEffect(() => {
-		const deps: LiveDataDeps = { ...(fetchFn && { fetchFn }), ...(EventSourceImpl && { EventSourceImpl }) };
-		return openLiveData<PageData>(
-			automationsUrl(guildId),
-			{
-				isData: isPage,
-				onData: (next) => {
-					streamPages.current++;
-					setData(next);
-				},
-				onStatus: setStatus,
-			},
-			deps,
-		);
-	}, [guildId, fetchFn, EventSourceImpl]);
 
 	const final = isFinal(status);
 	if (!data) {
@@ -266,11 +236,11 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 		setBusy({ id, doing });
 		setProblem(null);
 		setSaid('');
-		const pagesBefore = streamPages.current;
+		const show = since();
 		const answer = await request();
 		setBusy(null);
 		if (!answer.ok) return setProblem({ id, problem: answer.problem });
-		if (streamPages.current === pagesBefore) setData(answer.page);
+		show(answer.page);
 		if (doing === 'deleting') {
 			setConfirming(null);
 			setSaid(`Deleted ${name}.`);
@@ -293,12 +263,11 @@ export function AutomationsPage({ guildId, fetchFn, EventSourceImpl }: Automatio
 		setBackTo(id);
 		if (id === null) statusRef.current?.focus();
 	};
-	// A save's answer, shown unless the stream has brought a newer page since it was sent.
 	const noteSaving = () => {
-		pagesAtSave.current = streamPages.current;
+		showSaved.current = since();
 	};
 	const saved = (page: PageData, name: string, id: number | null) => {
-		if (streamPages.current === pagesAtSave.current) setData(page);
+		showSaved.current?.(page);
 		setSaid(id === null ? `Created ${name}.` : `Saved ${name}.`);
 		closeEditor(id);
 	};

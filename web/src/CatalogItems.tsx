@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Button, ButtonRow, Notice, VisuallyHidden } from './ui.tsx';
+import { useConfirmFocus } from './useConfirmFocus.ts';
 import {
 	MAX_CATEGORY_LENGTH,
 	MAX_ITEM_NAME_LENGTH,
@@ -55,14 +56,7 @@ export function CatalogItems({
 	const editingItem = editing && items.some((item) => item.id === editing.id) ? editing : null;
 
 	// Each step of a removal unmounts the focused button, as Delete's does.
-	const removeTriggerRef = useRef<HTMLButtonElement>(null);
-	const removeConfirmRef = useRef<HTMLButtonElement>(null);
-	const wasConfirming = useRef(false);
-	useEffect(() => {
-		if (confirmingRemove) removeConfirmRef.current?.focus();
-		else if (wasConfirming.current) removeTriggerRef.current?.focus();
-		wasConfirming.current = confirmingRemove;
-	}, [confirmingRemove]);
+	const { askRef: removeTriggerRef, confirmRef: removeConfirmRef } = useConfirmFocus(confirmingRemove);
 
 	// Editing swaps a row's Edit for its form and back, unmounting what has
 	// focus: the form's first box takes it, then the row's Edit again, or the

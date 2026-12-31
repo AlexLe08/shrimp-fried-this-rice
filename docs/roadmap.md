@@ -2893,9 +2893,8 @@ them ahead of items 5 and 6.
    behaviour change (part 2) in fifteen PRs, one per task but five
    for splitting `dashboard/app.ts`. The owner's four calls
    (2026-12-23) are at the top of the plan.
-   Done up to task 2.8 (#279) and its fix (#280); left: 2.9
-   (`useLiveData`, the pickers and confirmations), 2.10 (split
-   `LodestoneSection`) and 2.11 (`core/time.ts`, dead exports). The last
+   Done up to task 2.9 (#PR), after 2.8 (#279) and its fix (#280);
+   left: 2.10 (split `LodestoneSection`) and 2.11 (`core/time.ts`, dead exports). The last
    one adds the series' Done entry and removes this item.
 8. **Agents in two modes** (the owner's ask, 2026-12-27). The attended
    half, a separate macOS user, is done (decision 0047, Done), with

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Button, ButtonRow, LoadProblem, Notice, PageHeader, PageSection } from './ui.tsx';
+import { useConfirmFocus } from './useConfirmFocus.ts';
 import {
 	MAX_COLLECTION_NAME_LENGTH,
 	catalogProblemText,
@@ -67,14 +68,7 @@ export function CatalogPage({
 
 	// Each step of a delete unmounts the focused button, so focus is moved
 	// to what replaces it, as CollectionPage does for a Take out.
-	const deleteTriggerRef = useRef<HTMLButtonElement>(null);
-	const deleteConfirmRef = useRef<HTMLButtonElement>(null);
-	const wasConfirming = useRef(false);
-	useEffect(() => {
-		if (confirmingDelete) deleteConfirmRef.current?.focus();
-		else if (wasConfirming.current) deleteTriggerRef.current?.focus();
-		wasConfirming.current = confirmingDelete;
-	}, [confirmingDelete]);
+	const { askRef: deleteTriggerRef, confirmRef: deleteConfirmRef } = useConfirmFocus(confirmingDelete);
 
 	// The latest read after a change wins over an earlier one still under way.
 	const rereads = useRef(0);

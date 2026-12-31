@@ -1,5 +1,5 @@
 import { askBot, isRecord, namedErrors, postJson } from './api.ts';
-import type { ChannelChoice } from './choices.ts';
+import { isChannelChoice, type ChannelChoice } from './choices.ts';
 
 /** The channel set, as this moderator sees it: not named if they can't view it. */
 export type FollowUpChannel = { state: 'missing' } | { state: 'hidden' } | ({ state: 'set' } & ChannelChoice);
@@ -95,16 +95,12 @@ async function ask(fetchFn: typeof fetch, url: string, init: RequestInit): Promi
 	return answer.ok ? { ok: true, setting: answer.value } : answer;
 }
 
-const isChoice = (value: unknown): value is ChannelChoice =>
-	isRecord(value) &&
-	typeof value['id'] === 'string' &&
-	typeof value['name'] === 'string' &&
-	typeof value['botCanPost'] === 'boolean';
-
 function isChannel(value: unknown): value is FollowUpChannel | null {
 	if (value === null) return true;
 	if (!isRecord(value)) return false;
-	return value['state'] === 'missing' || value['state'] === 'hidden' || (value['state'] === 'set' && isChoice(value));
+	return (
+		value['state'] === 'missing' || value['state'] === 'hidden' || (value['state'] === 'set' && isChannelChoice(value))
+	);
 }
 
 function isFollowUps(body: unknown): body is FollowUps {
@@ -117,7 +113,7 @@ function isFollowUps(body: unknown): body is FollowUps {
 		typeof body['followUpDays'] === 'number' &&
 		typeof body['paused'] === 'boolean' &&
 		Array.isArray(body['channels']) &&
-		body['channels'].every(isChoice) &&
+		body['channels'].every(isChannelChoice) &&
 		Array.isArray(body['roles']) &&
 		body['roles'].every(
 			(role: unknown) =>
