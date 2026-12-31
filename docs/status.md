@@ -16,8 +16,8 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   roadmap's Done entry and item 8. PR #290, reviewed on Opus: five
   should-fix and four nits, all fixed.
 - Done: #288 merged (decision 0048), 2026-12-29.
-- Next: the owner approves and merges #290 (0049's Why may be revised
-  from the owner's text, at their OK).
+- Next: the owner approves and merges #290 (0049's Why revised from
+  the owner's draft, at their OK).
   The owner also deletes the commented `CLAUDE_CODE_OAUTH_TOKEN` line in
   `agents-home`'s `~/.zprofile.local` and revokes that setup-token, and
   watches trusted devices' re-sign-in over a few days. Then
