@@ -14,7 +14,7 @@ the history. Plans live in [`roadmap.md`](roadmap.md).
   existing test unchanged. README's Project Structure, the plan's 2.9
   and the roadmap's item 7 updated.
 - Done: #290 merged (decision 0049), 2026-12-30.
-- Next: open the PR, its file comments and the reviewer; then 2.10
+- Next: PR #291's file comments and the reviewer, then the owner's merge; then 2.10
   (split `LodestoneSection`) and 2.11. quick-start-repo's records
   (item 8) are still waiting.
 - Open questions: whether to turn off the account's synced plugins and

@@ -375,7 +375,7 @@ Moved code counts twice, once removed and once added.
     problem blocks, so shipping them apart would edit those 12 pages
     twice, for two approvals of one change.
 
-### ~~2.9 `/app`: live sections, pickers and confirmations shared~~ (done, #PR)
+### ~~2.9 `/app`: live sections, pickers and confirmations shared~~ (done, #291)
 
 - After 2.8. Branch `claude/refactor-app-live-and-pickers`.
 - Replace four copies of the live-section scaffold (`LIVE_TEXT`, the
