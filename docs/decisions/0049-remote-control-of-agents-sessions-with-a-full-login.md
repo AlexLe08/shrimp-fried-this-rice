@@ -136,7 +136,7 @@ supersedes 0047's login (the `setup-token` token in
 keeps the connectors out; 0048's cloud steps wait until agents need to
 run with the Mac off.
 
-**Why:** TODO(Alex)
+**Why:** I had sessions waiting on me whenever I stepped away from the Mac whether lying down or out and about at events. I want to see and steer these sessions from my phone. This is part of my goal of planning features and verifying the output, rather than watching the code get written. A `setup-token` cannot do Remote Control, so agents-home needs the full claude.ai login. The agents remain on their own Mac user to keep separate from my own copies of the code and personal programs or files. Remote Control is another way into a session, so my gh login has potential to be accessible on the phone. A dev container isolates things more from the Mac, but logins still sit inside the container anyways, with increased performance cost and effort to setup. I tried to set up before writing this record, and it showed the login with the claude.ai connectors. In response, they are set off, which agents can't change, and trusted devices setting is on, so that my Mac and phone are the main devices that can steer agent and my own sessions. The main cost is that I have to unlock the keychain after each restart, which is accepted for now.
 
 ## Threat model
 
